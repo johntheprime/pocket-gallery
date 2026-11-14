@@ -80,6 +80,57 @@
     <string name="text_tab_hint">点击文字行可在图片上高亮</string>
     <string name="ocr_this_photo">识别本图</string>
 
+    <!-- Rules (phase 4) -->
+    <string name="tab_rules">规则</string>
+    <string name="rules_empty">还没有规则。规则按顺序累积执行：所有匹配的规则都会生效。</string>
+    <string name="rule_new">新建规则</string>
+    <string name="rule_edit">编辑规则</string>
+    <string name="rule_name_hint">规则名称</string>
+    <string name="rule_conditions">条件（需全部满足）</string>
+    <string name="rule_actions">动作（按顺序执行）</string>
+    <string name="rule_add_condition">添加条件</string>
+    <string name="rule_add_action">添加动作</string>
+    <string name="rule_enabled">启用</string>
+    <string name="rule_run_now">立即运行</string>
+    <string name="rules_run_all">运行全部</string>
+    <string name="rule_dry_run_title">运行前预览</string>
+    <string name="rule_dry_run_summary">将影响 %1$d 张照片</string>
+    <string name="rule_dry_run_confirm">确认执行（手动运行，不会自动调度）</string>
+    <string name="rule_dry_run_empty">没有照片匹配</string>
+    <string name="rule_delete_warning">其中 %1$d 张将移入系统回收站</string>
+    <string name="rule_saved">已保存</string>
+    <string name="rule_delete">删除规则</string>
+    <string name="rules_run_progress">执行中 %1$d / %2$d</string>
+    <string name="rules_run_done">执行完成：%1$d 项 · 失败 %2$d</string>
+    <string name="rules_trash_done">已移入回收站 %1$d 张</string>
+
+    <string name="cond_size">大小</string>
+    <string name="cond_size_min">最小 KB</string>
+    <string name="cond_size_max">最大 KB</string>
+    <string name="cond_month">拍摄月份</string>
+    <string name="cond_year">拍摄年份</string>
+    <string name="cond_range">日期范围</string>
+    <string name="cond_range_from">开始 yyyy-MM-dd</string>
+    <string name="cond_range_to">结束 yyyy-MM-dd</string>
+    <string name="cond_range_invalid">日期格式无效</string>
+    <string name="cond_style">风格标签</string>
+    <string name="cond_album">属于相册</string>
+    <string name="cond_folder">所在文件夹</string>
+    <string name="cond_folder_hint">文件夹名或路径，如 Screenshots</string>
+
+    <string name="act_ocr">识别文字</string>
+    <string name="act_compress">压缩</string>
+    <string name="act_compress_target">目标 KB（留空使用全局默认）</string>
+    <string name="act_add_album">加入相册</string>
+    <string name="act_archive">归档</string>
+    <string name="act_delete">移入回收站</string>
+
+    <string name="style_unknown">未知</string>
+    <string name="style_screenshot">截图</string>
+    <string name="style_plain">普通照片</string>
+    <string name="style_heavy_text">文字密集</string>
+    <string name="style_watermark">仅水印</string>
+
     <!-- Settings -->
     <string name="settings_blocklist_title">屏蔽的文件夹</string>
     <string name="settings_blocklist_hint">文件夹名或路径，如 Screenshots 或 DCIM/Private</string>

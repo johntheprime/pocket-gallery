@@ -15,9 +15,9 @@ android {
         minSdk = 31
         targetSdk = 34
         // versionName: semantic versioning (MAJOR.MINOR.PATCH). Bump when you ship user-facing changes.
-        versionName = "0.3.0"
+        versionName = "0.4.0"
         // versionCode: must increase for every release APK that should upgrade in-place (same signing key).
-        versionCode = 3
+        versionCode = 4
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -105,6 +105,8 @@ dependencies {
     implementation("androidx.exifinterface:exifinterface:1.3.7")
     // Manual OCR / compress batches: resumable WorkManager jobs (phases 3–4).
     implementation("androidx.work:work-runtime-ktx:2.9.0")
+    // Rule condition/action JSON (phase 4); framework-free for JVM tests.
+    implementation("com.google.code.gson:gson:2.10.1")
 
     implementation("io.coil-kt:coil-compose:2.5.0")
     // Video thumbnails in the grid (read-only videos, phase 2).

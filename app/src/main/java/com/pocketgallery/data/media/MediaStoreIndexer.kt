@@ -1,15 +1,11 @@
 package com.pocketgallery.data.media
 
 import android.content.Context
-import android.database.Cursor
-import android.provider.MediaStore
 import com.pocketgallery.data.db.dao.AlbumDao
 import com.pocketgallery.data.db.dao.PhotoDao
 import com.pocketgallery.data.db.dao.SearchDao
 import com.pocketgallery.data.db.entity.AlbumEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
-import com.pocketgallery.data.model.OcrStatus
-import com.pocketgallery.data.model.StyleTag
 import com.pocketgallery.data.search.SearchDocWriter
 import com.pocketgallery.data.settings.IndexState
 import com.pocketgallery.data.settings.SettingsStore
@@ -46,21 +42,7 @@ class MediaStoreIndexer(
         val blocklist = settings.blocklistOnce()
         val state = settings.indexStateOnce()
 
-        val store = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        val projection = arrayOf(
-            MediaStore.MediaColumns._ID,
-            MediaStore.Files.FileColumns.MEDIA_TYPE,
-            MediaStore.MediaColumns.MIME_TYPE,
-            MediaStore.MediaColumns.SIZE,
-            MediaStore.MediaColumns.WIDTH,
-            MediaStore.MediaColumns.HEIGHT,
-            MediaStore.MediaColumns.BUCKET_ID,
-            MediaStore.MediaColumns.BUCKET_DISPLAY_NAME,
-            MediaStore.MediaColumns.RELATIVE_PATH,
-            MediaStore.MediaColumns.DISPLAY_NAME,
-            MediaStore.MediaColumns.DATE_MODIFIED,
-            MediaStore.MediaColumns.DATE_TAKEN,
-        )
+        val store = MediaStoreRow.filesCollection()
         val selection = "(media_type=? OR media_type=?) AND (_id > ? OR date_modified >= ?)"
         val args = arrayOf(
             "1",
@@ -70,11 +52,11 @@ class MediaStoreIndexer(
         )
 
         // --- incremental pass: new + edited rows -------------------------
-        val incoming = ArrayList<Row>(1024)
+        val incoming = ArrayList<MediaStoreRow.Row>(1024)
         var blocked = 0
-        context.contentResolver.query(store, projection, selection, args, null)?.use { c ->
+        context.contentResolver.query(store, MediaStoreRow.PROJECTION, selection, args, null)?.use { c ->
             while (c.moveToNext()) {
-                val row = Row.fromCursor(c) ?: continue
+                val row = MediaStoreRow.Row.fromCursor(c) ?: continue
                 if (row.isNomediaDir || Blocklist.isBlocked(row.relativePath, blocklist)) {
                     blocked++
                     continue
@@ -127,16 +109,17 @@ class MediaStoreIndexer(
         }
 
         // --- deletion pass: cheap full _ID projection --------------------
+        val (sel, selArgs) = MediaStoreRow.mediaSelection()
         val storeIds = HashSet<Long>(2048)
         context.contentResolver.query(
             store,
-            arrayOf(MediaStore.MediaColumns._ID),
-            "(media_type=? OR media_type=?)",
-            arrayOf("1", "3"),
+            arrayOf(android.provider.MediaStore.MediaColumns._ID),
+            sel,
+            selArgs,
             null,
         )?.use { c ->
             while (c.moveToNext()) {
-                storeIds.add(c.getLong(c.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)))
+                storeIds.add(c.getLong(c.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns._ID)))
             }
         }
         val deletedIds = existing.keys.filterNot { it in storeIds }
@@ -197,90 +180,4 @@ class MediaStoreIndexer(
             }
         }
     }
-
-    /** Raw MediaStore row before it becomes a [PhotoEntity]. */
-    private data class Row(
-        val id: Long,
-        val mime: String,
-        val isVideo: Boolean,
-        val sizeBytes: Long,
-        val width: Int,
-        val height: Int,
-        val bucketId: String,
-        val bucketName: String,
-        val relativePath: String,
-        val displayName: String,
-        val dateModifiedSec: Long,
-        val dateTakenMs: Long?,
-    ) {
-        val isNomediaDir: Boolean get() = relativePath.contains(NOMEDIA)
-
-        /** Month grouping uses DATE_TAKEN with DATE_MODIFIED as fallback. */
-        val dateTakenOrModifiedMs: Long get() = dateTakenMs ?: (dateModifiedSec * 1000L)
-
-        fun toEntity(): PhotoEntity = PhotoEntity(
-            id = id,
-            bucketId = bucketId,
-            bucketName = bucketName,
-            relativePath = relativePath,
-            displayName = displayName,
-            mime = mime,
-            isVideo = isVideo,
-            width = width,
-            height = height,
-            sizeBytes = sizeBytes,
-            dateTakenMs = dateTakenOrModifiedMs,
-            dateModifiedMs = dateModifiedSec * 1000L,
-            styleTag = guessStyle().name,
-            ocrStatus = OcrStatus.NOT_RUN.name,
-            archived = false,
-        )
-
-        /** Cheap heuristic: screenshot-looking bucket/path. */
-        fun guessStyle(): StyleTag =
-            if ((relativePath + bucketName).contains("screenshot", ignoreCase = true)) {
-                StyleTag.SCREENSHOTISH
-            } else {
-                StyleTag.UNKNOWN
-            }
-
-        companion object {
-            private const val NOMEDIA = ".nomedia"
-
-            fun fromCursor(c: Cursor): Row? {
-                val idIdx = c.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
-                if (c.isNull(idIdx)) return null
-                val takenIdx = c.getColumnIndex(MediaStore.MediaColumns.DATE_TAKEN)
-                return Row(
-                    id = c.getLong(idIdx),
-                    mime = c.getString(c.getColumnIndexOrThrow(MediaStore.MediaColumns.MIME_TYPE)) ?: "",
-                    isVideo = c.getInt(c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MEDIA_TYPE)) ==
-                        MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO,
-                    sizeBytes = c.getLong(c.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)),
-                    width = c.getInt(c.getColumnIndexOrThrow(MediaStore.MediaColumns.WIDTH)),
-                    height = c.getInt(c.getColumnIndexOrThrow(MediaStore.MediaColumns.HEIGHT)),
-                    bucketId = c.getString(c.getColumnIndexOrThrow(MediaStore.MediaColumns.BUCKET_ID)) ?: "",
-                    bucketName = c.getString(c.getColumnIndexOrThrow(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)) ?: "",
-                    relativePath = c.getString(c.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)) ?: "",
-                    displayName = c.getString(c.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)) ?: "",
-                    dateModifiedSec = c.getLong(c.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)),
-                    dateTakenMs = if (takenIdx >= 0 && !c.isNull(takenIdx)) c.getLong(takenIdx) else null,
-                )
-            }
-        }
-    }
 }
-
-/** Content-affecting fields only: when these change, OCR state is void. */
-private fun PhotoEntity.fileChanged(other: PhotoEntity): Boolean =
-    sizeBytes != other.sizeBytes || dateModifiedMs != other.dateModifiedMs
-
-private fun PhotoEntity.metadataChanged(other: PhotoEntity): Boolean =
-    bucketId != other.bucketId ||
-        bucketName != other.bucketName ||
-        relativePath != other.relativePath ||
-        displayName != other.displayName ||
-        mime != other.mime ||
-        width != other.width ||
-        height != other.height ||
-        dateTakenMs != other.dateTakenMs

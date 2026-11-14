@@ -50,6 +50,9 @@ interface AlbumDao {
     @Query("SELECT * FROM album_members WHERE photoId = :photoId")
     suspend fun membershipsOf(photoId: Long): List<AlbumMemberEntity>
 
+    @Query("SELECT * FROM album_members")
+    suspend fun allMembers(): List<AlbumMemberEntity>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMembers(members: List<AlbumMemberEntity>)
 

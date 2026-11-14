@@ -281,6 +281,7 @@ fun DetailScreen(
 private fun ViewerPage(photo: PhotoEntity) {
     val builder = ImageRequest.Builder(LocalContext.current)
         .data(photoUri(photo))
+        .setParameter("v", photo.sizeBytes.toString())
         .crossfade(true)
     if (photo.isVideo) builder.decoderFactory(VideoFrameDecoder.Factory())
     AsyncImage(

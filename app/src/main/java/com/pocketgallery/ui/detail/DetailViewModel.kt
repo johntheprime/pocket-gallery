@@ -6,11 +6,15 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pocketgallery.Container
 import com.pocketgallery.R
+import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -56,6 +60,22 @@ class DetailViewModel(
 
     val state: StateFlow<UiState> get() = stateFlow
 
+    /** OCR lines of the currently viewed photo (phase 3 text tab). */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val lines: StateFlow<List<OcrLineEntity>> = combine(photos, index) { list, idx ->
+        list.getOrNull(idx)?.id
+    }.flatMapLatest { photoId ->
+        if (photoId == null) {
+            flowOf(emptyList())
+        } else {
+            Container.db.ocrLineDao().observeByPhoto(photoId)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Selected line for the tap-to-highlight overlay, or null. */
+    private val selectedLine = MutableStateFlow<Int?>(null)
+    val selectedLineIndex: StateFlow<Int?> get() = selectedLine
+
     init {
         viewModelScope.launch { photos.value = Container.repository.photos(photoIds) }
     }
@@ -64,6 +84,23 @@ class DetailViewModel(
 
     fun setIndex(i: Int) {
         index.value = i
+        selectedLine.value = null
+    }
+
+    fun toggleSelectedLine(lineIndex: Int) {
+        selectedLine.value = if (selectedLine.value == lineIndex) null else lineIndex
+    }
+
+    /** Manual per-photo OCR from the detail view (phase 3). */
+    fun ocrCurrent() {
+        val current = photos.value.getOrNull(index.value) ?: return
+        viewModelScope.launch {
+            try {
+                Container.ocrPipeline.recognizePhoto(current.id)
+            } catch (e: Exception) {
+                fail(e)
+            }
+        }
     }
 
     fun consumeMessage() {

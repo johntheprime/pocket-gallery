@@ -1,0 +1,145 @@
+package com.pocketgallery.data.ocr
+
+import android.content.Context
+import android.net.Uri
+import androidx.exifinterface.media.ExifInterface
+import com.pocketgallery.data.db.dao.OcrLineDao
+import com.pocketgallery.data.db.dao.PhotoDao
+import com.pocketgallery.data.db.entity.OcrLineEntity
+import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.model.OcrStatus
+import com.pocketgallery.data.model.StyleTag
+import com.pocketgallery.data.search.SearchDocWriter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+data class ScanSummary(
+    val processed: Int,
+    val withText: Int,
+    val watermarkOnly: Int,
+    val failed: Int,
+)
+
+/**
+ * Manual-only OCR pipeline (locked decision): "scan" processes all images
+ * lacking results, resumable by construction (status is written before each
+ * photo; stuck RUNNING rows are reset at scan start). Never automatic.
+ */
+class OcrPipeline(
+    private val context: Context,
+    private val engine: OcrEngine,
+    private val photoDao: PhotoDao,
+    private val ocrLineDao: OcrLineDao,
+    private val docWriter: SearchDocWriter,
+) {
+    /** Stored on every ocr_lines row. */
+    val engineVersion: String = "${engine.version}/filter-${WatermarkFilter.FILTER_VERSION}"
+
+    suspend fun pendingCount(): Int = photoDao.pendingOcr().size
+
+    /**
+     * Full pass over everything lacking OCR results. Returns per-photo
+     * progress through [onProgress] (done, total).
+     */
+    suspend fun scanAll(onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): ScanSummary {
+        // A previous pass may have died mid-photo; RUNNING rows are fair game.
+        photoDao.setOcrStatus(
+            photoDao.all().filter { it.ocrStatus == OcrStatus.RUNNING.name }.map { it.id },
+            OcrStatus.NOT_RUN.name,
+        )
+        val total = photoDao.pendingOcr().size
+        var done = 0
+        var withText = 0
+        var watermarkOnly = 0
+        var failed = 0
+        for (photo in photoDao.pendingOcr()) {
+            val status = runCatching { recognizePhoto(photo.id) }
+                .getOrElse { OcrStatus.FAILED }
+            when (status) {
+                OcrStatus.DONE -> withText++
+                OcrStatus.WATERMARK_ONLY -> watermarkOnly++
+                OcrStatus.FAILED -> failed++
+                else -> Unit
+            }
+            done++
+            onProgress(done, total)
+        }
+        return ScanSummary(done, withText, watermarkOnly, failed)
+    }
+
+    /**
+     * OCR one photo, persist kept lines + normalized boxes, update status,
+     * style tag and the FTS doc. Returns the resulting status.
+     */
+    suspend fun recognizePhoto(photoId: Long): OcrStatus = withContext(Dispatchers.IO) {
+        val photo = photoDao.byId(photoId) ?: return@withContext OcrStatus.FAILED
+        if (photo.isVideo) return@withContext OcrStatus.NOT_RUN
+
+        photoDao.setOcrStatus(listOf(photoId), OcrStatus.RUNNING.name)
+        try {
+            val orientation = readOrientation(photo)
+            val result = engine.recognize(OcrInput(uri(photo), photo.width, photo.height))
+            val kept = WatermarkFilter.keep(result.lines, photo.width, photo.height)
+
+            ocrLineDao.deleteByPhoto(photoId)
+            if (kept.isNotEmpty()) {
+                ocrLineDao.insertAll(
+                    kept.map { line ->
+                        val nb = BoxNormalizer.normalize(line.box, photo.width, photo.height, orientation)
+                        OcrLineEntity(
+                            photoId = photoId,
+                            lineIndex = line.lineIndex,
+                            text = line.text,
+                            language = line.language,
+                            confidence = line.confidence,
+                            boxLeft = nb.left,
+                            boxTop = nb.top,
+                            boxRight = nb.right,
+                            boxBottom = nb.bottom,
+                            displayRotation = orientation,
+                            engineVersion = engineVersion,
+                        )
+                    },
+                )
+            }
+            val status = if (kept.isEmpty()) OcrStatus.WATERMARK_ONLY else OcrStatus.DONE
+            photoDao.setOcrStatus(listOf(photoId), status.name)
+            photoDao.setStyle(photoId, styleFor(kept.size, result.lines.size, photo))
+            docWriter.writeOcrDoc(photoId, kept.map { it.text })
+            status
+        } catch (e: Exception) {
+            photoDao.setOcrStatus(listOf(photoId), OcrStatus.FAILED.name)
+            throw e
+        }
+    }
+
+    /** ≥3 kept lines = heavy text; 1–2 keep the screenshot hint if present. */
+    private fun styleFor(kept: Int, raw: Int, photo: PhotoEntity): String = when {
+        kept >= 3 -> StyleTag.HEAVY_TEXT.name
+        kept in 1..2 ->
+            if (photo.styleTag == StyleTag.SCREENSHOTISH.name) {
+                photo.styleTag
+            } else {
+                StyleTag.PLAIN_PHOTO.name
+            }
+        raw > 0 -> StyleTag.WATERMARK_ONLY.name
+        else -> StyleTag.PLAIN_PHOTO.name
+    }
+
+    private fun uri(photo: PhotoEntity): Uri =
+        android.content.ContentUris.withAppendedId(
+            android.provider.MediaStore.Files.getContentUri(
+                android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY,
+            ),
+            photo.id,
+        )
+
+    private fun readOrientation(photo: PhotoEntity): Int = runCatching {
+        context.contentResolver.openInputStream(uri(photo))?.use { stream ->
+            ExifInterface(stream).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_UNDEFINED,
+            )
+        } ?: ExifInterface.ORIENTATION_UNDEFINED
+    }.getOrDefault(ExifInterface.ORIENTATION_UNDEFINED)
+}

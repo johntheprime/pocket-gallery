@@ -1,0 +1,46 @@
+package com.pocketgallery.data.db.entity
+
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import com.pocketgallery.data.model.OcrStatus
+import com.pocketgallery.data.model.StyleTag
+
+/**
+ * One row per MediaStore item (image or read-only video).
+ * Primary key is MediaStore's `_ID`, so the row lifecycle tracks the file.
+ *
+ * Dates are stored in epoch milliseconds everywhere:
+ * `dateModifiedMs` = MediaStore DATE_MODIFIED (seconds) * 1000,
+ * `dateTakenMs` = DATE_TAKEN (ms) with DATE_MODIFIED as fallback.
+ */
+@Entity(
+    tableName = "photos",
+    indices = [
+        Index("bucketId"),
+        Index("dateTakenMs"),
+        Index("dateModifiedMs"),
+        Index("ocrStatus"),
+        Index("archived"),
+    ],
+)
+data class PhotoEntity(
+    @PrimaryKey val id: Long,
+    val bucketId: String,
+    val bucketName: String,
+    val relativePath: String,
+    val displayName: String,
+    val mime: String,
+    val isVideo: Boolean,
+    val width: Int,
+    val height: Int,
+    val sizeBytes: Long,
+    val dateTakenMs: Long,
+    val dateModifiedMs: Long,
+    /** [StyleTag.name]; refined by the OCR pipeline. */
+    val styleTag: String = StyleTag.UNKNOWN.name,
+    /** [OcrStatus.name]; photos start NOT_RUN, videos stay NOT_RUN forever. */
+    val ocrStatus: String = OcrStatus.NOT_RUN.name,
+    /** Archive is a DB flag only — no file movement, filtered out of the grid. */
+    val archived: Boolean = false,
+)

@@ -1,0 +1,133 @@
+package com.pocketgallery.data
+
+import android.content.Context
+import com.pocketgallery.data.db.AppDatabase
+import com.pocketgallery.data.db.entity.AlbumEntity
+import com.pocketgallery.data.db.entity.AlbumMemberEntity
+import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.media.Blocklist
+import com.pocketgallery.data.media.MediaStoreIndexer
+import com.pocketgallery.data.media.SyncResult
+import com.pocketgallery.data.search.SearchDocWriter
+import com.pocketgallery.data.settings.SettingsStore
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Single entry point for the UI layer (screens expose StateFlows through
+ * ViewModels, docs/CONTEXT.md §5). Wraps Room DAOs, the MediaStore indexer
+ * and settings; destructive MediaStore operations (delete/overwrite) land
+ * here in phases 2 and 4.
+ */
+class GalleryRepository(
+    private val context: Context,
+    private val db: AppDatabase,
+    val settings: SettingsStore,
+) {
+    private val photoDao = db.photoDao()
+    private val albumDao = db.albumDao()
+    private val searchDao = db.searchDao()
+    private val docWriter = SearchDocWriter(photoDao, albumDao, searchDao)
+
+    private val indexer by lazy {
+        MediaStoreIndexer(context, photoDao, albumDao, searchDao, settings)
+    }
+
+    // --- indexing ---------------------------------------------------------
+
+    suspend fun syncMediaStore(): SyncResult = indexer.sync()
+
+    // --- gallery ----------------------------------------------------------
+
+    fun observeGallery(): Flow<List<PhotoEntity>> = photoDao.observeGallery()
+
+    fun observePhoto(id: Long): Flow<PhotoEntity?> =
+        kotlinx.coroutines.flow.flow {
+            emit(photoDao.byId(id))
+        }
+
+    suspend fun photo(id: Long): PhotoEntity? = photoDao.byId(id)
+
+    suspend fun photos(ids: List<Long>): List<PhotoEntity> =
+        ids.chunked(900).flatMap { photoDao.byIds(it) }
+
+    fun observeArchived(): Flow<List<PhotoEntity>> = photoDao.observeArchived()
+
+    fun observeCounts(): Flow<Pair<Int, Int>> =
+        kotlinx.coroutines.flow.combine(
+            photoDao.observeTotalCount(),
+            photoDao.observeArchivedCount(),
+        ) { total, archived -> total to archived }
+
+    suspend fun setArchived(ids: List<Long>, archived: Boolean) {
+        photoDao.setArchived(ids, archived)
+    }
+
+    // --- albums -----------------------------------------------------------
+
+    fun observeAlbums(): Flow<List<AlbumEntity>> = albumDao.observeAll()
+
+    suspend fun albumPhotos(albumId: Long): List<PhotoEntity> {
+        val system = albumDao.byId(albumId)?.takeIf { it.isSystem }
+        return if (system?.bucketId != null) {
+            // System albums are buckets — full scans are cheap for these.
+            photoDao.all().filter { it.bucketId == system.bucketId }
+        } else {
+            val ids = albumDao.memberPhotoIds(albumId)
+            photos(ids)
+        }
+    }
+
+    /** Create a custom album; returns null when the name is taken. */
+    suspend fun createCustomAlbum(name: String): Long? {
+        if (name.isBlank() || albumDao.byName(name.trim()) != null) return null
+        return albumDao.insert(
+            AlbumEntity(
+                name = name.trim(),
+                isSystem = false,
+                bucketId = null,
+                createdAtMs = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    suspend fun deleteCustomAlbum(albumId: Long) {
+        val album = albumDao.byId(albumId) ?: return
+        if (!album.isSystem) albumDao.deleteById(albumId)
+    }
+
+    /** Add photos to a custom album and keep their search docs in step. */
+    suspend fun addToAlbum(albumId: Long, photoIds: List<Long>) {
+        val album = albumDao.byId(albumId) ?: return
+        if (album.isSystem) return // system albums mirror buckets; membership is implicit
+        albumDao.insertMembers(photoIds.map { AlbumMemberEntity(albumId, it) })
+        reindexAlbumDocs(photoIds)
+    }
+
+    suspend fun removeFromAlbum(albumId: Long, photoIds: List<Long>) {
+        albumDao.removeMembers(albumId, photoIds)
+        reindexAlbumDocs(photoIds)
+    }
+
+    private suspend fun reindexAlbumDocs(photoIds: List<Long>) {
+        docWriter.reindexGalleryDocs(photos(photoIds))
+    }
+
+    // --- settings ---------------------------------------------------------
+
+    fun observeBlocklist(): Flow<Set<String>> = settings.blocklist
+
+    /**
+     * Persists the blocklist and forces a full resync so previously blocked
+     * rows (whose _ID/DATE_MODIFIED never change) re-enter the incremental
+     * window.
+     */
+    suspend fun setBlocklist(entries: Set<String>) {
+        val normalized = entries.mapNotNull { e ->
+            Blocklist.normalize(e).takeIf { it.isNotBlank() }
+        }.toSet()
+        settings.setBlocklist(normalized)
+        settings.saveIndexState(
+            com.pocketgallery.data.settings.IndexState(maxIdSeen = 0, maxModifiedSec = 0),
+        )
+    }
+}

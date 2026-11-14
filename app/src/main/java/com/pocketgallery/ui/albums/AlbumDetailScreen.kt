@@ -192,6 +192,7 @@ private fun AlbumPhotoCell(photo: PhotoEntity, onClick: () -> Unit) {
     ) {
         val builder = ImageRequest.Builder(LocalContext.current)
             .data(photoUri(photo))
+            .setParameter("v", photo.sizeBytes.toString())
         if (photo.isVideo) builder.decoderFactory(VideoFrameDecoder.Factory())
         AsyncImage(
             model = builder.build(),

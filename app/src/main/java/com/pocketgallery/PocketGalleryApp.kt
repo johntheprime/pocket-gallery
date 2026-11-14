@@ -3,11 +3,13 @@ package com.pocketgallery
 import android.app.Application
 import android.content.Context
 import com.pocketgallery.data.GalleryRepository
+import com.pocketgallery.data.compress.Compressor
 import com.pocketgallery.data.db.AppDatabase
 import com.pocketgallery.data.db.DbMigrations
 import com.pocketgallery.data.ocr.MlKitOcrEngine
 import com.pocketgallery.data.ocr.OcrEngine
 import com.pocketgallery.data.ocr.OcrPipeline
+import com.pocketgallery.data.rules.RuleRunner
 import com.pocketgallery.data.search.SearchDocWriter
 import com.pocketgallery.data.settings.SettingsStore
 import androidx.room.Room
@@ -43,6 +45,25 @@ object Container {
             db.photoDao(),
             db.ocrLineDao(),
             SearchDocWriter(db.photoDao(), db.albumDao(), db.searchDao()),
+        )
+    }
+
+    val compressor: Compressor by lazy { Compressor(appContext, db.photoDao()) }
+
+    val ruleRunner: RuleRunner by lazy {
+        RuleRunner(
+            appContext,
+            db.photoDao(),
+            ocrPipeline,
+            compressor,
+            settings,
+            object : RuleRunner.AlbumOps {
+                override suspend fun membershipMap(): Map<Long, Set<Long>> =
+                    repository.albumMembershipMap()
+
+                override suspend fun addToAlbum(albumId: Long, photoId: Long): Boolean =
+                    repository.addToAlbum(albumId, listOf(photoId))
+            },
         )
     }
 }

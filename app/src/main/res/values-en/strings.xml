@@ -80,6 +80,57 @@
     <string name="text_tab_hint">Tap a line to highlight it on the photo</string>
     <string name="ocr_this_photo">OCR this photo</string>
 
+    <!-- Rules (phase 4) -->
+    <string name="tab_rules">Rules</string>
+    <string name="rules_empty">No rules yet. Matching is cumulative: every matching rule applies, in order.</string>
+    <string name="rule_new">New rule</string>
+    <string name="rule_edit">Edit rule</string>
+    <string name="rule_name_hint">Rule name</string>
+    <string name="rule_conditions">Conditions (all must match)</string>
+    <string name="rule_actions">Actions (applied in order)</string>
+    <string name="rule_add_condition">Add condition</string>
+    <string name="rule_add_action">Add action</string>
+    <string name="rule_enabled">Enabled</string>
+    <string name="rule_run_now">Run now</string>
+    <string name="rules_run_all">Run all</string>
+    <string name="rule_dry_run_title">Dry-run preview</string>
+    <string name="rule_dry_run_summary">Affects %1$d photos</string>
+    <string name="rule_dry_run_confirm">Apply (manual runs only — nothing is scheduled)</string>
+    <string name="rule_dry_run_empty">No photos match</string>
+    <string name="rule_delete_warning">%1$d of them go to the system trash</string>
+    <string name="rule_saved">Rule saved</string>
+    <string name="rule_delete">Delete rule</string>
+    <string name="rules_run_progress">Applying %1$d / %2$d</string>
+    <string name="rules_run_done">Done: %1$d items · %2$d failed</string>
+    <string name="rules_trash_done">Moved %1$d photos to trash</string>
+
+    <string name="cond_size">Size</string>
+    <string name="cond_size_min">Min KB</string>
+    <string name="cond_size_max">Max KB</string>
+    <string name="cond_month">Month taken</string>
+    <string name="cond_year">Year taken</string>
+    <string name="cond_range">Date range</string>
+    <string name="cond_range_from">From yyyy-MM-dd</string>
+    <string name="cond_range_to">To yyyy-MM-dd</string>
+    <string name="cond_range_invalid">Invalid date format</string>
+    <string name="cond_style">Style tag</string>
+    <string name="cond_album">In album</string>
+    <string name="cond_folder">In folder</string>
+    <string name="cond_folder_hint">Folder name or path, e.g. Screenshots</string>
+
+    <string name="act_ocr">OCR</string>
+    <string name="act_compress">Compress</string>
+    <string name="act_compress_target">Target KB (blank = global default)</string>
+    <string name="act_add_album">Add to album</string>
+    <string name="act_archive">Archive</string>
+    <string name="act_delete">Move to trash</string>
+
+    <string name="style_unknown">Unknown</string>
+    <string name="style_screenshot">Screenshot</string>
+    <string name="style_plain">Plain photo</string>
+    <string name="style_heavy_text">Text-heavy</string>
+    <string name="style_watermark">Watermark only</string>
+
     <!-- Settings -->
     <string name="settings_blocklist_title">Blocked folders</string>
     <string name="settings_blocklist_hint">Folder name or path, e.g. Screenshots or DCIM/Private</string>

@@ -30,6 +30,7 @@ class GalleryRepository(
 ) {
     private val photoDao = db.photoDao()
     private val albumDao = db.albumDao()
+    private val ruleDao = db.ruleDao()
     private val searchDao = db.searchDao()
     private val docWriter = SearchDocWriter(photoDao, albumDao, searchDao)
 
@@ -89,6 +90,26 @@ class GalleryRepository(
 
     suspend fun album(albumId: Long): AlbumEntity? = albumDao.byId(albumId)
 
+    /**
+     * photoId → every album id it belongs to: explicit custom-album members
+     * PLUS the implicit bucket album for system albums.
+     */
+    suspend fun albumMembershipMap(): Map<Long, Set<Long>> {
+        val memberships = HashMap<Long, MutableSet<Long>>()
+        for (member in albumDao.allMembers()) {
+            memberships.getOrPut(member.photoId) { mutableSetOf() }.add(member.albumId)
+        }
+        val systemByBucket = albumDao.systemAlbums()
+            .mapNotNull { a -> a.bucketId?.let { it to a.id } }
+            .toMap()
+        for (photo in photoDao.all()) {
+            systemByBucket[photo.bucketId]?.let { albumId ->
+                memberships.getOrPut(photo.id) { mutableSetOf() }.add(albumId)
+            }
+        }
+        return memberships
+    }
+
     suspend fun albumPhotos(albumId: Long): List<PhotoEntity> {
         val system = albumDao.byId(albumId)?.takeIf { it.isSystem }
         return if (system?.bucketId != null) {
@@ -119,11 +140,12 @@ class GalleryRepository(
     }
 
     /** Add photos to a custom album and keep their search docs in step. */
-    suspend fun addToAlbum(albumId: Long, photoIds: List<Long>) {
-        val album = albumDao.byId(albumId) ?: return
-        if (album.isSystem) return // system albums mirror buckets; membership is implicit
+    suspend fun addToAlbum(albumId: Long, photoIds: List<Long>): Boolean {
+        val album = albumDao.byId(albumId) ?: return false
+        if (album.isSystem) return false // system albums mirror buckets; membership is implicit
         albumDao.insertMembers(photoIds.map { AlbumMemberEntity(albumId, it) })
         reindexAlbumDocs(photoIds)
+        return true
     }
 
     suspend fun removeFromAlbum(albumId: Long, photoIds: List<Long>) {
@@ -134,6 +156,19 @@ class GalleryRepository(
     private suspend fun reindexAlbumDocs(photoIds: List<Long>) {
         docWriter.reindexGalleryDocs(photos(photoIds))
     }
+
+    // --- rules (phase 4) ---------------------------------------------------
+
+    fun observeRules(): Flow<List<com.pocketgallery.data.db.entity.RuleEntity>> = ruleDao.observeAll()
+
+    suspend fun rules(): List<com.pocketgallery.data.db.entity.RuleEntity> = ruleDao.all()
+
+    suspend fun saveRule(rule: com.pocketgallery.data.db.entity.RuleEntity): Long = ruleDao.upsert(rule)
+
+    suspend fun deleteRule(ruleId: Long) = ruleDao.deleteById(ruleId)
+
+    /** Rule scope: every indexed image (videos are read-only). */
+    suspend fun imagesForRules(): List<PhotoEntity> = photoDao.allImages()
 
     // --- settings ---------------------------------------------------------
 

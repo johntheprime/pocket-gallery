@@ -312,6 +312,7 @@ private fun PhotoCell(
     ) {
         val builder = ImageRequest.Builder(LocalContext.current)
             .data(photoUri(photo))
+            .setParameter("v", photo.sizeBytes.toString())
         if (photo.isVideo) builder.decoderFactory(VideoFrameDecoder.Factory())
         coil.compose.AsyncImage(
             model = builder.build(),

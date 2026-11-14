@@ -4,6 +4,11 @@ import android.app.Application
 import android.content.Context
 import com.pocketgallery.data.GalleryRepository
 import com.pocketgallery.data.db.AppDatabase
+import com.pocketgallery.data.db.DbMigrations
+import com.pocketgallery.data.ocr.MlKitOcrEngine
+import com.pocketgallery.data.ocr.OcrEngine
+import com.pocketgallery.data.ocr.OcrPipeline
+import com.pocketgallery.data.search.SearchDocWriter
 import com.pocketgallery.data.settings.SettingsStore
 import androidx.room.Room
 
@@ -20,12 +25,26 @@ object Container {
 
     val db: AppDatabase by lazy {
         Room.databaseBuilder(appContext, AppDatabase::class.java, "pocketgallery.db")
+            .addMigrations(*DbMigrations.ALL)
             .build()
     }
 
     val settings: SettingsStore by lazy { SettingsStore(appContext) }
 
     val repository: GalleryRepository by lazy { GalleryRepository(appContext, db, settings) }
+
+    /** OCR engine #1 (bundled ML Kit Chinese); phase 5 may add engines. */
+    val ocrEngine: OcrEngine by lazy { MlKitOcrEngine(appContext) }
+
+    val ocrPipeline: OcrPipeline by lazy {
+        OcrPipeline(
+            appContext,
+            ocrEngine,
+            db.photoDao(),
+            db.ocrLineDao(),
+            SearchDocWriter(db.photoDao(), db.albumDao(), db.searchDao()),
+        )
+    }
 }
 
 class PocketGalleryApp : Application() {

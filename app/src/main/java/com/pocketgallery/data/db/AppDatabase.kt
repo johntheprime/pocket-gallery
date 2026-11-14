@@ -2,6 +2,8 @@ package com.pocketgallery.data.db
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.pocketgallery.data.db.dao.AlbumDao
 import com.pocketgallery.data.db.dao.OcrLineDao
 import com.pocketgallery.data.db.dao.PhotoDao
@@ -15,7 +17,21 @@ import com.pocketgallery.data.db.entity.RuleEntity
 import com.pocketgallery.data.db.entity.SearchDocEntity
 import com.pocketgallery.data.db.entity.SearchIndexEntity
 
-/** Schema v1 (docs/PLAN.md phase 1). Search UI itself arrives in phase 5. */
+/** Schema migrations. v2 adds `ocr_lines.displayRotation` (phase 3). */
+object DbMigrations {
+
+    private val MIGRATION_1_2 = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE ocr_lines ADD COLUMN displayRotation INTEGER NOT NULL DEFAULT 0",
+            )
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2)
+}
+
+/** Schema v2 (docs/PLAN.md phase 1; v2 = phase 3). Search UI lands in phase 5. */
 @Database(
     entities = [
         PhotoEntity::class,
@@ -26,7 +42,7 @@ import com.pocketgallery.data.db.entity.SearchIndexEntity
         SearchDocEntity::class,
         SearchIndexEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

@@ -7,8 +7,13 @@ import androidx.room.PrimaryKey
 
 /**
  * One recognized text line, post-watermark-filter (only kept lines are
- * persisted). Boxes are in the source image's pixel space — the photo's
- * width/height provide the normalization basis for the detail overlay.
+ * persisted).
+ *
+ * Boxes are NORMALIZED to the original (un-rotated) image orientation as
+ * 0..10000 integers (see [com.pocketgallery.data.ocr.BoxNormalizer]), so the
+ * detail overlay and future search highlight need no per-photo EXIF logic.
+ * `displayRotation` is the photo's EXIF orientation at OCR time; the overlay
+ * maps normalized boxes back to displayed space with it.
  *
  * `engineVersion` identifies the engine + filter version that produced the
  * row (e.g. "mlkit-zh-16.0.1/filter-1"), so stale indexes can be lazily
@@ -39,5 +44,7 @@ data class OcrLineEntity(
     val boxTop: Int,
     val boxRight: Int,
     val boxBottom: Int,
+    /** EXIF orientation of the photo when OCR ran (0 = unknown/none). */
+    val displayRotation: Int = 0,
     val engineVersion: String,
 )

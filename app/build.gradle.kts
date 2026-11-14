@@ -15,9 +15,9 @@ android {
         minSdk = 31
         targetSdk = 34
         // versionName: semantic versioning (MAJOR.MINOR.PATCH). Bump when you ship user-facing changes.
-        versionName = "0.2.0"
+        versionName = "0.3.0"
         // versionCode: must increase for every release APK that should upgrade in-place (same signing key).
-        versionCode = 2
+        versionCode = 3
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -99,6 +99,12 @@ dependencies {
     ksp("androidx.room:room-compiler:2.6.1")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
+    // ML Kit Task.await() for the OCR engine (phase 3).
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
+    // EXIF orientation for OCR box normalization + compression (phases 3–4).
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
+    // Manual OCR / compress batches: resumable WorkManager jobs (phases 3–4).
+    implementation("androidx.work:work-runtime-ktx:2.9.0")
 
     implementation("io.coil-kt:coil-compose:2.5.0")
     // Video thumbnails in the grid (read-only videos, phase 2).

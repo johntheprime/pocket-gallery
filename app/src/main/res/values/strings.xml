@@ -63,6 +63,23 @@
     <string name="detail_path">路径</string>
     <string name="detail_readonly_video">视频为只读：可查看、删除或加入相册，不会参与识别和压缩</string>
 
+    <!-- OCR (phase 3) -->
+    <string name="scan_title">识别</string>
+    <string name="scan_pending">待识别 %1$d 张</string>
+    <string name="scan_empty">没有待识别的照片</string>
+    <string name="scan_start">开始识别</string>
+    <string name="scan_cancel">取消识别</string>
+    <string name="scan_running">识别中…</string>
+    <string name="scan_progress">进度 %1$d / %2$d</string>
+    <string name="scan_done_summary">完成：%1$d 张有文字 · %2$d 张仅水印/无文字 · %3$d 张失败</string>
+    <string name="notif_channel_scan">后台识别</string>
+    <string name="notif_scan_title">正在识别照片…</string>
+    <string name="notif_scan_done">识别完成</string>
+    <string name="text_tab">文字</string>
+    <string name="text_tab_empty">没有识别到文字（或全部被判定为水印）</string>
+    <string name="text_tab_hint">点击文字行可在图片上高亮</string>
+    <string name="ocr_this_photo">识别本图</string>
+
     <!-- Settings -->
     <string name="settings_blocklist_title">屏蔽的文件夹</string>
     <string name="settings_blocklist_hint">文件夹名或路径，如 Screenshots 或 DCIM/Private</string>

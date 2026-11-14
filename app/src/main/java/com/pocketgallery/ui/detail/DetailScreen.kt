@@ -4,21 +4,29 @@ import android.app.Application
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,16 +52,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.clickable
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.decode.VideoFrameDecoder
 import coil.request.ImageRequest
 import com.pocketgallery.R
+import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.gallery.photoUri
@@ -77,10 +92,13 @@ fun DetailScreen(
     ),
 ) {
     val state by vm.state.collectAsState()
+    val lines by vm.lines.collectAsState()
+    val selectedLine by vm.selectedLineIndex.collectAsState()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
+    var showTextTab by remember { mutableStateOf(false) }
 
     val photos = state.photos
     val pagerState = rememberPagerState(
@@ -144,6 +162,13 @@ fun DetailScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showTextTab = !showTextTab }) {
+                        Icon(
+                            Icons.Default.Notes,
+                            stringResource(R.string.text_tab),
+                            tint = Color.White,
+                        )
+                    }
                     IconButton(onClick = { showInfo = !showInfo }) {
                         Icon(Icons.Default.Info, null, tint = Color.White)
                     }
@@ -201,8 +226,26 @@ fun DetailScreen(
                 ViewerPage(photo)
             }
 
+            // Tap-to-highlight overlay + text tab (phase 3).
+            val current = photos.getOrNull(pagerState.currentPage)
+            if (showTextTab && current != null && !current.isVideo) {
+                LineOverlay(
+                    photo = current,
+                    lines = lines,
+                    selected = selectedLine,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                TextTab(
+                    photo = current,
+                    lines = lines,
+                    selected = selectedLine,
+                    onToggleLine = vm::toggleSelectedLine,
+                    onOcrCurrent = vm::ocrCurrent,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+
             if (showInfo) {
-                val current = photos.getOrNull(pagerState.currentPage)
                 if (current != null) {
                     InfoPanel(current, modifier = Modifier.align(Alignment.BottomCenter))
                 }
@@ -299,5 +342,125 @@ private fun formatKb(bytes: Long): String {
         String.format("%.1f MB", kb / 1024.0)
     } else {
         "$kb KB"
+    }
+}
+
+/**
+ * Draws every kept line's box on top of the image (ContentScale.Fit math);
+ * the selected line gets a bright border, the rest a faint one. Boxes are
+ * normalized in ORIGINAL orientation space (docs/phase 3) and mapped to
+ * displayed space with the stored EXIF rotation.
+ */
+@Composable
+private fun LineOverlay(
+    photo: PhotoEntity,
+    lines: List<OcrLineEntity>,
+    selected: Int?,
+    modifier: Modifier = Modifier,
+) {
+    if (lines.isEmpty() || photo.width <= 0 || photo.height <= 0) return
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier) {
+        val cw = constraints.maxWidth.toFloat()
+        val ch = constraints.maxHeight.toFloat()
+        val scale = minOf(cw / photo.width, ch / photo.height)
+        val imgW = photo.width * scale
+        val imgH = photo.height * scale
+        val offsetX = (cw - imgW) / 2f
+        val offsetY = (ch - imgH) / 2f
+
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val accent = androidx.compose.ui.graphics.Color(0xFF64B5F6)
+            for (line in lines) {
+                val disp = com.pocketgallery.data.ocr.BoxNormalizer.toDisplayedSpace(
+                    com.pocketgallery.data.ocr.BoxNormalizer.NormalizedBox(
+                        line.boxLeft, line.boxTop, line.boxRight, line.boxBottom,
+                    ),
+                    line.displayRotation,
+                )
+                val left = offsetX + disp.left / 10000f * imgW
+                val top = offsetY + disp.top / 10000f * imgH
+                val w = (disp.right - disp.left) / 10000f * imgW
+                val h = (disp.bottom - disp.top) / 10000f * imgH
+                if (w <= 0f || h <= 0f) continue
+                val isSel = line.lineIndex == selected
+                drawRoundRect(
+                    color = accent.copy(alpha = if (isSel) 0.9f else 0.4f),
+                    topLeft = Offset(left, top),
+                    size = Size(w, h),
+                    cornerRadius = CornerRadius(8f, 8f),
+                    style = Stroke(width = if (isSel) 6f else 3f),
+                )
+            }
+        }
+    }
+}
+
+/** Bottom panel listing kept lines; tap toggles the overlay highlight. */
+@Composable
+private fun TextTab(
+    photo: PhotoEntity,
+    lines: List<OcrLineEntity>,
+    selected: Int?,
+    onToggleLine: (Int) -> Unit,
+    onOcrCurrent: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth().sizeIn(maxHeight = 260.dp),
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        tonalElevation = 6.dp,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    stringResource(R.string.text_tab),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                if (lines.isEmpty() && photo.ocrStatus != "RUNNING") {
+                    TextButton(onClick = onOcrCurrent) {
+                        Text(stringResource(R.string.ocr_this_photo))
+                    }
+                }
+            }
+            Text(
+                stringResource(R.string.text_tab_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            if (lines.isEmpty()) {
+                Text(
+                    stringResource(R.string.text_tab_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(lines, key = { it.id }) { line ->
+                        val isSel = line.lineIndex == selected
+                        Text(
+                            text = line.text +
+                                (line.confidence?.let { "  (%d%%)".format((it * 100).toInt()) } ?: ""),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (isSel) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onToggleLine(line.lineIndex) }
+                                .padding(6.dp),
+                        )
+                    }
+                }
+            }
+        }
     }
 }

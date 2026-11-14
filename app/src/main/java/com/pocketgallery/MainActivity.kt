@@ -42,6 +42,7 @@ import com.pocketgallery.ui.albums.AlbumDetailScreen
 import com.pocketgallery.ui.albums.AlbumsScreen
 import com.pocketgallery.ui.detail.DetailScreen
 import com.pocketgallery.ui.gallery.GalleryScreen
+import com.pocketgallery.ui.scan.ScanScreen
 import com.pocketgallery.ui.settings.SettingsScreen
 import com.pocketgallery.ui.theme.PocketGalleryTheme
 
@@ -71,6 +72,7 @@ private sealed interface Route {
     data object Root : Route
     data class AlbumDetail(val albumId: Long) : Route
     data class Viewer(val photoIds: List<Long>, val startIndex: Int) : Route
+    data object Scan : Route
 }
 
 @Composable
@@ -138,6 +140,7 @@ private fun MainTabs(app: android.app.Application) {
                     onOpenViewer = { ids, index ->
                         backStack.add(Route.Viewer(ids, index))
                     },
+                    onOpenScan = { backStack.add(Route.Scan) },
                     modifier = contentModifier,
                 )
                 Tab.Albums -> AlbumsScreen(
@@ -152,6 +155,11 @@ private fun MainTabs(app: android.app.Application) {
                 albumId = route.albumId,
                 onBack = { backStack.removeLastOrNull() },
                 onOpenViewer = { ids, index -> backStack.add(Route.Viewer(ids, index)) },
+                modifier = contentModifier,
+            )
+            is Route.Scan -> ScanScreen(
+                app = app,
+                onBack = { backStack.removeLastOrNull() },
                 modifier = contentModifier,
             )
             is Route.Viewer -> Unit // handled above

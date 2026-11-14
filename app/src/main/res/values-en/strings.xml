@@ -63,6 +63,23 @@
     <string name="detail_path">Path</string>
     <string name="detail_readonly_video">Videos are read-only: view, delete or add to album — never OCR&#8217;d or compressed</string>
 
+    <!-- OCR (phase 3) -->
+    <string name="scan_title">OCR</string>
+    <string name="scan_pending">%1$d photos pending</string>
+    <string name="scan_empty">Nothing to OCR</string>
+    <string name="scan_start">Start scan</string>
+    <string name="scan_cancel">Cancel scan</string>
+    <string name="scan_running">Running…</string>
+    <string name="scan_progress">Progress %1$d / %2$d</string>
+    <string name="scan_done_summary">Done: %1$d with text · %2$d watermark-only/none · %3$d failed</string>
+    <string name="notif_channel_scan">Background OCR</string>
+    <string name="notif_scan_title">Recognizing photos…</string>
+    <string name="notif_scan_done">OCR finished</string>
+    <string name="text_tab">Text</string>
+    <string name="text_tab_empty">No text recognized (or everything was filtered as watermark)</string>
+    <string name="text_tab_hint">Tap a line to highlight it on the photo</string>
+    <string name="ocr_this_photo">OCR this photo</string>
+
     <!-- Settings -->
     <string name="settings_blocklist_title">Blocked folders</string>
     <string name="settings_blocklist_hint">Folder name or path, e.g. Screenshots or DCIM/Private</string>

@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -88,6 +89,7 @@ fun photoUri(photo: PhotoEntity): android.net.Uri =
 fun GalleryScreen(
     app: Application,
     onOpenViewer: (photoIds: List<Long>, startIndex: Int) -> Unit,
+    onOpenScan: () -> Unit,
     modifier: Modifier = Modifier,
     vm: GalleryViewModel = viewModel(factory = VMFactory.of { GalleryViewModel(app) }),
 ) {
@@ -134,6 +136,9 @@ fun GalleryScreen(
                 TopAppBar(
                     title = { Text(stringResource(R.string.app_name)) },
                     actions = {
+                        IconButton(onClick = onOpenScan) {
+                            Icon(Icons.Default.DocumentScanner, stringResource(R.string.scan_title))
+                        }
                         if (state.syncing) {
                             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(8.dp))

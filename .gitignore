@@ -1,0 +1,18 @@
+# Gradle / build output
+.gradle/
+build/
+app/build/
+local.properties
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# Secrets & keystore material (see secrets/README.md)
+secrets/*
+!secrets/README.md
+
+# APKs — never commit binaries
+*.apk
+*.aab

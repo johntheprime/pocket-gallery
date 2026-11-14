@@ -1,0 +1,112 @@
+import java.util.Properties
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("com.google.devtools.ksp")
+}
+
+android {
+    namespace = "com.pocketgallery"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "com.pocketgallery"
+        minSdk = 31
+        targetSdk = 34
+        // versionName: semantic versioning (MAJOR.MINOR.PATCH). Bump when you ship user-facing changes.
+        versionName = "0.1.0"
+        // versionCode: must increase for every release APK that should upgrade in-place (same signing key).
+        versionCode = 1
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        vectorDrawables {
+            useSupportLibrary = true
+        }
+    }
+
+    signingConfigs {
+        create("release") {
+            // Same layout as earlier Android template: secrets/keystore.properties, storeFile
+            // resolved relative to the properties file's directory.
+            val candidate = rootProject.file("secrets/keystore.properties")
+            if (!candidate.exists()) return@create
+            val p = Properties()
+            candidate.inputStream().use { p.load(it) }
+            val storeRel = p.getProperty("storeFile") ?: return@create
+            val store = candidate.parentFile.resolve(storeRel)
+            if (!store.exists()) return@create
+            storeFile = store
+            storePassword = p.getProperty("storePassword")
+            keyAlias = p.getProperty("keyAlias") ?: "pocketgallery"
+            keyPassword = p.getProperty("keyPassword")
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            val releaseSigning = signingConfigs.getByName("release")
+            if (releaseSigning.storeFile != null) {
+                signingConfig = releaseSigning
+            }
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+    buildFeatures {
+        compose = true
+    }
+    composeOptions {
+        kotlinCompilerExtensionVersion = "1.5.5"
+    }
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
+}
+
+dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2023.10.01")
+    implementation(composeBom)
+
+    implementation("androidx.core:core-ktx:1.12.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.6.2")
+    implementation("androidx.activity:activity-compose:1.8.1")
+
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.6.2")
+
+    implementation("androidx.room:room-runtime:2.6.1")
+    implementation("androidx.room:room-ktx:2.6.1")
+    ksp("androidx.room:room-compiler:2.6.1")
+
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
+
+    implementation("io.coil-kt:coil-compose:2.5.0")
+
+    implementation("androidx.datastore:datastore-preferences:1.0.0")
+
+    // OCR engine #1: ML Kit Chinese text recognition, BUNDLED variant.
+    // Never switch to "latest"/"thin" — those download models at runtime and
+    // this app has no INTERNET permission by design (docs/CONTEXT.md §2).
+    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
+
+    testImplementation("junit:junit:4.13.2")
+}

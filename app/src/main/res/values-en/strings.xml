@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PocketGallery</string>
+    <string name="phase0_hint">Scaffold ready — the gallery grid lands in the next phase</string>
+</resources>

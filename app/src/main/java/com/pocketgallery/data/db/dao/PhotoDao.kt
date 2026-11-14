@@ -47,6 +47,12 @@ interface PhotoDao {
     @Query("SELECT COUNT(*) FROM photos")
     fun observeTotalCount(): Flow<Int>
 
+    @Query("SELECT bucketId, COUNT(*) AS count FROM photos GROUP BY bucketId")
+    fun observeBucketCounts(): Flow<List<BucketCount>>
+
+    /** Projection POJO for [observeBucketCounts]. */
+    data class BucketCount(val bucketId: String, val count: Int)
+
     @Upsert
     suspend fun upsertAll(photos: List<PhotoEntity>)
 

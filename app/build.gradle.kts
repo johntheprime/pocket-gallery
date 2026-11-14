@@ -15,9 +15,9 @@ android {
         minSdk = 31
         targetSdk = 34
         // versionName: semantic versioning (MAJOR.MINOR.PATCH). Bump when you ship user-facing changes.
-        versionName = "0.1.0"
+        versionName = "0.2.0"
         // versionCode: must increase for every release APK that should upgrade in-place (same signing key).
-        versionCode = 1
+        versionCode = 2
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -66,6 +66,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.5"
@@ -100,6 +101,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
 
     implementation("io.coil-kt:coil-compose:2.5.0")
+    // Video thumbnails in the grid (read-only videos, phase 2).
+    implementation("io.coil-kt:coil-video:2.5.0")
 
     implementation("androidx.datastore:datastore-preferences:1.0.0")
 

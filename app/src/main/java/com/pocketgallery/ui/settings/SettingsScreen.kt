@@ -1,0 +1,189 @@
+package com.pocketgallery.ui.settings
+
+import android.app.Application
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FolderOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Divider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pocketgallery.R
+import com.pocketgallery.ui.common.VMFactory
+
+/**
+ * Settings (phase 2): folder blocklist. Compression target and backup
+ * retention are shown now and take effect in phase 4.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    app: Application,
+    modifier: Modifier = Modifier,
+    vm: SettingsViewModel = viewModel(factory = VMFactory.of { SettingsViewModel(app) }),
+) {
+    val state by vm.state.collectAsState()
+
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            TopAppBar(title = { Text(stringResource(R.string.tab_settings)) })
+        },
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            // --- blocklist ------------------------------------------------
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Icon(Icons.Default.FolderOff, contentDescription = null)
+                Text(
+                    stringResource(R.string.settings_blocklist_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(start = 12.dp),
+                )
+            }
+            var input by remember(state.blocklistInput) {
+                mutableStateOf(state.blocklistInput)
+            }
+            OutlinedTextField(
+                value = input,
+                onValueChange = {
+                    input = it
+                    vm.setInput(it)
+                },
+                label = { Text(stringResource(R.string.settings_blocklist_hint)) },
+                isError = state.blocklistError,
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            )
+            Button(
+                onClick = vm::addBlocklistEntry,
+                modifier = Modifier.padding(start = 16.dp, top = 8.dp),
+            ) {
+                Text(stringResource(R.string.settings_blocklist_add))
+            }
+            if (state.blocklist.isEmpty()) {
+                Text(
+                    stringResource(R.string.settings_blocklist_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, top = 8.dp),
+                )
+            } else {
+                for (entry in state.blocklist) {
+                    ListItem(
+                        headlineContent = { Text(entry) },
+                        trailingContent = {
+                            IconButton(onClick = { vm.removeBlocklistEntry(entry) }) {
+                                Icon(Icons.Default.Close, stringResource(R.string.action_cancel))
+                            }
+                        },
+                    )
+                }
+            }
+
+            Divider(Modifier.padding(vertical = 12.dp))
+
+            // --- compression defaults (phase 4 consumes these) ------------
+            Text(
+                stringResource(R.string.settings_compress_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            Text(
+                stringResource(R.string.settings_compress_summary, state.compression.targetKb),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            var targetKb by remember(state.compression.targetKb) {
+                mutableFloatStateOf(state.compression.targetKb.toFloat())
+            }
+            Slider(
+                value = targetKb,
+                onValueChange = { targetKb = it },
+                onValueChangeFinished = { vm.setCompressionTargetKb(targetKb.toInt()) },
+                valueRange = 40f..500f,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+
+            Text(
+                stringResource(R.string.settings_purge_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            Text(
+                stringResource(R.string.settings_purge_summary, state.compression.backupPurgeDays),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            var purgeDays by remember(state.compression.backupPurgeDays) {
+                mutableFloatStateOf(state.compression.backupPurgeDays.toFloat())
+            }
+            Slider(
+                value = purgeDays,
+                onValueChange = { purgeDays = it },
+                onValueChangeFinished = { vm.setBackupPurgeDays(purgeDays.toInt()) },
+                valueRange = 1f..90f,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+
+            Divider(Modifier.padding(vertical = 12.dp))
+
+            // --- about ----------------------------------------------------
+            Text(
+                stringResource(R.string.settings_about),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            Text(
+                stringResource(
+                    R.string.settings_about_body,
+                    state.appVersion,
+                    state.versionCode,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(16.dp),
+            )
+        }
+    }
+}

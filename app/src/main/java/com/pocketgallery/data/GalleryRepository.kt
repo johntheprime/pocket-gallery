@@ -1,6 +1,9 @@
 package com.pocketgallery.data
 
+import android.content.ContentUris
 import android.content.Context
+import android.app.PendingIntent
+import android.provider.MediaStore
 import com.pocketgallery.data.db.AppDatabase
 import com.pocketgallery.data.db.entity.AlbumEntity
 import com.pocketgallery.data.db.entity.AlbumMemberEntity
@@ -10,7 +13,9 @@ import com.pocketgallery.data.media.MediaStoreIndexer
 import com.pocketgallery.data.media.SyncResult
 import com.pocketgallery.data.search.SearchDocWriter
 import com.pocketgallery.data.settings.SettingsStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 
 /**
  * Single entry point for the UI layer (screens expose StateFlows through
@@ -62,9 +67,27 @@ class GalleryRepository(
         photoDao.setArchived(ids, archived)
     }
 
+    /**
+     * OS-trash delete (locked decision): builds the system trash request; the
+     * UI launches its IntentSender — the system either deletes silently
+     * (MANAGE_MEDIA granted) or shows its own confirm dialog. Rows leave the
+     * grid on the next sync's deletion pass.
+     */
+    suspend fun prepareTrash(ids: List<Long>): PendingIntent = withContext(Dispatchers.IO) {
+        val uris = ids.map {
+            ContentUris.withAppendedId(
+                MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+                it,
+            )
+        }
+        MediaStore.createTrashRequest(context.contentResolver, uris, true)
+    }
+
     // --- albums -----------------------------------------------------------
 
     fun observeAlbums(): Flow<List<AlbumEntity>> = albumDao.observeAll()
+
+    suspend fun album(albumId: Long): AlbumEntity? = albumDao.byId(albumId)
 
     suspend fun albumPhotos(albumId: Long): List<PhotoEntity> {
         val system = albumDao.byId(albumId)?.takeIf { it.isSystem }

@@ -1,5 +1,77 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PocketGallery</string>
-    <string name="phase0_hint">Scaffold ready — the gallery grid lands in the next phase</string>
+
+    <!-- Tabs -->
+    <string name="tab_gallery">Gallery</string>
+    <string name="tab_albums">Albums</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Permissions -->
+    <string name="perm_title">Photo access needed</string>
+    <string name="perm_body">PocketGallery needs to read photos and videos to build a local index. Everything runs on-device; the app has no network permission at all.</string>
+    <string name="perm_grant">Grant access</string>
+    <string name="perm_denied">Permission denied. Please allow photo and video access in system settings.</string>
+
+    <!-- Sync -->
+    <string name="action_sync">Sync</string>
+    <string name="syncing">Syncing…</string>
+    <string name="sync_done">Sync done: %1$d added · %2$d updated · %3$d deleted</string>
+    <string name="sync_failed">Sync failed: %1$s</string>
+
+    <!-- Grid / selection -->
+    <string name="month_pattern">%2$d/%1$d</string>
+    <string name="grid_empty">No photos yet — tap “Sync” to build the index</string>
+    <string name="grid_empty_archived">No archived photos</string>
+    <string name="selection_count">%1$d selected</string>
+    <string name="action_select_all">Select all</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_ok">OK</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_archive">Archive</string>
+    <string name="action_unarchive">Unarchive</string>
+    <string name="action_add_to_album">Add to album</string>
+    <string name="video_badge">Video</string>
+    <string name="filter_show_archived">Archived</string>
+    <string name="filter_show_all">All photos</string>
+
+    <!-- Trash -->
+    <string name="trash_confirm_title">Move to trash?</string>
+    <string name="trash_confirm_body">Moves %1$d items to the system trash, recoverable from the system gallery.</string>
+    <string name="trash_done">Moved to trash</string>
+    <string name="trash_needs_manage_media">The system asked for confirmation — allow it in the dialog, or grant “Modify and delete media” for silent deletion.</string>
+
+    <!-- Albums -->
+    <string name="album_new">New album</string>
+    <string name="album_name_hint">Album name</string>
+    <string name="album_name_taken">Name already exists</string>
+    <string name="album_choose">Add to album</string>
+    <string name="album_added">Added to selected albums</string>
+    <string name="album_empty">Empty album</string>
+    <string name="album_system_hint">System albums (follow folders)</string>
+    <string name="album_custom_hint">Custom albums</string>
+    <string name="album_delete">Delete album</string>
+    <string name="album_delete_confirm">Delete album “%1$s”? Photos inside are not deleted.</string>
+    <string name="album_created">Album created</string>
+
+    <!-- Viewer / detail -->
+    <string name="viewer_of">%1$d / %2$d</string>
+    <string name="detail_date">Date taken</string>
+    <string name="detail_size">Size</string>
+    <string name="detail_bucket">Folder</string>
+    <string name="detail_dimensions">Dimensions</string>
+    <string name="detail_path">Path</string>
+    <string name="detail_readonly_video">Videos are read-only: view, delete or add to album — never OCR&#8217;d or compressed</string>
+
+    <!-- Settings -->
+    <string name="settings_blocklist_title">Blocked folders</string>
+    <string name="settings_blocklist_hint">Folder name or path, e.g. Screenshots or DCIM/Private</string>
+    <string name="settings_blocklist_add">Add</string>
+    <string name="settings_blocklist_empty">No blocked folders</string>
+    <string name="settings_compress_title">Compression target</string>
+    <string name="settings_compress_summary">%1$d KB (quality floor 40 keeps text readable)</string>
+    <string name="settings_purge_title">Original backup retention</string>
+    <string name="settings_purge_summary">Originals backed up before compression are purged after %1$d days</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_body">PocketGallery %1$s (versionCode %2$d)\nFully offline photo manager: index, OCR, compression, rules.</string>
 </resources>

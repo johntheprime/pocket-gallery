@@ -1,5 +1,77 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">口袋图库</string>
-    <string name="phase0_hint">脚手架已就绪 — 图库界面在下一阶段接入</string>
+
+    <!-- Tabs -->
+    <string name="tab_gallery">图库</string>
+    <string name="tab_albums">相册</string>
+    <string name="tab_settings">设置</string>
+
+    <!-- Permissions -->
+    <string name="perm_title">需要访问照片</string>
+    <string name="perm_body">口袋图库需要读取照片和视频来建立本地索引。全部处理都在手机本地完成，应用没有任何联网权限。</string>
+    <string name="perm_grant">授予权限</string>
+    <string name="perm_denied">权限被拒绝，请在系统设置中允许访问照片和视频。</string>
+
+    <!-- Sync -->
+    <string name="action_sync">同步</string>
+    <string name="syncing">正在同步…</string>
+    <string name="sync_done">同步完成：新增 %1$d · 更新 %2$d · 删除 %3$d</string>
+    <string name="sync_failed">同步失败：%1$s</string>
+
+    <!-- Grid / selection -->
+    <string name="month_pattern">%1$d年%2$d月</string>
+    <string name="grid_empty">没有照片，点右上角“同步”建立索引</string>
+    <string name="grid_empty_archived">回收站之外没有已归档的照片</string>
+    <string name="selection_count">已选 %1$d 项</string>
+    <string name="action_select_all">全选</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_ok">确定</string>
+    <string name="action_delete">删除</string>
+    <string name="action_archive">归档</string>
+    <string name="action_unarchive">取消归档</string>
+    <string name="action_add_to_album">加入相册</string>
+    <string name="video_badge">视频</string>
+    <string name="filter_show_archived">已归档</string>
+    <string name="filter_show_all">全部照片</string>
+
+    <!-- Trash -->
+    <string name="trash_confirm_title">移入回收站？</string>
+    <string name="trash_confirm_body">将把 %1$d 个项目移入系统回收站，之后可在系统相册中恢复。</string>
+    <string name="trash_done">已移入回收站</string>
+    <string name="trash_needs_manage_media">系统要求确认，请在弹窗中允许；或授予“修改和删除媒体”权限以静默删除。</string>
+
+    <!-- Albums -->
+    <string name="album_new">新建相册</string>
+    <string name="album_name_hint">相册名称</string>
+    <string name="album_name_taken">名称已存在</string>
+    <string name="album_choose">加入相册</string>
+    <string name="album_added">已加入所选相册</string>
+    <string name="album_empty">空相册</string>
+    <string name="album_system_hint">系统相册（跟随文件夹）</string>
+    <string name="album_custom_hint">自定义相册</string>
+    <string name="album_delete">删除相册</string>
+    <string name="album_delete_confirm">删除相册“%1$s”？相册中的照片不会被删除。</string>
+    <string name="album_created">已创建相册</string>
+
+    <!-- Viewer / detail -->
+    <string name="viewer_of">%1$d / %2$d</string>
+    <string name="detail_date">拍摄时间</string>
+    <string name="detail_size">大小</string>
+    <string name="detail_bucket">文件夹</string>
+    <string name="detail_dimensions">尺寸</string>
+    <string name="detail_path">路径</string>
+    <string name="detail_readonly_video">视频为只读：可查看、删除或加入相册，不会参与识别和压缩</string>
+
+    <!-- Settings -->
+    <string name="settings_blocklist_title">屏蔽的文件夹</string>
+    <string name="settings_blocklist_hint">文件夹名或路径，如 Screenshots 或 DCIM/Private</string>
+    <string name="settings_blocklist_add">添加</string>
+    <string name="settings_blocklist_empty">未屏蔽任何文件夹</string>
+    <string name="settings_compress_title">压缩目标大小</string>
+    <string name="settings_compress_summary">%1$d KB（质量下限 40 保证可读性）</string>
+    <string name="settings_purge_title">原图保留天数</string>
+    <string name="settings_purge_summary">压缩前备份的原图保留 %1$d 天后自动清除</string>
+    <string name="settings_about">关于</string>
+    <string name="settings_about_body">口袋图库 %1$s（versionCode %2$d）\n完全离线的本地照片管理器：索引、识别、压缩、规则。</string>
 </resources>

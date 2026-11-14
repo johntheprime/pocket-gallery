@@ -41,6 +41,12 @@ interface AlbumDao {
     @Query("SELECT photoId FROM album_members WHERE albumId = :albumId")
     suspend fun memberPhotoIds(albumId: Long): List<Long>
 
+    @Query("SELECT albumId, COUNT(*) AS count FROM album_members GROUP BY albumId")
+    fun observeMemberCounts(): Flow<List<AlbumCount>>
+
+    /** Projection POJO for [observeMemberCounts]. */
+    data class AlbumCount(val albumId: Long, val count: Int)
+
     @Query("SELECT * FROM album_members WHERE photoId = :photoId")
     suspend fun membershipsOf(photoId: Long): List<AlbumMemberEntity>
 

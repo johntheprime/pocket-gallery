@@ -1,0 +1,112 @@
+package com.pocketgallery.ui.detail
+
+import android.app.Application
+import android.app.PendingIntent
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.pocketgallery.Container
+import com.pocketgallery.R
+import com.pocketgallery.data.db.entity.PhotoEntity
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/**
+ * Detail viewer over a fixed id list (the grid/album order at open time).
+ * Phase 3 adds the OCR "text tab" on top of this.
+ */
+class DetailViewModel(
+    app: Application,
+    private val photoIds: List<Long>,
+    startIndex: Int,
+) : AndroidViewModel(app) {
+
+    data class UiState(
+        val photos: List<PhotoEntity> = emptyList(),
+        val index: Int = 0,
+        /** Non-null → launch this system trash confirm; cleared after launch. */
+        val pendingTrash: PendingIntent? = null,
+        val message: Int? = null,
+        val messageArgs: List<Any> = emptyList(),
+        val token: Int = 0,
+    )
+
+    private val photos = MutableStateFlow<List<PhotoEntity>>(emptyList())
+    private val index = MutableStateFlow(if (photoIds.isEmpty()) 0 else startIndex.coerceIn(0, photoIds.size - 1))
+    private val pendingTrash = MutableStateFlow<PendingIntent?>(null)
+    private val message = MutableStateFlow<Pair<Int, List<Any>>?>(null)
+    private val token = MutableStateFlow(0)
+
+    private val stateFlow: StateFlow<UiState> = combine(
+        photos, index, pendingTrash,
+        combine(message, token) { m, t -> m to t },
+    ) { list, idx, trash, msg ->
+        UiState(
+            photos = list,
+            index = idx,
+            pendingTrash = trash,
+            message = msg.first?.first,
+            messageArgs = msg.first?.second ?: emptyList(),
+            token = msg.second,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+
+    val state: StateFlow<UiState> get() = stateFlow
+
+    init {
+        viewModelScope.launch { photos.value = Container.repository.photos(photoIds) }
+    }
+
+    val initialIndex: Int get() = index.value
+
+    fun setIndex(i: Int) {
+        index.value = i
+    }
+
+    fun consumeMessage() {
+        message.value = null
+    }
+
+    fun requestDelete(photoId: Long) {
+        viewModelScope.launch {
+            try {
+                pendingTrash.value = Container.repository.prepareTrash(listOf(photoId))
+            } catch (e: Exception) {
+                fail(e)
+            }
+        }
+    }
+
+    fun onTrashLaunched() {
+        pendingTrash.value = null
+        message.value = R.string.trash_done to emptyList()
+        token.value += 1
+        // Remove the photo from the local list; rows disappear on resync.
+        val current = photos.value
+        if (index.value < current.size) {
+            photos.value = current.filterNot { it.id == current[index.value].id }
+            viewModelScope.launch {
+                runCatching { Container.repository.syncMediaStore() }
+            }
+        }
+    }
+
+    fun setArchived(photoId: Long, archived: Boolean) {
+        viewModelScope.launch {
+            Container.repository.setArchived(listOf(photoId), archived)
+            message.value = (if (archived) R.string.action_archive else R.string.action_unarchive) to emptyList()
+            token.value += 1
+            // The viewer always shows the active filter's contents, so the
+            // photo leaves the local list either way.
+            photos.value = photos.value.filterNot { it.id == photoId }
+        }
+    }
+
+    private fun fail(e: Exception) {
+        message.value = R.string.sync_failed to listOf(e.message ?: "?")
+        token.value += 1
+    }
+}

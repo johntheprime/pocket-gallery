@@ -1,0 +1,97 @@
+package com.pocketgallery.data.settings
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.dataStore by preferencesDataStore(name = "pocketgallery_settings")
+
+/** Incremental-indexer checkpoint (docs/PLAN.md phase 1). */
+data class IndexState(
+    /** Highest MediaStore _ID ever indexed; new rows have _id > this. */
+    val maxIdSeen: Long = 0L,
+    /** Highest DATE_MODIFIED (seconds) seen; catches edits to already-indexed rows. */
+    val maxModifiedSec: Long = 0L,
+)
+
+/** Global compression defaults (phase 4); per-rule overrides live in rules. */
+data class CompressionSettings(
+    /** Global default target, kilobytes. */
+    val targetKb: Int = 100,
+    /** Quality floor — readability beats hitting the target (docs/CONTEXT.md §2). */
+    val qualityFloor: Int = 40,
+    /** Days before backed-up originals are purged. */
+    val backupPurgeDays: Int = 30,
+)
+
+class SettingsStore(private val context: Context) {
+
+    private object Keys {
+        val BLOCKLIST = stringSetPreferencesKey("blocklist_folders")
+        val INDEX_MAX_ID = longPreferencesKey("index_max_id")
+        val INDEX_MAX_MODIFIED = longPreferencesKey("index_max_modified_sec")
+        val COMPRESS_TARGET_KB = intPreferencesKey("compress_target_kb")
+        val COMPRESS_PURGE_DAYS = intPreferencesKey("backup_purge_days")
+        val PENDING_OCR_TOTAL = longPreferencesKey("pending_ocr_scan_total")
+    }
+
+    val blocklist: Flow<Set<String>> =
+        context.dataStore.data.map { it[Keys.BLOCKLIST] ?: emptySet() }
+
+    suspend fun blocklistOnce(): Set<String> = blocklist.first()
+
+    suspend fun setBlocklist(entries: Set<String>) {
+        context.dataStore.edit { it[Keys.BLOCKLIST] = entries }
+    }
+
+    val indexState: Flow<IndexState> =
+        context.dataStore.data.map { prefs ->
+            IndexState(
+                maxIdSeen = prefs[Keys.INDEX_MAX_ID] ?: 0L,
+                maxModifiedSec = prefs[Keys.INDEX_MAX_MODIFIED] ?: 0L,
+            )
+        }
+
+    suspend fun indexStateOnce(): IndexState = indexState.first()
+
+    suspend fun saveIndexState(state: IndexState) {
+        context.dataStore.edit {
+            it[Keys.INDEX_MAX_ID] = state.maxIdSeen
+            it[Keys.INDEX_MAX_MODIFIED] = state.maxModifiedSec
+        }
+    }
+
+    val compression: Flow<CompressionSettings> =
+        context.dataStore.data.map { prefs ->
+            CompressionSettings(
+                targetKb = prefs[Keys.COMPRESS_TARGET_KB] ?: 100,
+                backupPurgeDays = prefs[Keys.COMPRESS_PURGE_DAYS] ?: 30,
+            )
+        }
+
+    suspend fun setCompressionTargetKb(kb: Int) {
+        context.dataStore.edit { it[Keys.COMPRESS_TARGET_KB] = kb.coerceAtLeast(20) }
+    }
+
+    suspend fun setBackupPurgeDays(days: Int) {
+        context.dataStore.edit { it[Keys.COMPRESS_PURGE_DAYS] = days.coerceIn(1, 365) }
+    }
+
+    /**
+     * Scan bookkeeping for the resumable OCR progress screen (phase 3):
+     * total items in the current scan pass vs. processed count in the DB.
+     */
+    val pendingOcrScanTotal: Flow<Long> =
+        context.dataStore.data.map { it[Keys.PENDING_OCR_TOTAL] ?: 0L }
+
+    suspend fun setPendingOcrScanTotal(total: Long) {
+        context.dataStore.edit { it[Keys.PENDING_OCR_TOTAL] = total.coerceAtLeast(0) }
+    }
+}

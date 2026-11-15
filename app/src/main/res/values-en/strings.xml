@@ -90,8 +90,12 @@
     <string name="notif_scan_done">OCR finished</string>
     <string name="text_tab">Text</string>
     <string name="text_tab_empty">No text recognized (or everything was filtered as watermark)</string>
-    <string name="text_tab_hint">Tap a line to highlight it on the photo</string>
+    <string name="text_tab_hint">Tap a line to highlight and copy it; long-press to select words</string>
     <string name="ocr_this_photo">OCR this photo</string>
+    <string name="ocr_copied">Copied</string>
+    <string name="ocr_copy_all">Copy all</string>
+    <string name="ocr_copy_line">Copy line</string>
+    <string name="ocr_word_select_title">Select text</string>
 
     <!-- Rules (phase 4) -->
     <string name="tab_rules">Rules</string>

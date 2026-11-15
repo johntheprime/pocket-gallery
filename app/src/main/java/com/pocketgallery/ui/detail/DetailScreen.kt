@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
@@ -63,10 +64,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -488,7 +493,8 @@ private fun LineOverlay(
     }
 }
 
-/** Bottom panel listing kept lines; tap toggles the overlay highlight. */
+/** Bottom panel listing kept lines; tap copies + highlights, long-press selects words. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TextTab(
     photo: PhotoEntity,
@@ -498,6 +504,15 @@ private fun TextTab(
     onOcrCurrent: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var wordLine by remember { mutableStateOf<OcrLineEntity?>(null) }
+
+    fun copy(text: String) {
+        clipboard.setText(AnnotatedString(text))
+        Toast.makeText(context, R.string.ocr_copied, Toast.LENGTH_SHORT).show()
+    }
+
     Surface(
         modifier = modifier.fillMaxWidth().sizeIn(maxHeight = 260.dp),
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
@@ -507,14 +522,18 @@ private fun TextTab(
         Column(Modifier.padding(12.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
                     stringResource(R.string.text_tab),
                     style = MaterialTheme.typography.titleSmall,
                 )
-                if (lines.isEmpty() && photo.ocrStatus != "RUNNING") {
+                Spacer(Modifier.weight(1f))
+                if (lines.isNotEmpty()) {
+                    TextButton(onClick = { copy(OcrClipboard.allLines(lines.map { it.text })) }) {
+                        Text(stringResource(R.string.ocr_copy_all))
+                    }
+                } else if (photo.ocrStatus != "RUNNING") {
                     TextButton(onClick = onOcrCurrent) {
                         Text(stringResource(R.string.ocr_this_photo))
                     }
@@ -548,12 +567,41 @@ private fun TextTab(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
-                                .clickable { onToggleLine(line.lineIndex) }
+                                .combinedClickable(
+                                    onClick = {
+                                        onToggleLine(line.lineIndex)
+                                        copy(OcrClipboard.oneLine(line.text))
+                                    },
+                                    onLongClick = { wordLine = line },
+                                )
                                 .padding(6.dp),
                         )
                     }
                 }
             }
         }
+    }
+
+    wordLine?.let { line ->
+        AlertDialog(
+            onDismissRequest = { wordLine = null },
+            title = { Text(stringResource(R.string.ocr_word_select_title)) },
+            text = {
+                SelectionContainer {
+                    Text(line.text, style = MaterialTheme.typography.bodyLarge)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    copy(OcrClipboard.oneLine(line.text))
+                    wordLine = null
+                }) { Text(stringResource(R.string.ocr_copy_line)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { wordLine = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
     }
 }

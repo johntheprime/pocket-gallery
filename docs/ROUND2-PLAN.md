@@ -68,11 +68,12 @@ Current base: 0.5.1 (versionCode 6).
   - Acceptance: visually distinct from OCR-scan.
   - **Done (0.6.6/code 13).**
 
-- [ ] R8 — OCR text copy
+- [x] R8 — OCR text copy
   - Tap a line → copy that line; “Copy all” copies every line; long-press opens
     a word-level `SelectionContainer` dialog (partial selection + copy).
   - Tests: `OcrClipboard.joinLines` / single-line helper.
   - Acceptance: all three copy paths work.
+  - **Done (0.6.7/code 14).**
 
 - [ ] R9 — Info + OCR overlay stacking
   - Bottom column: OCR text panel stacked **above** the info panel; info is

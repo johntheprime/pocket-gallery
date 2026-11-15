@@ -90,8 +90,12 @@
     <string name="notif_scan_done">识别完成</string>
     <string name="text_tab">文字</string>
     <string name="text_tab_empty">没有识别到文字（或全部被判定为水印）</string>
-    <string name="text_tab_hint">点击文字行可在图片上高亮</string>
+    <string name="text_tab_hint">点击文字行可高亮并复制；长按可选词复制</string>
     <string name="ocr_this_photo">识别本图</string>
+    <string name="ocr_copied">已复制</string>
+    <string name="ocr_copy_all">复制全部</string>
+    <string name="ocr_copy_line">复制整行</string>
+    <string name="ocr_word_select_title">选择文字</string>
 
     <!-- Rules (phase 4) -->
     <string name="tab_rules">规则</string>

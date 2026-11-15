@@ -85,6 +85,8 @@ import coil.request.ImageRequest
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.media.MediaManageAccess
+import com.pocketgallery.ui.common.ManageMediaPolicy
 import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.gallery.photoUri
 import java.text.DateFormat
@@ -113,6 +115,7 @@ fun DetailScreen(
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showGrantDialog by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
     var showTextTab by remember { mutableStateOf(false) }
 
@@ -133,6 +136,14 @@ fun DetailScreen(
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }.collect { vm.setIndex(it) }
+    }
+
+    val deleteCurrent: () -> Unit = {
+        if (ManageMediaPolicy.shouldPromptBeforeDelete(MediaManageAccess.isGranted(context))) {
+            showGrantDialog = true
+        } else {
+            photos.getOrNull(pagerState.currentPage)?.let { vm.requestDelete(it.id) }
+        }
     }
 
     val trashLauncher = rememberLauncherForActivityResult(
@@ -240,7 +251,7 @@ fun DetailScreen(
                             if (confirmTrash) {
                                 showDeleteConfirm = true
                             } else {
-                                photos.getOrNull(pagerState.currentPage)?.let { vm.requestDelete(it.id) }
+                                deleteCurrent()
                             }
                         }) {
                             Icon(
@@ -310,7 +321,7 @@ fun DetailScreen(
                 TextButton(
                     onClick = {
                         showDeleteConfirm = false
-                        photos.getOrNull(pagerState.currentPage)?.let { vm.requestDelete(it.id) }
+                        deleteCurrent()
                     },
                 ) { Text(stringResource(R.string.action_ok)) }
             },
@@ -318,6 +329,30 @@ fun DetailScreen(
                 TextButton(onClick = { showDeleteConfirm = false }) {
                     Text(stringResource(R.string.action_cancel))
                 }
+            },
+        )
+    }
+
+    if (showGrantDialog) {
+        AlertDialog(
+            onDismissRequest = { showGrantDialog = false },
+            title = { Text(stringResource(R.string.manage_media_prompt_title)) },
+            text = { Text(stringResource(R.string.trash_needs_manage_media)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showGrantDialog = false
+                        MediaManageAccess.openSettings(context)
+                    },
+                ) { Text(stringResource(R.string.manage_media_grant)) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showGrantDialog = false
+                        photos.getOrNull(pagerState.currentPage)?.let { vm.requestDelete(it.id) }
+                    },
+                ) { Text(stringResource(R.string.manage_media_continue)) }
             },
         )
     }

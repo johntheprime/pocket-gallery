@@ -51,7 +51,10 @@
     <string name="trash_confirm_title">Move to trash?</string>
     <string name="trash_confirm_body">Moves %1$d items to the system trash, recoverable from the system gallery.</string>
     <string name="trash_done">Moved to trash</string>
-    <string name="trash_needs_manage_media">The system asked for confirmation — allow it in the dialog, or grant “Modify and delete media” for silent deletion.</string>
+    <string name="trash_needs_manage_media">Without the “Modify and delete media” permission, the system asks for confirmation before deleting. Grant it in system settings to delete silently.</string>
+    <string name="manage_media_prompt_title">Enable silent deletion?</string>
+    <string name="manage_media_grant">Grant</string>
+    <string name="manage_media_continue">Delete anyway</string>
 
     <!-- Albums -->
     <string name="album_new">New album</string>
@@ -170,6 +173,9 @@
     <string name="settings_full_rescan_hint">Resets the index checkpoint and rescans every photo (slower)</string>
     <string name="settings_confirm_trash_title">Confirm before deleting</string>
     <string name="settings_confirm_trash_summary">Off by default: delete goes straight to the system trash and can be restored</string>
+    <string name="settings_manage_media_title">Modify and delete media</string>
+    <string name="settings_manage_media_granted">Granted: deletes and in-place edits skip the system confirmation</string>
+    <string name="settings_manage_media_missing">Not granted: each delete or in-place edit shows a system confirmation. Tap to grant it in system settings.</string>
     <string name="settings_blocklist_hint">Folder name or path, e.g. Screenshots or DCIM/Private</string>
     <string name="settings_blocklist_add">Add</string>
     <string name="settings_blocklist_empty">No blocked folders</string>

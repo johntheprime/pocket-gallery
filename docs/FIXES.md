@@ -134,6 +134,25 @@ both `prepareTrash` and `prepareWrite` look up each row's media type and use
 that URI. `Compressor` reads/writes the same collection URI so the granted
 write access applies. `MediaStoreRowTest` pins the image/video mapping.
 
+### B7 — Every delete still showed the system confirmation (MANAGE_MEDIA grant)
+
+**Cause.** `MANAGE_MEDIA` was declared but never requested. Without the
+special app access, `createTrashRequest` / `createWriteRequest` always show the
+per-item confirmation dialog; the manifest comment pointed at Settings but the
+app had no screen or intent that led there.
+
+**Fix.** Settings now has a **Modify and delete media** row backed by
+`MediaManageAccess` (`MediaStore.canManageMedia` + `ACTION_REQUEST_MANAGE_MEDIA`,
+with an app-details fallback). Its status refreshes on resume because the
+system page has no result callback. A manual delete (gallery selection or
+viewer) first offers a shortcut to that page; choosing “Delete anyway” keeps
+the old OS-confirm behaviour. Rules-driven deletes still use the OS dialog.
+`ManageMediaPolicyTest` pins the prompt/summary policy.
+
+With the grant in place, trash/write requests apply silently. Compression's
+in-place overwrite uses the same grant and therefore no longer needs the
+per-batch write consent dialog either.
+
 ---
 
 ## 2. Phase 0 — foundation

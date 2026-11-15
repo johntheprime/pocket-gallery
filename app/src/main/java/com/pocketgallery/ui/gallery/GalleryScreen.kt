@@ -79,8 +79,10 @@ import coil.decode.VideoFrameDecoder
 import coil.request.ImageRequest
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.data.rules.RuleEngine
 import com.pocketgallery.ui.albums.AlbumChooserDialog
+import com.pocketgallery.ui.common.ManageMediaPolicy
 import com.pocketgallery.ui.common.VMFactory
 
 /**
@@ -135,6 +137,7 @@ fun GalleryScreen(
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var showAlbumDialog by remember { mutableStateOf(false) }
+    var showGrantDialog by remember { mutableStateOf(false) }
 
     val visible = if (state.showArchived) archived else photos
     val sections = remember(visible) { MonthSections.group(visible) }
@@ -231,7 +234,16 @@ fun GalleryScreen(
                     onArchive = {
                         if (state.showArchived) vm.requestUnarchiveSelected() else vm.requestArchiveSelected()
                     },
-                    onDelete = vm::requestDelete,
+                    onDelete = {
+                        if (ManageMediaPolicy.shouldPromptBeforeDelete(
+                                MediaManageAccess.isGranted(context),
+                            )
+                        ) {
+                            showGrantDialog = true
+                        } else {
+                            vm.requestDelete()
+                        }
+                    },
                     onClear = vm::clearSelection,
                 )
             }
@@ -303,6 +315,30 @@ fun GalleryScreen(
                 }
             }
         }
+    }
+
+    if (showGrantDialog) {
+        AlertDialog(
+            onDismissRequest = { showGrantDialog = false },
+            title = { Text(stringResource(R.string.manage_media_prompt_title)) },
+            text = { Text(stringResource(R.string.trash_needs_manage_media)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showGrantDialog = false
+                        MediaManageAccess.openSettings(context)
+                    },
+                ) { Text(stringResource(R.string.manage_media_grant)) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showGrantDialog = false
+                        vm.requestDelete()
+                    },
+                ) { Text(stringResource(R.string.manage_media_continue)) }
+            },
+        )
     }
 
     if (showAlbumDialog) {

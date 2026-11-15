@@ -134,6 +134,7 @@
 
     <!-- Settings -->
     <string name="settings_blocklist_title">屏蔽的文件夹</string>
+    <string name="settings_rules_hint">构建并执行自动规则</string>
     <string name="settings_blocklist_hint">文件夹名或路径，如 Screenshots 或 DCIM/Private</string>
     <string name="settings_blocklist_add">添加</string>
     <string name="settings_blocklist_empty">未屏蔽任何文件夹</string>

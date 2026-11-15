@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.PhotoAlbum
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -68,7 +67,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab { Gallery, Albums, Rules, Settings }
+private enum class Tab { Gallery, Albums, Settings }
 
 /** In-memory nav stack: tab root at bottom, pushed overlays on top. */
 private sealed interface Route {
@@ -76,6 +75,7 @@ private sealed interface Route {
     data class AlbumDetail(val albumId: Long) : Route
     data class Viewer(val photoIds: List<Long>, val startIndex: Int) : Route
     data object Scan : Route
+    data object Rules : Route
     data class RuleEditor(val ruleId: Long?) : Route
 }
 
@@ -118,7 +118,6 @@ private fun MainTabs(app: android.app.Application) {
                                     when (t) {
                                         Tab.Gallery -> Icons.Default.Photo
                                         Tab.Albums -> Icons.Default.PhotoAlbum
-                                        Tab.Rules -> Icons.Default.List
                                         Tab.Settings -> Icons.Default.Settings
                                     },
                                     contentDescription = null,
@@ -130,7 +129,6 @@ private fun MainTabs(app: android.app.Application) {
                                         when (t) {
                                             Tab.Gallery -> R.string.tab_gallery
                                             Tab.Albums -> R.string.tab_albums
-                                            Tab.Rules -> R.string.tab_rules
                                             Tab.Settings -> R.string.tab_settings
                                         },
                                     ),
@@ -159,12 +157,11 @@ private fun MainTabs(app: android.app.Application) {
                     onOpenAlbum = { id -> backStack.add(Route.AlbumDetail(id)) },
                     modifier = contentModifier,
                 )
-                Tab.Rules -> RulesScreen(
+                Tab.Settings -> SettingsScreen(
                     app = app,
-                    onEditRule = { id -> backStack.add(Route.RuleEditor(id)) },
+                    onOpenRules = { backStack.add(Route.Rules) },
                     modifier = contentModifier,
                 )
-                Tab.Settings -> SettingsScreen(app = app, modifier = contentModifier)
             }
             is Route.AlbumDetail -> AlbumDetailScreen(
                 app = app,
@@ -176,6 +173,12 @@ private fun MainTabs(app: android.app.Application) {
             )
             is Route.Scan -> ScanScreen(
                 app = app,
+                onBack = { backStack.removeLastOrNull() },
+                modifier = contentModifier,
+            )
+            is Route.Rules -> RulesScreen(
+                app = app,
+                onEditRule = { id -> backStack.add(Route.RuleEditor(id)) },
                 onBack = { backStack.removeLastOrNull() },
                 modifier = contentModifier,
             )

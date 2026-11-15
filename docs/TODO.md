@@ -1,0 +1,22 @@
+# TODO — fixes + features in flight
+
+Workflow (see AGENTS.md): one item per commit — implement → unit test where the
+logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release build
++ install → user verifies → check the box.
+
+## Fixes
+
+- [ ] FV-1 Tapping a photo's preview opens *that* photo in the viewer, not
+      always the first one.
+- [ ] FV-2 "Cancel" on the OCR scan screen actually stops the running scan.
+
+## Features (requested, docs/FEATURES.md)
+
+- [ ] FT-1 Global grid zoom: cycle **3 → 4 → 8 → 16** columns and back,
+      persisted between launches.
+- [ ] FT-2 Each year gets its own element/section in the gallery.
+- [ ] FT-3 Bottom bar hides while scrolling down, reappears when scrolling up.
+- [ ] FT-4 Top bar "PocketGallery" removed / minimized.
+- [ ] FT-5 Rules move out of the bottom navigation into Settings.
+- [ ] FT-6 Multi-select OCR / compress / apply-rules from the gallery
+      (P1-1 in docs/PHASE4-REVIEW.md).

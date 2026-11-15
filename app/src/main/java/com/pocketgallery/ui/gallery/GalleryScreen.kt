@@ -211,14 +211,10 @@ fun GalleryScreen(
                     IconButton(onClick = onOpenScan) {
                         Icon(Icons.Default.DocumentScanner, stringResource(R.string.scan_title))
                     }
-                    if (state.syncing) {
-                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(14.dp))
-                    } else {
-                        IconButton(onClick = vm::sync) {
-                            Icon(Icons.Default.Refresh, stringResource(R.string.action_sync))
-                        }
+                    IconButton(onClick = vm::compressSelectedOrHint) {
+                        Icon(Icons.Default.Compress, stringResource(R.string.action_compress_selected))
                     }
+                    Spacer(Modifier.width(8.dp))
                 }
             }
         },

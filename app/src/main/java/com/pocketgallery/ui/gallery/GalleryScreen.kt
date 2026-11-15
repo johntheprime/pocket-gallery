@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -52,12 +53,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,6 +95,7 @@ fun GalleryScreen(
     app: Application,
     onOpenViewer: (photoIds: List<Long>, startIndex: Int) -> Unit,
     onOpenScan: () -> Unit,
+    onBottomBarVisible: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
     vm: GalleryViewModel = viewModel(factory = VMFactory.of { GalleryViewModel(app) }),
 ) {
@@ -100,6 +104,30 @@ fun GalleryScreen(
     val archived by vm.archived.collectAsState()
     val customAlbums by vm.customAlbums.collectAsState()
     val columns by vm.gridColumns.collectAsState()
+    val gridState = rememberLazyGridState()
+
+    // Auto-hide the bottom bar while scrolling down, restore on scroll up.
+    LaunchedEffect(gridState) {
+        var previousIndex = gridState.firstVisibleItemIndex
+        var previousOffset = gridState.firstVisibleItemScrollOffset
+        snapshotFlow {
+            gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
+        }.collect { (index, offset) ->
+            if (index == 0 && offset == 0) {
+                // Always restore at the very top.
+                onBottomBarVisible(true)
+            } else when (ScrollDirection.of(previousIndex, previousOffset, index, offset)) {
+                ScrollDirection.DOWN -> onBottomBarVisible(false)
+                ScrollDirection.UP -> onBottomBarVisible(true)
+            }
+            previousIndex = index
+            previousOffset = offset
+        }
+    }
+    // Restore the bar when leaving the gallery (tab switch, viewer, scan).
+    DisposableEffect(Unit) {
+        onDispose { onBottomBarVisible(true) }
+    }
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var showAlbumDialog by remember { mutableStateOf(false) }
@@ -212,6 +240,7 @@ fun GalleryScreen(
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
+                state = gridState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = padding,
             ) {

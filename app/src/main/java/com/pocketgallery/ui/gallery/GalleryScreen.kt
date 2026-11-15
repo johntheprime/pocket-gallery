@@ -106,6 +106,7 @@ fun GalleryScreen(
     val columns by vm.gridColumns.collectAsState()
     val pendingPlans by vm.pendingPlans.collectAsState()
     val writeRequest by vm.writeRequest.collectAsState()
+    val pinch = remember { GridPinch() }
     val gridState = rememberLazyGridState()
 
     // Auto-hide the bottom bar while scrolling down, restore on scroll up.
@@ -206,12 +207,6 @@ fun GalleryScreen(
                     IconButton(onClick = onOpenSearch) {
                         Icon(Icons.Default.Search, stringResource(R.string.action_search))
                     }
-                    IconButton(onClick = vm::cycleGridColumns) {
-                        Icon(
-                            Icons.Default.GridView,
-                            stringResource(R.string.action_grid_density),
-                        )
-                    }
                     IconButton(onClick = onOpenScan) {
                         Icon(Icons.Default.DocumentScanner, stringResource(R.string.scan_title))
                     }
@@ -261,7 +256,13 @@ fun GalleryScreen(
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
                 state = gridState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pinchDensity(
+                        pinch = pinch,
+                        onMoreColumns = vm::cycleGridColumns,
+                        onFewerColumns = vm::stepGridColumnsBack,
+                    ),
                 contentPadding = padding,
             ) {
                 sections.forEach { section ->

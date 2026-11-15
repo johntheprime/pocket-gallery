@@ -82,6 +82,13 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** One pinch-in step: 16 → 8 → 4 → 3 → 16. */
+    fun stepGridColumnsBack() {
+        viewModelScope.launch {
+            repo.settings.setGridColumns(GridDensity.previous(gridColumns.value))
+        }
+    }
+
     val state: StateFlow<UiState> = combine(
         selection, syncing, showArchived, pendingTrash,
         combine(message, token) { m, t -> m to t },

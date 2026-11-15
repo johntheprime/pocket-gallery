@@ -21,4 +21,12 @@ class GridDensityTest {
         assertEquals(16, GridDensity.sanitize(16))
         assertEquals(4, GridDensity.next(7))
     }
+
+    @Test
+    fun `previous walks the ladder in reverse`() {
+        assertEquals(3, GridDensity.previous(4))
+        assertEquals(4, GridDensity.previous(8))
+        assertEquals(8, GridDensity.previous(16))
+        assertEquals(16, GridDensity.previous(3))
+    }
 }

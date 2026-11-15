@@ -14,4 +14,10 @@ object GridDensity {
         val index = LEVELS.indexOf(sanitize(current))
         return LEVELS[(index + 1) % LEVELS.size]
     }
+
+    /** Opposite direction (pinch-in): 16 → 8 → 4 → 3 → 16. */
+    fun previous(current: Int): Int {
+        val index = LEVELS.indexOf(sanitize(current))
+        return LEVELS[(index - 1 + LEVELS.size) % LEVELS.size]
+    }
 }

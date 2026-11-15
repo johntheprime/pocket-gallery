@@ -20,11 +20,12 @@ Current base: 0.5.1 (versionCode 6).
   - **Done (0.6.0/code 7).**
   - **Done (0.6.0/code 7).**
 
-- [ ] R2 — Grid density by two-finger pinch (remove the top-bar button)
+- [x] R2 — Grid density by two-finger pinch (remove the top-bar button)
   - Screen-wide pinch-in increases columns, pinch-out decreases; single-finger
     scrolling unaffected; ladder stays 16→8→4→3.
   - Tests: `GridPinch` accumulator thresholds + `GridDensity.previous`.
   - Acceptance: pinch changes density; scroll still works.
+  - **Done (0.6.1/code 8).**
 
 - [ ] R3 — Viewer double-tap + pinch zoom
   - Double-tap toggles 1×/2.5×; pinch zooms 1×–5×; pan while zoomed; resets per

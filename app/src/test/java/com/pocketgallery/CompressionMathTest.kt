@@ -35,9 +35,18 @@ class CompressionMathTest {
     }
 
     @Test
-    fun `dimension ladder includes the original size once`() {
+    fun `dimension ladder starts at the original then descends`() {
         val ladder = CompressionMath.dimensionsFor(2560)
-        assertEquals(2560, ladder.last())
-        assertTrue(ladder.dropLast(1).all { it < 2560 })
+        // Largest first: the compressor must try the original resolution
+        // before downscaling (the old ascending ladder produced 384 px photos).
+        assertEquals(2560, ladder.first())
+        assertEquals(ladder.sortedDescending(), ladder)
+        assertTrue(ladder.drop(1).all { it < 2560 })
+    }
+
+    @Test
+    fun `ladder handles small and invalid dimensions`() {
+        assertEquals(listOf(300), CompressionMath.dimensionsFor(300))
+        assertTrue(CompressionMath.dimensionsFor(0).isEmpty())
     }
 }

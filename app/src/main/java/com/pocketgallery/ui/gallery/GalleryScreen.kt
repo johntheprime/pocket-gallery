@@ -1,5 +1,6 @@
 package com.pocketgallery.ui.gallery
 
+import android.app.Activity
 import android.app.Application
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -110,6 +111,7 @@ fun GalleryScreen(
     val customAlbums by vm.customAlbums.collectAsState()
     val columns by vm.gridColumns.collectAsState()
     val pendingPlans by vm.pendingPlans.collectAsState()
+    val writeRequest by vm.writeRequest.collectAsState()
     val gridState = rememberLazyGridState()
 
     // Auto-hide the bottom bar while scrolling down, restore on scroll up.
@@ -144,6 +146,22 @@ fun GalleryScreen(
     val trashLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
     ) { vm.onTrashLaunched() }
+
+    val writeLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result -> vm.onWriteRequestResult(result.resultCode == Activity.RESULT_OK) }
+
+    LaunchedEffect(writeRequest) {
+        writeRequest?.let { pending ->
+            try {
+                writeLauncher.launch(
+                    IntentSenderRequest.Builder(pending.intentSender).build(),
+                )
+            } catch (e: Exception) {
+                vm.onWriteRequestResult(false)
+            }
+        }
+    }
 
     LaunchedEffect(state.pendingTrash) {
         state.pendingTrash?.let { pending ->

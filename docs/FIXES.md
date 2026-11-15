@@ -99,6 +99,25 @@ with an infinity maximum height constraints …
 parameter fields are `item { ... }`, and the style/album pickers are additional
 `items(...)`. No nested scrollable remains.
 
+### B5 — Compression quality and write access
+
+**Causes** (phase-4 P0-1, P0-2, P0-3 and one executor bug):
+
+1. `CompressionMath.dimensionsFor` returned the ladder ascending, so the first
+   encoding (384 px) usually hit the size target — every photo became tiny.
+2. The no-target fallback re-encoded a fixed 384 px rung instead of writing the
+   best result already found.
+3. In-place `openOutputStream` on foreign media needs `MANAGE_MEDIA`, which the
+   app never had, so compression failed.
+4. `RuleRunner` skipped COMPRESS actions without an explicit target because it
+   tested `compressKb != null` (null means "use the global default").
+
+**Fix.** The ladder is original-first; `Compressor` remembers the best encoded
+bytes and writes exactly those on fallback; `PhotoProjection.compress` records
+the action independently of its optional target; and both the gallery selection
+and rule runs request `MediaStore.createWriteRequest` consent before compressing
+(`GalleryRepository.prepareWrite` + launcher in each screen).
+
 ---
 
 ## 2. Phase 0 — foundation

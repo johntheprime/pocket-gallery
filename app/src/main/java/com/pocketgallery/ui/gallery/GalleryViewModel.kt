@@ -10,6 +10,7 @@ import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.model.OcrStatus
 import com.pocketgallery.data.ocr.BatchLoop
 import com.pocketgallery.data.rules.PlannedChange
+import com.pocketgallery.data.rules.WriteScope
 import com.pocketgallery.data.settings.GridDensity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +51,12 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     /** Dry-run plans for "apply rules to selection"; non-null → show preview. */
     private val pendingRulePlans = MutableStateFlow<List<PlannedChange>?>(null)
     val pendingPlans: StateFlow<List<PlannedChange>?> = pendingRulePlans
+
+    /** Non-null → the UI launches the MediaStore write-consent dialog. */
+    private val pendingWrite = MutableStateFlow<PendingIntent?>(null)
+    val writeRequest: StateFlow<PendingIntent?> = pendingWrite
+    private var pendingCompressIds: List<Long> = emptyList()
+    private var pendingRuleWritePlans: List<PlannedChange>? = null
 
     /** Custom albums for the add-to-album chooser (system = buckets, implicit). */
     val customAlbums: StateFlow<List<com.pocketgallery.data.db.entity.AlbumEntity>> =
@@ -218,6 +225,40 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         val ids = selection.value.toList()
         if (ids.isEmpty()) return
         viewModelScope.launch {
+            try {
+                pendingCompressIds = ids
+                pendingWrite.value = repo.prepareWrite(ids)
+            } catch (e: Exception) {
+                pendingCompressIds = emptyList()
+                message.value = R.string.selection_write_failed to listOf(e.message ?: "?")
+                token.value += 1
+            }
+        }
+    }
+
+    /** Result of the system write-consent dialog (compress selection / rules). */
+    fun onWriteRequestResult(granted: Boolean) {
+        pendingWrite.value = null
+        val rulePlans = pendingRuleWritePlans
+        pendingRuleWritePlans = null
+        if (rulePlans != null) {
+            if (granted) {
+                executeSelectionRules(rulePlans)
+            } else {
+                message.value = R.string.selection_write_denied to emptyList()
+                token.value += 1
+            }
+            return
+        }
+        val ids = pendingCompressIds
+        pendingCompressIds = emptyList()
+        if (ids.isEmpty()) return
+        if (!granted) {
+            message.value = R.string.selection_write_denied to emptyList()
+            token.value += 1
+            return
+        }
+        viewModelScope.launch {
             var ok = 0
             var failed = 0
             val targetKb = repo.settings.compression.first().targetKb
@@ -260,6 +301,23 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     fun confirmSelectionRules() {
         val plans = pendingRulePlans.value ?: return
         pendingRulePlans.value = null
+        val compressIds = WriteScope.compressPhotoIds(plans)
+        if (compressIds.isEmpty()) {
+            executeSelectionRules(plans)
+            return
+        }
+        viewModelScope.launch {
+            try {
+                pendingRuleWritePlans = plans
+                pendingWrite.value = repo.prepareWrite(compressIds)
+            } catch (e: Exception) {
+                // Consent could not be requested (e.g. already granted).
+                executeSelectionRules(plans)
+            }
+        }
+    }
+
+    private fun executeSelectionRules(plans: List<PlannedChange>) {
         viewModelScope.launch {
             val result = Container.ruleRunner.execute(
                 plans = plans,

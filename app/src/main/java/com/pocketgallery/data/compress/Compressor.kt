@@ -65,7 +65,13 @@ class Compressor(
             while (true) {
                 val encoded = encodeWebp(scaled, q)
                 if (best == null || encoded.bytes < best!!.bytes) {
-                    best = Encoded(encoded.bytes, q, scaled.width, scaled.height)
+                    best = Encoded(
+                        bytes = encoded.bytes,
+                        quality = q,
+                        width = scaled.width,
+                        height = scaled.height,
+                        data = encoded.bytesArray,
+                    )
                 }
                 if (encoded.bytes <= targetBytes) {
                     // Write THIS encoding, not just the tracked best.
@@ -89,27 +95,18 @@ class Compressor(
             scaled.recycle()
         }
 
-        // Nothing hit the target: keep the smallest result (floor at q40).
+        // Nothing hit the target: write the smallest result actually encoded
+        // (the old code re-encoded a fixed 384 px rung, discarding `best`).
         val fallback = requireNotNull(best) { "No encodable result" }
-        // Re-encode the smallest known config for the write (small: last
-        // ladder step is already in memory only as sizes; use min quality).
-        val (w, h) = CompressionMath.downscale(bounds.outWidth, bounds.outHeight, 384)
-        val opts = BitmapFactory.Options().apply {
-            inSampleSize = CompressionMath.sampleSizeFor(bounds.outWidth, bounds.outHeight, 384)
-        }
-        val finalBitmap = BitmapFactory.decodeByteArray(original, 0, original.size, opts)!!
-        val finalScaled = scaleAndRotate(finalBitmap, w, h, orientation)
-        val finalEncoded = encodeWebp(finalScaled, CompressionMath.QUALITY_FLOOR)
-        writeThrough(uri, finalEncoded.bytesArray, original, backup)
-        finalScaled.recycle()
+        writeThrough(uri, fallback.data, original, backup)
         return refreshRow(
             photo,
             CompressOutcome(
                 originalBytes = original.size.toLong(),
-                newBytes = finalEncoded.bytes,
-                quality = CompressionMath.QUALITY_FLOOR,
-                width = finalScaled.width,
-                height = finalScaled.height,
+                newBytes = fallback.bytes,
+                quality = fallback.quality,
+                width = fallback.width,
+                height = fallback.height,
                 backupPath = backup.absolutePath,
             ),
         )
@@ -117,7 +114,13 @@ class Compressor(
 
     // --- internals ---------------------------------------------------------
 
-    private data class Encoded(val bytes: Long, val quality: Int, val width: Int, val height: Int)
+    private data class Encoded(
+        val bytes: Long,
+        val quality: Int,
+        val width: Int,
+        val height: Int,
+        val data: ByteArray,
+    )
 
     private class WebpBytes(val bytesArray: ByteArray) {
         val bytes: Long get() = bytesArray.size.toLong()

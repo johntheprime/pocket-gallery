@@ -86,7 +86,7 @@ class RuleRunner(
                     runCatching { ocrPipeline.recognizePhoto(plan.photo.id) }
                         .onSuccess { if (it != com.pocketgallery.data.model.OcrStatus.FAILED) ocrDone++ }
                 }
-                if (projection.compressKb != null && !plan.photo.isVideo) {
+                if (projection.compress && !plan.photo.isVideo) {
                     val target = projection.compressKb ?: globalTargetKb
                     runCatching { compressor.compress(plan.photo, target) }
                         .onSuccess { compressed++ }

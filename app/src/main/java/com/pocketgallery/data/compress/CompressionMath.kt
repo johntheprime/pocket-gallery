@@ -15,9 +15,11 @@ object CompressionMath {
     /** Max-dimension ladder: original → progressively smaller, then stop. */
     val DIMENSION_LADDER = intArrayOf(4000, 3000, 2048, 1600, 1200, 960, 768, 640, 512, 384)
 
-    /** Ladder entries that make sense for an image with this max dimension. */
+    /** Ladder entries that make sense for an image with this max dimension,
+     *  largest (original) first: stop at the first rung that hits the target. */
     fun dimensionsFor(maxDim: Int): List<Int> =
-        DIMENSION_LADDER.filter { it < maxDim } + listOf(maxDim)
+        if (maxDim <= 0) emptyList()
+        else listOf(maxDim) + DIMENSION_LADDER.filter { it < maxDim }
 
     /** Next quality below [q], or null when at/below the floor. */
     fun nextQuality(q: Int): Int? {

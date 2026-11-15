@@ -37,6 +37,8 @@
     <string name="action_apply_rules">应用规则</string>
     <string name="selection_ocr_done">OCR 完成：%1$d 成功 · %2$d 失败</string>
     <string name="selection_compress_done">压缩完成：%1$d 成功 · %2$d 失败</string>
+    <string name="selection_write_denied">未授予修改权限，已取消压缩</string>
+    <string name="selection_write_failed">无法请求修改权限：%1$s</string>
     <string name="video_badge">视频</string>
     <string name="filter_show_archived">已归档</string>
     <string name="filter_show_all">全部照片</string>

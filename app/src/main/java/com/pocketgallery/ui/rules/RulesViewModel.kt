@@ -1,6 +1,7 @@
 package com.pocketgallery.ui.rules
 
 import android.app.Application
+import android.app.PendingIntent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pocketgallery.Container
@@ -14,6 +15,7 @@ import com.pocketgallery.data.rules.RuleCondition
 import com.pocketgallery.data.rules.RuleEngine
 import com.pocketgallery.data.rules.RulePayload
 import com.pocketgallery.data.rules.RuleRunner
+import com.pocketgallery.data.rules.WriteScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -52,6 +54,11 @@ class RulesViewModel(app: Application) : AndroidViewModel(app) {
 
     private val phase = MutableStateFlow<Phase>(Phase.Idle)
     private val message = MutableStateFlow<Triple<Int, List<Any>, Int>?>(null)
+
+    /** Non-null → UI launches the MediaStore write-consent dialog. */
+    private val pendingWrite = MutableStateFlow<PendingIntent?>(null)
+    val writeRequest: StateFlow<PendingIntent?> = pendingWrite
+    private var pendingWritePlans: List<PlannedChange>? = null
 
     val state: StateFlow<UiState> = combine(
         repo.observeRules(), repo.observeAlbums(), message,
@@ -137,6 +144,37 @@ class RulesViewModel(app: Application) : AndroidViewModel(app) {
     /** Confirmed apply of the last dry-run. */
     fun confirmRun() {
         val plans = (phase.value as? Phase.DryRun)?.plans ?: return
+        val compressIds = WriteScope.compressPhotoIds(plans)
+        if (compressIds.isEmpty()) {
+            executePlans(plans)
+            return
+        }
+        viewModelScope.launch {
+            try {
+                pendingWritePlans = plans
+                pendingWrite.value = repo.prepareWrite(compressIds)
+            } catch (e: Exception) {
+                // Could not request (e.g. consent already held): try anyway.
+                executePlans(plans)
+            }
+        }
+    }
+
+    /** Result of the system write-consent dialog. */
+    fun onWriteRequestResult(granted: Boolean) {
+        pendingWrite.value = null
+        val plans = pendingWritePlans
+        pendingWritePlans = null
+        if (plans == null) return
+        if (granted) {
+            executePlans(plans)
+        } else {
+            phase.value = Phase.Idle
+            message.value = Triple(R.string.selection_write_denied, emptyList(), nextToken())
+        }
+    }
+
+    private fun executePlans(plans: List<PlannedChange>) {
         phase.value = Phase.Running(0, plans.size)
         viewModelScope.launch {
             val globalTarget = Container.settings.compression.first().targetKb

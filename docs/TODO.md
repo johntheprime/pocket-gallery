@@ -6,8 +6,8 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release bu
 
 ## Fixes
 
-- [ ] FV-1 Tapping a photo's preview opens *that* photo in the viewer, not
-      always the first one.
+- [x] FV-1 Tapping a photo's preview opens *that* photo in the viewer, not
+      always the first one. (immutable `DetailSession.startIndex`; test added)
 - [ ] FV-2 "Cancel" on the OCR scan screen actually stops the running scan.
 
 ## Features (requested, docs/FEATURES.md)

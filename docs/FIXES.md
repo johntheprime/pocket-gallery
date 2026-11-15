@@ -42,6 +42,11 @@ empty (async load), so its `initialPage` was always 0.
   then `ids.mapNotNull { byId[it] }` so caller order is preserved.
 - `DetailScreen.kt`: start the pager at 0 and `scrollToPage(vm.initialIndex)`
   once the rows arrive; only navigate back on empty after content was shown.
+- Follow-up (FV-1): `vm.initialIndex` was read from the *mutable* current
+  index, and the pager's `snapshotFlow(currentPage)` emitted 0 before the
+  initial jump, overwriting it — so the scroll always went to page 0.
+  `DetailSession` now keeps an immutable `startIndex` separate from
+  `currentIndex`; `DetailSessionTest` covers the regression.
 
 ### B3 — Albums list not scrollable
 

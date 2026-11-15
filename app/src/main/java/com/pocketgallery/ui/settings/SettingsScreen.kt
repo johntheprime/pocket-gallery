@@ -75,6 +75,18 @@ fun SettingsScreen(
                 leadingContent = { Icon(Icons.Default.List, contentDescription = null) },
                 modifier = Modifier.clickable(onClick = onOpenRules),
             )
+
+            // --- trash behaviour -----------------------------------------
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_confirm_trash_title)) },
+                supportingContent = { Text(stringResource(R.string.settings_confirm_trash_summary)) },
+                trailingContent = {
+                    androidx.compose.material3.Switch(
+                        checked = state.confirmTrash,
+                        onCheckedChange = vm::setConfirmTrash,
+                    )
+                },
+            )
             Divider()
 
             // --- blocklist ------------------------------------------------

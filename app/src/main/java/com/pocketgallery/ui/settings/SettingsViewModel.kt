@@ -24,6 +24,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val blocklistInput: String = "",
         val blocklistError: Boolean = false,
         val compression: CompressionSettings = CompressionSettings(),
+        val confirmTrash: Boolean = false,
         val appVersion: String = BuildConfig.VERSION_NAME,
         val versionCode: Int = BuildConfig.VERSION_CODE,
     )
@@ -33,12 +34,14 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     val state: StateFlow<UiState> = combine(
         repo.observeBlocklist(), input, error, repo.settings.compression,
-    ) { blocklist, text, err, compression ->
+        repo.settings.confirmTrash,
+    ) { blocklist, text, err, compression, confirmTrash ->
         UiState(
             blocklist = blocklist.sorted(),
             blocklistInput = text,
             blocklistError = err,
             compression = compression,
+            confirmTrash = confirmTrash,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
@@ -74,5 +77,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setBackupPurgeDays(days: Int) {
         viewModelScope.launch { repo.settings.setBackupPurgeDays(days) }
+    }
+
+    fun setConfirmTrash(enabled: Boolean) {
+        viewModelScope.launch { repo.settings.setConfirmTrash(enabled) }
     }
 }

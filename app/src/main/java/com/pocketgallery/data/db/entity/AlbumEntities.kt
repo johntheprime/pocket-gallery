@@ -24,6 +24,8 @@ data class AlbumEntity(
     /** MediaStore BUCKET_ID for system albums, null for custom albums. */
     val bucketId: String?,
     val createdAtMs: Long,
+    /** Archived albums collapse into a separate section in the album list. */
+    val archived: Boolean = false,
 )
 
 /** Many-to-many membership for custom albums (system albums use bucketId). */

@@ -61,6 +61,7 @@
     <string name="album_added">已加入所选相册</string>
     <string name="album_empty">空相册</string>
     <string name="album_system_hint">系统相册（跟随文件夹）</string>
+    <string name="album_archived_section">已归档相册（%1$d）</string>
     <string name="album_custom_hint">自定义相册</string>
     <string name="album_delete">删除相册</string>
     <string name="album_delete_confirm">删除相册“%1$s”？相册中的照片不会被删除。</string>

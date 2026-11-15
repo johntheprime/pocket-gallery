@@ -55,11 +55,12 @@ Current base: 0.5.1 (versionCode 6).
   - Acceptance: repeated sync never shows UNIQUE; full rescan reindexes.
   - **Done (0.6.4/code 11).**
 
-- [ ] R6 — Albums archivable
+- [x] R6 — Albums archivable
   - `albums.archived` (schema v3 migration); archive/unarchive action per row;
     archived albums collapse into an “Archived albums” section.
   - Tests: active/archived partition helper.
   - Acceptance: archive hides from the main list; expand shows it.
+  - **Done (0.6.5/code 12).**
 
 - [ ] R7 — Better OCR/“text” icon
   - Replace the notes icon with a text-lines icon (`TextSnippet`) in the viewer

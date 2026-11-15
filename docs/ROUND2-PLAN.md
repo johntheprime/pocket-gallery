@@ -89,7 +89,7 @@ Current base: 0.5.1 (versionCode 6).
   - Acceptance: all editing reachable from the bottom row.
   - **Done (0.6.9/code 16).**
 
-- [ ] N2 — Compression visibility + expected savings
+- [x] N2 — Compression visibility + expected savings
   - `photos.compressedAtMs` / `photos.originalSizeBytes` (schema v4 migration),
     preserved across metadata syncs, reset when the file changes.
   - Viewer info shows Original/Compressed + saved bytes; grid cells get a
@@ -98,6 +98,7 @@ Current base: 0.5.1 (versionCode 6).
   - Tests: `CompressEstimate` totals; DB field preserved by indexer policy.
   - Acceptance: compressed photo is identifiable and shows savings; estimate is
     shown before compressing.
+  - **Done (0.6.10/code 17).**
 
 - [ ] N3 — Clear OCR vs compress identity in the top bar
   - Top bar actions become Search / OCR scan / Compress (selection); sync moves

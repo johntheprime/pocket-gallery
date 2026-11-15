@@ -43,4 +43,8 @@ data class PhotoEntity(
     val ocrStatus: String = OcrStatus.NOT_RUN.name,
     /** Archive is a DB flag only — no file movement, filtered out of the grid. */
     val archived: Boolean = false,
+    /** Epoch ms of the last in-place compression, null = original. */
+    val compressedAtMs: Long? = null,
+    /** Size before the first compression (for savings), null = not compressed. */
+    val originalSizeBytes: Long? = null,
 )

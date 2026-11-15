@@ -71,6 +71,17 @@
     <string name="viewer_of">%1$d / %2$d</string>
     <string name="detail_date">拍摄时间</string>
     <string name="detail_info">照片信息</string>
+    <string name="detail_compression">压缩状态</string>
+    <string name="detail_compression_on">已压缩</string>
+    <string name="detail_compression_off">原图</string>
+    <string name="detail_original_size">原始大小</string>
+    <string name="detail_saved">已节省</string>
+    <string name="compressed_badge">已压缩</string>
+    <string name="compress_estimate_title">压缩预估</string>
+    <string name="compress_estimate_lines">将压缩 %1$d 张照片</string>
+    <string name="compress_estimate_current">当前总大小：%1$s</string>
+    <string name="compress_estimate_ceiling">目标：每张 ≤ %1$d KB，合计 ≤ %2$s</string>
+    <string name="compress_estimate_saving">预计最多节省：%1$s</string>
     <string name="detail_size">大小</string>
     <string name="detail_bucket">文件夹</string>
     <string name="detail_dimensions">尺寸</string>

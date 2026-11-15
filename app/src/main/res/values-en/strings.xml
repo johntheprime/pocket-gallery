@@ -71,6 +71,17 @@
     <string name="viewer_of">%1$d / %2$d</string>
     <string name="detail_date">Date taken</string>
     <string name="detail_info">Photo info</string>
+    <string name="detail_compression">Compression</string>
+    <string name="detail_compression_on">Compressed</string>
+    <string name="detail_compression_off">Original</string>
+    <string name="detail_original_size">Original size</string>
+    <string name="detail_saved">Saved</string>
+    <string name="compressed_badge">Compressed</string>
+    <string name="compress_estimate_title">Compression estimate</string>
+    <string name="compress_estimate_lines">Compress %1$d photos</string>
+    <string name="compress_estimate_current">Current total: %1$s</string>
+    <string name="compress_estimate_ceiling">Target: ≤ %1$d KB each, ≤ %2$s total</string>
+    <string name="compress_estimate_saving">Expected saving up to: %1$s</string>
     <string name="detail_size">Size</string>
     <string name="detail_bucket">Folder</string>
     <string name="detail_dimensions">Dimensions</string>

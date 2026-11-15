@@ -27,7 +27,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Notes
+import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -190,7 +190,7 @@ fun DetailScreen(
                 actions = {
                     IconButton(onClick = { showTextTab = !showTextTab }) {
                         Icon(
-                            Icons.Default.Notes,
+                            Icons.Default.TextSnippet,
                             stringResource(R.string.text_tab),
                             tint = Color.White,
                         )

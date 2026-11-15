@@ -99,6 +99,8 @@ class MediaStoreIndexer(
                             styleTag = old.styleTag,
                             ocrStatus = old.ocrStatus,
                             archived = old.archived,
+                            compressedAtMs = old.compressedAtMs,
+                            originalSizeBytes = old.originalSizeBytes,
                         ),
                     )
                 }

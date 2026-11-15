@@ -404,6 +404,26 @@ private fun InfoPanel(photo: PhotoEntity, modifier: Modifier = Modifier) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val date = DateFormat.getDateTimeInstance().format(Date(photo.dateTakenMs))
             InfoLine(stringResource(R.string.detail_date), date)
+            val original = photo.originalSizeBytes
+            val compressed = photo.compressedAtMs != null && original != null
+            InfoLine(
+                stringResource(R.string.detail_compression),
+                stringResource(
+                    if (compressed) R.string.detail_compression_on else R.string.detail_compression_off,
+                ),
+            )
+            if (compressed && original != null) {
+                val saved = (original - photo.sizeBytes).coerceAtLeast(0)
+                val pct = if (original > 0) saved * 100.0 / original else 0.0
+                InfoLine(
+                    stringResource(R.string.detail_original_size),
+                    formatKb(original),
+                )
+                InfoLine(
+                    stringResource(R.string.detail_saved),
+                    "${formatKb(saved)} (${String.format("%.0f", pct)}%)",
+                )
+            }
             InfoLine(
                 stringResource(R.string.detail_size),
                 formatKb(photo.sizeBytes),

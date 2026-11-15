@@ -34,10 +34,17 @@ object DbMigrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+    private val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE photos ADD COLUMN compressedAtMs INTEGER")
+            db.execSQL("ALTER TABLE photos ADD COLUMN originalSizeBytes INTEGER")
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 }
 
-/** Schema v3 (v2 = OCR rotation; v3 = archivable albums). */
+/** Schema v4 (v3 = album archive; v4 = compression bookkeeping). */
 @Database(
     entities = [
         PhotoEntity::class,
@@ -48,7 +55,7 @@ object DbMigrations {
         SearchDocEntity::class,
         SearchIndexEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

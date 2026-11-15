@@ -202,6 +202,9 @@ class Compressor(
                 styleTag = photo.styleTag,
                 ocrStatus = photo.ocrStatus,
                 archived = photo.archived,
+                // Keep the first original size when re-compressing.
+                compressedAtMs = System.currentTimeMillis(),
+                originalSizeBytes = photo.originalSizeBytes ?: outcome.originalBytes,
             )
             photoDao.upsertAll(listOf(updated))
         }

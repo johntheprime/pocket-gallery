@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -96,6 +97,25 @@ fun PhotoCell(
                     contentDescription = stringResource(R.string.video_badge),
                     tint = MaterialTheme.colorScheme.inverseOnSurface,
                     modifier = Modifier.size(14.dp),
+                )
+            }
+        }
+        if (photo.compressedAtMs != null && !photo.isVideo) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(6.dp)
+                    .background(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                        CircleShape,
+                    )
+                    .padding(3.dp),
+            ) {
+                Icon(
+                    Icons.Default.Compress,
+                    contentDescription = stringResource(R.string.compressed_badge),
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(13.dp),
                 )
             }
         }

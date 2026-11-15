@@ -59,6 +59,10 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     private var pendingCompressIds: List<Long> = emptyList()
     private var pendingRuleWritePlans: List<PlannedChange>? = null
 
+    /** Non-null → show the compress estimate confirmation. */
+    private val pendingCompress = MutableStateFlow<CompressEstimate?>(null)
+    val compressEstimate: StateFlow<CompressEstimate?> = pendingCompress
+
     /** Custom albums for the add-to-album chooser (system = buckets, implicit). */
     val customAlbums: StateFlow<List<com.pocketgallery.data.db.entity.AlbumEntity>> =
         repo.observeAlbums()
@@ -236,8 +240,22 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         val ids = selection.value.toList()
         if (ids.isEmpty()) return
         viewModelScope.launch {
+            val targetKb = repo.settings.compression.first().targetKb
+            val photos = repo.photos(ids)
+            val estimate = CompressEstimator.of(photos, targetKb)
+            if (estimate.count == 0) return@launch
+            pendingCompressIds = photos.filterNot { it.isVideo }.map { it.id }
+            pendingCompress.value = estimate
+        }
+    }
+
+    /** User accepted the estimate → ask the OS for write access. */
+    fun confirmCompressSelection() {
+        pendingCompress.value = null
+        val ids = pendingCompressIds
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
             try {
-                pendingCompressIds = ids
                 pendingWrite.value = repo.prepareWrite(ids)
             } catch (e: Exception) {
                 pendingCompressIds = emptyList()
@@ -245,6 +263,11 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                 token.value += 1
             }
         }
+    }
+
+    fun cancelCompressSelection() {
+        pendingCompress.value = null
+        pendingCompressIds = emptyList()
     }
 
     /** Result of the system write-consent dialog (compress selection / rules). */

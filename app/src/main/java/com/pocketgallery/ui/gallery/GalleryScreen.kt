@@ -106,6 +106,7 @@ fun GalleryScreen(
     val columns by vm.gridColumns.collectAsState()
     val pendingPlans by vm.pendingPlans.collectAsState()
     val writeRequest by vm.writeRequest.collectAsState()
+    val compressEstimate by vm.compressEstimate.collectAsState()
     val pinch = remember { GridPinch() }
     val gridState = rememberLazyGridState()
 
@@ -352,6 +353,54 @@ fun GalleryScreen(
             },
         )
     }
+
+    compressEstimate?.let { estimate ->
+        AlertDialog(
+            onDismissRequest = vm::cancelCompressSelection,
+            title = { Text(stringResource(R.string.compress_estimate_title)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.compress_estimate_lines, estimate.count))
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        stringResource(
+                            R.string.compress_estimate_current,
+                            formatBytes(estimate.currentBytes),
+                        ),
+                    )
+                    Text(
+                        stringResource(
+                            R.string.compress_estimate_ceiling,
+                            estimate.targetKb,
+                            formatBytes(estimate.targetCeilingBytes),
+                        ),
+                    )
+                    Text(
+                        stringResource(
+                            R.string.compress_estimate_saving,
+                            formatBytes(estimate.expectedSavingBytes),
+                        ),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = vm::confirmCompressSelection) {
+                    Text(stringResource(R.string.action_compress_selected))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = vm::cancelCompressSelection) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+}
+
+private fun formatBytes(bytes: Long): String {
+    val kb = bytes / 1024
+    return if (kb >= 1024) String.format("%.1f MB", kb / 1024.0) else "$kb KB"
 }
 
 @Composable

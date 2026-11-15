@@ -27,7 +27,15 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val confirmTrash: Boolean = false,
         val appVersion: String = BuildConfig.VERSION_NAME,
         val versionCode: Int = BuildConfig.VERSION_CODE,
+        val author: String = AUTHOR,
+        val projectUrl: String = PROJECT_URL,
+        val buildDate: String = BuildConfig.BUILD_DATE,
     )
+
+    companion object {
+        const val AUTHOR = "John"
+        const val PROJECT_URL = "https://github.com/johntheprime/pocket-gallery"
+    }
 
     private val input = MutableStateFlow("")
     private val error = MutableStateFlow(false)

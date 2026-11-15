@@ -1,3 +1,5 @@
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Properties
 
 plugins {
@@ -15,9 +17,15 @@ android {
         minSdk = 31
         targetSdk = 34
         // versionName: semantic versioning (MAJOR.MINOR.PATCH). Bump when you ship user-facing changes.
-        versionName = "0.6.11"
+        versionName = "0.6.12"
         // versionCode: must increase for every release APK that should upgrade in-place (same signing key).
-        versionCode = 18
+        versionCode = 19
+
+        buildConfigField(
+            "String",
+            "BUILD_DATE",
+            "\"${SimpleDateFormat("yyyy-MM-dd HH:mm").format(Date())}\"",
+        )
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

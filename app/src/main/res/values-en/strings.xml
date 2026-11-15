@@ -179,4 +179,7 @@
     <string name="settings_purge_summary">Originals backed up before compression are purged after %1$d days</string>
     <string name="settings_about">About</string>
     <string name="settings_about_body">PocketGallery %1$s (versionCode %2$d)\nFully offline photo manager: index, OCR, compression, rules.</string>
+    <string name="settings_about_author">Author: %1$s</string>
+    <string name="settings_about_project">Project: %1$s</string>
+    <string name="settings_about_built">Built: %1$s</string>
 </resources>

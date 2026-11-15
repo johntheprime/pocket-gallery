@@ -3,6 +3,10 @@
     <!-- DayNight host theme; actual colors come from Material You dynamic
          color in Compose (ui/theme/Theme.kt). -->
     <style name="Theme.PocketGallery" parent="android:Theme.DeviceDefault.DayNight">
+        <!-- Compose draws its own top bars; the platform ActionBar was
+             duplicating the app title and overlapping the content. -->
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
         <item name="android:windowBackground">?android:colorBackground</item>
     </style>
 </resources>

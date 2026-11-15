@@ -18,8 +18,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -132,39 +133,43 @@ fun GalleryScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            Column(Modifier.statusBarsPadding()) {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.app_name)) },
-                    actions = {
-                        IconButton(onClick = onOpenScan) {
-                            Icon(Icons.Default.DocumentScanner, stringResource(R.string.scan_title))
-                        }
-                        if (state.syncing) {
-                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            Spacer(Modifier.width(8.dp))
-                        } else {
-                            IconButton(onClick = vm::sync) {
-                                Icon(Icons.Default.Refresh, stringResource(R.string.action_sync))
+            // Opaque surface: the chip row lives in the top bar, and scrolled
+            // grid content must not show through it (top-bar overlap bug).
+            Surface(color = MaterialTheme.colorScheme.surface) {
+                Column {
+                    TopAppBar(
+                        title = { Text(stringResource(R.string.app_name)) },
+                        actions = {
+                            IconButton(onClick = onOpenScan) {
+                                Icon(Icons.Default.DocumentScanner, stringResource(R.string.scan_title))
                             }
-                        }
-                    },
-                )
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FilterChip(
-                        selected = !state.showArchived,
-                        onClick = { vm.setShowArchived(false) },
-                        label = { Text(stringResource(R.string.filter_show_all)) },
+                            if (state.syncing) {
+                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(8.dp))
+                            } else {
+                                IconButton(onClick = vm::sync) {
+                                    Icon(Icons.Default.Refresh, stringResource(R.string.action_sync))
+                                }
+                            }
+                        },
                     )
-                    FilterChip(
-                        selected = state.showArchived,
-                        onClick = { vm.setShowArchived(true) },
-                        label = { Text(stringResource(R.string.filter_show_archived)) },
-                    )
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            selected = !state.showArchived,
+                            onClick = { vm.setShowArchived(false) },
+                            label = { Text(stringResource(R.string.filter_show_all)) },
+                        )
+                        FilterChip(
+                            selected = state.showArchived,
+                            onClick = { vm.setShowArchived(true) },
+                            label = { Text(stringResource(R.string.filter_show_archived)) },
+                        )
+                    }
                 }
             }
         },

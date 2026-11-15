@@ -38,8 +38,9 @@ class DetailViewModel(
         val token: Int = 0,
     )
 
+    private val session = DetailSession(photoIds, startIndex)
     private val photos = MutableStateFlow<List<PhotoEntity>>(emptyList())
-    private val index = MutableStateFlow(if (photoIds.isEmpty()) 0 else startIndex.coerceIn(0, photoIds.size - 1))
+    private val index = MutableStateFlow(session.currentIndex)
     private val pendingTrash = MutableStateFlow<PendingIntent?>(null)
     private val message = MutableStateFlow<Pair<Int, List<Any>>?>(null)
     private val token = MutableStateFlow(0)
@@ -80,9 +81,10 @@ class DetailViewModel(
         viewModelScope.launch { photos.value = Container.repository.photos(photoIds) }
     }
 
-    val initialIndex: Int get() = index.value
+    val initialIndex: Int get() = session.startIndex
 
     fun setIndex(i: Int) {
+        session.select(i)
         index.value = i
         selectedLine.value = null
     }

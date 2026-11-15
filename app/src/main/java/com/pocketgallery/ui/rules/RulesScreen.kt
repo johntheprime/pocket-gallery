@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Delete
@@ -69,6 +70,7 @@ import com.pocketgallery.ui.common.VMFactory
 fun RulesScreen(
     app: Application,
     onEditRule: (ruleId: Long?) -> Unit,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
     vm: RulesViewModel = viewModel(factory = VMFactory.of { RulesViewModel(app) }),
 ) {
@@ -121,6 +123,11 @@ fun RulesScreen(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.tab_rules)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Default.ArrowBack, stringResource(R.string.action_cancel))
+                    }
+                },
                 actions = {
                     IconButton(onClick = { vm.prepareDryRun(null) }) {
                         Icon(Icons.Default.PlayArrow, stringResource(R.string.rules_run_all))

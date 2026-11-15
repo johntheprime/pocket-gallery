@@ -1,6 +1,7 @@
 package com.pocketgallery.ui.settings
 
 import android.app.Application
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FolderOff
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Divider
@@ -48,6 +50,7 @@ import com.pocketgallery.ui.common.VMFactory
 @Composable
 fun SettingsScreen(
     app: Application,
+    onOpenRules: () -> Unit,
     modifier: Modifier = Modifier,
     vm: SettingsViewModel = viewModel(factory = VMFactory.of { SettingsViewModel(app) }),
 ) {
@@ -65,6 +68,15 @@ fun SettingsScreen(
                 .padding(padding)
                 .verticalScroll(rememberScrollState()),
         ) {
+            // --- rules entry (moved out of the bottom navigation) ----------
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.tab_rules)) },
+                supportingContent = { Text(stringResource(R.string.settings_rules_hint)) },
+                leadingContent = { Icon(Icons.Default.List, contentDescription = null) },
+                modifier = Modifier.clickable(onClick = onOpenRules),
+            )
+            Divider()
+
             // --- blocklist ------------------------------------------------
             Row(
                 verticalAlignment = Alignment.CenterVertically,

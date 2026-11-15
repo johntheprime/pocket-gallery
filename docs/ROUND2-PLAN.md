@@ -8,7 +8,7 @@ Current base: 0.5.1 (versionCode 6).
 
 ## A. Required fixes
 
-- [ ] R1 — Search
+- [x] R1 — Search
   - FTS UI: search entry in the gallery bar; dedicated screen with query field,
     debounced FTS results grid, empty/no-match states, tap opens the viewer on
     the tapped result.
@@ -17,6 +17,8 @@ Current base: 0.5.1 (versionCode 6).
   - Tests: blank query → no MATCH; tokenizer query contract; result-id order is
     preserved by `photos(ids)` (already tested indirectly).
   - Acceptance: “IMG”/a CJK word returns photos; tapping result N opens N.
+  - **Done (0.6.0/code 7).**
+  - **Done (0.6.0/code 7).**
 
 - [ ] R2 — Grid density by two-finger pinch (remove the top-bar button)
   - Screen-wide pinch-in increases columns, pinch-out decreases; single-finger

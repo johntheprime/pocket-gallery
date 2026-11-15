@@ -45,6 +45,7 @@ import com.pocketgallery.ui.gallery.GalleryScreen
 import com.pocketgallery.ui.rules.RuleEditorScreen
 import com.pocketgallery.ui.rules.RulesScreen
 import com.pocketgallery.ui.scan.ScanScreen
+import com.pocketgallery.ui.search.SearchScreen
 import com.pocketgallery.ui.settings.SettingsScreen
 import com.pocketgallery.ui.theme.PocketGalleryTheme
 
@@ -75,6 +76,7 @@ private sealed interface Route {
     data class AlbumDetail(val albumId: Long) : Route
     data class Viewer(val photoIds: List<Long>, val startIndex: Int) : Route
     data object Scan : Route
+    data object Search : Route
     data object Rules : Route
     data class RuleEditor(val ruleId: Long?) : Route
 }
@@ -149,6 +151,7 @@ private fun MainTabs(app: android.app.Application) {
                         backStack.add(Route.Viewer(ids, index))
                     },
                     onOpenScan = { backStack.add(Route.Scan) },
+                    onOpenSearch = { backStack.add(Route.Search) },
                     onBottomBarVisible = { bottomBarVisible = it },
                     modifier = contentModifier,
                 )
@@ -173,6 +176,12 @@ private fun MainTabs(app: android.app.Application) {
             )
             is Route.Scan -> ScanScreen(
                 app = app,
+                onBack = { backStack.removeLastOrNull() },
+                modifier = contentModifier,
+            )
+            is Route.Search -> SearchScreen(
+                app = app,
+                onOpenViewer = { ids, index -> backStack.add(Route.Viewer(ids, index)) },
                 onBack = { backStack.removeLastOrNull() },
                 modifier = contentModifier,
             )

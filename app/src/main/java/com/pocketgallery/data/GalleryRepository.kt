@@ -53,6 +53,13 @@ class GalleryRepository(
 
     suspend fun photo(id: Long): PhotoEntity? = photoDao.byId(id)
 
+    /** Full-text search over OCR text, filenames and album names. */
+    suspend fun search(query: String): List<PhotoEntity> {
+        val match = com.pocketgallery.data.search.SearchQuery.match(query) ?: return emptyList()
+        val ids = searchDao.photoIdsMatching(match)
+        return photos(ids).sortedByDescending { it.dateTakenMs }
+    }
+
     suspend fun photos(ids: List<Long>): List<PhotoEntity> {
         if (ids.isEmpty()) return emptyList()
         // A Room `WHERE id IN (...)` query does not preserve argument order;

@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.PhotoAlbum
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -82,14 +83,6 @@ import com.pocketgallery.data.rules.RuleEngine
 import com.pocketgallery.ui.albums.AlbumChooserDialog
 import com.pocketgallery.ui.common.VMFactory
 
-fun photoUri(photo: PhotoEntity): android.net.Uri =
-    android.content.ContentUris.withAppendedId(
-        android.provider.MediaStore.Files.getContentUri(
-            android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY,
-        ),
-        photo.id,
-    )
-
 /**
  * Month-grouped gallery grid (phase 2): tap opens the viewer, long-press
  * selects; the action bar offers delete (OS trash) / archive / album.
@@ -101,6 +94,7 @@ fun GalleryScreen(
     app: Application,
     onOpenViewer: (photoIds: List<Long>, startIndex: Int) -> Unit,
     onOpenScan: () -> Unit,
+    onOpenSearch: () -> Unit,
     onBottomBarVisible: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
     vm: GalleryViewModel = viewModel(factory = VMFactory.of { GalleryViewModel(app) }),
@@ -209,6 +203,9 @@ fun GalleryScreen(
                         label = { Text(stringResource(R.string.filter_show_archived)) },
                     )
                     Spacer(Modifier.weight(1f))
+                    IconButton(onClick = onOpenSearch) {
+                        Icon(Icons.Default.Search, stringResource(R.string.action_search))
+                    }
                     IconButton(onClick = vm::cycleGridColumns) {
                         Icon(
                             Icons.Default.GridView,
@@ -419,73 +416,3 @@ private fun SelectionBar(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun PhotoCell(
-    photo: PhotoEntity,
-    selected: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-) {
-    val borderColor = MaterialTheme.colorScheme.primary
-    Box(
-        Modifier
-            .padding(1.dp)
-            .aspectRatio(1f)
-            .clip(RoundedCornerShape(6.dp))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .then(
-                if (selected) {
-                    Modifier.border(3.dp, borderColor, RoundedCornerShape(6.dp))
-                } else {
-                    Modifier
-                },
-            ),
-    ) {
-        val builder = ImageRequest.Builder(LocalContext.current)
-            .data(photoUri(photo))
-            .setParameter("v", photo.sizeBytes.toString())
-        if (photo.isVideo) builder.decoderFactory(VideoFrameDecoder.Factory())
-        coil.compose.AsyncImage(
-            model = builder.build(),
-            contentDescription = photo.displayName,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
-        if (photo.isVideo) {
-            Box(
-                Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(6.dp)
-                    .background(
-                        MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f),
-                        CircleShape,
-                    )
-                    .padding(3.dp),
-            ) {
-                Icon(
-                    Icons.Default.PlayArrow,
-                    contentDescription = stringResource(R.string.video_badge),
-                    tint = MaterialTheme.colorScheme.inverseOnSurface,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
-        }
-        if (selected) {
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(6.dp)
-                    .background(MaterialTheme.colorScheme.primary, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Default.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
-    }
-}

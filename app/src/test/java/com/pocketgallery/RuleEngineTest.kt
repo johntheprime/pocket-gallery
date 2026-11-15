@@ -226,4 +226,33 @@ class RuleEngineTest {
         assertTrue(p.archive)
         assertTrue(p.delete)
     }
+
+    @Test
+    fun `persisted json uses stable field and enum names`() {
+        val conditions = RuleEngine.encodeConditions(
+            listOf(
+                RuleCondition(RuleCondition.Type.DATE_MONTH, month = 10),
+                RuleCondition(RuleCondition.Type.SIZE, minKb = 100, maxKb = 900),
+            ),
+        )
+        assertTrue(conditions.contains("\"type\""))
+        assertTrue(conditions.contains("DATE_MONTH"))
+        assertTrue(conditions.contains("\"month\""))
+        assertTrue(conditions.contains("\"minKb\""))
+
+        val actions = RuleEngine.encodeActions(
+            listOf(
+                RuleAction(RuleAction.Type.COMPRESS, targetKb = 80),
+                RuleAction(RuleAction.Type.DELETE),
+            ),
+        )
+        assertTrue(actions.contains("\"targetKb\""))
+        assertTrue(actions.contains("COMPRESS"))
+        assertTrue(actions.contains("DELETE"))
+
+        // Round-trip through the same path used by Room storage.
+        val payload = RuleEngine.decodePayload(conditions, actions)
+        assertEquals(RuleCondition.Type.DATE_MONTH, payload.conditions[0].type)
+        assertEquals(80, payload.actions[0].targetKb)
+    }
 }

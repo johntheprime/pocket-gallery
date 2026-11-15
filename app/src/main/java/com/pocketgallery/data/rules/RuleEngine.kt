@@ -15,8 +15,12 @@ import java.time.ZoneId
 object RuleEngine {
 
     private val gson = Gson()
-    private val conditionsType = object : TypeToken<List<RuleCondition>>() {}.type
-    private val actionsType = object : TypeToken<List<RuleAction>>() {}.type
+    // getParameterized avoids depending on the generic superclass signature
+    // of an anonymous TypeToken (R8 can strip it in release builds).
+    private val conditionsType =
+        TypeToken.getParameterized(List::class.java, RuleCondition::class.java).type
+    private val actionsType =
+        TypeToken.getParameterized(List::class.java, RuleAction::class.java).type
     private val payloadType = RulePayload::class.java
 
     fun decodeConditions(json: String): List<RuleCondition> =

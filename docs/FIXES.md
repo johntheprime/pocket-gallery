@@ -13,6 +13,20 @@ and Wi-Fi install fixes already landed in `80de9df`).
 
 ## 1. User-reported bugs
 
+### B0 — Release build crashed at launch / on Rules (`TypeToken`)
+
+**Cause.** Phase-4 review P0-4 was still open: R8 renamed the Gson models and
+stripped signatures, so `RuleEngine`'s `object : TypeToken<List<…>>` failed
+with `ExceptionInInitializerError: TypeToken must be created with a type
+argument`. Persisted rule JSON would also become undecodable across builds.
+
+**Fix.** `proguard-rules.pro` now keeps `com.pocketgallery.data.rules.**`, the
+model enums, enum members, `Signature`/annotations and `TypeToken` subclasses.
+`RuleEngine` uses `TypeToken.getParameterized(...)` instead of anonymous
+subclasses. Verified in `build/outputs/mapping/release/mapping.txt`: the rule
+classes and enum constants are no longer renamed. `RuleEngineTest` pins the
+stable JSON field/enum names.
+
 ### B1 — Top bar overlaps content
 
 **Cause.** Two independent layers:

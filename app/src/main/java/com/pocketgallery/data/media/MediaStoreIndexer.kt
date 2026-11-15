@@ -2,6 +2,7 @@ package com.pocketgallery.data.media
 
 import android.content.Context
 import com.pocketgallery.data.db.dao.AlbumDao
+import com.pocketgallery.data.db.dao.OcrLineDao
 import com.pocketgallery.data.db.dao.PhotoDao
 import com.pocketgallery.data.db.dao.SearchDao
 import com.pocketgallery.data.db.entity.AlbumEntity
@@ -33,6 +34,7 @@ class MediaStoreIndexer(
     private val context: Context,
     private val photoDao: PhotoDao,
     private val albumDao: AlbumDao,
+    private val ocrLineDao: OcrLineDao,
     searchDao: SearchDao,
     private val settings: SettingsStore,
 ) {
@@ -54,9 +56,16 @@ class MediaStoreIndexer(
         // --- incremental pass: new + edited rows -------------------------
         val incoming = ArrayList<MediaStoreRow.Row>(1024)
         var blocked = 0
+        var maxId = state.maxIdSeen
+        var maxModified = state.maxModifiedSec
         context.contentResolver.query(store, MediaStoreRow.PROJECTION, selection, args, null)?.use { c ->
             while (c.moveToNext()) {
                 val row = MediaStoreRow.Row.fromCursor(c) ?: continue
+                // Advance the checkpoint for blocked rows too; otherwise a
+                // blocklisted row with the highest _ID would keep the window
+                // pinned and force a full re-scan on every sync.
+                maxId = maxOf(maxId, row.id)
+                maxModified = maxOf(maxModified, row.dateModifiedSec)
                 if (row.isNomediaDir || Blocklist.isBlocked(row.relativePath, blocklist)) {
                     blocked++
                     continue
@@ -68,12 +77,8 @@ class MediaStoreIndexer(
         val existing = photoDao.all().associateBy { it.id }
         val changed = ArrayList<PhotoEntity>()
         val staleIds = ArrayList<Long>() // file content changed → OCR state void
-        var maxId = state.maxIdSeen
-        var maxModified = state.maxModifiedSec
 
         for (row in incoming) {
-            maxId = maxOf(maxId, row.id)
-            maxModified = maxOf(maxModified, row.dateModifiedSec)
             val old = existing[row.id]
             val fresh = row.toEntity()
             when {
@@ -82,9 +87,9 @@ class MediaStoreIndexer(
                     staleIds.add(row.id)
                 }
                 old.fileChanged(fresh) -> {
-                    // The file changed underneath us: OCR text, style tag and
-                    // archive state are all stale.
-                    changed.add(fresh)
+                    // The file changed underneath us: OCR text and style tag
+                    // are stale, but `archived` is user state and survives.
+                    changed.add(fresh.copy(archived = old.archived))
                     staleIds.add(row.id)
                 }
                 old.metadataChanged(fresh) -> {
@@ -101,6 +106,9 @@ class MediaStoreIndexer(
         }
 
         if (staleIds.isNotEmpty()) {
+            // Drop the FTS docs AND the stale lines; otherwise old text is
+            // still shown in the viewer's text tab after the file changed.
+            ocrLineDao.deleteByPhotos(staleIds)
             docWriter.dropOcrDocs(staleIds)
         }
         if (changed.isNotEmpty()) {
@@ -111,6 +119,7 @@ class MediaStoreIndexer(
         // --- deletion pass: cheap full _ID projection --------------------
         val (sel, selArgs) = MediaStoreRow.mediaSelection()
         val storeIds = HashSet<Long>(2048)
+        var projectionOk = false
         context.contentResolver.query(
             store,
             arrayOf(android.provider.MediaStore.MediaColumns._ID),
@@ -118,11 +127,21 @@ class MediaStoreIndexer(
             selArgs,
             null,
         )?.use { c ->
+            projectionOk = true
             while (c.moveToNext()) {
                 storeIds.add(c.getLong(c.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns._ID)))
             }
         }
-        val deletedIds = existing.keys.filterNot { it in storeIds }
+        // Guard: a failed/empty projection must never wipe the whole index.
+        // Blocklisted rows are still in MediaStore, so remove them explicitly
+        // (the incremental pass only skips them and would leave stale rows).
+        val deletedIds = if (projectionOk && storeIds.isNotEmpty()) {
+            existing.values
+                .filter { it.id !in storeIds || Blocklist.isBlocked(it.relativePath, blocklist) }
+                .map { it.id }
+        } else {
+            emptyList()
+        }
         if (deletedIds.isNotEmpty()) {
             // Cascades ocr_lines / album_members / search_doc via FKs.
             photoDao.deleteByIds(deletedIds)

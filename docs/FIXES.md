@@ -1,0 +1,131 @@
+# Fix log — reported bugs + phase 0–3 audit
+
+Date: 2026-11-15
+Device: rooted Android phone (Android 13 / China ROM), wireless ADB.
+Base: `80de9df` (phase 4 review + release/install fixes).
+
+This document is the cumulative record of fixes for the user-reported UI bugs
+and the phase 0–3 audit. The phase 4 audit is **not** duplicated here: see
+[docs/PHASE4-REVIEW.md](PHASE4-REVIEW.md) (its §7 covers the release manifest
+and Wi-Fi install fixes already landed in `80de9df`).
+
+---
+
+## 1. User-reported bugs
+
+### B1 — Top bar overlaps content
+
+**Cause.** Two independent layers:
+
+1. `Theme.PocketGallery` inherited a platform theme with an ActionBar, so the
+   native `android:id/action_bar_container` duplicated "PocketGallery" and sat
+   on top of the Compose content.
+2. The Compose top bar's filter-chip row had no background, so scrolled grid
+   items were visible through/around the chips.
+
+**Fix.**
+- `app/src/main/res/values/themes.xml`: `android:windowActionBar=false`,
+  `android:windowNoTitle=true`.
+- `GalleryScreen.kt`: removed the redundant `statusBarsPadding()` and wrapped
+  the top bar (title + chips) in an opaque `Surface`.
+
+### B2 — Tapping a photo opens a fixed October 12 photo
+
+**Cause.** `GalleryRepository.photos(ids)` used Room's
+`SELECT … WHERE id IN (:ids)`, which does not preserve argument order. The
+detail pager and its `startIndex` therefore pointed at different rows than the
+grid. Additionally `rememberPagerState` was created while `photos` was still
+empty (async load), so its `initialPage` was always 0.
+
+**Fix.**
+- `GalleryRepository.photos(ids)`: chunk the query, `associateBy { it.id }`,
+  then `ids.mapNotNull { byId[it] }` so caller order is preserved.
+- `DetailScreen.kt`: start the pager at 0 and `scrollToPage(vm.initialIndex)`
+  once the rows arrive; only navigate back on empty after content was shown.
+
+### B3 — Albums list not scrollable
+
+**Cause.** `AlbumsScreen` rendered all system + custom albums in a plain
+`Column`, which clipped everything below the viewport.
+
+**Fix.** `AlbumsScreen.kt` now uses one `LazyColumn` with section headers and
+`items(...)`; `column`/`verticalScroll` removed.
+
+### B4 — "Add condition" / "Add action" crashes
+
+**Cause (confirmed in `adb logcat -b crash`).**
+
+```
+java.lang.IllegalStateException: Vertically scrollable component was measured
+with an infinity maximum height constraints …
+```
+
+`RuleEditDialogs.kt` nested `LazyColumn`s inside
+`Column(Modifier.verticalScroll(...))`.
+
+**Fix.** Each dialog is now a single `LazyColumn`: type rows are `items(...)`,
+parameter fields are `item { ... }`, and the style/album pickers are additional
+`items(...)`. No nested scrollable remains.
+
+---
+
+## 2. Phase 0 — foundation
+
+| Finding | Fix |
+| --- | --- |
+| Native ActionBar duplicated the Compose top bar | Removed via `themes.xml` (see B1) |
+| `scripts/build-release.sh` hardcoded the macOS `apksigner` path | Resolve `ANDROID_HOME` / `ANDROID_SDK_ROOT`, then standard SDK locations, then `apksigner` on `PATH` |
+
+## 3. Phase 1 — MediaStore → Room indexer
+
+All in `MediaStoreIndexer.kt` unless noted.
+
+| Finding | Fix |
+| --- | --- |
+| `photos(ids)` did not preserve order | Reorder by input id list (`GalleryRepository.kt`) |
+| Changed files left old `ocr_lines` in the DB | `ocrLineDao.deleteByPhotos(staleIds)` alongside the existing FTS drop |
+| `archived` was reset when a file's content changed | Preserve `old.archived` on the `fileChanged` path |
+| Newly blocklisted / `.nomedia` rows stayed in the DB | Deletion pass also removes indexed rows that now match the blocklist |
+| A failed/empty MediaStore projection could delete the whole index | Only run the deletion pass when the projection succeeded and was non-empty |
+| Blocked rows did not advance the `_ID`/`DATE_MODIFIED` checkpoint | Checkpoint advances before the blocklist skip |
+
+## 4. Phase 2 — gallery, albums, viewer
+
+| Finding | Fix |
+| --- | --- |
+| Albums list not scrollable | `LazyColumn` (see B3) |
+| Viewer initial page was wrong / lost | Explicit `scrollToPage` after load (see B2) |
+| Permission gate accepted a video-only grant | Require `READ_MEDIA_IMAGES` (13+) or `READ_EXTERNAL_STORAGE` (12) |
+| Double status-bar padding in the gallery | Removed `statusBarsPadding()`; rely on the Scaffold top bar |
+
+## 5. Phase 3 — OCR + overlay
+
+| Finding | Fix |
+| --- | --- |
+| OCR normalized boxes against raw `WIDTH`/`HEIGHT` even for EXIF 90°/270° | New `BoxNormalizer.displayedSize()` swaps axes; pipeline and overlay both use it |
+| Text overlay used raw dimensions for its `ContentScale.Fit` math | Uses displayed dimensions derived from the stored EXIF rotation |
+| `POST_NOTIFICATIONS` was declared but never requested | `ScanScreen` asks on scan start (13+); the scan still runs if declined |
+| No tests for orientation-aware dimensions | `BoxNormalizerTest` covers quarter-turns and unchanged orientations |
+
+---
+
+## 6. Verification
+
+```bash
+./gradlew testDebugUnitTest assembleDebug   # green
+./scripts/build-release.sh --no-copy        # signed release, apksigner resolved
+./scripts/adb-wireless.sh install-release   # installed + launched
+```
+
+On device:
+- No `android:id/action_bar_container` in the uiautomator dump; the Compose
+  top bar is the only title.
+- Opening the first grid cell lands on viewer page `1 / N` showing that cell's
+  photo.
+- The OCR scan notification permission dialog appears on scan start; the
+  foreground "Recognizing photos…" notification shows after granting.
+
+Manual tap-through of the album list and both rule dialogs was not completed
+during this pass because the phone was in active use (focus switched between
+apps mid-test). Those fixes are compile- and test-verified and are listed here
+for re-checking.

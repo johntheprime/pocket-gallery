@@ -2,29 +2,19 @@ package com.pocketgallery.ui.albums
 
 import android.app.Application
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -42,7 +32,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -90,15 +79,20 @@ fun AlbumsScreen(
     ) { padding ->
         val system = state.albums.filter { it.isSystem }
         val custom = state.albums.filterNot { it.isSystem }
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            AlbumGroup(
-                title = stringResource(R.string.album_system_hint),
+        val systemHeader = stringResource(R.string.album_system_hint)
+        val customHeader = stringResource(R.string.album_custom_hint)
+        // The album list can exceed the viewport, so it must live in a lazy
+        // scrollable container — a plain Column clipped the tail (bug: albums
+        // were not scrollable).
+        LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+            albumGroup(
+                title = systemHeader,
                 albums = system,
                 counts = state.memberCounts,
                 onClick = onOpenAlbum,
             )
-            AlbumGroup(
-                title = stringResource(R.string.album_custom_hint),
+            albumGroup(
+                title = customHeader,
                 albums = custom,
                 counts = state.memberCounts,
                 onClick = onOpenAlbum,
@@ -117,20 +111,21 @@ fun AlbumsScreen(
     }
 }
 
-@Composable
-private fun AlbumGroup(
+private fun LazyListScope.albumGroup(
     title: String,
     albums: List<com.pocketgallery.data.db.entity.AlbumEntity>,
     counts: Map<Long, Int>,
     onClick: (Long) -> Unit,
 ) {
     if (albums.isEmpty()) return
-    Text(
-        title,
-        style = MaterialTheme.typography.titleSmall,
-        modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
-    )
-    for (album in albums) {
+    item(key = "header-$title") {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
+        )
+    }
+    items(albums, key = { it.id }) { album ->
         ListItem(
             headlineContent = { Text(album.name) },
             supportingContent = {

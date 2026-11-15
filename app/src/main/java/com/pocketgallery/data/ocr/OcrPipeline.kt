@@ -78,14 +78,23 @@ class OcrPipeline(
         photoDao.setOcrStatus(listOf(photoId), OcrStatus.RUNNING.name)
         try {
             val orientation = readOrientation(photo)
-            val result = engine.recognize(OcrInput(uri(photo), photo.width, photo.height))
-            val kept = WatermarkFilter.keep(result.lines, photo.width, photo.height)
+            val (displayedWidth, displayedHeight) =
+                BoxNormalizer.displayedSize(photo.width, photo.height, orientation)
+            val result = engine.recognize(
+                OcrInput(uri(photo), displayedWidth, displayedHeight),
+            )
+            val kept = WatermarkFilter.keep(result.lines, displayedWidth, displayedHeight)
 
             ocrLineDao.deleteByPhoto(photoId)
             if (kept.isNotEmpty()) {
                 ocrLineDao.insertAll(
                     kept.map { line ->
-                        val nb = BoxNormalizer.normalize(line.box, photo.width, photo.height, orientation)
+                        val nb = BoxNormalizer.normalize(
+                            line.box,
+                            displayedWidth,
+                            displayedHeight,
+                            orientation,
+                        )
                         OcrLineEntity(
                             photoId = photoId,
                             lineIndex = line.lineIndex,

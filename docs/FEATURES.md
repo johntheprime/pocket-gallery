@@ -1,0 +1,37 @@
+# Feature requests (not yet implemented)
+
+Recorded 2026-11-15 from user feedback. These are intentionally **not**
+implemented in the current fix pass; keep them here for later planning.
+
+## F1 — Global grid zoom
+
+Pinch/zoom out the gallery so a row can show more than 3 photos: cycle through
+**3 → 4 → 8 → 16** columns, then back to 3 on the next zoom-out level.
+Currently `GalleryScreen` hardcodes `GridCells.Fixed(3)`.
+
+## F2 — Separate year element
+
+Show the year as its own visual element in the gallery so years are clearly
+separated. Today `MonthSections`/`MonthSection` renders a combined `MM/YYYY`
+header.
+
+## F3 — Auto-hide the bottom navigation while scrolling
+
+When scrolling down through photos, hide the bottom bar to free space, and show
+it again when scrolling up. Applies to the gallery grid (and arguably album
+detail).
+
+## F4 — Shrink or remove the "PocketGallery" top bar
+
+The app title is not necessary; make the top bar as small as possible (or remove
+the title) to avoid visual clutter. Keep the scan/sync actions reachable.
+
+## F5 — Move Rules out of the bottom navigation
+
+Rules should live in Settings (or another secondary entry), not occupy one of
+the four bottom-nav columns.
+
+## F6 — Batch OCR / compress / apply-rules from the gallery
+
+Already identified as P1-1 in [docs/PHASE4-REVIEW.md](PHASE4-REVIEW.md); keep it
+on the feature list until the multi-select bar exposes these actions.

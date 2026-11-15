@@ -20,6 +20,21 @@ object BoxNormalizer {
     )
 
     /**
+     * MediaStore WIDTH/HEIGHT are the raw pixel dimensions. The OCR engine and
+     * Coil both apply EXIF orientation, so for 90°/270° (and the transposed
+     * variants) the axes of the *displayed* image are swapped.
+     */
+    fun displayedSize(width: Int, height: Int, orientation: Int): Pair<Int, Int> =
+        when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90,
+            ExifInterface.ORIENTATION_ROTATE_270,
+            ExifInterface.ORIENTATION_TRANSPOSE,
+            ExifInterface.ORIENTATION_TRANSVERSE,
+            -> height to width
+            else -> width to height
+        }
+
+    /**
      * @param orientation EXIF orientation constant
      * ([androidx.exifinterface.media.ExifInterface.ORIENTATION_*]).
      */

@@ -202,8 +202,10 @@ private fun PermissionGate(
 
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) { result ->
-        granted = result.values.any { it }
+    ) { _ ->
+        // Images are the hard requirement; a video-only grant is not enough
+        // to use the gallery.
+        granted = hasMediaPermission(app)
         deniedOnce = !granted
     }
 
@@ -261,7 +263,13 @@ private fun mediaPermissions(): Array<String> =
         arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
     }
 
-private fun hasMediaPermission(app: android.app.Application): Boolean =
-    mediaPermissions().any {
-        ContextCompat.checkSelfPermission(app, it) == PackageManager.PERMISSION_GRANTED
+private fun hasMediaPermission(app: android.app.Application): Boolean {
+    // A grant of READ_EXTERNAL_STORAGE on 12- or READ_MEDIA_IMAGES on 13+
+    // (READ_MEDIA_VIDEO alone is not sufficient).
+    val required = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Manifest.permission.READ_MEDIA_IMAGES
+    } else {
+        Manifest.permission.READ_EXTERNAL_STORAGE
     }
+    return ContextCompat.checkSelfPermission(app, required) == PackageManager.PERMISSION_GRANTED
+}

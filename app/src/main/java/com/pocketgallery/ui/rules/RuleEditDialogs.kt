@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -59,109 +57,119 @@ fun ConditionDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.rule_add_condition)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            // One scroll container only: nesting a LazyColumn inside a
+            // verticalScroll Column throws "measured with an infinity maximum
+            // height constraints" (the reported Add condition crash).
+            LazyColumn(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                 // Type selector
-                LazyColumn(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                    items(RuleCondition.Type.entries, key = { it.name }) { t ->
+                items(RuleCondition.Type.entries, key = { "type-${it.name}" }) { t ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { type = t },
+                    ) {
+                        RadioButton(selected = type == t, onClick = { type = t })
+                        Text(
+                            when (t) {
+                                RuleCondition.Type.SIZE -> stringResource(R.string.cond_size)
+                                RuleCondition.Type.DATE_MONTH -> stringResource(R.string.cond_month)
+                                RuleCondition.Type.DATE_YEAR -> stringResource(R.string.cond_year)
+                                RuleCondition.Type.DATE_RANGE -> stringResource(R.string.cond_range)
+                                RuleCondition.Type.STYLE -> stringResource(R.string.cond_style)
+                                RuleCondition.Type.ALBUM -> stringResource(R.string.cond_album)
+                                RuleCondition.Type.FOLDER -> stringResource(R.string.cond_folder)
+                            },
+                        )
+                    }
+                }
+                when (type) {
+                    RuleCondition.Type.SIZE -> item(key = "fields-size") {
+                        Column {
+                            OutlinedTextField(
+                                value = minKb, onValueChange = { minKb = it },
+                                label = { Text(stringResource(R.string.cond_size_min)) },
+                                singleLine = true,
+                            )
+                            OutlinedTextField(
+                                value = maxKb, onValueChange = { maxKb = it },
+                                label = { Text(stringResource(R.string.cond_size_max)) },
+                                singleLine = true,
+                            )
+                        }
+                    }
+                    RuleCondition.Type.DATE_MONTH -> item(key = "fields-month") {
+                        OutlinedTextField(
+                            value = month, onValueChange = { month = it },
+                            label = { Text(stringResource(R.string.cond_month)) },
+                            singleLine = true,
+                        )
+                    }
+                    RuleCondition.Type.DATE_YEAR -> item(key = "fields-year") {
+                        OutlinedTextField(
+                            value = year, onValueChange = { year = it },
+                            label = { Text(stringResource(R.string.cond_year)) },
+                            singleLine = true,
+                        )
+                    }
+                    RuleCondition.Type.DATE_RANGE -> item(key = "fields-range") {
+                        Column {
+                            OutlinedTextField(
+                                value = from, onValueChange = { from = it },
+                                label = { Text(stringResource(R.string.cond_range_from)) },
+                                isError = rangeInvalid,
+                                singleLine = true,
+                            )
+                            OutlinedTextField(
+                                value = to, onValueChange = { to = it },
+                                label = { Text(stringResource(R.string.cond_range_to)) },
+                                isError = rangeInvalid,
+                                singleLine = true,
+                            )
+                            if (rangeInvalid) {
+                                Text(
+                                    stringResource(R.string.cond_range_invalid),
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            }
+                        }
+                    }
+                    RuleCondition.Type.STYLE -> items(
+                        StyleTag.entries,
+                        key = { "style-${it.name}" },
+                    ) { s ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { type = t },
+                                .clickable { style = s },
                         ) {
-                            RadioButton(selected = type == t, onClick = { type = t })
-                            Text(
-                                when (t) {
-                                    RuleCondition.Type.SIZE -> stringResource(R.string.cond_size)
-                                    RuleCondition.Type.DATE_MONTH -> stringResource(R.string.cond_month)
-                                    RuleCondition.Type.DATE_YEAR -> stringResource(R.string.cond_year)
-                                    RuleCondition.Type.DATE_RANGE -> stringResource(R.string.cond_range)
-                                    RuleCondition.Type.STYLE -> stringResource(R.string.cond_style)
-                                    RuleCondition.Type.ALBUM -> stringResource(R.string.cond_album)
-                                    RuleCondition.Type.FOLDER -> stringResource(R.string.cond_folder)
-                                },
+                            RadioButton(selected = style == s, onClick = { style = s })
+                            Text(RuleSummaries.styleName(s))
+                        }
+                    }
+                    RuleCondition.Type.ALBUM -> items(albums, key = { "album-${it.id}" }) { album ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { albumId = album.id },
+                        ) {
+                            RadioButton(
+                                selected = albumId == album.id,
+                                onClick = { albumId = album.id },
                             )
+                            Text(album.name)
                         }
                     }
-                }
-                when (type) {
-                    RuleCondition.Type.SIZE -> {
+                    RuleCondition.Type.FOLDER -> item(key = "fields-folder") {
                         OutlinedTextField(
-                            value = minKb, onValueChange = { minKb = it },
-                            label = { Text(stringResource(R.string.cond_size_min)) },
-                            singleLine = true,
-                        )
-                        OutlinedTextField(
-                            value = maxKb, onValueChange = { maxKb = it },
-                            label = { Text(stringResource(R.string.cond_size_max)) },
+                            value = folder, onValueChange = { folder = it },
+                            label = { Text(stringResource(R.string.cond_folder_hint)) },
                             singleLine = true,
                         )
                     }
-                    RuleCondition.Type.DATE_MONTH -> OutlinedTextField(
-                        value = month, onValueChange = { month = it },
-                        label = { Text(stringResource(R.string.cond_month)) },
-                        singleLine = true,
-                    )
-                    RuleCondition.Type.DATE_YEAR -> OutlinedTextField(
-                        value = year, onValueChange = { year = it },
-                        label = { Text(stringResource(R.string.cond_year)) },
-                        singleLine = true,
-                    )
-                    RuleCondition.Type.DATE_RANGE -> {
-                        OutlinedTextField(
-                            value = from, onValueChange = { from = it },
-                            label = { Text(stringResource(R.string.cond_range_from)) },
-                            isError = rangeInvalid,
-                            singleLine = true,
-                        )
-                        OutlinedTextField(
-                            value = to, onValueChange = { to = it },
-                            label = { Text(stringResource(R.string.cond_range_to)) },
-                            isError = rangeInvalid,
-                            singleLine = true,
-                        )
-                        if (rangeInvalid) {
-                            Text(
-                                stringResource(R.string.cond_range_invalid),
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        }
-                    }
-                    RuleCondition.Type.STYLE -> LazyColumn {
-                        items(StyleTag.entries, key = { it.name }) { s ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { style = s },
-                            ) {
-                                RadioButton(selected = style == s, onClick = { style = s })
-                                Text(RuleSummaries.styleName(s))
-                            }
-                        }
-                    }
-                    RuleCondition.Type.ALBUM -> LazyColumn {
-                        items(albums, key = { it.id }) { album ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { albumId = album.id },
-                            ) {
-                                RadioButton(
-                                    selected = albumId == album.id,
-                                    onClick = { albumId = album.id },
-                                )
-                                Text(album.name)
-                            }
-                        }
-                    }
-                    RuleCondition.Type.FOLDER -> OutlinedTextField(
-                        value = folder, onValueChange = { folder = it },
-                        label = { Text(stringResource(R.string.cond_folder_hint)) },
-                        singleLine = true,
-                    )
                 }
             }
         },
@@ -231,50 +239,49 @@ fun ActionDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.rule_add_action)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                LazyColumn(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                    items(RuleAction.Type.entries, key = { it.name }) { t ->
+            // Single lazy container — see ConditionDialog above.
+            LazyColumn(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                items(RuleAction.Type.entries, key = { "type-${it.name}" }) { t ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { type = t },
+                    ) {
+                        RadioButton(selected = type == t, onClick = { type = t })
+                        Text(
+                            when (t) {
+                                RuleAction.Type.OCR -> stringResource(R.string.act_ocr)
+                                RuleAction.Type.COMPRESS -> stringResource(R.string.act_compress)
+                                RuleAction.Type.ADD_TO_ALBUM -> stringResource(R.string.act_add_album)
+                                RuleAction.Type.ARCHIVE -> stringResource(R.string.act_archive)
+                                RuleAction.Type.DELETE -> stringResource(R.string.act_delete)
+                            },
+                        )
+                    }
+                }
+                if (type == RuleAction.Type.COMPRESS) {
+                    item(key = "fields-compress") {
+                        OutlinedTextField(
+                            value = targetKb, onValueChange = { targetKb = it },
+                            label = { Text(stringResource(R.string.act_compress_target)) },
+                            singleLine = true,
+                        )
+                    }
+                }
+                if (type == RuleAction.Type.ADD_TO_ALBUM) {
+                    items(albums, key = { "album-${it.id}" }) { album ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { type = t },
+                                .clickable { albumId = album.id },
                         ) {
-                            RadioButton(selected = type == t, onClick = { type = t })
-                            Text(
-                                when (t) {
-                                    RuleAction.Type.OCR -> stringResource(R.string.act_ocr)
-                                    RuleAction.Type.COMPRESS -> stringResource(R.string.act_compress)
-                                    RuleAction.Type.ADD_TO_ALBUM -> stringResource(R.string.act_add_album)
-                                    RuleAction.Type.ARCHIVE -> stringResource(R.string.act_archive)
-                                    RuleAction.Type.DELETE -> stringResource(R.string.act_delete)
-                                },
+                            RadioButton(
+                                selected = albumId == album.id,
+                                onClick = { albumId = album.id },
                             )
-                        }
-                    }
-                }
-                if (type == RuleAction.Type.COMPRESS) {
-                    OutlinedTextField(
-                        value = targetKb, onValueChange = { targetKb = it },
-                        label = { Text(stringResource(R.string.act_compress_target)) },
-                        singleLine = true,
-                    )
-                }
-                if (type == RuleAction.Type.ADD_TO_ALBUM) {
-                    LazyColumn {
-                        items(albums, key = { it.id }) { album ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { albumId = album.id },
-                            ) {
-                                RadioButton(
-                                    selected = albumId == album.id,
-                                    onClick = { albumId = album.id },
-                                )
-                                Text(album.name)
-                            }
+                            Text(album.name)
                         }
                     }
                 }

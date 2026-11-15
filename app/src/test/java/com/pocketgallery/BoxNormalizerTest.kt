@@ -54,4 +54,31 @@ class BoxNormalizerTest {
         assertEquals(BoxNormalizer.SCALE, nb.right)
         assertEquals(BoxNormalizer.SCALE, nb.bottom)
     }
+
+    @Test
+    fun `displayed size swaps axes for quarter turns`() {
+        val swapped = listOf(
+            ExifInterface.ORIENTATION_ROTATE_90,
+            ExifInterface.ORIENTATION_ROTATE_270,
+            ExifInterface.ORIENTATION_TRANSPOSE,
+            ExifInterface.ORIENTATION_TRANSVERSE,
+        )
+        for (orientation in swapped) {
+            assertEquals(
+                800 to 1200,
+                BoxNormalizer.displayedSize(1200, 800, orientation),
+            )
+        }
+        val unchanged = listOf(
+            ExifInterface.ORIENTATION_UNDEFINED,
+            ExifInterface.ORIENTATION_NORMAL,
+            ExifInterface.ORIENTATION_ROTATE_180,
+        )
+        for (orientation in unchanged) {
+            assertEquals(
+                1200 to 800,
+                BoxNormalizer.displayedSize(1200, 800, orientation),
+            )
+        }
+    }
 }

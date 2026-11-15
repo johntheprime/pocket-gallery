@@ -26,6 +26,8 @@ Build order / roadmap: [PLAN.md](PLAN.md).
 
 Phase 4 (compression + rules) — see PLAN.md for the phase list and
 [docs/PHASE4-REVIEW.md](docs/PHASE4-REVIEW.md) for the review/follow-ups.
+Recent UI/phase 0–3 fixes are logged in [docs/FIXES.md](docs/FIXES.md);
+pending feature requests in [docs/FEATURES.md](docs/FEATURES.md).
 
 ## Build
 

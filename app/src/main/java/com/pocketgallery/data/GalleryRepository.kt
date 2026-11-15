@@ -35,7 +35,7 @@ class GalleryRepository(
     private val docWriter = SearchDocWriter(photoDao, albumDao, searchDao)
 
     private val indexer by lazy {
-        MediaStoreIndexer(context, photoDao, albumDao, searchDao, settings)
+        MediaStoreIndexer(context, photoDao, albumDao, db.ocrLineDao(), searchDao, settings)
     }
 
     // --- indexing ---------------------------------------------------------
@@ -53,8 +53,15 @@ class GalleryRepository(
 
     suspend fun photo(id: Long): PhotoEntity? = photoDao.byId(id)
 
-    suspend fun photos(ids: List<Long>): List<PhotoEntity> =
-        ids.chunked(900).flatMap { photoDao.byIds(it) }
+    suspend fun photos(ids: List<Long>): List<PhotoEntity> {
+        if (ids.isEmpty()) return emptyList()
+        // A Room `WHERE id IN (...)` query does not preserve argument order;
+        // callers (album list, detail pager) rely on it, so re-sort here.
+        val byId = ids.chunked(900)
+            .flatMap { photoDao.byIds(it) }
+            .associateBy { it.id }
+        return ids.mapNotNull { byId[it] }
+    }
 
     fun observeArchived(): Flow<List<PhotoEntity>> = photoDao.observeArchived()
 

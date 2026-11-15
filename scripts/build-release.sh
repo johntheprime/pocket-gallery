@@ -48,7 +48,20 @@ OUT="app/build/outputs/apk/release/app-release.apk"
 
 # minSdk 31 → AGP signs with the v2/v3 APK Signature Schemes only (no v1 JAR
 # signature), so verify with apksigner, not jarsigner.
-APKSIGNER="$(ls "$HOME/Library/Android/sdk/build-tools/"*/apksigner 2>/dev/null | sort -V | tail -1 || true)"
+# Resolve the SDK instead of hardcoding the macOS path.
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+if [ -z "$SDK" ]; then
+  for candidate in "$HOME/Library/Android/sdk" "$HOME/Android/Sdk" "/opt/android-sdk"; do
+    if [ -d "$candidate" ]; then SDK="$candidate"; break; fi
+  done
+fi
+APKSIGNER=""
+if [ -n "$SDK" ] && [ -d "$SDK/build-tools" ]; then
+  APKSIGNER="$(ls "$SDK/build-tools/"*/apksigner 2>/dev/null | sort -V | tail -1 || true)"
+fi
+if [ -z "$APKSIGNER" ]; then
+  APKSIGNER="$(command -v apksigner || true)"
+fi
 if [ -n "$APKSIGNER" ] && "$APKSIGNER" verify --print-certs "$OUT" >/dev/null 2>&1; then
   echo "[OK] signed release: $OUT (v$VERSION_NAME / code $VERSION_CODE)"
 else

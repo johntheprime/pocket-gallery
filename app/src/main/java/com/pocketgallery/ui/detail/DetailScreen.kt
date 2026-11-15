@@ -101,10 +101,19 @@ fun DetailScreen(
     var showTextTab by remember { mutableStateOf(false) }
 
     val photos = state.photos
+    // The id list is loaded asynchronously, so `initialPage` at first
+    // composition is meaningless. Start at 0 and jump once the rows exist.
     val pagerState = rememberPagerState(
-        initialPage = vm.initialIndex.coerceIn(0, (photos.size - 1).coerceAtLeast(0)),
+        initialPage = 0,
         pageCount = { photos.size.coerceAtLeast(0) },
     )
+    var initialPageApplied by remember { mutableStateOf(false) }
+    LaunchedEffect(photos.isNotEmpty()) {
+        if (photos.isNotEmpty() && !initialPageApplied) {
+            initialPageApplied = true
+            pagerState.scrollToPage(vm.initialIndex.coerceIn(0, photos.lastIndex))
+        }
+    }
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }.collect { vm.setIndex(it) }
@@ -135,9 +144,15 @@ fun DetailScreen(
         vm.consumeMessage()
     }
 
-    // Viewer exhausted → back to the grid.
-    LaunchedEffect(photos.size) {
-        if (photos.isEmpty()) onBack()
+    // Viewer exhausted → back to the grid. Ignore the initial empty state
+    // while the id list is still loading.
+    var hadPhotos by remember { mutableStateOf(false) }
+    LaunchedEffect(photos.isNotEmpty()) {
+        if (photos.isNotEmpty()) {
+            hadPhotos = true
+        } else if (hadPhotos) {
+            onBack()
+        }
     }
 
     Scaffold(
@@ -360,12 +375,17 @@ private fun LineOverlay(
     modifier: Modifier = Modifier,
 ) {
     if (lines.isEmpty() || photo.width <= 0 || photo.height <= 0) return
+    // Boxes are stored in original-orientation space; MediaStore's W/H are
+    // raw pixels, so swap them for 90°/270° before fitting to the displayed
+    // image (Coil applies EXIF rotation).
+    val (displayedWidth, displayedHeight) = com.pocketgallery.data.ocr.BoxNormalizer
+        .displayedSize(photo.width, photo.height, lines.first().displayRotation)
     androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier) {
         val cw = constraints.maxWidth.toFloat()
         val ch = constraints.maxHeight.toFloat()
-        val scale = minOf(cw / photo.width, ch / photo.height)
-        val imgW = photo.width * scale
-        val imgH = photo.height * scale
+        val scale = minOf(cw / displayedWidth, ch / displayedHeight)
+        val imgW = displayedWidth * scale
+        val imgH = displayedHeight * scale
         val offsetX = (cw - imgW) / 2f
         val offsetY = (ch - imgH) / 2f
 

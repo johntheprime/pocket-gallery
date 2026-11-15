@@ -1,6 +1,11 @@
 package com.pocketgallery.ui.scan
 
+import android.Manifest
 import android.app.Application
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,8 +31,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketgallery.R
 import com.pocketgallery.ui.common.VMFactory
@@ -45,6 +52,13 @@ fun ScanScreen(
     vm: ScanViewModel = viewModel(factory = VMFactory.of { ScanViewModel(app) }),
 ) {
     val state by vm.state.collectAsState()
+    val context = LocalContext.current
+    // Android 13+ requires a runtime grant before the scan's foreground
+    // notification can show. Ask on start; the scan itself still runs if the
+    // user declines (they just lose the progress notification).
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { vm.startScan() }
 
     Scaffold(
         modifier = modifier,
@@ -104,7 +118,21 @@ fun ScanScreen(
                         )
                     } else {
                         Button(
-                            onClick = vm::startScan,
+                            onClick = {
+                                val needsNotificationPermission =
+                                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                        ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.POST_NOTIFICATIONS,
+                                        ) != PackageManager.PERMISSION_GRANTED
+                                if (needsNotificationPermission) {
+                                    notificationLauncher.launch(
+                                        Manifest.permission.POST_NOTIFICATIONS,
+                                    )
+                                } else {
+                                    vm.startScan()
+                                }
+                            },
                             modifier = Modifier.height(48.dp),
                         ) {
                             Text(stringResource(R.string.scan_start))

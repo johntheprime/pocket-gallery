@@ -36,13 +36,23 @@ class OcrScanWorker(
         runCatching { setForeground(buildForegroundInfo(0, total)) }
 
         var lastNotified = -1
-        val summary = pipeline.scanAll { done, t ->
-            if (done - lastNotified >= PROGRESS_STEP) {
-                lastNotified = done
-                // Notification updates are non-suspending; worker/UI progress
-                // itself is read from the DB (pending count) — see ScanViewModel.
-                runCatching { notificationManager().notify(NOTIFICATION_ID, scanningNotification(done, t)) }
-            }
+        val summary = pipeline.scanAll(
+            onProgress = { done, t ->
+                if (done - lastNotified >= PROGRESS_STEP) {
+                    lastNotified = done
+                    // Notification updates are non-suspending; worker/UI progress
+                    // itself is read from the DB (pending count) — see ScanViewModel.
+                    runCatching { notificationManager().notify(NOTIFICATION_ID, scanningNotification(done, t)) }
+                }
+            },
+            isCancelled = { isStopped },
+        )
+        if (isStopped) {
+            // User cancelled: drop the foreground notification and bookkeeping
+            // instead of reporting a completed scan.
+            Container.settings.setPendingOcrScanTotal(0)
+            notificationManager().cancel(NOTIFICATION_ID)
+            return Result.success()
         }
         Container.settings.setPendingOcrScanTotal(0)
         notificationManager().notify(

@@ -48,6 +48,19 @@ empty (async load), so its `initialPage` was always 0.
   `DetailSession` now keeps an immutable `startIndex` separate from
   `currentIndex`; `DetailSessionTest` covers the regression.
 
+### B2a — OCR scan could not be cancelled
+
+**Cause.** `OcrPipeline.scanAll` wrapped each photo in `runCatching`, which also
+swallowed `CancellationException`. WorkManager cancelled the worker, but the
+loop kept iterating every pending photo (each call failing immediately), so the
+foreground notification and progress kept running.
+
+**Fix.** `BatchLoop.forEach` checks the worker's `isStopped` before every item
+and lets `CancellationException` propagate; `scanAll` catches only non-
+cancellation failures. `OcrScanWorker` cancels the notification and skips the
+"done" notification when stopped. `BatchLoopTest` covers early stop and
+cancellation propagation.
+
 ### B3 — Albums list not scrollable
 
 **Cause.** `AlbumsScreen` rendered all system + custom albums in a plain

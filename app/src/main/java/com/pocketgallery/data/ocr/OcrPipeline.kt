@@ -39,30 +39,37 @@ class OcrPipeline(
 
     /**
      * Full pass over everything lacking OCR results. Returns per-photo
-     * progress through [onProgress] (done, total).
+     * progress through [onProgress] (done, total). [isCancelled] is polled
+     * before every photo so WorkManager's stop request ends the scan promptly.
      */
-    suspend fun scanAll(onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): ScanSummary {
+    suspend fun scanAll(
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+        isCancelled: () -> Boolean = { false },
+    ): ScanSummary {
         // A previous pass may have died mid-photo; RUNNING rows are fair game.
         photoDao.setOcrStatus(
             photoDao.all().filter { it.ocrStatus == OcrStatus.RUNNING.name }.map { it.id },
             OcrStatus.NOT_RUN.name,
         )
-        val total = photoDao.pendingOcr().size
-        var done = 0
+        val pending = photoDao.pendingOcr()
         var withText = 0
         var watermarkOnly = 0
         var failed = 0
-        for (photo in photoDao.pendingOcr()) {
-            val status = runCatching { recognizePhoto(photo.id) }
-                .getOrElse { OcrStatus.FAILED }
+        val done = BatchLoop.forEach(pending, isCancelled, onProgress) { photo ->
+            val status = try {
+                recognizePhoto(photo.id)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // Never swallow this: it is how a cancelled worker exits.
+                throw e
+            } catch (e: Exception) {
+                OcrStatus.FAILED
+            }
             when (status) {
                 OcrStatus.DONE -> withText++
                 OcrStatus.WATERMARK_ONLY -> watermarkOnly++
                 OcrStatus.FAILED -> failed++
                 else -> Unit
             }
-            done++
-            onProgress(done, total)
         }
         return ScanSummary(done, withText, watermarkOnly, failed)
     }

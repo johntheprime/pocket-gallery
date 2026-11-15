@@ -83,10 +83,11 @@ Current base: 0.5.1 (versionCode 6).
 
 ## B. New features
 
-- [ ] N1 — Viewer controls all at the bottom
+- [x] N1 — Viewer controls all at the bottom
   - Top bar keeps only back + counter; OCR text, info, archive, delete move to
     the bottom bar.
   - Acceptance: all editing reachable from the bottom row.
+  - **Done (0.6.9/code 16).**
 
 - [ ] N2 — Compression visibility + expected savings
   - `photos.compressedAtMs` / `photos.originalSizeBytes` (schema v4 migration),

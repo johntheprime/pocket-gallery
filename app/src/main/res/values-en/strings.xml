@@ -70,6 +70,7 @@
     <!-- Viewer / detail -->
     <string name="viewer_of">%1$d / %2$d</string>
     <string name="detail_date">Date taken</string>
+    <string name="detail_info">Photo info</string>
     <string name="detail_size">Size</string>
     <string name="detail_bucket">Folder</string>
     <string name="detail_dimensions">Dimensions</string>

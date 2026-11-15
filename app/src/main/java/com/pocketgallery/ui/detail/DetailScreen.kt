@@ -192,18 +192,6 @@ fun DetailScreen(
                         )
                     }
                 },
-                actions = {
-                    IconButton(onClick = { showTextTab = !showTextTab }) {
-                        Icon(
-                            Icons.Default.TextSnippet,
-                            stringResource(R.string.text_tab),
-                            tint = Color.White,
-                        )
-                    }
-                    IconButton(onClick = { showInfo = !showInfo }) {
-                        Icon(Icons.Default.Info, null, tint = Color.White)
-                    }
-                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent,
                 ),
@@ -217,6 +205,20 @@ fun DetailScreen(
                         Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                     ) {
+                        IconButton(onClick = { showTextTab = !showTextTab }) {
+                            Icon(
+                                Icons.Default.TextSnippet,
+                                stringResource(R.string.text_tab),
+                                tint = Color.White,
+                            )
+                        }
+                        IconButton(onClick = { showInfo = !showInfo }) {
+                            Icon(
+                                Icons.Default.Info,
+                                stringResource(R.string.detail_info),
+                                tint = Color.White,
+                            )
+                        }
                         IconButton(onClick = {
                             vm.setArchived(current.id, !current.archived)
                         }) {

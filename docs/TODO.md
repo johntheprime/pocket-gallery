@@ -17,7 +17,8 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release bu
       persisted between launches. (top-bar density button; gallery + album grids)
 - [x] FT-2 Each year gets its own element/section in the gallery.
       (standalone year header; `MonthSectionsTest` covers the boundary)
-- [ ] FT-3 Bottom bar hides while scrolling down, reappears when scrolling up.
+- [x] FT-3 Bottom bar hides while scrolling down, reappears when scrolling up.
+      (gallery + album grids; `ScrollDirectionTest`)
 - [ ] FT-4 Top bar "PocketGallery" removed / minimized.
 - [ ] FT-5 Rules move out of the bottom navigation into Settings.
 - [ ] FT-6 Multi-select OCR / compress / apply-rules from the gallery

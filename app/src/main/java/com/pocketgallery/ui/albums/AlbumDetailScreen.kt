@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -25,11 +26,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +53,7 @@ import com.pocketgallery.data.db.entity.AlbumEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.settings.GridDensity
 import com.pocketgallery.ui.common.VMFactory
+import com.pocketgallery.ui.gallery.ScrollDirection
 import com.pocketgallery.ui.gallery.photoUri
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -102,6 +107,7 @@ fun AlbumDetailScreen(
     albumId: Long,
     onBack: () -> Unit,
     onOpenViewer: (photoIds: List<Long>, startIndex: Int) -> Unit,
+    onBottomBarVisible: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
     vm: AlbumDetailViewModel = viewModel(
         key = "album-$albumId",
@@ -111,6 +117,27 @@ fun AlbumDetailScreen(
     val state by vm.state.collectAsState()
     val columns by vm.gridColumns.collectAsState()
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    val gridState = rememberLazyGridState()
+
+    LaunchedEffect(gridState) {
+        var previousIndex = gridState.firstVisibleItemIndex
+        var previousOffset = gridState.firstVisibleItemScrollOffset
+        snapshotFlow {
+            gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
+        }.collect { (index, offset) ->
+            if (index == 0 && offset == 0) {
+                onBottomBarVisible(true)
+            } else when (ScrollDirection.of(previousIndex, previousOffset, index, offset)) {
+                ScrollDirection.DOWN -> onBottomBarVisible(false)
+                ScrollDirection.UP -> onBottomBarVisible(true)
+            }
+            previousIndex = index
+            previousOffset = offset
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { onBottomBarVisible(true) }
+    }
 
     Scaffold(
         modifier = modifier,
@@ -146,6 +173,7 @@ fun AlbumDetailScreen(
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
+                state = gridState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = padding,
             ) {

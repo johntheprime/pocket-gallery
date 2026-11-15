@@ -82,6 +82,7 @@ private sealed interface Route {
 @Composable
 private fun MainTabs(app: android.app.Application) {
     var tab by remember { mutableStateOf(Tab.Gallery) }
+    var bottomBarVisible by remember { mutableStateOf(true) }
     val backStack = remember { androidx.compose.runtime.mutableStateListOf<Route>(Route.Root) }
     val route = backStack.last()
 
@@ -101,39 +102,42 @@ private fun MainTabs(app: android.app.Application) {
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
-                Tab.entries.forEach { t ->
-                    NavigationBarItem(
-                        selected = tab == t,
-                        onClick = {
-                            tab = t
-                            backStack.clear()
-                            backStack.add(Route.Root)
-                        },
-                        icon = {
-                            Icon(
-                                when (t) {
-                                    Tab.Gallery -> Icons.Default.Photo
-                                    Tab.Albums -> Icons.Default.PhotoAlbum
-                                    Tab.Rules -> Icons.Default.List
-                                    Tab.Settings -> Icons.Default.Settings
-                                },
-                                contentDescription = null,
-                            )
-                        },
-                        label = {
-                            Text(
-                                stringResource(
+            androidx.compose.animation.AnimatedVisibility(visible = bottomBarVisible) {
+                NavigationBar {
+                    Tab.entries.forEach { t ->
+                        NavigationBarItem(
+                            selected = tab == t,
+                            onClick = {
+                                tab = t
+                                bottomBarVisible = true
+                                backStack.clear()
+                                backStack.add(Route.Root)
+                            },
+                            icon = {
+                                Icon(
                                     when (t) {
-                                        Tab.Gallery -> R.string.tab_gallery
-                                        Tab.Albums -> R.string.tab_albums
-                                        Tab.Rules -> R.string.tab_rules
-                                        Tab.Settings -> R.string.tab_settings
+                                        Tab.Gallery -> Icons.Default.Photo
+                                        Tab.Albums -> Icons.Default.PhotoAlbum
+                                        Tab.Rules -> Icons.Default.List
+                                        Tab.Settings -> Icons.Default.Settings
                                     },
-                                ),
-                            )
-                        },
-                    )
+                                    contentDescription = null,
+                                )
+                            },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        when (t) {
+                                            Tab.Gallery -> R.string.tab_gallery
+                                            Tab.Albums -> R.string.tab_albums
+                                            Tab.Rules -> R.string.tab_rules
+                                            Tab.Settings -> R.string.tab_settings
+                                        },
+                                    ),
+                                )
+                            },
+                        )
+                    }
                 }
             }
         },
@@ -147,6 +151,7 @@ private fun MainTabs(app: android.app.Application) {
                         backStack.add(Route.Viewer(ids, index))
                     },
                     onOpenScan = { backStack.add(Route.Scan) },
+                    onBottomBarVisible = { bottomBarVisible = it },
                     modifier = contentModifier,
                 )
                 Tab.Albums -> AlbumsScreen(
@@ -166,6 +171,7 @@ private fun MainTabs(app: android.app.Application) {
                 albumId = route.albumId,
                 onBack = { backStack.removeLastOrNull() },
                 onOpenViewer = { ids, index -> backStack.add(Route.Viewer(ids, index)) },
+                onBottomBarVisible = { bottomBarVisible = it },
                 modifier = contentModifier,
             )
             is Route.Scan -> ScanScreen(

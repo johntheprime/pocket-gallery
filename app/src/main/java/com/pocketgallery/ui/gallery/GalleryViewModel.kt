@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.pocketgallery.Container
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.settings.GridDensity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -53,6 +54,17 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     val archived: StateFlow<List<PhotoEntity>> =
         repo.observeArchived()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Persisted grid density (3/4/8/16 columns). */
+    val gridColumns: StateFlow<Int> = repo.settings.gridColumns
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GridDensity.LEVELS.first())
+
+    /** One "zoom out" step: 3 → 4 → 8 → 16 → 3. */
+    fun cycleGridColumns() {
+        viewModelScope.launch {
+            repo.settings.setGridColumns(GridDensity.next(gridColumns.value))
+        }
+    }
 
     val state: StateFlow<UiState> = combine(
         selection, syncing, showArchived, pendingTrash,

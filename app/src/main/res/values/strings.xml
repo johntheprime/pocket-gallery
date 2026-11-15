@@ -31,6 +31,7 @@
     <string name="action_archive">归档</string>
     <string name="action_unarchive">取消归档</string>
     <string name="action_add_to_album">加入相册</string>
+    <string name="action_grid_density">网格密度</string>
     <string name="video_badge">视频</string>
     <string name="filter_show_archived">已归档</string>
     <string name="filter_show_all">全部照片</string>

@@ -40,6 +40,7 @@ class SettingsStore(private val context: Context) {
         val COMPRESS_TARGET_KB = intPreferencesKey("compress_target_kb")
         val COMPRESS_PURGE_DAYS = intPreferencesKey("backup_purge_days")
         val PENDING_OCR_TOTAL = longPreferencesKey("pending_ocr_scan_total")
+        val GRID_COLUMNS = intPreferencesKey("grid_columns")
     }
 
     val blocklist: Flow<Set<String>> =
@@ -93,5 +94,17 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setPendingOcrScanTotal(total: Long) {
         context.dataStore.edit { it[Keys.PENDING_OCR_TOTAL] = total.coerceAtLeast(0) }
+    }
+
+    /** Gallery grid density (columns per row): 3, 4, 8 or 16. */
+    val gridColumns: Flow<Int> =
+        context.dataStore.data.map { prefs ->
+            GridDensity.sanitize(prefs[Keys.GRID_COLUMNS] ?: 3)
+        }
+
+    suspend fun setGridColumns(columns: Int) {
+        context.dataStore.edit {
+            it[Keys.GRID_COLUMNS] = GridDensity.sanitize(columns)
+        }
     }
 }

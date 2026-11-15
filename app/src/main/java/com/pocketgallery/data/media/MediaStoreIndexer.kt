@@ -162,41 +162,33 @@ class MediaStoreIndexer(
     /** Insert missing system albums; rename when MediaStore renamed a bucket. */
     private suspend fun syncSystemAlbums() {
         for (bucket in photoDao.distinctBuckets()) {
-            val current = albumDao.systemByBucket(bucket.bucketId)
-            when {
-                current == null -> insertSystemAlbumSafely(bucket)
-                current.name != bucket.bucketName ->
-                    albumDao.update(current.copy(name = bucket.bucketName))
-            }
+            // One odd bucket must never abort the whole sync (the reported
+            // "UNIQUE constraint failed: albums.name" came from renaming a
+            // system album onto a name already used by another album).
+            runCatching { syncSystemAlbum(bucket) }
         }
     }
 
-    /**
-     * `albums.name` is unique; if the user already created a custom album with
-     * this name, disambiguate with the bucket id instead of failing the sync.
-     */
-    private suspend fun insertSystemAlbumSafely(bucket: PhotoDao.BucketRef) {
-        val now = System.currentTimeMillis()
-        runCatching {
-            albumDao.insert(
-                AlbumEntity(
-                    name = bucket.bucketName,
-                    isSystem = true,
-                    bucketId = bucket.bucketId,
-                    createdAtMs = now,
-                ),
-            )
-        }.onFailure {
-            runCatching {
-                albumDao.insert(
-                    AlbumEntity(
-                        name = "${bucket.bucketName} (${bucket.bucketId})",
-                        isSystem = true,
-                        bucketId = bucket.bucketId,
-                        createdAtMs = now,
-                    ),
-                )
-            }
+    private suspend fun syncSystemAlbum(bucket: PhotoDao.BucketRef) {
+        val current = albumDao.systemByBucket(bucket.bucketId)
+        if (current != null) {
+            val taken = albumDao.all().asSequence()
+                .filter { it.id != current.id }
+                .map { it.name }
+                .toSet()
+            val desired = AlbumNames.uniqueFor(bucket.bucketName, bucket.bucketId, taken)
+            if (current.name != desired) albumDao.update(current.copy(name = desired))
+            return
         }
+        val taken = albumDao.all().map { it.name }.toSet()
+        val name = AlbumNames.uniqueFor(bucket.bucketName, bucket.bucketId, taken)
+        albumDao.insert(
+            AlbumEntity(
+                name = name,
+                isSystem = true,
+                bucketId = bucket.bucketId,
+                createdAtMs = System.currentTimeMillis(),
+            ),
+        )
     }
 }

@@ -146,6 +146,10 @@
     <!-- Settings -->
     <string name="settings_blocklist_title">屏蔽的文件夹</string>
     <string name="settings_rules_hint">构建并执行自动规则</string>
+    <string name="settings_sync_now">立即同步</string>
+    <string name="settings_sync_hint">增量扫描：跳过已索引且未变化的照片</string>
+    <string name="settings_full_rescan">完整重新扫描</string>
+    <string name="settings_full_rescan_hint">重置索引检查点并重新扫描全部照片（较慢）</string>
     <string name="settings_confirm_trash_title">删除前二次确认</string>
     <string name="settings_confirm_trash_summary">默认关闭：删除直接进入系统回收站，可随时恢复</string>
     <string name="settings_blocklist_hint">文件夹名或路径，如 Screenshots 或 DCIM/Private</string>

@@ -43,7 +43,7 @@ Current base: 0.5.1 (versionCode 6).
     cancelled.
   - **Done (0.6.3/code 10).**
 
-- [ ] R5 — Sync: no UNIQUE crash, incremental by default, full rescan in Settings
+- [x] R5 — Sync: no UNIQUE crash, incremental by default, full rescan in Settings
   - Fix `syncSystemAlbums`: never rename into an existing name, never let an
     album constraint abort the whole sync; idempotent insert with a unique
     fallback name.
@@ -53,6 +53,7 @@ Current base: 0.5.1 (versionCode 6).
   - Tests: `UNIQUE` name policy helper (`AlbumNames.uniqueFor`) with collisions;
     repository full-rescan flag.
   - Acceptance: repeated sync never shows UNIQUE; full rescan reindexes.
+  - **Done (0.6.4/code 11).**
 
 - [ ] R6 — Albums archivable
   - `albums.archived` (schema v3 migration); archive/unarchive action per row;

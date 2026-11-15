@@ -272,19 +272,26 @@ fun DetailScreen(
                     selected = selectedLine,
                     modifier = Modifier.fillMaxSize(),
                 )
-                TextTab(
-                    photo = current,
-                    lines = lines,
-                    selected = selectedLine,
-                    onToggleLine = vm::toggleSelectedLine,
-                    onOcrCurrent = vm::ocrCurrent,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
             }
 
-            if (showInfo) {
-                if (current != null) {
-                    InfoPanel(current, modifier = Modifier.align(Alignment.BottomCenter))
+            // Info stays at the bottom; the OCR text panel stacks above it so
+            // the two never overlap.
+            Column(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(),
+            ) {
+                if (showTextTab && current != null && !current.isVideo) {
+                    TextTab(
+                        photo = current,
+                        lines = lines,
+                        selected = selectedLine,
+                        onToggleLine = vm::toggleSelectedLine,
+                        onOcrCurrent = vm::ocrCurrent,
+                    )
+                }
+                if (showInfo && current != null) {
+                    InfoPanel(current)
                 }
             }
         }

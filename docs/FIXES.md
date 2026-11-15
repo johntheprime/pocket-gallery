@@ -153,6 +153,19 @@ With the grant in place, trash/write requests apply silently. Compression's
 in-place overwrite uses the same grant and therefore no longer needs the
 per-batch write consent dialog either.
 
+### B8 — Returning from the viewer jumped back to the newest photos
+
+**Cause.** The manual nav stack renders the viewer by returning early from
+`MainTabs`, so the gallery/album/search screen leaves composition. Its
+`rememberLazyGridState()` (and the grid's saveable state) was discarded; on
+back, the grid was recreated at index 0 — the newest photos.
+
+**Fix.** `MainTabs` now wraps every route in a
+`rememberSaveableStateHolder().SaveableStateProvider`, keyed by the root tab,
+album id, or pushed route. The scroll position is retained while the viewer is
+open and restored when it closes, for the gallery, album detail and search
+results alike. Switching bottom tabs keeps each tab's position too.
+
 ---
 
 ## 2. Phase 0 — foundation

@@ -70,6 +70,7 @@
     <!-- Viewer / detail -->
     <string name="viewer_of">%1$d / %2$d</string>
     <string name="detail_date">拍摄时间</string>
+    <string name="detail_info">照片信息</string>
     <string name="detail_size">大小</string>
     <string name="detail_bucket">文件夹</string>
     <string name="detail_dimensions">尺寸</string>

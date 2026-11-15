@@ -26,6 +26,8 @@ Current base: 0.5.1 (versionCode 6).
   - Tests: `GridPinch` accumulator thresholds + `GridDensity.previous`.
   - Acceptance: pinch changes density; scroll still works.
   - **Done (0.6.1/code 8).**
+  - **Follow-up R2a (0.6.13/code 20):** pinch now clamps at 3 columns
+    (max zoom-in) and 16 columns (max zoom-out) instead of wrapping around.
 
 - [x] R3 — Viewer double-tap + pinch zoom
   - Double-tap toggles 1×/2.5×; pinch zooms 1×–5×; pan while zoomed; resets per
@@ -108,11 +110,12 @@ Current base: 0.5.1 (versionCode 6).
     recognisable icons.
   - **Done (0.6.11/code 18).**
 
-- [ ] N4 — About section: author, project address, build date
+- [x] N4 — About section: author, project address, build date
   - Settings About shows app version/code, author, repo URL
     (`github.com/johntheprime/pocket-gallery`), build date from
     `BuildConfig.BUILD_DATE`.
   - Acceptance: values visible and correct.
+  - **Done (0.6.12/code 19).**
 
 ## C. Notes / known limits
 

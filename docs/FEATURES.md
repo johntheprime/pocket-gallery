@@ -1,7 +1,8 @@
-# Feature requests (not yet implemented)
+# Feature requests (implemented in 0.5.0)
 
-Recorded 2026-11-15 from user feedback. These are intentionally **not**
-implemented in the current fix pass; keep them here for later planning.
+Recorded 2026-11-15 from user feedback. All items below are implemented; see
+`docs/TODO.md` for the per-item build/commit trail and `docs/FIXES.md` for the
+bug-fix audit.
 
 ## F1 — Global grid zoom
 

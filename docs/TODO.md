@@ -10,6 +10,8 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release bu
       always the first one. (immutable `DetailSession.startIndex`; test added)
 - [x] FV-2 "Cancel" on the OCR scan screen actually stops the running scan.
       (`BatchLoop` + `isStopped`; scan loop no longer swallows cancellation)
+- [x] FV-3 Release build no longer crashes on Rules / Gson (`TypeToken`);
+      persisted rule JSON keeps stable field and enum names.
 
 ## Features (requested, docs/FEATURES.md)
 

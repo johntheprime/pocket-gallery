@@ -62,10 +62,11 @@ Current base: 0.5.1 (versionCode 6).
   - Acceptance: archive hides from the main list; expand shows it.
   - **Done (0.6.5/code 12).**
 
-- [ ] R7 — Better OCR/“text” icon
+- [x] R7 — Better OCR/“text” icon
   - Replace the notes icon with a text-lines icon (`TextSnippet`) in the viewer
     bottom action bar.
   - Acceptance: visually distinct from OCR-scan.
+  - **Done (0.6.6/code 13).**
 
 - [ ] R8 — OCR text copy
   - Tap a line → copy that line; “Copy all” copies every line; long-press opens

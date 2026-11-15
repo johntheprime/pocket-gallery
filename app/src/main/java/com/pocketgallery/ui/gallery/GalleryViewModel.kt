@@ -249,6 +249,16 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Top-bar compress button: guides the user when nothing is selected. */
+    fun compressSelectedOrHint() {
+        if (selection.value.isEmpty()) {
+            message.value = R.string.compress_select_first to emptyList()
+            token.value += 1
+        } else {
+            compressSelection()
+        }
+    }
+
     /** User accepted the estimate → ask the OS for write access. */
     fun confirmCompressSelection() {
         pendingCompress.value = null

@@ -82,6 +82,7 @@
     <string name="compress_estimate_current">当前总大小：%1$s</string>
     <string name="compress_estimate_ceiling">目标：每张 ≤ %1$d KB，合计 ≤ %2$s</string>
     <string name="compress_estimate_saving">预计最多节省：%1$s</string>
+    <string name="compress_select_first">请先选择要压缩的照片</string>
     <string name="detail_size">大小</string>
     <string name="detail_bucket">文件夹</string>
     <string name="detail_dimensions">尺寸</string>

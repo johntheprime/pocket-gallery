@@ -100,12 +100,13 @@ Current base: 0.5.1 (versionCode 6).
     shown before compressing.
   - **Done (0.6.10/code 17).**
 
-- [ ] N3 — Clear OCR vs compress identity in the top bar
+- [x] N3 — Clear OCR vs compress identity in the top bar
   - Top bar actions become Search / OCR scan / Compress (selection); sync moves
     to Settings (normal + full) to stop the refresh icon being mistaken for
     compression.
   - Acceptance: no sync icon in the gallery; OCR and compress have distinct,
     recognisable icons.
+  - **Done (0.6.11/code 18).**
 
 - [ ] N4 — About section: author, project address, build date
   - Settings About shows app version/code, author, repo URL

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.pocketgallery.BuildConfig
 import com.pocketgallery.Container
 import com.pocketgallery.data.media.Blocklist
+import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.data.settings.CompressionSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,6 +19,7 @@ import kotlinx.coroutines.launch
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     private val repo = Container.repository
+    private val appContext = app.applicationContext
 
     data class UiState(
         val blocklist: List<String> = emptyList(),
@@ -25,6 +27,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val blocklistError: Boolean = false,
         val compression: CompressionSettings = CompressionSettings(),
         val confirmTrash: Boolean = false,
+        val manageMediaGranted: Boolean = false,
         val appVersion: String = BuildConfig.VERSION_NAME,
         val versionCode: Int = BuildConfig.VERSION_CODE,
         val author: String = AUTHOR,
@@ -39,17 +42,22 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     private val input = MutableStateFlow("")
     private val error = MutableStateFlow(false)
+    private val manageMediaGranted =
+        MutableStateFlow(MediaManageAccess.isGranted(appContext))
 
     val state: StateFlow<UiState> = combine(
         repo.observeBlocklist(), input, error, repo.settings.compression,
-        repo.settings.confirmTrash,
-    ) { blocklist, text, err, compression, confirmTrash ->
+        combine(repo.settings.confirmTrash, manageMediaGranted) { confirm, granted ->
+            confirm to granted
+        },
+    ) { blocklist, text, err, compression, trash ->
         UiState(
             blocklist = blocklist.sorted(),
             blocklistInput = text,
             blocklistError = err,
             compression = compression,
-            confirmTrash = confirmTrash,
+            confirmTrash = trash.first,
+            manageMediaGranted = trash.second,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
@@ -99,6 +107,11 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setConfirmTrash(enabled: Boolean) {
         viewModelScope.launch { repo.settings.setConfirmTrash(enabled) }
+    }
+
+    /** The media-management page has no result callback; re-check on resume. */
+    fun refreshManageMedia() {
+        manageMediaGranted.value = MediaManageAccess.isGranted(appContext)
     }
 
     /** Incremental sync: skips rows already indexed. */

@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FolderOff
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -34,6 +37,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,10 +48,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketgallery.R
+import com.pocketgallery.data.media.MediaManageAccess
+import com.pocketgallery.ui.common.ManageMediaPolicy
 import com.pocketgallery.ui.common.VMFactory
 
 /**
@@ -66,6 +75,16 @@ fun SettingsScreen(
     val syncState by vm.sync.collectAsState()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Returning from the media-management page has no result callback.
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) vm.refreshManageMedia()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(syncState.token) {
         val msg = syncState.message ?: return@LaunchedEffect
@@ -122,6 +141,24 @@ fun SettingsScreen(
             )
 
             // --- trash behaviour -----------------------------------------
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_manage_media_title)) },
+                supportingContent = {
+                    Text(
+                        stringResource(
+                            ManageMediaPolicy.settingsSummaryRes(state.manageMediaGranted),
+                        ),
+                    )
+                },
+                leadingContent = { Icon(Icons.Default.Security, contentDescription = null) },
+                trailingContent = {
+                    Icon(
+                        if (state.manageMediaGranted) Icons.Default.Check else Icons.Default.ChevronRight,
+                        contentDescription = null,
+                    )
+                },
+                modifier = Modifier.clickable { MediaManageAccess.openSettings(context) },
+            )
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_confirm_trash_title)) },
                 supportingContent = { Text(stringResource(R.string.settings_confirm_trash_summary)) },

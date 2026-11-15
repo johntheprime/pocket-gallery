@@ -1,0 +1,33 @@
+package com.pocketgallery
+
+import com.pocketgallery.ui.common.ManageMediaPolicy
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ManageMediaPolicyTest {
+
+    @Test
+    fun `prompt is only shown until media management is granted`() {
+        assertTrue(ManageMediaPolicy.shouldPromptBeforeDelete(manageMediaGranted = false))
+        assertFalse(ManageMediaPolicy.shouldPromptBeforeDelete(manageMediaGranted = true))
+    }
+
+    @Test
+    fun `settings summary reflects the grant state`() {
+        assertEquals(
+            R.string.settings_manage_media_missing,
+            ManageMediaPolicy.settingsSummaryRes(manageMediaGranted = false),
+        )
+        assertEquals(
+            R.string.settings_manage_media_granted,
+            ManageMediaPolicy.settingsSummaryRes(manageMediaGranted = true),
+        )
+        assertNotEquals(
+            ManageMediaPolicy.settingsSummaryRes(manageMediaGranted = false),
+            ManageMediaPolicy.settingsSummaryRes(manageMediaGranted = true),
+        )
+    }
+}

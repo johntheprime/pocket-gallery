@@ -8,6 +8,7 @@ import com.pocketgallery.Container
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.ui.common.TrashPolicy
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -77,6 +78,10 @@ class DetailViewModel(
     private val selectedLine = MutableStateFlow<Int?>(null)
     val selectedLineIndex: StateFlow<Int?> get() = selectedLine
 
+    /** In-app confirm before the OS trash request (settings; default off). */
+    val confirmTrash: StateFlow<Boolean> = Container.settings.confirmTrash
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrashPolicy.CONFIRM_BY_DEFAULT)
+
     init {
         viewModelScope.launch { photos.value = Container.repository.photos(photoIds) }
     }
@@ -120,7 +125,14 @@ class DetailViewModel(
     }
 
     fun onTrashLaunched() {
+        // Backwards-compatible alias used nowhere critical.
+        onTrashResult(true)
+    }
+
+    /** Result of the OS trash sheet; cancel must not delete locally. */
+    fun onTrashResult(osResultOk: Boolean) {
         pendingTrash.value = null
+        if (!TrashPolicy.shouldRemoveLocalRow(osResultOk)) return
         message.value = R.string.trash_done to emptyList()
         token.value += 1
         // Remove the photo from the local list; rows disappear on resync.

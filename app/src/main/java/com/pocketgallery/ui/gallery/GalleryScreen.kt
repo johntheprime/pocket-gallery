@@ -140,7 +140,7 @@ fun GalleryScreen(
 
     val trashLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
-    ) { vm.onTrashLaunched() }
+    ) { result -> vm.onTrashResult(result.resultCode == Activity.RESULT_OK) }
 
     val writeLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),

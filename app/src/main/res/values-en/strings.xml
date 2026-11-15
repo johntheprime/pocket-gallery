@@ -146,6 +146,8 @@
     <!-- Settings -->
     <string name="settings_blocklist_title">Blocked folders</string>
     <string name="settings_rules_hint">Build and run automated rules</string>
+    <string name="settings_confirm_trash_title">Confirm before deleting</string>
+    <string name="settings_confirm_trash_summary">Off by default: delete goes straight to the system trash and can be restored</string>
     <string name="settings_blocklist_hint">Folder name or path, e.g. Screenshots or DCIM/Private</string>
     <string name="settings_blocklist_add">Add</string>
     <string name="settings_blocklist_empty">No blocked folders</string>

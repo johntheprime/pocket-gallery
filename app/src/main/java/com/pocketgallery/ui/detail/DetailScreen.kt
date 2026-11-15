@@ -1,6 +1,7 @@
 package com.pocketgallery.ui.detail
 
 import android.app.Application
+import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -103,6 +104,7 @@ fun DetailScreen(
     val state by vm.state.collectAsState()
     val lines by vm.lines.collectAsState()
     val selectedLine by vm.selectedLineIndex.collectAsState()
+    val confirmTrash by vm.confirmTrash.collectAsState()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -130,7 +132,7 @@ fun DetailScreen(
 
     val trashLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
-    ) { vm.onTrashLaunched() }
+    ) { result -> vm.onTrashResult(result.resultCode == Activity.RESULT_OK) }
 
     LaunchedEffect(state.pendingTrash) {
         state.pendingTrash?.let { pending ->
@@ -227,7 +229,13 @@ fun DetailScreen(
                                 )
                             }
                         }
-                        IconButton(onClick = { showDeleteConfirm = true }) {
+                        IconButton(onClick = {
+                            if (confirmTrash) {
+                                showDeleteConfirm = true
+                            } else {
+                                photos.getOrNull(pagerState.currentPage)?.let { vm.requestDelete(it.id) }
+                            }
+                        }) {
                             Icon(
                                 Icons.Default.Delete,
                                 stringResource(R.string.action_delete),

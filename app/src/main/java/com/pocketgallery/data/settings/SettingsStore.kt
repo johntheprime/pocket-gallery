@@ -2,6 +2,7 @@ package com.pocketgallery.data.settings
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -41,6 +42,7 @@ class SettingsStore(private val context: Context) {
         val COMPRESS_PURGE_DAYS = intPreferencesKey("backup_purge_days")
         val PENDING_OCR_TOTAL = longPreferencesKey("pending_ocr_scan_total")
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
+        val CONFIRM_TRASH = booleanPreferencesKey("confirm_trash")
     }
 
     val blocklist: Flow<Set<String>> =
@@ -106,5 +108,13 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit {
             it[Keys.GRID_COLUMNS] = GridDensity.sanitize(columns)
         }
+    }
+
+    /** Show the in-app confirm before moving photos to the OS trash. */
+    val confirmTrash: Flow<Boolean> =
+        context.dataStore.data.map { it[Keys.CONFIRM_TRASH] ?: false }
+
+    suspend fun setConfirmTrash(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.CONFIRM_TRASH] = enabled }
     }
 }

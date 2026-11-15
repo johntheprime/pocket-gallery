@@ -34,13 +34,14 @@ Current base: 0.5.1 (versionCode 6).
   - Acceptance: both gestures work; no crash at min/max scale.
   - **Done (0.6.2/code 9).**
 
-- [ ] R4 — Viewer delete: no app confirmation by default + configurable
+- [x] R4 — Viewer delete: no app confirmation by default + configurable
   - Settings toggle `confirmTrash` (default **off**). Delete goes straight to the
     OS trash request; app dialog only when enabled. A cancelled OS request is
     not treated as deleted.
   - Tests: setting default + pure `TrashPolicy.shouldConfirm(setting)`.
   - Acceptance: default delete shows only the OS trash sheet; photo stays if
     cancelled.
+  - **Done (0.6.3/code 10).**
 
 - [ ] R5 — Sync: no UNIQUE crash, incremental by default, full rescan in Settings
   - Fix `syncSystemAlbums`: never rename into an existing name, never let an

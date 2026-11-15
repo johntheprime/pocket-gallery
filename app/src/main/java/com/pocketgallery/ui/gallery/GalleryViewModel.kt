@@ -12,6 +12,7 @@ import com.pocketgallery.data.ocr.BatchLoop
 import com.pocketgallery.data.rules.PlannedChange
 import com.pocketgallery.data.rules.WriteScope
 import com.pocketgallery.data.settings.GridDensity
+import com.pocketgallery.ui.common.TrashPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -164,8 +165,11 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Called right after the trash IntentSender result — resync the grid. */
-    fun onTrashLaunched() {
+    fun onTrashLaunched() = onTrashResult(true)
+
+    fun onTrashResult(osResultOk: Boolean) {
         pendingTrash.value = null
+        if (!TrashPolicy.shouldRemoveLocalRow(osResultOk)) return
         selection.value = emptySet()
         message.value = R.string.trash_done to emptyList()
         token.value += 1

@@ -1,0 +1,46 @@
+package com.pocketgallery
+
+import com.pocketgallery.data.ocr.BatchLoop
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BatchLoopTest {
+
+    @Test
+    fun `stops early when the cancel signal arrives`() = runBlocking {
+        val processed = mutableListOf<Int>()
+        val done = BatchLoop.forEach(
+            items = listOf(1, 2, 3, 4),
+            isCancelled = { processed.size >= 2 },
+        ) { processed.add(it) }
+
+        assertEquals(listOf(1, 2), processed)
+        assertEquals(2, done)
+    }
+
+    @Test
+    fun `cancellation from a photo propagates instead of being swallowed`() = runBlocking {
+        var cancelled = false
+        try {
+            BatchLoop.forEach(listOf("a", "b", "c")) { item ->
+                if (item == "b") throw CancellationException("worker stopped")
+            }
+        } catch (e: CancellationException) {
+            cancelled = true
+        }
+        assertTrue(cancelled)
+    }
+
+    @Test
+    fun `progress is reported after each processed item`() = runBlocking {
+        val progress = mutableListOf<Pair<Int, Int>>()
+        BatchLoop.forEach(
+            items = listOf("a", "b"),
+            onProgress = { done, total -> progress.add(done to total) },
+        ) { }
+        assertEquals(listOf(1 to 2, 2 to 2), progress)
+    }
+}

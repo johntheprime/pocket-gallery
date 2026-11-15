@@ -15,7 +15,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FolderOff
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
@@ -25,9 +28,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -36,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -55,12 +63,24 @@ fun SettingsScreen(
     vm: SettingsViewModel = viewModel(factory = VMFactory.of { SettingsViewModel(app) }),
 ) {
     val state by vm.state.collectAsState()
+    val syncState by vm.sync.collectAsState()
+    val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
+
+    LaunchedEffect(syncState.token) {
+        val msg = syncState.message ?: return@LaunchedEffect
+        snackbar.showSnackbar(
+            context.getString(msg, *syncState.args.toTypedArray()),
+            duration = SnackbarDuration.Short,
+        )
+    }
 
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(title = { Text(stringResource(R.string.tab_settings)) })
         },
+        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
             Modifier
@@ -68,6 +88,31 @@ fun SettingsScreen(
                 .padding(padding)
                 .verticalScroll(rememberScrollState()),
         ) {
+            // --- indexing -------------------------------------------------
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_sync_now)) },
+                supportingContent = { Text(stringResource(R.string.settings_sync_hint)) },
+                leadingContent = { Icon(Icons.Default.Refresh, contentDescription = null) },
+                trailingContent = {
+                    if (syncState.running) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    }
+                },
+                modifier = Modifier.clickable(enabled = !syncState.running) { vm.syncNow() },
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_full_rescan)) },
+                supportingContent = { Text(stringResource(R.string.settings_full_rescan_hint)) },
+                leadingContent = { Icon(Icons.Default.Sync, contentDescription = null) },
+                trailingContent = {
+                    if (syncState.running) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    }
+                },
+                modifier = Modifier.clickable(enabled = !syncState.running) { vm.fullRescan() },
+            )
+            Divider()
+
             // --- rules entry (moved out of the bottom navigation) ----------
             ListItem(
                 headlineContent = { Text(stringResource(R.string.tab_rules)) },

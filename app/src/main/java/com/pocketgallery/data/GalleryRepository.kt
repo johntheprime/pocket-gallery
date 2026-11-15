@@ -42,6 +42,14 @@ class GalleryRepository(
 
     suspend fun syncMediaStore(): SyncResult = indexer.sync()
 
+    /** Strong refresh: reset the incremental checkpoint and rescan everything. */
+    suspend fun fullRescan(): SyncResult {
+        settings.saveIndexState(
+            com.pocketgallery.data.settings.IndexState(maxIdSeen = 0, maxModifiedSec = 0),
+        )
+        return indexer.sync()
+    }
+
     // --- gallery ----------------------------------------------------------
 
     fun observeGallery(): Flow<List<PhotoEntity>> = photoDao.observeGallery()

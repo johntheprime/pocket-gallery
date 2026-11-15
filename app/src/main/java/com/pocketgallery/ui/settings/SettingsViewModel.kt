@@ -45,6 +45,16 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
+    data class SyncUi(
+        val running: Boolean = false,
+        val message: Int? = null,
+        val args: List<Any> = emptyList(),
+        val token: Int = 0,
+    )
+
+    private val syncUi = MutableStateFlow(SyncUi())
+    val sync: StateFlow<SyncUi> = syncUi
+
     fun setInput(text: String) {
         input.value = text
         error.value = false
@@ -81,5 +91,34 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setConfirmTrash(enabled: Boolean) {
         viewModelScope.launch { repo.settings.setConfirmTrash(enabled) }
+    }
+
+    /** Incremental sync: skips rows already indexed. */
+    fun syncNow() = runSync(full = false)
+
+    /** Strong refresh: resets the checkpoint and reindexes everything. */
+    fun fullRescan() = runSync(full = true)
+
+    private fun runSync(full: Boolean) {
+        if (syncUi.value.running) return
+        viewModelScope.launch {
+            syncUi.value = syncUi.value.copy(running = true)
+            try {
+                val result = if (full) repo.fullRescan() else repo.syncMediaStore()
+                syncUi.value = SyncUi(
+                    running = false,
+                    message = com.pocketgallery.R.string.sync_done,
+                    args = listOf(result.inserted, result.updated, result.deleted),
+                    token = syncUi.value.token + 1,
+                )
+            } catch (e: Exception) {
+                syncUi.value = SyncUi(
+                    running = false,
+                    message = com.pocketgallery.R.string.sync_failed,
+                    args = listOf(e.message ?: "?"),
+                    token = syncUi.value.token + 1,
+                )
+            }
+        }
     }
 }

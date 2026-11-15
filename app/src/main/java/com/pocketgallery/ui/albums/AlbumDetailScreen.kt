@@ -53,8 +53,10 @@ import com.pocketgallery.data.db.entity.AlbumEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.settings.GridDensity
 import com.pocketgallery.ui.common.VMFactory
+import com.pocketgallery.ui.gallery.GridPinch
 import com.pocketgallery.ui.gallery.ScrollDirection
 import com.pocketgallery.ui.gallery.photoUri
+import com.pocketgallery.ui.gallery.pinchDensity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -78,6 +80,18 @@ class AlbumDetailViewModel(
     /** Global density shared with the main gallery. */
     val gridColumns: StateFlow<Int> = Container.settings.gridColumns
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GridDensity.LEVELS.first())
+
+    fun cycleGridColumns() {
+        viewModelScope.launch {
+            Container.settings.setGridColumns(GridDensity.next(gridColumns.value))
+        }
+    }
+
+    fun stepGridColumnsBack() {
+        viewModelScope.launch {
+            Container.settings.setGridColumns(GridDensity.previous(gridColumns.value))
+        }
+    }
 
     init {
         refresh()
@@ -118,6 +132,7 @@ fun AlbumDetailScreen(
     val columns by vm.gridColumns.collectAsState()
     var showDeleteConfirm by remember { mutableStateOf(false) }
     val gridState = rememberLazyGridState()
+    val pinch = remember { GridPinch() }
 
     LaunchedEffect(gridState) {
         var previousIndex = gridState.firstVisibleItemIndex
@@ -174,7 +189,13 @@ fun AlbumDetailScreen(
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
                 state = gridState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pinchDensity(
+                        pinch = pinch,
+                        onMoreColumns = vm::cycleGridColumns,
+                        onFewerColumns = vm::stepGridColumnsBack,
+                    ),
                 contentPadding = padding,
             ) {
                 items(state.photos, key = { it.id }) { photo ->

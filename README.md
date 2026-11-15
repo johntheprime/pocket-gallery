@@ -39,6 +39,7 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"  
 
 ./gradlew test assembleDebug      # verify
 ./scripts/build-release.sh        # signed release (needs secrets/keystore.properties)
+./scripts/build-release.sh --adb  # build + install directly on a connected ADB device
 ./scripts/adb-wireless.sh connect # auto-discover the phone over Wi-Fi
 ./scripts/adb-wireless.sh install-debug    # build + install over Wi-Fi
 ./scripts/adb-wireless.sh install-release

@@ -2,7 +2,7 @@
 # Build a signed release APK and copy it somewhere installable.
 #
 # Usage:
-#   ./scripts/build-release.sh [--no-copy]
+#   ./scripts/build-release.sh [--no-copy] [--adb]
 #
 # - Parses versionName/versionCode from app/build.gradle.kts (single-line
 #   literals; keep them that way).
@@ -12,6 +12,9 @@
 # - Copy destination: /storage/emulated/0/Download on Termux/Linux,
 #   ./dist/ on macOS (then install via ./scripts/adb-wireless.sh install-release
 #   or `adb install -r`).
+# - --adb installs the signed APK directly on the connected device (USB or an
+#   already-connected wireless ADB target) and skips the copy step. Use
+#   ADB_SERIAL to pick a device when more than one is attached.
 #
 # bash 3.2 compatible: no mapfile, no ${var^}.
 
@@ -19,10 +22,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 NO_COPY=0
+INSTALL_ADB=0
 GRADLE_ARGS=""
 for a in "$@"; do
   case "$a" in
     --no-copy) NO_COPY=1 ;;
+    --adb) INSTALL_ADB=1 ;;
+    -h|--help) sed -n '1,/^set -euo pipefail/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) GRADLE_ARGS="$GRADLE_ARGS $a" ;;
   esac
 done
@@ -51,7 +57,12 @@ OUT="app/build/outputs/apk/release/app-release.apk"
 # Resolve the SDK instead of hardcoding the macOS path.
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 if [ -z "$SDK" ]; then
-  for candidate in "$HOME/Library/Android/sdk" "$HOME/Android/Sdk" "/opt/android-sdk"; do
+  for candidate in \
+    "$HOME/Library/Android/sdk" \
+    "$HOME/Android/Sdk" \
+    "$HOME/android-sdk" \
+    "/root/android-sdk" \
+    "/opt/android-sdk"; do
     if [ -d "$candidate" ]; then SDK="$candidate"; break; fi
   done
 fi
@@ -67,6 +78,38 @@ if [ -n "$APKSIGNER" ] && "$APKSIGNER" verify --print-certs "$OUT" >/dev/null 2>
 else
   echo "[FAIL] APK is UNSIGNED — missing secrets/keystore.properties?" >&2
   exit 1
+fi
+
+if [ "$INSTALL_ADB" = "1" ]; then
+  ADB_BIN="${ADB:-}"
+  if [ -z "$ADB_BIN" ] && command -v adb >/dev/null 2>&1; then
+    ADB_BIN="$(command -v adb)"
+  fi
+  if [ -z "$ADB_BIN" ] && [ -n "$SDK" ] && [ -x "$SDK/platform-tools/adb" ]; then
+    ADB_BIN="$SDK/platform-tools/adb"
+  fi
+  [ -n "$ADB_BIN" ] || { echo "[FAIL] adb not found (set ADB=/path/to/adb)" >&2; exit 1; }
+
+  SERIAL="${ADB_SERIAL:-}"
+  if [ -z "$SERIAL" ]; then
+    SERIAL="$("$ADB_BIN" devices | awk 'NR>1 && $2=="device" {print $1; exit}')"
+  fi
+  [ -n "$SERIAL" ] || {
+    echo "[FAIL] no ADB device. Connect one first:" >&2
+    echo "  ./scripts/adb-wireless.sh pair <ip:port> <code>   # first time" >&2
+    echo "  ./scripts/adb-wireless.sh connect <phone-ip>" >&2
+    exit 1
+  }
+
+  echo "[..] adb -s $SERIAL install -r $OUT"
+  if ! "$ADB_BIN" -s "$SERIAL" install -r "$OUT"; then
+    echo "[FAIL] adb install failed (debug/release key clash? ALLOW_UNINSTALL=1 is handled by adb-wireless.sh)" >&2
+    exit 1
+  fi
+  "$ADB_BIN" -s "$SERIAL" shell am force-stop com.pocketgallery >/dev/null 2>&1 || true
+  "$ADB_BIN" -s "$SERIAL" shell am start -n com.pocketgallery/.MainActivity >/dev/null 2>&1 || true
+  echo "[OK] installed release on $SERIAL (v$VERSION_NAME / code $VERSION_CODE)"
+  exit 0
 fi
 
 if [ "$NO_COPY" = "1" ]; then

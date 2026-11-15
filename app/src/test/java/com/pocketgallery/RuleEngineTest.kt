@@ -221,10 +221,16 @@ class RuleEngineTest {
             ),
         )
         assertTrue(p.ocr)
+        assertTrue(p.compress)
         assertEquals(80, p.compressKb)
         assertEquals(listOf(3L), p.addToAlbums)
         assertTrue(p.archive)
         assertTrue(p.delete)
+
+        // COMPRESS without an explicit target still compresses (global default).
+        val globalTarget = RuleEngine.project(listOf(RuleAction(RuleAction.Type.COMPRESS)))
+        assertTrue(globalTarget.compress)
+        assertEquals(null, globalTarget.compressKb)
     }
 
     @Test

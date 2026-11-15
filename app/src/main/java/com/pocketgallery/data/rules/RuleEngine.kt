@@ -64,6 +64,9 @@ object RuleEngine {
     /** What a photo would look like after its plan is applied. */
     data class PhotoProjection(
         val ocr: Boolean = false,
+        /** True when a COMPRESS action is present, even without a target. */
+        val compress: Boolean = false,
+        /** Explicit target; null = use the global default. */
         val compressKb: Int? = null,
         val addToAlbums: List<Long> = emptyList(),
         val archive: Boolean = false,
@@ -72,6 +75,7 @@ object RuleEngine {
 
     fun project(actions: List<RuleAction>): PhotoProjection {
         var ocr = false
+        var compress = false
         var compressKb: Int? = null
         val albums = ArrayList<Long>()
         var archive = false
@@ -80,6 +84,7 @@ object RuleEngine {
             when (a.type) {
                 RuleAction.Type.OCR -> ocr = true
                 RuleAction.Type.COMPRESS -> {
+                    compress = true
                     // First explicit target wins; null = global default.
                     if (compressKb == null) compressKb = a.targetKb
                 }
@@ -88,6 +93,6 @@ object RuleEngine {
                 RuleAction.Type.DELETE -> delete = true
             }
         }
-        return PhotoProjection(ocr, compressKb, albums, archive, delete)
+        return PhotoProjection(ocr, compress, compressKb, albums, archive, delete)
     }
 }

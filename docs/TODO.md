@@ -12,6 +12,9 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release bu
       (`BatchLoop` + `isStopped`; scan loop no longer swallows cancellation)
 - [x] FV-3 Release build no longer crashes on Rules / Gson (`TypeToken`);
       persisted rule JSON keeps stable field and enum names.
+- [x] FV-4 Compression correctness: original-first dimension ladder, fallback
+      writes the best encoded result, and in-place writes request MediaStore
+      consent (no `MANAGE_MEDIA` needed).
 
 ## Features (requested, docs/FEATURES.md)
 

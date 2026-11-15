@@ -1,6 +1,7 @@
 package com.pocketgallery.ui.rules
 
 import android.app.Application
+import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -85,6 +86,21 @@ fun RulesScreen(
         val done = phase as? RulesViewModel.Phase.Done
         vm.notifyTrashDone(done?.deletePhotoIds?.size ?: 0)
         vm.consumePhase()
+    }
+
+    val writeRequest by vm.writeRequest.collectAsState()
+    val writeLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result -> vm.onWriteRequestResult(result.resultCode == Activity.RESULT_OK) }
+
+    LaunchedEffect(writeRequest) {
+        writeRequest?.let { pending ->
+            try {
+                writeLauncher.launch(IntentSenderRequest.Builder(pending.intentSender).build())
+            } catch (e: Exception) {
+                vm.onWriteRequestResult(false)
+            }
+        }
     }
 
     LaunchedEffect(phase) {

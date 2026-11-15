@@ -19,7 +19,8 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release bu
       (standalone year header; `MonthSectionsTest` covers the boundary)
 - [x] FT-3 Bottom bar hides while scrolling down, reappears when scrolling up.
       (gallery + album grids; `ScrollDirectionTest`)
-- [ ] FT-4 Top bar "PocketGallery" removed / minimized.
+- [x] FT-4 Top bar "PocketGallery" removed / minimized.
+      (single compact row: filter chips + actions, no title)
 - [ ] FT-5 Rules move out of the bottom navigation into Settings.
 - [ ] FT-6 Multi-select OCR / compress / apply-rules from the gallery
       (P1-1 in docs/PHASE4-REVIEW.md).

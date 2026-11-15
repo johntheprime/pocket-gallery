@@ -4,6 +4,9 @@ Workflow (see AGENTS.md): one item per commit — implement → unit test where 
 logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release build
 + install → user verifies → check the box.
 
+**Status: every item below is implemented, tested, built and installed
+(release 0.5.1 / versionCode 6). Checked boxes await your on-device check.**
+
 ## Fixes
 
 - [x] FV-1 Tapping a photo's preview opens *that* photo in the viewer, not

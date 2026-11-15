@@ -27,11 +27,12 @@ Current base: 0.5.1 (versionCode 6).
   - Acceptance: pinch changes density; scroll still works.
   - **Done (0.6.1/code 8).**
 
-- [ ] R3 — Viewer double-tap + pinch zoom
+- [x] R3 — Viewer double-tap + pinch zoom
   - Double-tap toggles 1×/2.5×; pinch zooms 1×–5×; pan while zoomed; resets per
     photo and when leaving 1×.
   - Tests: `ViewerZoom` toggle/clamp.
   - Acceptance: both gestures work; no crash at min/max scale.
+  - **Done (0.6.2/code 9).**
 
 - [ ] R4 — Viewer delete: no app confirmation by default + configurable
   - Settings toggle `confirmTrash` (default **off**). Delete goes straight to the

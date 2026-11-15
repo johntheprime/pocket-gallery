@@ -47,22 +47,31 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.decode.VideoFrameDecoder
@@ -294,17 +303,72 @@ fun DetailScreen(
 
 @Composable
 private fun ViewerPage(photo: PhotoEntity) {
+    var scale by remember(photo.id) { mutableFloatStateOf(ViewerZoom.MIN) }
+    var offset by remember(photo.id) { mutableStateOf(Offset.Zero) }
+
     val builder = ImageRequest.Builder(LocalContext.current)
         .data(photoUri(photo))
         .setParameter("v", photo.sizeBytes.toString())
         .crossfade(true)
     if (photo.isVideo) builder.decoderFactory(VideoFrameDecoder.Factory())
-    AsyncImage(
-        model = builder.build(),
-        contentDescription = photo.displayName,
-        contentScale = ContentScale.Fit,
-        modifier = Modifier.fillMaxSize(),
-    )
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            // Two-finger pinch (and pan while zoomed). Single-pointer events
+            // are not consumed at 1× so the pager keeps swiping normally.
+            .pointerInput(photo.id) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val event = awaitPointerEvent()
+                        if (event.changes.count { it.pressed } >= 2) {
+                            val zoom = event.calculateZoom()
+                            if (zoom != 1f) {
+                                scale = ViewerZoom.clamp(scale * zoom)
+                                if (scale <= ViewerZoom.MIN) offset = Offset.Zero
+                                event.changes.forEach { it.consume() }
+                            }
+                            if (scale > ViewerZoom.MIN) {
+                                offset += event.calculatePan()
+                                event.changes.forEach { it.consume() }
+                            }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            }
+            // Pan only while zoomed; at 1× let the pager handle drags.
+            .pointerInput(photo.id, scale > ViewerZoom.MIN) {
+                if (scale > ViewerZoom.MIN) {
+                    detectDragGestures { change, drag ->
+                        offset += drag
+                        change.consume()
+                    }
+                }
+            }
+            .pointerInput(photo.id) {
+                detectTapGestures(
+                    onDoubleTap = {
+                        scale = ViewerZoom.nextDoubleTap(scale)
+                        if (scale <= ViewerZoom.MIN) offset = Offset.Zero
+                    },
+                )
+            },
+    ) {
+        AsyncImage(
+            model = builder.build(),
+            contentDescription = photo.displayName,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = offset.x
+                    translationY = offset.y
+                },
+        )
+    }
 }
 
 @Composable

@@ -7,11 +7,16 @@ import androidx.lifecycle.viewModelScope
 import com.pocketgallery.Container
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.model.OcrStatus
+import com.pocketgallery.data.ocr.BatchLoop
+import com.pocketgallery.data.rules.PlannedChange
 import com.pocketgallery.data.settings.GridDensity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -41,6 +46,10 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     private val pendingTrash = MutableStateFlow<PendingIntent?>(null)
     private val message = MutableStateFlow<Pair<Int, List<Any>>?>(null)
     private val token = MutableStateFlow(0)
+
+    /** Dry-run plans for "apply rules to selection"; non-null → show preview. */
+    private val pendingRulePlans = MutableStateFlow<List<PlannedChange>?>(null)
+    val pendingPlans: StateFlow<List<PlannedChange>?> = pendingRulePlans
 
     /** Custom albums for the add-to-album chooser (system = buckets, implicit). */
     val customAlbums: StateFlow<List<com.pocketgallery.data.db.entity.AlbumEntity>> =
@@ -178,5 +187,94 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
             target.forEach { repo.addToAlbum(it, ids) }
             selection.value = emptySet()
         }
+    }
+
+    // --- multi-select OCR / compress / rules (phase 4 follow-up) ----------
+
+    fun ocrSelection() {
+        val ids = selection.value.toList()
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            var ok = 0
+            var failed = 0
+            val images = repo.photos(ids).filterNot { it.isVideo }
+            BatchLoop.forEach(images) { photo ->
+                try {
+                    val status = Container.ocrPipeline.recognizePhoto(photo.id)
+                    if (status == OcrStatus.FAILED) failed++ else ok++
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failed++
+                }
+            }
+            selection.value = emptySet()
+            message.value = R.string.selection_ocr_done to listOf(ok, failed)
+            token.value += 1
+        }
+    }
+
+    fun compressSelection() {
+        val ids = selection.value.toList()
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            var ok = 0
+            var failed = 0
+            val targetKb = repo.settings.compression.first().targetKb
+            val images = repo.photos(ids).filterNot { it.isVideo }
+            BatchLoop.forEach(images) { photo ->
+                try {
+                    Container.compressor.compress(photo, targetKb)
+                    ok++
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failed++
+                }
+            }
+            selection.value = emptySet()
+            message.value = R.string.selection_compress_done to listOf(ok, failed)
+            token.value += 1
+        }
+    }
+
+    /** Dry-run the enabled rules for the selection; result shows a preview. */
+    fun prepareSelectionRules() {
+        val ids = selection.value.toList()
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            val plans = Container.ruleRunner.dryRun(
+                photos = repo.photos(ids),
+                rules = repo.rules().filter { it.enabled },
+                membership = repo.albumMembershipMap(),
+            )
+            if (plans.isEmpty()) {
+                message.value = R.string.rule_dry_run_empty to emptyList()
+                token.value += 1
+            } else {
+                pendingRulePlans.value = plans
+            }
+        }
+    }
+
+    fun confirmSelectionRules() {
+        val plans = pendingRulePlans.value ?: return
+        pendingRulePlans.value = null
+        viewModelScope.launch {
+            val result = Container.ruleRunner.execute(
+                plans = plans,
+                globalTargetKb = repo.settings.compression.first().targetKb,
+            )
+            if (result.deletePhotoIds.isNotEmpty()) {
+                pendingTrash.value = repo.prepareTrash(result.deletePhotoIds)
+            }
+            selection.value = emptySet()
+            message.value = R.string.rules_run_done to listOf(result.processed, result.failed)
+            token.value += 1
+        }
+    }
+
+    fun cancelSelectionRules() {
+        pendingRulePlans.value = null
     }
 }

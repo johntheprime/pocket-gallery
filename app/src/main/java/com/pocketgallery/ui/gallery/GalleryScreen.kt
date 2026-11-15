@@ -8,13 +8,16 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -24,6 +27,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -31,6 +35,7 @@ import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.PhotoAlbum
@@ -39,6 +44,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,6 +55,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -70,6 +77,7 @@ import coil.decode.VideoFrameDecoder
 import coil.request.ImageRequest
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.rules.RuleEngine
 import com.pocketgallery.ui.albums.AlbumChooserDialog
 import com.pocketgallery.ui.common.VMFactory
 
@@ -101,6 +109,7 @@ fun GalleryScreen(
     val archived by vm.archived.collectAsState()
     val customAlbums by vm.customAlbums.collectAsState()
     val columns by vm.gridColumns.collectAsState()
+    val pendingPlans by vm.pendingPlans.collectAsState()
     val gridState = rememberLazyGridState()
 
     // Auto-hide the bottom bar while scrolling down, restore on scroll up.
@@ -208,6 +217,9 @@ fun GalleryScreen(
                 SelectionBar(
                     count = state.selection.size,
                     showArchived = state.showArchived,
+                    onOcr = vm::ocrSelection,
+                    onCompress = vm::compressSelection,
+                    onRules = vm::prepareSelectionRules,
                     onAlbum = { showAlbumDialog = true },
                     onArchive = {
                         if (state.showArchived) vm.requestUnarchiveSelected() else vm.requestArchiveSelected()
@@ -290,12 +302,49 @@ fun GalleryScreen(
             },
         )
     }
+
+    pendingPlans?.let { plans ->
+        val deleteCount = plans.count { RuleEngine.project(it.actions).delete }
+        AlertDialog(
+            onDismissRequest = vm::cancelSelectionRules,
+            title = { Text(stringResource(R.string.rule_dry_run_title)) },
+            text = {
+                Column {
+                    Text(
+                        stringResource(R.string.rule_dry_run_summary, plans.size),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    if (deleteCount > 0) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            stringResource(R.string.rule_delete_warning, deleteCount),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = vm::confirmSelectionRules) {
+                    Text(stringResource(R.string.rule_dry_run_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = vm::cancelSelectionRules) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
 }
 
 @Composable
 private fun SelectionBar(
     count: Int,
     showArchived: Boolean,
+    onOcr: () -> Unit,
+    onCompress: () -> Unit,
+    onRules: () -> Unit,
     onAlbum: () -> Unit,
     onArchive: () -> Unit,
     onDelete: () -> Unit,
@@ -312,23 +361,41 @@ private fun SelectionBar(
             Text(
                 stringResource(R.string.selection_count, count),
                 style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.weight(1f).padding(start = 16.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 4.dp),
             )
-            IconButton(onClick = onAlbum) {
-                Icon(Icons.Default.PhotoAlbum, stringResource(R.string.action_add_to_album))
-            }
-            IconButton(onClick = onArchive) {
-                if (showArchived) {
-                    Icon(Icons.Default.Unarchive, stringResource(R.string.action_unarchive))
-                } else {
-                    Icon(Icons.Default.Archive, stringResource(R.string.action_archive))
+            // Seven actions can exceed the width; scroll horizontally.
+            Row(
+                Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onOcr) {
+                    Icon(Icons.Default.DocumentScanner, stringResource(R.string.action_ocr_selected))
                 }
-            }
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Default.Delete, stringResource(R.string.action_delete))
-            }
-            IconButton(onClick = onClear) {
-                Icon(Icons.Default.Close, stringResource(R.string.action_cancel))
+                IconButton(onClick = onCompress) {
+                    Icon(Icons.Default.Compress, stringResource(R.string.action_compress_selected))
+                }
+                IconButton(onClick = onRules) {
+                    Icon(Icons.Default.PlayArrow, stringResource(R.string.action_apply_rules))
+                }
+                IconButton(onClick = onAlbum) {
+                    Icon(Icons.Default.PhotoAlbum, stringResource(R.string.action_add_to_album))
+                }
+                IconButton(onClick = onArchive) {
+                    if (showArchived) {
+                        Icon(Icons.Default.Unarchive, stringResource(R.string.action_unarchive))
+                    } else {
+                        Icon(Icons.Default.Archive, stringResource(R.string.action_archive))
+                    }
+                }
+                IconButton(onClick = onDelete) {
+                    Icon(Icons.Default.Delete, stringResource(R.string.action_delete))
+                }
+                IconButton(onClick = onClear) {
+                    Icon(Icons.Default.Close, stringResource(R.string.action_cancel))
+                }
             }
         }
     }

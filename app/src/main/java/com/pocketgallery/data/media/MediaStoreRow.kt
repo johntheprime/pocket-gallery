@@ -1,5 +1,6 @@
 package com.pocketgallery.data.media
 
+import android.content.ContentUris
 import android.database.Cursor
 import android.net.Uri
 import android.provider.MediaStore
@@ -28,7 +29,21 @@ object MediaStoreRow {
     fun filesCollection(): Uri =
         MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
 
-    fun fileUri(id: Long): Uri = Uri.withAppendedPath(filesCollection(), id.toString())
+    /** MediaStore request APIs only accept image/video collection ids, not `files` ids. */
+    enum class MediaCollection { IMAGES, VIDEO }
+
+    fun collectionFor(isVideo: Boolean): MediaCollection =
+        if (isVideo) MediaCollection.VIDEO else MediaCollection.IMAGES
+
+    fun itemUri(isVideo: Boolean, id: Long): Uri = ContentUris.withAppendedId(
+        when (collectionFor(isVideo)) {
+            MediaCollection.IMAGES ->
+                MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            MediaCollection.VIDEO ->
+                MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        },
+        id,
+    )
 
     fun mediaSelection(): Pair<String, Array<String>> =
         "(media_type=? OR media_type=?)" to arrayOf("1", "3")

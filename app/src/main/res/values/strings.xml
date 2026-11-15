@@ -32,6 +32,11 @@
     <string name="action_unarchive">取消归档</string>
     <string name="action_add_to_album">加入相册</string>
     <string name="action_grid_density">网格密度</string>
+    <string name="action_ocr_selected">OCR 选中项</string>
+    <string name="action_compress_selected">压缩选中项</string>
+    <string name="action_apply_rules">应用规则</string>
+    <string name="selection_ocr_done">OCR 完成：%1$d 成功 · %2$d 失败</string>
+    <string name="selection_compress_done">压缩完成：%1$d 成功 · %2$d 失败</string>
     <string name="video_badge">视频</string>
     <string name="filter_show_archived">已归档</string>
     <string name="filter_show_all">全部照片</string>

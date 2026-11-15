@@ -25,5 +25,6 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release bu
       (single compact row: filter chips + actions, no title)
 - [x] FT-5 Rules move out of the bottom navigation into Settings.
       (3 tabs; pushed Rules screen with back navigation)
-- [ ] FT-6 Multi-select OCR / compress / apply-rules from the gallery
-      (P1-1 in docs/PHASE4-REVIEW.md).
+- [x] FT-6 Multi-select OCR / compress / apply-rules from the gallery
+      (P1-1 in docs/PHASE4-REVIEW.md). (selection bar; rules keep the dry-run
+      preview; per-photo loops use the tested `BatchLoop`)

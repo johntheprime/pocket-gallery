@@ -32,6 +32,11 @@
     <string name="action_unarchive">Unarchive</string>
     <string name="action_add_to_album">Add to album</string>
     <string name="action_grid_density">Grid density</string>
+    <string name="action_ocr_selected">OCR selected</string>
+    <string name="action_compress_selected">Compress selected</string>
+    <string name="action_apply_rules">Apply rules</string>
+    <string name="selection_ocr_done">OCR done: %1$d ok · %2$d failed</string>
+    <string name="selection_compress_done">Compressed: %1$d ok · %2$d failed</string>
     <string name="video_badge">Video</string>
     <string name="filter_show_archived">Archived</string>
     <string name="filter_show_all">All photos</string>

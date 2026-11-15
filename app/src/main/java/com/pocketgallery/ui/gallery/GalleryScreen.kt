@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.PhotoAlbum
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -98,6 +99,7 @@ fun GalleryScreen(
     val photos by vm.photos.collectAsState()
     val archived by vm.archived.collectAsState()
     val customAlbums by vm.customAlbums.collectAsState()
+    val columns by vm.gridColumns.collectAsState()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var showAlbumDialog by remember { mutableStateOf(false) }
@@ -140,6 +142,12 @@ fun GalleryScreen(
                     TopAppBar(
                         title = { Text(stringResource(R.string.app_name)) },
                         actions = {
+                            IconButton(onClick = vm::cycleGridColumns) {
+                                Icon(
+                                    Icons.Default.GridView,
+                                    stringResource(R.string.action_grid_density),
+                                )
+                            }
                             IconButton(onClick = onOpenScan) {
                                 Icon(Icons.Default.DocumentScanner, stringResource(R.string.scan_title))
                             }
@@ -203,7 +211,7 @@ fun GalleryScreen(
             }
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
+                columns = GridCells.Fixed(columns),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = padding,
             ) {

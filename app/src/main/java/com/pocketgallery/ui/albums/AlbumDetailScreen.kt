@@ -47,10 +47,13 @@ import com.pocketgallery.Container
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.AlbumEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.settings.GridDensity
 import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.gallery.photoUri
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** One-shot album contents; refresh() re-reads after edits elsewhere. */
@@ -66,6 +69,10 @@ class AlbumDetailViewModel(
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state
+
+    /** Global density shared with the main gallery. */
+    val gridColumns: StateFlow<Int> = Container.settings.gridColumns
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GridDensity.LEVELS.first())
 
     init {
         refresh()
@@ -102,6 +109,7 @@ fun AlbumDetailScreen(
     ),
 ) {
     val state by vm.state.collectAsState()
+    val columns by vm.gridColumns.collectAsState()
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -137,7 +145,7 @@ fun AlbumDetailScreen(
             }
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
+                columns = GridCells.Fixed(columns),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = padding,
             ) {

@@ -13,8 +13,8 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release bu
 
 ## Features (requested, docs/FEATURES.md)
 
-- [ ] FT-1 Global grid zoom: cycle **3 → 4 → 8 → 16** columns and back,
-      persisted between launches.
+- [x] FT-1 Global grid zoom: cycle **3 → 4 → 8 → 16** columns and back,
+      persisted between launches. (top-bar density button; gallery + album grids)
 - [ ] FT-2 Each year gets its own element/section in the gallery.
 - [ ] FT-3 Bottom bar hides while scrolling down, reappears when scrolling up.
 - [ ] FT-4 Top bar "PocketGallery" removed / minimized.

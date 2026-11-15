@@ -32,6 +32,10 @@
     <string name="action_unarchive">取消归档</string>
     <string name="action_add_to_album">加入相册</string>
     <string name="action_grid_density">网格密度</string>
+    <string name="action_search">搜索</string>
+    <string name="search_hint">搜索 OCR 文字、文件名、相册…</string>
+    <string name="search_results">%1$d 个结果</string>
+    <string name="search_no_results">没有匹配 “%1$s” 的照片</string>
     <string name="action_ocr_selected">OCR 选中项</string>
     <string name="action_compress_selected">压缩选中项</string>
     <string name="action_apply_rules">应用规则</string>

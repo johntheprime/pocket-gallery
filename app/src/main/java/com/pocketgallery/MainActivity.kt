@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,6 +88,9 @@ private fun MainTabs(app: android.app.Application) {
     var bottomBarVisible by remember { mutableStateOf(true) }
     val backStack = remember { androidx.compose.runtime.mutableStateListOf<Route>(Route.Root) }
     val route = backStack.last()
+    // The viewer replaces the whole screen below. Keep each route's saveable
+    // state (grid scroll position, pager) so returning does not reset it.
+    val saveableState = rememberSaveableStateHolder()
 
     // The viewer is immersive — it renders alone, without the tab bar.
     if (route is Route.Viewer) {
@@ -144,59 +148,71 @@ private fun MainTabs(app: android.app.Application) {
     ) { padding ->
         val contentModifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())
         when (route) {
-            is Route.Root -> when (tab) {
-                Tab.Gallery -> GalleryScreen(
+            is Route.Root -> saveableState.SaveableStateProvider("root-$tab") {
+                when (tab) {
+                    Tab.Gallery -> GalleryScreen(
+                        app = app,
+                        onOpenViewer = { ids, index ->
+                            backStack.add(Route.Viewer(ids, index))
+                        },
+                        onOpenScan = { backStack.add(Route.Scan) },
+                        onOpenSearch = { backStack.add(Route.Search) },
+                        onBottomBarVisible = { bottomBarVisible = it },
+                        modifier = contentModifier,
+                    )
+                    Tab.Albums -> AlbumsScreen(
+                        app = app,
+                        onOpenAlbum = { id -> backStack.add(Route.AlbumDetail(id)) },
+                        modifier = contentModifier,
+                    )
+                    Tab.Settings -> SettingsScreen(
+                        app = app,
+                        onOpenRules = { backStack.add(Route.Rules) },
+                        modifier = contentModifier,
+                    )
+                }
+            }
+            is Route.AlbumDetail -> saveableState.SaveableStateProvider("album-${route.albumId}") {
+                AlbumDetailScreen(
                     app = app,
-                    onOpenViewer = { ids, index ->
-                        backStack.add(Route.Viewer(ids, index))
-                    },
-                    onOpenScan = { backStack.add(Route.Scan) },
-                    onOpenSearch = { backStack.add(Route.Search) },
+                    albumId = route.albumId,
+                    onBack = { backStack.removeLastOrNull() },
+                    onOpenViewer = { ids, index -> backStack.add(Route.Viewer(ids, index)) },
                     onBottomBarVisible = { bottomBarVisible = it },
                     modifier = contentModifier,
                 )
-                Tab.Albums -> AlbumsScreen(
+            }
+            is Route.Scan -> saveableState.SaveableStateProvider("scan") {
+                ScanScreen(
                     app = app,
-                    onOpenAlbum = { id -> backStack.add(Route.AlbumDetail(id)) },
-                    modifier = contentModifier,
-                )
-                Tab.Settings -> SettingsScreen(
-                    app = app,
-                    onOpenRules = { backStack.add(Route.Rules) },
+                    onBack = { backStack.removeLastOrNull() },
                     modifier = contentModifier,
                 )
             }
-            is Route.AlbumDetail -> AlbumDetailScreen(
-                app = app,
-                albumId = route.albumId,
-                onBack = { backStack.removeLastOrNull() },
-                onOpenViewer = { ids, index -> backStack.add(Route.Viewer(ids, index)) },
-                onBottomBarVisible = { bottomBarVisible = it },
-                modifier = contentModifier,
-            )
-            is Route.Scan -> ScanScreen(
-                app = app,
-                onBack = { backStack.removeLastOrNull() },
-                modifier = contentModifier,
-            )
-            is Route.Search -> SearchScreen(
-                app = app,
-                onOpenViewer = { ids, index -> backStack.add(Route.Viewer(ids, index)) },
-                onBack = { backStack.removeLastOrNull() },
-                modifier = contentModifier,
-            )
-            is Route.Rules -> RulesScreen(
-                app = app,
-                onEditRule = { id -> backStack.add(Route.RuleEditor(id)) },
-                onBack = { backStack.removeLastOrNull() },
-                modifier = contentModifier,
-            )
-            is Route.RuleEditor -> RuleEditorScreen(
-                app = app,
-                ruleId = route.ruleId,
-                onBack = { backStack.removeLastOrNull() },
-                modifier = contentModifier,
-            )
+            is Route.Search -> saveableState.SaveableStateProvider("search") {
+                SearchScreen(
+                    app = app,
+                    onOpenViewer = { ids, index -> backStack.add(Route.Viewer(ids, index)) },
+                    onBack = { backStack.removeLastOrNull() },
+                    modifier = contentModifier,
+                )
+            }
+            is Route.Rules -> saveableState.SaveableStateProvider("rules") {
+                RulesScreen(
+                    app = app,
+                    onEditRule = { id -> backStack.add(Route.RuleEditor(id)) },
+                    onBack = { backStack.removeLastOrNull() },
+                    modifier = contentModifier,
+                )
+            }
+            is Route.RuleEditor -> saveableState.SaveableStateProvider("rule-editor-${route.ruleId}") {
+                RuleEditorScreen(
+                    app = app,
+                    ruleId = route.ruleId,
+                    onBack = { backStack.removeLastOrNull() },
+                    modifier = contentModifier,
+                )
+            }
             is Route.Viewer -> Unit // handled above
         }
     }

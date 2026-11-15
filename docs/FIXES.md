@@ -118,6 +118,22 @@ the action independently of its optional target; and both the gallery selection
 and rule runs request `MediaStore.createWriteRequest` consent before compressing
 (`GalleryRepository.prepareWrite` + launcher in each screen).
 
+### B6 — Delete failed with "All requested items must be media items"
+
+**Cause.** `prepareTrash` built `MediaStore.Files` item URIs
+(`content://media/external/file/<id>`) and passed them to
+`MediaStore.createTrashRequest`. On Android 12+ the request validator only
+accepts image/video/audio collection ids; a `files` id is allowed only for
+subtitle files, so every photo delete threw `IllegalArgumentException` before
+the system trash sheet appeared. `prepareWrite` used the same URI shape, so
+compression consent was exposed to the same failure.
+
+**Fix.** `MediaStoreRow.itemUri(isVideo, id)` now targets
+`MediaStore.Images.Media` or `MediaStore.Video.Media` on the primary volume;
+both `prepareTrash` and `prepareWrite` look up each row's media type and use
+that URI. `Compressor` reads/writes the same collection URI so the granted
+write access applies. `MediaStoreRowTest` pins the image/video mapping.
+
 ---
 
 ## 2. Phase 0 — foundation

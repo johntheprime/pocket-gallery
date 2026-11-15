@@ -37,7 +37,7 @@ class Compressor(
 
     suspend fun compress(photo: PhotoEntity, targetKb: Int): CompressOutcome {
         require(!photo.isVideo) { "Videos are read-only and never compressed" }
-        val uri = MediaStoreRow.fileUri(photo.id)
+        val uri = MediaStoreRow.itemUri(photo.isVideo, photo.id)
         val original = readBytes(uri)
         val targetBytes = targetKb.coerceAtLeast(20) * 1024L
 

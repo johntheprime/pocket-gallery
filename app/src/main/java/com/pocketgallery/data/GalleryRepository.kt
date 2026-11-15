@@ -1,6 +1,5 @@
 package com.pocketgallery.data
 
-import android.content.ContentUris
 import android.content.Context
 import android.app.PendingIntent
 import android.provider.MediaStore
@@ -10,6 +9,7 @@ import com.pocketgallery.data.db.entity.AlbumMemberEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.media.Blocklist
 import com.pocketgallery.data.media.MediaStoreIndexer
+import com.pocketgallery.data.media.MediaStoreRow
 import com.pocketgallery.data.media.SyncResult
 import com.pocketgallery.data.search.SearchDocWriter
 import com.pocketgallery.data.settings.SettingsStore
@@ -97,12 +97,7 @@ class GalleryRepository(
      * grid on the next sync's deletion pass.
      */
     suspend fun prepareTrash(ids: List<Long>): PendingIntent = withContext(Dispatchers.IO) {
-        val uris = ids.map {
-            ContentUris.withAppendedId(
-                MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
-                it,
-            )
-        }
+        val uris = mediaUris(ids)
         MediaStore.createTrashRequest(context.contentResolver, uris, true)
     }
 
@@ -112,13 +107,19 @@ class GalleryRepository(
      * returned intent sender; write access lasts for that batch.
      */
     suspend fun prepareWrite(ids: List<Long>): PendingIntent = withContext(Dispatchers.IO) {
-        val uris = ids.map {
-            ContentUris.withAppendedId(
-                MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
-                it,
-            )
-        }
+        val uris = mediaUris(ids)
         MediaStore.createWriteRequest(context.contentResolver, uris)
+    }
+
+    /**
+     * Request targets must be image/video collection URIs. `MediaStore.Files`
+     * ids are rejected for trash/write consent ("All requested items must be
+     * media items"), so look up each row's media type first.
+     */
+    private suspend fun mediaUris(ids: List<Long>): List<android.net.Uri> {
+        val uris = photos(ids).map { MediaStoreRow.itemUri(it.isVideo, it.id) }
+        require(uris.isNotEmpty()) { "No media items in request" }
+        return uris
     }
 
     // --- albums -----------------------------------------------------------

@@ -4,6 +4,8 @@ import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.ui.gallery.MonthSections
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MonthSectionsTest {
@@ -43,6 +45,9 @@ class MonthSectionsTest {
         assertEquals(listOf(1L, 2L), sections[0].photos.map { it.id })
         assertEquals(2026 to 10, sections[1].year to sections[1].month)
         assertEquals(listOf(3L), sections[1].photos.map { it.id })
+        // Only the first month of a year gets a standalone year header.
+        assertTrue(sections[0].firstOfYear)
+        assertFalse(sections[1].firstOfYear)
     }
 
     @Test
@@ -54,6 +59,8 @@ class MonthSectionsTest {
         assertEquals(2, sections.size)
         assertEquals(2026, sections[0].year)
         assertEquals(2025, sections[1].year)
+        assertTrue(sections[0].firstOfYear)
+        assertTrue(sections[1].firstOfYear)
     }
 
     @Test
@@ -62,6 +69,7 @@ class MonthSectionsTest {
         val single = MonthSections.group(listOf(photo(1, nov1)), zone)
         assertEquals(1, single.size)
         assertEquals(1, single[0].photos.size)
+        assertTrue(single[0].firstOfYear)
     }
 
     @Test

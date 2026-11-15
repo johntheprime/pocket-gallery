@@ -216,6 +216,18 @@ fun GalleryScreen(
                 contentPadding = padding,
             ) {
                 sections.forEach { section ->
+                    if (section.firstOfYear) {
+                        item(
+                            key = "year-${section.year}",
+                            span = { GridItemSpan(maxLineSpan) },
+                        ) {
+                            Text(
+                                section.year.toString(),
+                                style = MaterialTheme.typography.headlineSmall,
+                                modifier = Modifier.padding(start = 12.dp, top = 20.dp),
+                            )
+                        }
+                    }
                     item(
                         key = "month-${section.year}-${section.month}",
                         span = { GridItemSpan(maxLineSpan) },

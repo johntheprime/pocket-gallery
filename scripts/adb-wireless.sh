@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Wireless ADB helper for PocketWeibo development on macOS.
+# Wireless ADB helper for PocketGallery development on macOS.
 #
 # Works with Android 11+ "Wireless debugging" (dynamic port + pairing code) and with
 # legacy "ADB over network" (fixed :5555).
@@ -17,6 +17,9 @@
 #   1. ./scripts/adb-wireless.sh connect          # pair once, then this every session
 #   2. ./scripts/adb-wireless.sh install-debug    # builds + installs debug build over Wi-Fi
 #      (or) ./scripts/adb-wireless.sh install-release  # signed release install onto the phone
+#      Debug and release use different signing keys: switching between them
+#      requires uninstalling com.pocketgallery. When that is needed the script
+#      tells you; re-run with ALLOW_UNINSTALL=1 to wipe app data and retry.
 #   3. ./scripts/adb-wireless.sh logcat           # follow crash logs
 #
 # On-device enabling: Settings > Developer options > Wireless debugging > ON
@@ -24,7 +27,7 @@
 #   ./scripts/adb-wireless.sh pair <pairing-ip:port> <6-digit-code>
 # then run `connect <ip>` — the dynamic TLS port is found by scanning
 # PORT_SCAN_START–PORT_SCAN_END on that host (python3 asyncio, a few seconds).
-# The working address is cached locally (~/.cache/earlier-template-adb), so plain
+# The working address is cached locally (~/.cache/pocketgallery-adb), so plain
 # `connect` reconnects instantly from then on.
 #
 # Usage:
@@ -44,12 +47,20 @@
 #   PORT_SCAN_START   dynamic wireless-debugging port range start (default 30000)
 #   PORT_SCAN_END     dynamic wireless-debugging port range end   (default 50000)
 #   PORT_SCAN_JOBS    parallel probes (default 256)
+#   ALLOW_UNINSTALL   1 = uninstall com.pocketgallery when debug/release signing
+#                     keys clash (WIPES app data: index, OCR text, rules)
 #
 set -euo pipefail
 
 # Absolute path to this script (survives the cd below; usage() reads it).
-SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"   # script lives at the repo root
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SELF="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
+# Repo root is the parent of scripts/ (also tolerate a copy at the repo root).
+if [ -x "$SCRIPT_DIR/../gradlew" ]; then
+  ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+else
+  ROOT="$SCRIPT_DIR"
+fi
 cd "$ROOT"
 
 DEVICE_IP="${DEVICE_IP:-}"
@@ -57,12 +68,13 @@ DEVICE_PORT="${DEVICE_PORT:-5555}"
 PORT_SCAN_START="${PORT_SCAN_START:-30000}"
 PORT_SCAN_END="${PORT_SCAN_END:-50000}"
 PORT_SCAN_JOBS="${PORT_SCAN_JOBS:-256}"
-CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/earlier-template-adb"
+ALLOW_UNINSTALL="${ALLOW_UNINSTALL:-0}"
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/pocketgallery-adb"
 CACHE_TARGET_FILE="$CACHE_DIR/last_target"
 
 ok() { echo "[OK] $*"; }
 fail() { echo "[FAIL] $*" >&2; exit 1; }
-usage() { sed -n '2,45p' "$SELF" | sed 's/^# \{0,1\}//'; }
+usage() { awk 'NR > 1 { if ($0 ~ /^set -euo pipefail/) exit; sub(/^# ?/, ""); print }' "$SELF"; }
 
 if command -v adb >/dev/null 2>&1; then
   ADB="$(command -v adb)"
@@ -84,8 +96,10 @@ fi
 esc_ip() { echo "$1" | sed 's/[.]/\\./g'; }
 
 wireless_serial() {
-  # First adb-over-Wi-Fi device currently connected ("ip:port  device"), empty otherwise.
-  $ADB devices | awk 'NR>1 && $2=="device" {print $1}' | grep ':' | head -1 || true
+  # First adb-over-Wi-Fi device currently connected: ip:port, or the mDNS
+  # alias Android 11+ uses (`adb-<serial>-<name>._adb-tls-connect._tcp`).
+  $ADB devices | awk 'NR>1 && $2=="device" {print $1}' \
+    | grep -E ':|_adb-tls-connect[.]_tcp' | head -1 || true
 }
 
 any_connected_serial() {
@@ -143,7 +157,7 @@ subnet_scan_legacy() {
   prefix="$(local_lan_prefix)" || return 1
   echo "[..] Scanning ${prefix}.1–254 for open :${DEVICE_PORT} …" >&2
   for i in $(seq 1 254); do echo "${prefix}.${i}"; done \
-    | xargs -n 1 -P 64 "$0" __probe_host 2>/dev/null | head -1
+    | xargs -n 1 -P 64 "$SELF" __probe_host 2>/dev/null | head -1
 }
 
 # Scan the dynamic wireless-debugging port range on one host and print open ports.
@@ -268,7 +282,8 @@ cmd_connect() {
   local have
   have="$(wireless_serial)"
   if [ -n "$have" ] && [ -z "$host" ]; then
-    remember_target "$have"
+    # Only ip:port can be re-dialed; an mDNS alias is session-scoped.
+    case "$have" in *:*) remember_target "$have" ;; esac
     ok "Already connected: $have"
     return 0
   fi
@@ -347,15 +362,69 @@ install_one() {
   local variant="$1"; shift
   local serial
   serial="$(wireless_serial)"
-  [ -n "$serial" ] || { echo "[..] Not connected yet — attempting connect"; cmd_connect; serial="$(wireless_serial)" || true; }
+  if [ -n "$serial" ]; then
+    :
+  else
+    echo "[..] Not connected over Wi-Fi — attempting connect"
+    cmd_connect
+    serial="$(wireless_serial)"
+  fi
   [ -n "$serial" ] || fail "No connected device; run: $0 connect"
-  # bash 3.2 compatible ucfirst (no ${var^}, which needs bash 4)
-  local task="installDebug"
-  [ "$variant" = "release" ] && task="installRelease"
+
+  local task apk
+  case "$variant" in
+    debug)
+      task="assembleDebug"
+      apk="app/build/outputs/apk/debug/app-debug.apk"
+      ;;
+    release)
+      task="assembleRelease"
+      apk="app/build/outputs/apk/release/app-release.apk"
+      ;;
+    *) fail "Unknown variant: $variant" ;;
+  esac
+
   echo "[..] ./gradlew $task $*   →  device $serial"
   ./gradlew "$task" --stacktrace "$@"
+  if [ ! -f "$apk" ]; then
+    if [ "$variant" = "release" ] && [ -f "app/build/outputs/apk/release/app-release-unsigned.apk" ]; then
+      fail "Release APK is UNSIGNED — check secrets/keystore.properties (see secrets/README.md)"
+    fi
+    fail "$apk missing after $task"
+  fi
+
+  echo "[..] adb -s $serial install -r $apk"
+  local out
+  if out="$($ADB -s "$serial" install -r "$apk" 2>&1)"; then
+    echo "$out"
+  else
+    case "$out" in
+      *INSTALL_FAILED_UPDATE_INCOMPATIBLE*|*INSTALL_FAILED_VERSION_DOWNGRADE*|*"signatures do not match"*)
+        if [ "$ALLOW_UNINSTALL" = "1" ]; then
+          echo "[..] Signing keys/version clash — uninstalling com.pocketgallery (app data will be lost)"
+          $ADB -s "$serial" uninstall com.pocketgallery >/dev/null 2>&1 || true
+          out="$($ADB -s "$serial" install "$apk" 2>&1)" || {
+            echo "$out" >&2
+            fail "adb install failed"
+          }
+          echo "$out"
+        else
+          echo "$out" >&2
+          fail "Cannot install $variant over the current app (debug and release use different signing keys).
+  Re-run with ALLOW_UNINSTALL=1 to uninstall com.pocketgallery first (WIPES index/OCR/rules)."
+        fi
+        ;;
+      *)
+        echo "$out" >&2
+        fail "adb install failed"
+        ;;
+    esac
+  fi
+
   ok "Installed ${variant} build on $serial"
-  echo "[..] Launch with: $ADB -s $serial shell monkey -p com.pocketgallery -c android.intent.category.LAUNCHER 1"
+  $ADB -s "$serial" shell am force-stop com.pocketgallery >/dev/null 2>&1 || true
+  $ADB -s "$serial" shell am start -n com.pocketgallery/.MainActivity >/dev/null 2>&1 || true
+  echo "[..] Launched com.pocketgallery; logs: $0 logcat"
 }
 
 cmd_logcat() {

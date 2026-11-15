@@ -24,7 +24,8 @@ Build order / roadmap: [PLAN.md](PLAN.md).
 
 ## Status
 
-Phase 0 (repo scaffold) — see PLAN.md for the phase list.
+Phase 4 (compression + rules) — see PLAN.md for the phase list and
+[docs/PHASE4-REVIEW.md](docs/PHASE4-REVIEW.md) for the review/follow-ups.
 
 ## Build
 

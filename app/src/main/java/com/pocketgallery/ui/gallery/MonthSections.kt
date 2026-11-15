@@ -13,6 +13,8 @@ data class MonthSection(
     val year: Int,
     val month: Int,
     val photos: List<PhotoEntity>,
+    /** First section of a new year → render a standalone year header. */
+    val firstOfYear: Boolean = false,
 ) {
     /** Renders via the locale's `month_pattern` resource. */
     fun label(pattern: String): String = String.format(pattern, year, month)
@@ -35,7 +37,8 @@ object MonthSections {
                 curYear = date.year
                 curMonth = date.monthValue
                 current = ArrayList()
-                out.add(MonthSection(curYear, curMonth, current))
+                val firstOfYear = out.isEmpty() || out.last().year != curYear
+                out.add(MonthSection(curYear, curMonth, current, firstOfYear))
             }
             current!!.add(photo)
         }

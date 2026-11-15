@@ -176,6 +176,10 @@ class GalleryRepository(
         if (!album.isSystem) albumDao.deleteById(albumId)
     }
 
+    suspend fun setAlbumArchived(albumId: Long, archived: Boolean) {
+        albumDao.setArchived(albumId, archived)
+    }
+
     /** Add photos to a custom album and keep their search docs in step. */
     suspend fun addToAlbum(albumId: Long, photoIds: List<Long>): Boolean {
         val album = albumDao.byId(albumId) ?: return false

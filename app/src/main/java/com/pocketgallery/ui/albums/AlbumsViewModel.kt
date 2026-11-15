@@ -70,5 +70,9 @@ class AlbumsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.deleteCustomAlbum(albumId) }
     }
 
+    fun setArchived(albumId: Long, archived: Boolean) {
+        viewModelScope.launch { repo.setAlbumArchived(albumId, archived) }
+    }
+
     private fun nextToken(): Int = (message.value?.second ?: 0) + 1
 }

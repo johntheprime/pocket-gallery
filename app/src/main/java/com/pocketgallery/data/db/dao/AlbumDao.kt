@@ -35,6 +35,9 @@ interface AlbumDao {
     @Update
     suspend fun update(album: AlbumEntity)
 
+    @Query("UPDATE albums SET archived = :archived WHERE id = :id")
+    suspend fun setArchived(id: Long, archived: Boolean)
+
     @Query("DELETE FROM albums WHERE id = :id")
     suspend fun deleteById(id: Long)
 

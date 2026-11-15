@@ -28,10 +28,16 @@ object DbMigrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2)
+    private val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE albums ADD COLUMN archived INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 }
 
-/** Schema v2 (docs/PLAN.md phase 1; v2 = phase 3). Search UI lands in phase 5. */
+/** Schema v3 (v2 = OCR rotation; v3 = archivable albums). */
 @Database(
     entities = [
         PhotoEntity::class,
@@ -42,7 +48,7 @@ object DbMigrations {
         SearchDocEntity::class,
         SearchIndexEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

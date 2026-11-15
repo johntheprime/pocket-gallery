@@ -3,18 +3,22 @@ package com.pocketgallery.ui.albums
 import android.app.Application
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -77,10 +81,12 @@ fun AlbumsScreen(
             }
         },
     ) { padding ->
-        val system = state.albums.filter { it.isSystem }
-        val custom = state.albums.filterNot { it.isSystem }
+        val split = AlbumSections.split(state.albums)
+        val system = split.active.filter { it.isSystem }
+        val custom = split.active.filterNot { it.isSystem }
         val systemHeader = stringResource(R.string.album_system_hint)
         val customHeader = stringResource(R.string.album_custom_hint)
+        var showArchivedAlbums by remember { mutableStateOf(false) }
         // The album list can exceed the viewport, so it must live in a lazy
         // scrollable container — a plain Column clipped the tail (bug: albums
         // were not scrollable).
@@ -90,13 +96,36 @@ fun AlbumsScreen(
                 albums = system,
                 counts = state.memberCounts,
                 onClick = onOpenAlbum,
+                onArchive = { album -> vm.setArchived(album.id, true) },
             )
             albumGroup(
                 title = customHeader,
                 albums = custom,
                 counts = state.memberCounts,
                 onClick = onOpenAlbum,
+                onArchive = { album -> vm.setArchived(album.id, true) },
             )
+            if (split.archived.isNotEmpty()) {
+                item(key = "archived-header") {
+                    Text(
+                        stringResource(R.string.album_archived_section, split.archived.size),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showArchivedAlbums = !showArchivedAlbums }
+                            .padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
+                    )
+                }
+                if (showArchivedAlbums) {
+                    albumGroup(
+                        title = null,
+                        albums = split.archived,
+                        counts = state.memberCounts,
+                        onClick = onOpenAlbum,
+                        onArchive = { album -> vm.setArchived(album.id, false) },
+                    )
+                }
+            }
         }
     }
 
@@ -112,18 +141,21 @@ fun AlbumsScreen(
 }
 
 private fun LazyListScope.albumGroup(
-    title: String,
+    title: String?,
     albums: List<com.pocketgallery.data.db.entity.AlbumEntity>,
     counts: Map<Long, Int>,
     onClick: (Long) -> Unit,
+    onArchive: (com.pocketgallery.data.db.entity.AlbumEntity) -> Unit,
 ) {
     if (albums.isEmpty()) return
-    item(key = "header-$title") {
-        Text(
-            title,
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
-        )
+    if (title != null) {
+        item(key = "header-$title") {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
+            )
+        }
     }
     items(albums, key = { it.id }) { album ->
         ListItem(
@@ -136,6 +168,16 @@ private fun LazyListScope.albumGroup(
                     if (album.isSystem) Icons.Default.Folder else Icons.Default.PhotoLibrary,
                     contentDescription = null,
                 )
+            },
+            trailingContent = {
+                IconButton(onClick = { onArchive(album) }) {
+                    Icon(
+                        if (album.archived) Icons.Default.Unarchive else Icons.Default.Archive,
+                        contentDescription = stringResource(
+                            if (album.archived) R.string.action_unarchive else R.string.action_archive,
+                        ),
+                    )
+                }
             },
             modifier = Modifier.clickable { onClick(album.id) },
         )

@@ -75,10 +75,11 @@ Current base: 0.5.1 (versionCode 6).
   - Acceptance: all three copy paths work.
   - **Done (0.6.7/code 14).**
 
-- [ ] R9 — Info + OCR overlay stacking
+- [x] R9 — Info + OCR overlay stacking
   - Bottom column: OCR text panel stacked **above** the info panel; info is
     always at the bottom; no overlap when both are open.
   - Acceptance: toggle both → both fully readable.
+  - **Done (0.6.8/code 15).**
 
 ## B. New features
 

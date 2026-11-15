@@ -10,7 +10,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -18,9 +17,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -51,7 +49,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -163,48 +160,44 @@ fun GalleryScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            // Opaque surface: the chip row lives in the top bar, and scrolled
-            // grid content must not show through it (top-bar overlap bug).
+            // Minimal one-row bar: filters on the left, actions on the right.
+            // Opaque so scrolled grid content cannot show through.
             Surface(color = MaterialTheme.colorScheme.surface) {
-                Column {
-                    TopAppBar(
-                        title = { Text(stringResource(R.string.app_name)) },
-                        actions = {
-                            IconButton(onClick = vm::cycleGridColumns) {
-                                Icon(
-                                    Icons.Default.GridView,
-                                    stringResource(R.string.action_grid_density),
-                                )
-                            }
-                            IconButton(onClick = onOpenScan) {
-                                Icon(Icons.Default.DocumentScanner, stringResource(R.string.scan_title))
-                            }
-                            if (state.syncing) {
-                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                                Spacer(Modifier.width(8.dp))
-                            } else {
-                                IconButton(onClick = vm::sync) {
-                                    Icon(Icons.Default.Refresh, stringResource(R.string.action_sync))
-                                }
-                            }
-                        },
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(start = 10.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FilterChip(
+                        selected = !state.showArchived,
+                        onClick = { vm.setShowArchived(false) },
+                        label = { Text(stringResource(R.string.filter_show_all)) },
                     )
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        FilterChip(
-                            selected = !state.showArchived,
-                            onClick = { vm.setShowArchived(false) },
-                            label = { Text(stringResource(R.string.filter_show_all)) },
+                    Spacer(Modifier.width(6.dp))
+                    FilterChip(
+                        selected = state.showArchived,
+                        onClick = { vm.setShowArchived(true) },
+                        label = { Text(stringResource(R.string.filter_show_archived)) },
+                    )
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = vm::cycleGridColumns) {
+                        Icon(
+                            Icons.Default.GridView,
+                            stringResource(R.string.action_grid_density),
                         )
-                        FilterChip(
-                            selected = state.showArchived,
-                            onClick = { vm.setShowArchived(true) },
-                            label = { Text(stringResource(R.string.filter_show_archived)) },
-                        )
+                    }
+                    IconButton(onClick = onOpenScan) {
+                        Icon(Icons.Default.DocumentScanner, stringResource(R.string.scan_title))
+                    }
+                    if (state.syncing) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(14.dp))
+                    } else {
+                        IconButton(onClick = vm::sync) {
+                            Icon(Icons.Default.Refresh, stringResource(R.string.action_sync))
+                        }
                     }
                 }
             }

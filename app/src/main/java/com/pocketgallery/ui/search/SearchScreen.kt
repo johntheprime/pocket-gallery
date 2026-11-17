@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -61,6 +62,16 @@ fun SearchScreen(
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
+
+    // Leaving the search screen (back, tab switch, or opening a result) clears
+    // the session so the next visit starts blank (reported: old query/results
+    // were still there).
+    DisposableEffect(Unit) {
+        onDispose {
+            keyboard?.hide()
+            vm.reset()
+        }
+    }
 
     LaunchedEffect(Unit) {
         focus.requestFocus()

@@ -104,15 +104,17 @@ fun DetailScreen(
     app: Application,
     photoIds: List<Long>,
     startIndex: Int,
+    highlightQuery: String? = null,
     onBack: () -> Unit,
     vm: DetailViewModel = viewModel(
         key = "detail-${photoIds.hashCode()}-$startIndex",
-        factory = VMFactory.of { DetailViewModel(app, photoIds, startIndex) },
+        factory = VMFactory.of { DetailViewModel(app, photoIds, startIndex, highlightQuery) },
     ),
 ) {
     val state by vm.state.collectAsState()
     val lines by vm.lines.collectAsState()
     val selectedLine by vm.selectedLineIndex.collectAsState()
+    val matchedLines by vm.matchedLines.collectAsState()
     val confirmTrash by vm.confirmTrash.collectAsState()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
@@ -299,6 +301,7 @@ fun DetailScreen(
                     photo = current,
                     lines = lines,
                     selected = selectedLine,
+                    matches = matchedLines,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -529,6 +532,7 @@ private fun LineOverlay(
     photo: PhotoEntity,
     lines: List<OcrLineEntity>,
     selected: Int?,
+    matches: Set<Int> = emptySet(),
     modifier: Modifier = Modifier,
 ) {
     if (lines.isEmpty() || photo.width <= 0 || photo.height <= 0) return
@@ -561,12 +565,21 @@ private fun LineOverlay(
                 val h = (disp.bottom - disp.top) / 10000f * imgH
                 if (w <= 0f || h <= 0f) continue
                 val isSel = line.lineIndex == selected
+                val isMatch = line.lineIndex in matches
+                val color = when {
+                    isSel -> accent
+                    // Search matches stand out from the faint all-lines boxes
+                    // (search-result reverse lookup).
+                    isMatch -> androidx.compose.ui.graphics.Color(0xFFFFB300)
+                    else -> accent
+                }
+                val alpha = if (isSel || isMatch) 0.9f else 0.4f
                 drawRoundRect(
-                    color = accent.copy(alpha = if (isSel) 0.9f else 0.4f),
+                    color = color.copy(alpha = alpha),
                     topLeft = Offset(left, top),
                     size = Size(w, h),
                     cornerRadius = CornerRadius(8f, 8f),
-                    style = Stroke(width = if (isSel) 6f else 3f),
+                    style = Stroke(width = if (isSel || isMatch) 6f else 3f),
                 )
             }
         }

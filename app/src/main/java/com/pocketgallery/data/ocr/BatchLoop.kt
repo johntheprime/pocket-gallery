@@ -1,5 +1,7 @@
 package com.pocketgallery.data.ocr
 
+import kotlinx.coroutines.delay
+
 /**
  * Shared batch loop for manual scans (OCR now, compress/rules later).
  *
@@ -18,6 +20,8 @@ object BatchLoop {
         items: List<T>,
         isCancelled: () -> Boolean = { false },
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+        /** Pause after each item; keeps the device responsive in long batches. */
+        pauseBetweenMs: Long = 0,
         process: suspend (T) -> Unit,
     ): Int {
         var done = 0
@@ -26,6 +30,7 @@ object BatchLoop {
             process(item)
             done++
             onProgress(done, items.size)
+            if (pauseBetweenMs > 0) delay(pauseBetweenMs)
         }
         return done
     }

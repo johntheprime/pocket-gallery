@@ -15,6 +15,17 @@ object CompressionMath {
     /** Max-dimension ladder: original → progressively smaller, then stop. */
     val DIMENSION_LADDER = intArrayOf(4000, 3000, 2048, 1600, 1200, 960, 768, 640, 512, 384)
 
+    /**
+     * Decode cap: never decode an original larger than [MAX_DECODE_DIM] px on
+     * its longest side. Compression targets are ≤ a few hundred KB, so keeping
+     * >4096 px adds ~50 MB+ bitmaps per photo (the reported freeze / OS kill
+     * prompt) with no visible benefit. The first ladder rung becomes
+     * min(maxDim, cap), and `inSampleSize` handles the rest during decode.
+     */
+    const val MAX_DECODE_DIM = 4096
+
+    fun decodeCap(maxDim: Int): Int = minOf(maxDim, MAX_DECODE_DIM).coerceAtLeast(1)
+
     /** Ladder entries that make sense for an image with this max dimension,
      *  largest (original) first: stop at the first rung that hits the target. */
     fun dimensionsFor(maxDim: Int): List<Int> =

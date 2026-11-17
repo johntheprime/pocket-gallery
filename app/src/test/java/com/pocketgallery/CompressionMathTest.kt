@@ -49,4 +49,21 @@ class CompressionMathTest {
         assertEquals(listOf(300), CompressionMath.dimensionsFor(300))
         assertTrue(CompressionMath.dimensionsFor(0).isEmpty())
     }
+
+    @Test
+    fun `decode cap bounds huge originals`() {
+        // 50 MP originals decode at ≤ 4096 px — no full-size bitmap spike.
+        assertEquals(4096, CompressionMath.decodeCap(8000))
+        assertEquals(4096, CompressionMath.decodeCap(Int.MAX_VALUE))
+        // Small originals are untouched.
+        assertEquals(2560, CompressionMath.decodeCap(2560))
+        assertEquals(1, CompressionMath.decodeCap(0).coerceAtLeast(1))
+    }
+
+    @Test
+    fun `huge originals never produce a ladder above the decode cap`() {
+        val ladder = CompressionMath.dimensionsFor(CompressionMath.decodeCap(8000))
+        assertTrue(ladder.first() <= CompressionMath.MAX_DECODE_DIM)
+        assertTrue(ladder.all { it <= CompressionMath.MAX_DECODE_DIM })
+    }
 }

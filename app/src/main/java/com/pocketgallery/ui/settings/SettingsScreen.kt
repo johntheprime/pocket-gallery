@@ -86,12 +86,15 @@ fun SettingsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(syncState.token) {
-        val msg = syncState.message ?: return@LaunchedEffect
+    LaunchedEffect(syncState.banner) {
+        val banner = syncState.banner ?: return@LaunchedEffect
+        val (msg, args) = banner.value
         snackbar.showSnackbar(
-            context.getString(msg, *syncState.args.toTypedArray()),
+            context.getString(msg, *args.toTypedArray()),
             duration = SnackbarDuration.Short,
         )
+        // Shown once — returning to Settings must not replay it.
+        vm.consumeSyncMessage()
     }
 
     Scaffold(

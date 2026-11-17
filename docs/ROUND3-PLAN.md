@@ -53,11 +53,13 @@ Current base: 0.6.13 (versionCode 20).
   - **Done (0.6.20/code 27).** 44 dp pill field (BasicTextField + inline
     placeholder), back chevron, IME search action.
 
-- [ ] F6 — Sync snackbar must not replay in Settings
+- [x] F6 — Sync snackbar must not replay in Settings
   - The sync result is consumed after showing; returning to Settings no longer
     pops the old message.
   - Tests: consume-once semantics on the settings state holder.
   - Acceptance: message shows once, never again on re-entry.
+  - **Done (0.6.21/code 28).** `OneShotMessage` banner (tested): the UI shows
+    it and consumes immediately, so re-entering Settings shows nothing.
 
 ## B. Requested features
 

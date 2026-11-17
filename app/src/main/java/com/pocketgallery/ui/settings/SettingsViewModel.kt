@@ -63,11 +63,11 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     data class SyncUi(
         val running: Boolean = false,
-        val message: Int? = null,
-        val args: List<Any> = emptyList(),
-        val token: Int = 0,
+        /** Non-null → a result banner to show exactly once, then consume. */
+        val banner: com.pocketgallery.ui.common.OneShotMessage.Banner<Pair<Int, List<Any>>>? = null,
     )
 
+    private val syncMessage = com.pocketgallery.ui.common.OneShotMessage<Pair<Int, List<Any>>>()
     private val syncUi = MutableStateFlow(SyncUi())
     val sync: StateFlow<SyncUi> = syncUi
 
@@ -126,20 +126,29 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             syncUi.value = syncUi.value.copy(running = true)
             try {
                 val result = if (full) repo.fullRescan() else repo.syncMediaStore()
+                syncMessage.post(
+                    com.pocketgallery.R.string.sync_done to
+                        listOf<Any>(result.inserted, result.updated, result.deleted),
+                )
                 syncUi.value = SyncUi(
                     running = false,
-                    message = com.pocketgallery.R.string.sync_done,
-                    args = listOf(result.inserted, result.updated, result.deleted),
-                    token = syncUi.value.token + 1,
+                    banner = syncMessage.value,
                 )
             } catch (e: Exception) {
+                syncMessage.post(
+                    com.pocketgallery.R.string.sync_failed to listOf<Any>(e.message ?: "?"),
+                )
                 syncUi.value = SyncUi(
                     running = false,
-                    message = com.pocketgallery.R.string.sync_failed,
-                    args = listOf(e.message ?: "?"),
-                    token = syncUi.value.token + 1,
+                    banner = syncMessage.value,
                 )
             }
         }
+    }
+
+    /** UI consumed the banner → re-entering Settings shows nothing. */
+    fun consumeSyncMessage() {
+        syncMessage.consume()
+        syncUi.value = syncUi.value.copy(banner = null)
     }
 }

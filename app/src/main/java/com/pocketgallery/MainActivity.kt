@@ -75,7 +75,12 @@ private enum class Tab { Gallery, Albums, Settings }
 private sealed interface Route {
     data object Root : Route
     data class AlbumDetail(val albumId: Long) : Route
-    data class Viewer(val photoIds: List<Long>, val startIndex: Int) : Route
+    data class Viewer(
+        val photoIds: List<Long>,
+        val startIndex: Int,
+        /** Search query the viewer was opened from (line highlight); null elsewhere. */
+        val query: String? = null,
+    ) : Route
     data object Scan : Route
     data object Search : Route
     data object Rules : Route
@@ -98,6 +103,7 @@ private fun MainTabs(app: android.app.Application) {
             app = app,
             photoIds = route.photoIds,
             startIndex = route.startIndex,
+            highlightQuery = route.query,
             onBack = { backStack.removeLastOrNull() },
         )
         BackHandler {
@@ -192,7 +198,9 @@ private fun MainTabs(app: android.app.Application) {
             is Route.Search -> saveableState.SaveableStateProvider("search") {
                 SearchScreen(
                     app = app,
-                    onOpenViewer = { ids, index -> backStack.add(Route.Viewer(ids, index)) },
+                    onOpenViewer = { ids, index, query ->
+                        backStack.add(Route.Viewer(ids, index, query))
+                    },
                     onBack = { backStack.removeLastOrNull() },
                     modifier = contentModifier,
                 )

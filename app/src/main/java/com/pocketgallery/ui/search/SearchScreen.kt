@@ -51,7 +51,7 @@ import com.pocketgallery.ui.gallery.PhotoCell
 @Composable
 fun SearchScreen(
     app: Application,
-    onOpenViewer: (photoIds: List<Long>, startIndex: Int) -> Unit,
+    onOpenViewer: (photoIds: List<Long>, startIndex: Int, query: String?) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     vm: SearchViewModel = viewModel(factory = VMFactory.of { SearchViewModel(app) }),
@@ -141,7 +141,9 @@ fun SearchScreen(
                         photo = photo,
                         selected = false,
                         onClick = {
-                            onOpenViewer(results.map { it.id }, index)
+                            // Carry the query: the viewer highlights the
+                            // matched OCR lines (reverse lookup).
+                            onOpenViewer(results.map { it.id }, index, query)
                         },
                     )
                 }

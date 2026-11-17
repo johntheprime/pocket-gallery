@@ -8,7 +8,9 @@ import com.pocketgallery.Container
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.ocr.OcrHighlight
 import com.pocketgallery.ui.common.TrashPolicy
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,6 +29,7 @@ class DetailViewModel(
     app: Application,
     private val photoIds: List<Long>,
     startIndex: Int,
+    private val highlightQuery: String? = null,
 ) : AndroidViewModel(app) {
 
     data class UiState(
@@ -77,6 +80,17 @@ class DetailViewModel(
     /** Selected line for the tap-to-highlight overlay, or null. */
     private val selectedLine = MutableStateFlow<Int?>(null)
     val selectedLineIndex: StateFlow<Int?> get() = selectedLine
+
+    /**
+     * Line indices matched by the search query this viewer was opened from
+     * (search-result reverse lookup); empty outside search.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val matchedLines: StateFlow<Set<Int>> = lines.map { list ->
+        OcrHighlight.matchedPositions(list.map { it.text }, highlightQuery)
+            .mapNotNull { list.getOrNull(it)?.lineIndex }
+            .toSet()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     /** In-app confirm before the OS trash request (settings; default off). */
     val confirmTrash: StateFlow<Boolean> = Container.settings.confirmTrash

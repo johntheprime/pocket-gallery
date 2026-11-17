@@ -34,7 +34,7 @@ Current base: 0.6.13 (versionCode 20).
     its whole lifetime (DisposableEffect) and restores it on exit, so the top
     is fully hidden while checking a result.
 
-- [ ] F4 — Search results highlight the matched text position
+- [x] F4 — Search results highlight the matched text position
   - When opening a result, the OCR line(s) matching the query are highlighted
     (the existing tap-to-highlight overlay), plus the matched lines are
     pre-selected in the text panel.
@@ -42,6 +42,9 @@ Current base: 0.6.13 (versionCode 20).
     re-uses the tokenizer; DetailViewModel seeds the selection.
   - Tests: `OcrHighlightTest` (ASCII case-insensitive, CJK bigram containment).
   - Acceptance: opening a hit draws the overlay rectangle on the matched line.
+  - **Done (0.6.19/code 26).** `Route.Viewer` carries the query; `OcrHighlight`
+    reverse-lookups matching lines (tested); matched boxes render amber in the
+    overlay.
 
 - [ ] F5 — Search bar redesign
   - Compact rounded one-line search field (native search-bar look), aligned

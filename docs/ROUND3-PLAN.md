@@ -27,9 +27,12 @@ Current base: 0.6.13 (versionCode 20).
   - **Done (0.6.17/code 24).** `SearchScreen` clears the VM on dispose; blank
     queries short-circuit to empty results (`SearchResults.flow`, tested).
 
-- [ ] F3 — Viewer from search hides the top bar fully
+- [x] F3 — Viewer from search hides the top bar fully
   - The search top bar must not stay visible behind/above the viewer.
   - Acceptance: opening a result hides the search bar completely.
+  - **Done (0.6.18/code 25).** The viewer now hides the system status bar for
+    its whole lifetime (DisposableEffect) and restores it on exit, so the top
+    is fully hidden while checking a result.
 
 - [ ] F4 — Search results highlight the matched text position
   - When opening a result, the OCR line(s) matching the query are highlighted

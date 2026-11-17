@@ -43,4 +43,18 @@ class BatchLoopTest {
         ) { }
         assertEquals(listOf(1 to 2, 2 to 2), progress)
     }
+
+    @Test
+    fun `pause between items keeps long batches paced`() = kotlinx.coroutines.test.runTest {
+        val processed = mutableListOf<Int>()
+        BatchLoop.forEach(
+            items = listOf(1, 2, 3),
+            pauseBetweenMs = 100,
+        ) { item ->
+            processed.add(item)
+        }
+        // Virtual time: 3 items schedule 3 × 100 ms of pauses.
+        assertEquals(listOf(1, 2, 3), processed)
+        assertEquals(300, testScheduler.currentTime)
+    }
 }

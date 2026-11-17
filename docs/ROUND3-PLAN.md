@@ -8,7 +8,7 @@ Current base: 0.6.13 (versionCode 20).
 
 ## A. Required fixes
 
-- [ ] F1 — Compression must not freeze the app
+- [x] F1 — Compression must not freeze the app
   - Symptom: batch compression spikes memory/CPU; the OS suggests killing the app.
   - Fix: decode bounded (never decode above a max dimension — the KB target
     makes full resolution pointless), single-threaded pipeline with a yield +
@@ -16,6 +16,9 @@ Current base: 0.6.13 (versionCode 20).
   - Tests: `DecodeBudget` (max-dimension math incl. EXIF-rotated swap) and
     sequential `BatchLoop` pacing.
   - Acceptance: compressing 20+ photos keeps the UI responsive; no kill dialog.
+  - **Done (0.6.16/code 23).** Compress batch moved to `Dispatchers.Default`;
+    decode capped at 4096 px; 150 ms pause between photos (`BatchLoop`
+    `pauseBetweenMs`, virtual-time tested).
 
 - [ ] F2 — Search clears when leaving the screen
   - Query and results reset on dispose; reopening search starts blank.

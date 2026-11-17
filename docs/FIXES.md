@@ -228,3 +228,31 @@ Manual tap-through of the album list and both rule dialogs was not completed
 during this pass because the phone was in active use (focus switched between
 apps mid-test). Those fixes are compile- and test-verified and are listed here
 for re-checking.
+
+---
+
+## 7. Round 3
+
+### B6 — batch compression froze the app (OS kill prompt) — 0.6.16 (23)
+
+**Symptom.** Compressing a selection spiked memory/CPU; every UI interaction
+during the batch triggered the "app isn't responding / close app" dialog.
+
+**Cause.** Two compounding issues:
+1. `GalleryViewModel`'s compress batch ran on the main dispatcher
+   (`viewModelScope.launch` default), so `BitmapFactory.decodeByteArray` and
+   `Bitmap.compress` executed on the UI thread.
+2. The decode ladder started at the *original* resolution: a 50 MP photo was
+   decoded into a full ~190 MB ARGB bitmap per rung.
+
+**Fix.**
+- The compress batch now runs inside `withContext(Dispatchers.Default)`.
+- `CompressionMath.decodeCap` caps the longest decoded side at 4096 px
+  (`MAX_DECODE_DIM`); `inSampleSize` handles the rest, so huge originals never
+  materialise as full-size bitmaps. Visible quality is unaffected at the
+  ≤-few-hundred-KB compression targets.
+- `BatchLoop.forEach` gained `pauseBetweenMs`; the compress loop pauses 150 ms
+  between photos so the device stays responsive in long batches.
+- Tests: `CompressionMathTest` (decode cap + ladder bound),
+  `BatchLoopTest` (virtual-time pacing).
+

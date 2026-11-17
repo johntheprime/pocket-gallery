@@ -14,6 +14,7 @@ import com.pocketgallery.data.rules.WriteScope
 import com.pocketgallery.data.settings.GridDensity
 import com.pocketgallery.ui.common.TrashPolicy
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Gallery grid + selection + filter. OCR / compress / apply-rules actions
@@ -307,14 +309,21 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
             var failed = 0
             val targetKb = repo.settings.compression.first().targetKb
             val images = repo.photos(ids).filterNot { it.isVideo }
-            BatchLoop.forEach(images) { photo ->
-                try {
-                    Container.compressor.compress(photo, targetKb)
-                    ok++
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    failed++
+            // Decode/WebP work is heavy: keep it off the main thread or the
+            // whole UI freezes and the OS suggests killing the app.
+            withContext(Dispatchers.Default) {
+                BatchLoop.forEach(
+                    images,
+                    pauseBetweenMs = 150,
+                ) { photo ->
+                    try {
+                        Container.compressor.compress(photo, targetKb)
+                        ok++
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        failed++
+                    }
                 }
             }
             selection.value = emptySet()

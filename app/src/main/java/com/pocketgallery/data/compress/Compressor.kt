@@ -55,7 +55,12 @@ class Compressor(
 
         // --- ladders ------------------------------------------------------
         var best: Encoded? = null
-        for (maxDim in CompressionMath.dimensionsFor(maxOf(bounds.outWidth, bounds.outHeight))) {
+        val boundsMax = maxOf(bounds.outWidth, bounds.outHeight)
+        // Cap the decode itself: a 50 MP original must never materialise as a
+        // full-size bitmap (memory spike froze the app and triggered the OS
+        // kill suggestion).
+        val decodeTop = CompressionMath.decodeCap(boundsMax)
+        for (maxDim in CompressionMath.dimensionsFor(decodeTop)) {
             val (w, h) = CompressionMath.downscale(bounds.outWidth, bounds.outHeight, maxDim)
             val sample = CompressionMath.sampleSizeFor(bounds.outWidth, bounds.outHeight, maxDim)
             val opts = BitmapFactory.Options().apply { inSampleSize = sample }

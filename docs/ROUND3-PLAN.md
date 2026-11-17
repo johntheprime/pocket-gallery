@@ -20,10 +20,12 @@ Current base: 0.6.13 (versionCode 20).
     decode capped at 4096 px; 150 ms pause between photos (`BatchLoop`
     `pauseBetweenMs`, virtual-time tested).
 
-- [ ] F2 — Search clears when leaving the screen
+- [x] F2 — Search clears when leaving the screen
   - Query and results reset on dispose; reopening search starts blank.
   - Tests: query reset helper.
   - Acceptance: second visit to Search never shows the previous query.
+  - **Done (0.6.17/code 24).** `SearchScreen` clears the VM on dispose; blank
+    queries short-circuit to empty results (`SearchResults.flow`, tested).
 
 - [ ] F3 — Viewer from search hides the top bar fully
   - The search top bar must not stay visible behind/above the viewer.

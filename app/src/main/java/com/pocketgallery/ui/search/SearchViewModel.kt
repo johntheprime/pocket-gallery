@@ -11,9 +11,6 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 
 /** Debounced FTS search over OCR text, filenames and album names. */
@@ -25,9 +22,9 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
 
     val queryText: StateFlow<String> = query
 
-    val results: StateFlow<List<PhotoEntity>> = query
-        .debounce(250)
-        .flatMapLatest { q -> flow { emit(repo.search(q)) } }
+    val results: StateFlow<List<PhotoEntity>> = SearchResults.flow(query) { q ->
+            repo.search(q)
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val gridColumns: StateFlow<Int> = repo.settings.gridColumns
@@ -35,5 +32,10 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setQuery(text: String) {
         query.value = text
+    }
+
+    /** Session teardown: a fresh visit never shows the previous search. */
+    fun reset() {
+        query.value = ""
     }
 }

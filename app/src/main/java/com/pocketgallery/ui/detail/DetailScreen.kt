@@ -45,6 +45,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -66,6 +67,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
@@ -120,6 +122,20 @@ fun DetailScreen(
     var showTextTab by remember { mutableStateOf(false) }
 
     val photos = state.photos
+    // Fully hide the top while the viewer is open (reported: the top was not
+    // completely hidden when checking search results) — the system status bar
+    // goes away and comes back when the viewer closes.
+    val view = LocalView.current
+    DisposableEffect(Unit) {
+        val window = (context as? android.app.Activity)?.window
+        val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+        controller?.systemBarsBehavior =
+            androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller?.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+        onDispose {
+            controller?.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+        }
+    }
     // The id list is loaded asynchronously, so `initialPage` at first
     // composition is meaningless. Start at 0 and jump once the rows exist.
     val pagerState = rememberPagerState(

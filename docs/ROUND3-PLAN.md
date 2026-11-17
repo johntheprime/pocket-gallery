@@ -46,10 +46,12 @@ Current base: 0.6.13 (versionCode 20).
     reverse-lookups matching lines (tested); matched boxes render amber in the
     overlay.
 
-- [ ] F5 — Search bar redesign
+- [x] F5 — Search bar redesign
   - Compact rounded one-line search field (native search-bar look), aligned
     under the status bar; clear button; no oversized outlined field.
   - Acceptance: visually compact, standard position.
+  - **Done (0.6.20/code 27).** 44 dp pill field (BasicTextField + inline
+    placeholder), back chevron, IME search action.
 
 - [ ] F6 — Sync snackbar must not replay in Settings
   - The sync result is consumed after showing; returning to Settings no longer

@@ -1,7 +1,10 @@
 package com.pocketgallery
 
 import com.pocketgallery.ui.gallery.FastScroll
+import com.pocketgallery.ui.gallery.PullToSync
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FastScrollTest {
@@ -36,4 +39,11 @@ class FastScrollTest {
         assertEquals(1f, FastScroll.fractionForItem(99, 11), 0f)
     }
 
+    @Test
+    fun pullToSyncResistsAndClamps() {
+        assertEquals(25f, PullToSync.next(0f, 50f), 0f)
+        assertEquals(PullToSync.MAX_PULL, PullToSync.next(150f, 100f), 0f)
+        assertFalse(PullToSync.reached(0f))
+        assertTrue(PullToSync.reached(PullToSync.THRESHOLD))
+    }
 }

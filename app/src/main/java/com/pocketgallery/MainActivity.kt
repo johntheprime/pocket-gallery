@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -93,6 +94,10 @@ private fun MainTabs(app: android.app.Application) {
     var bottomBarVisible by remember { mutableStateOf(true) }
     val backStack = remember { androidx.compose.runtime.mutableStateListOf<Route>(Route.Root) }
     val route = backStack.last()
+    // Double-tapping the Gallery tab requests a sync; GalleryScreen consumes
+    // the flag so re-entering the tab does not sync again.
+    var syncRequest by remember { mutableStateOf(false) }
+    var lastGalleryTapMs by remember { mutableLongStateOf(0L) }
     // The viewer replaces the whole screen below. Keep each route's saveable
     // state (grid scroll position, pager) so returning does not reset it.
     val saveableState = rememberSaveableStateHolder()
@@ -106,9 +111,6 @@ private fun MainTabs(app: android.app.Application) {
             highlightQuery = route.query,
             onBack = { backStack.removeLastOrNull() },
         )
-        BackHandler {
-            backStack.removeLastOrNull()
-        }
         return
     }
 
@@ -120,6 +122,20 @@ private fun MainTabs(app: android.app.Application) {
                         NavigationBarItem(
                             selected = tab == t,
                             onClick = {
+                                val now = System.currentTimeMillis()
+                                if (t == Tab.Gallery) {
+                                    // Already on the Gallery root + a quick
+                                    // second tap → incremental sync.
+                                    if (tab == Tab.Gallery &&
+                                        route is Route.Root &&
+                                        now - lastGalleryTapMs <= 400L
+                                    ) {
+                                        syncRequest = true
+                                        lastGalleryTapMs = 0L
+                                    } else {
+                                        lastGalleryTapMs = now
+                                    }
+                                }
                                 tab = t
                                 bottomBarVisible = true
                                 backStack.clear()
@@ -164,6 +180,8 @@ private fun MainTabs(app: android.app.Application) {
                         onOpenScan = { backStack.add(Route.Scan) },
                         onOpenSearch = { backStack.add(Route.Search) },
                         onBottomBarVisible = { bottomBarVisible = it },
+                        syncRequest = syncRequest,
+                        onSyncHandled = { syncRequest = false },
                         modifier = contentModifier,
                     )
                     Tab.Albums -> AlbumsScreen(

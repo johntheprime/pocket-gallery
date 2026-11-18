@@ -139,13 +139,15 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
             syncing.value = true
             try {
                 val result = repo.syncMediaStore()
-                message.value =
-                    if (result.inserted == 0 && result.updated == 0 && result.deleted == 0) {
-                        R.string.sync_done to listOf(0, 0, 0)
-                    } else {
-                        R.string.sync_done to
-                            listOf(result.inserted, result.updated, result.deleted)
-                    }
+                // An explicit sync always reports back — even when the index is
+                // already latest (double-tap / pull-to-sync).
+                val changed = result.inserted > 0 || result.updated > 0 || result.deleted > 0
+                message.value = if (!changed) {
+                    R.string.sync_up_to_date to emptyList()
+                } else {
+                    R.string.sync_done to
+                        listOf<Any>(result.inserted, result.updated, result.deleted)
+                }
                 token.value += 1
             } catch (e: Exception) {
                 message.value = R.string.sync_failed to listOf(e.message ?: "?")

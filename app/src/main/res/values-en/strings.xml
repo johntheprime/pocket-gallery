@@ -17,6 +17,7 @@
     <string name="action_sync">Sync</string>
     <string name="syncing">Syncing…</string>
     <string name="sync_done">Sync done: %1$d added · %2$d updated · %3$d deleted</string>
+    <string name="sync_up_to_date">Already up to date</string>
     <string name="sync_failed">Sync failed: %1$s</string>
 
     <!-- Grid / selection -->

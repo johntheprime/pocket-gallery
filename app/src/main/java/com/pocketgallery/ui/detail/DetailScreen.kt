@@ -294,14 +294,18 @@ fun DetailScreen(
                 ViewerPage(photo)
             }
 
-            // Tap-to-highlight overlay + text tab (phase 3).
+            // Text-tab overlay + search-hit rectangles. Search hits are drawn
+            // even when the text panel is closed, so opening a result shows
+            // where the matched text sits on the photo.
             val current = photos.getOrNull(pagerState.currentPage)
-            if (showTextTab && current != null && !current.isVideo) {
+            val showSearchHits = highlightQuery != null && matchedLines.isNotEmpty()
+            if ((showTextTab || showSearchHits) && current != null && !current.isVideo) {
                 LineOverlay(
                     photo = current,
                     lines = lines,
                     selected = selectedLine,
                     matches = matchedLines,
+                    showAll = showTextTab,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -533,6 +537,8 @@ private fun LineOverlay(
     lines: List<OcrLineEntity>,
     selected: Int?,
     matches: Set<Int> = emptySet(),
+    /** true (text tab) = faint boxes for every line; false = matches only. */
+    showAll: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     if (lines.isEmpty() || photo.width <= 0 || photo.height <= 0) return
@@ -566,6 +572,7 @@ private fun LineOverlay(
                 if (w <= 0f || h <= 0f) continue
                 val isSel = line.lineIndex == selected
                 val isMatch = line.lineIndex in matches
+                if (!showAll && !isSel && !isMatch) continue
                 val color = when {
                     isSel -> accent
                     // Search matches stand out from the faint all-lines boxes

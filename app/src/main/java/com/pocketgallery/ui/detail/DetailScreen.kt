@@ -3,6 +3,7 @@ package com.pocketgallery.ui.detail
 import android.app.Application
 import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -28,6 +29,8 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.AlertDialog
@@ -49,6 +52,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -115,6 +119,8 @@ fun DetailScreen(
     val lines by vm.lines.collectAsState()
     val selectedLine by vm.selectedLineIndex.collectAsState()
     val matchedLines by vm.matchedLines.collectAsState()
+    val neighborsMode by vm.neighborsMode.collectAsState()
+    val jumpRequest by vm.jumpRequest.collectAsState()
     val confirmTrash by vm.confirmTrash.collectAsState()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
@@ -139,21 +145,31 @@ fun DetailScreen(
         }
     }
     // The id list is loaded asynchronously, so `initialPage` at first
-    // composition is meaningless. Start at 0 and jump once the rows exist.
+    // composition is meaningless. Jump when the rows exist; the same one-shot
+    // request also moves the pager when switching to/from neighbour browsing.
     val pagerState = rememberPagerState(
         initialPage = 0,
         pageCount = { photos.size.coerceAtLeast(0) },
     )
-    var initialPageApplied by remember { mutableStateOf(false) }
-    LaunchedEffect(photos.isNotEmpty()) {
-        if (photos.isNotEmpty() && !initialPageApplied) {
-            initialPageApplied = true
-            pagerState.scrollToPage(vm.initialIndex.coerceIn(0, photos.lastIndex))
-        }
+    var appliedJump by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(jumpRequest, photos) {
+        val (target, requestId) = jumpRequest
+        if (requestId == appliedJump || photos.isEmpty()) return@LaunchedEffect
+        pagerState.scrollToPage(target.coerceIn(0, photos.lastIndex))
+        appliedJump = requestId
     }
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }.collect { vm.setIndex(it) }
+    }
+
+    // Back from neighbour browsing returns to the search hit; the next back
+    // leaves the viewer and lands on the preserved search results.
+    val leaveViewer: () -> Unit = {
+        if (neighborsMode) vm.exitNeighbors() else onBack()
+    }
+    BackHandler {
+        leaveViewer()
     }
 
     val deleteCurrent: () -> Unit = {
@@ -213,7 +229,7 @@ fun DetailScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = leaveViewer) {
                         Icon(
                             Icons.Default.ArrowBack,
                             stringResource(R.string.action_cancel),
@@ -234,6 +250,29 @@ fun DetailScreen(
                         Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                     ) {
+                        // Search results only: temporarily wander into the
+                        // surrounding gallery; back returns to the search hit.
+                        if (highlightQuery != null) {
+                            IconButton(onClick = {
+                                if (neighborsMode) vm.exitNeighbors() else vm.enterNeighbors()
+                            }) {
+                                Icon(
+                                    if (neighborsMode) Icons.Default.LinkOff else Icons.Default.Link,
+                                    stringResource(
+                                        if (neighborsMode) {
+                                            R.string.action_back_to_result
+                                        } else {
+                                            R.string.action_view_adjacent
+                                        },
+                                    ),
+                                    tint = if (neighborsMode) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        Color.White
+                                    },
+                                )
+                            }
+                        }
                         IconButton(onClick = { showTextTab = !showTextTab }) {
                             Icon(
                                 Icons.Default.TextSnippet,

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -82,6 +83,24 @@ class DetailViewModel(
     val selectedLineIndex: StateFlow<Int?> get() = selectedLine
 
     /**
+     * True while browsing the full gallery around a search hit (the viewer's
+     * "adjacent photos" link). Back returns to the search result list.
+     */
+    private val neighbors = MutableStateFlow(false)
+    val neighborsMode: StateFlow<Boolean> get() = neighbors
+
+    /**
+     * One-shot pager jump request: (sequence, target page). Both the initial
+     * start page and the search ↔ neighbours list swap use it.
+     */
+    private val jump = MutableStateFlow(1 to session.startIndex)
+    val jumpRequest: StateFlow<Pair<Int, Int>> get() = jump
+    private var jumpSeq = 1
+
+    private var originalPhotos: List<PhotoEntity> = emptyList()
+    private var originalIndex: Int = session.startIndex
+
+    /**
      * Line indices matched by the search query this viewer was opened from
      * (search-result reverse lookup); empty outside search.
      */
@@ -97,15 +116,54 @@ class DetailViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrashPolicy.CONFIRM_BY_DEFAULT)
 
     init {
-        viewModelScope.launch { photos.value = Container.repository.photos(photoIds) }
+        viewModelScope.launch {
+            val loaded = Container.repository.photos(photoIds)
+            photos.value = loaded
+            index.value = session.startIndex.coerceIn(0, (loaded.size - 1).coerceAtLeast(0))
+        }
     }
-
-    val initialIndex: Int get() = session.startIndex
 
     fun setIndex(i: Int) {
         session.select(i)
         index.value = i
         selectedLine.value = null
+    }
+
+    /**
+     * Search-result viewer → browse the full gallery around the current hit.
+     * The list swap keeps the same photo; [exitNeighbors] returns to the
+     * search hit that was on screen when the link was tapped.
+     */
+    fun enterNeighbors() {
+        if (neighbors.value) return
+        viewModelScope.launch {
+            // Read the current photo inside the coroutine: swiping while the
+            // gallery list loads must link from where the user actually is.
+            val current = photos.value.getOrNull(index.value) ?: return@launch
+            val all = Container.repository.observeGallery().first()
+            val target = all.indexOfFirst { it.id == current.id }
+            if (target < 0) return@launch
+            originalPhotos = photos.value
+            originalIndex = index.value
+            neighbors.value = true
+            photos.value = all
+            index.value = target
+            selectedLine.value = null
+            jumpSeq += 1
+            jump.value = jumpSeq to target
+        }
+    }
+
+    /** Leave neighbour browsing and restore the search hit + list. */
+    fun exitNeighbors() {
+        if (!neighbors.value) return
+        neighbors.value = false
+        val back = originalIndex.coerceIn(0, (originalPhotos.size - 1).coerceAtLeast(0))
+        photos.value = originalPhotos
+        index.value = back
+        selectedLine.value = null
+        jumpSeq += 1
+        jump.value = jumpSeq to back
     }
 
     fun toggleSelectedLine(lineIndex: Int) {

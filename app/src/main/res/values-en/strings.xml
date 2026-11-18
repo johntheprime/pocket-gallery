@@ -91,6 +91,8 @@
     <string name="detail_dimensions">Dimensions</string>
     <string name="detail_path">Path</string>
     <string name="detail_readonly_video">Videos are read-only: view, delete or add to album — never OCR&#8217;d or compressed</string>
+    <string name="action_view_adjacent">View adjacent photos</string>
+    <string name="action_back_to_result">Back to search photo</string>
 
     <!-- OCR (phase 3) -->
     <string name="scan_title">OCR</string>

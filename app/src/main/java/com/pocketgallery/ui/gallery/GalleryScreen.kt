@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -63,8 +64,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -84,6 +87,8 @@ import com.pocketgallery.data.rules.RuleEngine
 import com.pocketgallery.ui.albums.AlbumChooserDialog
 import com.pocketgallery.ui.common.ManageMediaPolicy
 import com.pocketgallery.ui.common.VMFactory
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Month-grouped gallery grid (phase 2): tap opens the viewer, long-press
@@ -111,6 +116,10 @@ fun GalleryScreen(
     val compressEstimate by vm.compressEstimate.collectAsState()
     val pinch = remember { GridPinch() }
     val gridState = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
+    var fastScrollVisible by remember { mutableStateOf(false) }
+    var fastScrollDragging by remember { mutableStateOf(false) }
+    var fastScrollToken by remember { mutableIntStateOf(0) }
 
     // Auto-hide the bottom bar while scrolling down, restore on scroll up.
     LaunchedEffect(gridState) {
@@ -134,6 +143,26 @@ fun GalleryScreen(
     DisposableEffect(Unit) {
         onDispose { onBottomBarVisible(true) }
     }
+
+    // Fast-scroll thumb: appears while scrolling and lingers so it can be
+    // grabbed; dragging it keeps it visible.
+    LaunchedEffect(gridState) {
+        snapshotFlow {
+            gridState.isScrollInProgress to gridState.firstVisibleItemIndex
+        }.collect { (scrolling, _) ->
+            if (scrolling) {
+                fastScrollVisible = true
+                fastScrollToken++
+            }
+        }
+    }
+    LaunchedEffect(fastScrollToken, fastScrollDragging) {
+        if (fastScrollVisible && !fastScrollDragging) {
+            delay(FastScroll.VISIBLE_MS)
+            fastScrollVisible = false
+        }
+    }
+
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var showAlbumDialog by remember { mutableStateOf(false) }
@@ -262,55 +291,76 @@ fun GalleryScreen(
                 )
             }
         } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(columns),
-                state = gridState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pinchDensity(
-                        pinch = pinch,
-                        onMoreColumns = vm::cycleGridColumns,
-                        onFewerColumns = vm::stepGridColumnsBack,
-                    ),
-                contentPadding = padding,
-            ) {
-                sections.forEach { section ->
-                    // Yearly gap: spacing only — no year text. The month
-                    // header right after already includes the year.
-                    if (section.firstOfYear) {
+            Box(Modifier.fillMaxSize()) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(columns),
+                    state = gridState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pinchDensity(
+                            pinch = pinch,
+                            onMoreColumns = vm::cycleGridColumns,
+                            onFewerColumns = vm::stepGridColumnsBack,
+                        ),
+                    contentPadding = padding,
+                ) {
+                    sections.forEach { section ->
+                        // Yearly gap: spacing only — no year text. The month header
+                        // right after already includes the year (redundant line
+                        // removed on request).
+                        if (section.firstOfYear) {
+                            item(
+                                key = "year-${section.year}",
+                                span = { GridItemSpan(maxLineSpan) },
+                            ) {
+                                Spacer(Modifier.height(8.dp))
+                            }
+                        }
                         item(
-                            key = "year-${section.year}",
+                            key = "month-${section.year}-${section.month}",
                             span = { GridItemSpan(maxLineSpan) },
                         ) {
-                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                section.label(stringResource(R.string.month_pattern)),
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.padding(start = 12.dp, top = 16.dp, bottom = 4.dp),
+                            )
+                        }
+                        items(section.photos, key = { it.id }) { photo ->
+                            PhotoCell(
+                                photo = photo,
+                                selected = photo.id in state.selection,
+                                onClick = {
+                                    if (state.selection.isEmpty()) {
+                                        val index = visible.indexOfFirst { it.id == photo.id }
+                                        onOpenViewer(visible.map { it.id }, index)
+                                    } else {
+                                        vm.toggleSelected(photo.id)
+                                    }
+                                },
+                                onLongClick = { vm.toggleSelected(photo.id) },
+                            )
                         }
                     }
-                    item(
-                        key = "month-${section.year}-${section.month}",
-                        span = { GridItemSpan(maxLineSpan) },
-                    ) {
-                        Text(
-                            section.label(stringResource(R.string.month_pattern)),
-                            style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.padding(start = 12.dp, top = 16.dp, bottom = 4.dp),
-                        )
-                    }
-                    items(section.photos, key = { it.id }) { photo ->
-                        PhotoCell(
-                            photo = photo,
-                            selected = photo.id in state.selection,
-                            onClick = {
-                                if (state.selection.isEmpty()) {
-                                    val index = visible.indexOfFirst { it.id == photo.id }
-                                    onOpenViewer(visible.map { it.id }, index)
-                                } else {
-                                    vm.toggleSelected(photo.id)
-                                }
-                            },
-                            onLongClick = { vm.toggleSelected(photo.id) },
-                        )
-                    }
                 }
+
+                // Fast-scroll lane: drag anywhere on the right edge to jump.
+                FastScrollBar(
+                    itemCount = gridState.layoutInfo.totalItemsCount,
+                    currentIndex = gridState.firstVisibleItemIndex,
+                    visible = fastScrollVisible,
+                    onScrollTo = { index -> scope.launch { gridState.scrollToItem(index) } },
+                    onInteraction = {
+                        fastScrollVisible = true
+                        fastScrollToken++
+                    },
+                    onDragStateChange = { fastScrollDragging = it },
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(padding)
+                        .fillMaxHeight()
+                        .width(36.dp),
+                )
             }
         }
     }

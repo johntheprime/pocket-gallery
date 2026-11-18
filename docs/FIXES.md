@@ -256,3 +256,67 @@ during the batch triggered the "app isn't responding / close app" dialog.
 - Tests: `CompressionMathTest` (decode cap + ladder bound),
   `BatchLoopTest` (virtual-time pacing).
 
+
+---
+
+## 8. Round 4
+
+Requested 2026-11-18 (base 0.6.21 / code 28). Implemented in 0.6.22 / code 29.
+
+### B8 — Search results vanished after viewing one
+
+**Symptom.** Opening a search hit and pressing back returned to an empty search
+screen, so the user had to retype the query for every photo.
+
+**Cause.** `SearchScreen`'s `DisposableEffect` called `vm.reset()` for *every*
+disposal — including the temporary disposal caused by pushing the viewer.
+
+**Fix.** The screen now tracks that it is opening the viewer (`openingViewer`)
+and only resets the session on any other departure (back / tab switch). Coming
+back from the viewer restores the same query, results and grid scroll position;
+the keyboard no longer pops up over the restored results.
+
+### B9 — Search hits had no rectangle on the photo
+
+**Symptom.** Opening a result showed no indication *where* the matched text was
+on the photo until the OCR text tab was opened manually.
+
+**Cause.** `LineOverlay` was only composed while `showTextTab` was true.
+
+**Fix.** When the viewer was opened from search, matched OCR lines are always
+drawn as amber rectangles (`LineOverlay(showAll = false)`); opening the text
+tab still adds the faint boxes for every line. The lookup itself remains the
+`OcrHighlight` reverse lookup over the stored OCR lines.
+
+### B10 — Search bar too large / wrong position
+
+**Fix.** The bar now uses `statusBarsPadding()` (it was tucked under the
+status bar/cutout), a 40 dp pill instead of 44 dp, and tighter icon/padding
+sizes.
+
+### B11 — Profile panels did not dismiss on tap
+
+**Fix.** A plain tap on the photo hides the OCR text and info panels. Taps
+inside those panels are consumed, so reading/copying text or checking metadata
+does not dismiss them.
+
+### F7 — Browse adjacent photos from a search hit
+
+A link button (only in viewers opened from search) swaps the pager to the full
+gallery around the current hit. Back / the same button returns to the search
+hit; the next back returns to the preserved search results. The list swap uses
+the same one-shot pager-jump request as the initial open (`DetailViewModel`).
+
+### F8 — Fast-scroll thumb
+
+A slim thumb appears while the grid scrolls, lingers for 1.5 s after the last
+scroll event (longer while dragging), and maps lane position to item index.
+`FastScrollTest` pins the clamping and first/last-item math.
+
+### F9 — Sync gestures
+
+- Double-tapping the already-selected Gallery tab starts an incremental sync
+  (`syncRequest` flag consumed by `GalleryScreen`).
+- Pulling down at the top of the gallery starts a sync when released.
+- An explicit sync always reports back, including “已是最新 / Already up to
+  date” when nothing changed.

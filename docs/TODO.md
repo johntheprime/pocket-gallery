@@ -4,8 +4,8 @@ Workflow (see AGENTS.md): one item per commit — implement → unit test where 
 logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release build
 + install → user verifies → check the box.
 
-**Status: every item below is implemented, tested, built and installed
-(release 0.5.1 / versionCode 6). Checked boxes await your on-device check.**
+**Status: 0.6.22 / versionCode 29 (round 4) — implemented, tested, built and
+installed. Checked boxes await your on-device check.**
 
 ## Fixes
 
@@ -34,3 +34,21 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release bu
 - [x] FT-6 Multi-select OCR / compress / apply-rules from the gallery
       (P1-1 in docs/PHASE4-REVIEW.md). (selection bar; rules keep the dry-run
       preview; per-photo loops use the tested `BatchLoop`)
+
+## Round 4 — search UX + gallery navigation (0.6.22 / 29)
+
+- [x] FV-5 Search results survive opening a hit: back from the viewer restores
+      the query, results and scroll position; leaving search still clears it.
+      (`openingViewer` guard in `SearchScreen`)
+- [x] FV-6 Search hits draw amber rectangles at the matched OCR lines without
+      opening the text tab (`LineOverlay(showAll = false)`; existing
+      `OcrHighlight` reverse lookup).
+- [x] FV-7 Compact search bar (40 dp pill, `statusBarsPadding`, smaller icons).
+- [x] FV-8 Tap on the photo dismisses the OCR text/info panels; taps inside the
+      panels are consumed.
+- [x] FT-7 "Link" button in search viewers browses adjacent photos; back
+      returns to the search hit, then to the search results.
+- [x] FT-8 Fast-scroll thumb (1.5 s linger, draggable; `FastScrollTest`).
+- [x] FT-9 Double-tap the Gallery tab + pull-to-refresh both sync; explicit
+      sync reports "already up to date" (`PullToSync`, `sync_up_to_date`).
+- [x] FT-10 Redundant current-year header removed — yearly gap is spacing only.

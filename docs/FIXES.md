@@ -351,3 +351,62 @@ dragging, the pill follows the thumb's exact target item; during normal
 scrolling it follows the first visible item. `MonthSections.sectionAtItem`
 maps a grid item index to its month section (year gap + header + photos per
 section) and is unit-tested in `MonthSectionsTest`.
+
+---
+
+## 10. Round 6
+
+Requested 2026-11-18 (base 0.7.0 / code 30). Implemented in 0.8.0 / code 31.
+
+### B13 — System write consent after confirming compression
+
+**Symptom.** Confirming the compression estimate still triggered the system
+"Allow PocketGallery to modify this photo?" dialog — a second confirmation for
+a batch the user had just approved.
+
+**Fix.** When "Modify and delete media" (MANAGE_MEDIA) is granted, the batch
+starts immediately (`confirmCompressSelection` → `onWriteRequestResult(true)`).
+Without the special access Android requires the system dialog, so the estimate
+dialog now explains that and links to the grant page.
+
+### B14 — Back exited the app while photos were selected
+
+**Fix.** `GalleryScreen` owns a `BackHandler` while the selection is non-empty:
+back clears the selection and stays in the gallery.
+
+### B15 — Sync result snackbar lingered for seconds
+
+**Fix.** Sync results (`sync_done` / `sync_up_to_date`) are wrapped in a 1 s
+timeout in both the gallery and Settings, so the snackbar dismisses quickly.
+
+### F11 — Pull down in the viewer to go back
+
+At 1× a downward drag translates the photo slightly and fades it; releasing
+past `ViewerDismiss.THRESHOLD_DP` (88 dp) closes the viewer (or leaves
+neighbour browsing first). While zoomed, the drag still pans. The threshold
+math is unit-tested in `ViewerDismissTest`.
+
+### F12 — Live compression progress + non-blocking batch
+
+- The top-bar compress button becomes a determinate spinner with `done/total`
+  while the batch runs.
+- The selection is released before compression starts, so the grid stays
+  scrollable and other photos can be opened while the batch continues.
+- Compression no longer rewrites the photo's taken date: `refreshRow` keeps
+  the DB `dateTakenMs` instead of adopting whatever MediaStore reports after
+  the overwrite.
+- The info panel shows the compression date (`detail_compressed_at`).
+
+### F13 — Keep-original option
+
+The estimate dialog has a "keep a backup of the originals" checkbox, off by
+default. Unchecked batches delete the pre-compression backup after a
+successful write; checked batches keep it (subject to the existing purge
+setting).
+
+### F14 — Dense-grid scrolling
+
+Thumbnails now request a decode size equal to the cell width (remembered per
+photo/size), and each cell paints a placeholder tint immediately. At 16
+columns the decoder no longer processes full-size images, so scrolling stays
+responsive and cells fill in top-down.

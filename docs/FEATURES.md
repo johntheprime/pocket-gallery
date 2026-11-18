@@ -62,3 +62,9 @@ proportionally through every photo (much faster than flinging to old years).
 - Pull down at the top of the gallery (even when already up to date) to sync.
 - Both report a result, including “已是最新 / Already up to date” when nothing
   changed.
+
+## F10 — Month hint on the fast-scroll slider
+
+While scrolling — and especially while dragging the side thumb — a small pill
+next to the lane shows the month under the thumb, so the user can aim for a
+date instead of guessing from photo thumbnails.

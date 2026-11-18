@@ -4,7 +4,7 @@ Workflow (see AGENTS.md): one item per commit — implement → unit test where 
 logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release build
 + install → user verifies → check the box.
 
-**Status: 0.6.22 / versionCode 29 (round 4) — implemented, tested, built and
+**Status: 0.7.0 / versionCode 30 (round 5) — implemented, tested, built and
 installed. Checked boxes await your on-device check.**
 
 ## Fixes
@@ -52,3 +52,13 @@ installed. Checked boxes await your on-device check.**
 - [x] FT-9 Double-tap the Gallery tab + pull-to-refresh both sync; explicit
       sync reports "already up to date" (`PullToSync`, `sync_up_to_date`).
 - [x] FT-10 Redundant current-year header removed — yearly gap is spacing only.
+
+## Round 5 — viewer jump fix + month hint (0.7.0 / 30)
+
+- [x] FV-9 Tapping a photo opens *that* photo again. The pager jump request was
+      a `Pair` destructured in the wrong order, so every open jumped to page 1;
+      it is now a named `PagerJump(seq, page)` (`DetailViewModel`/`DetailScreen`).
+- [x] FT-11 Fast-scroll thumb shows the month under the thumb
+      (`MonthSections.sectionAtItem`, tested in `MonthSectionsTest`).
+- [x] Version bump rule recorded in `AGENTS.md`: fix → patch, feature → minor,
+      `versionCode` always +1.

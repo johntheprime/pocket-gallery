@@ -2,6 +2,7 @@ package com.pocketgallery.ui.gallery
 
 import android.app.Activity
 import android.app.Application
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -158,6 +159,12 @@ fun GalleryScreen(
     // Restore the bar when leaving the gallery (tab switch, viewer, scan).
     DisposableEffect(Unit) {
         onDispose { onBottomBarVisible(true) }
+    }
+
+    // Selection mode owns the back gesture: the first back clears the
+    // selection instead of closing the app (reported).
+    BackHandler(enabled = state.selection.isNotEmpty()) {
+        vm.clearSelection()
     }
 
     // Fast-scroll thumb: appears while scrolling and lingers so it can be

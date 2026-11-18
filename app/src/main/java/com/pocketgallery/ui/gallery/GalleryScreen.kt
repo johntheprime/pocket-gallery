@@ -94,6 +94,7 @@ import com.pocketgallery.ui.common.ManageMediaPolicy
 import com.pocketgallery.ui.common.VMFactory
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Month-grouped gallery grid (phase 2): tap opens the viewer, long-press
@@ -248,10 +249,16 @@ fun GalleryScreen(
 
     LaunchedEffect(state.token) {
         val msg = state.message ?: return@LaunchedEffect
-        snackbar.showSnackbar(
-            context.getString(msg, *state.messageArgs.toTypedArray()),
-            duration = SnackbarDuration.Short,
-        )
+        val text = context.getString(msg, *state.messageArgs.toTypedArray())
+        if (msg == R.string.sync_done || msg == R.string.sync_up_to_date) {
+            // Sync results are informational and repeated often: show them
+            // briefly (~1 s) instead of the 4 s default Short snackbar.
+            withTimeoutOrNull(1_000L) {
+                snackbar.showSnackbar(text, duration = SnackbarDuration.Short)
+            }
+        } else {
+            snackbar.showSnackbar(text, duration = SnackbarDuration.Short)
+        }
         vm.consumeMessage()
     }
 

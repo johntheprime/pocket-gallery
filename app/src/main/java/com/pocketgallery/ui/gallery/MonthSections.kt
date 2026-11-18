@@ -22,6 +22,25 @@ data class MonthSection(
 
 object MonthSections {
 
+    /**
+     * Grid item index → section, for the fast-scroll month hint.
+     *
+     * The gallery grid emits, per section, an optional year-gap item, a month
+     * header item and then one item per photo — so the mapping is a simple
+     * run-length scan. Indices outside the grid clamp to the nearest section.
+     */
+    fun sectionAtItem(sections: List<MonthSection>, itemIndex: Int): MonthSection? {
+        if (sections.isEmpty()) return null
+        if (itemIndex <= 0) return sections.first()
+        var start = 0
+        for (section in sections) {
+            val count = (if (section.firstOfYear) 1 else 0) + 1 + section.photos.size
+            if (itemIndex < start + count) return section
+            start += count
+        }
+        return sections.last()
+    }
+
     fun group(
         photos: List<PhotoEntity>,
         zone: ZoneId = ZoneId.systemDefault(),

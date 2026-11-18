@@ -73,6 +73,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -103,6 +104,9 @@ fun GalleryScreen(
     onOpenScan: () -> Unit,
     onOpenSearch: () -> Unit,
     onBottomBarVisible: (Boolean) -> Unit = {},
+    /** Set by the Gallery tab's double-tap; cleared once the sync starts. */
+    syncRequest: Boolean = false,
+    onSyncHandled: () -> Unit = {},
     modifier: Modifier = Modifier,
     vm: GalleryViewModel = viewModel(factory = VMFactory.of { GalleryViewModel(app) }),
 ) {
@@ -117,9 +121,19 @@ fun GalleryScreen(
     val pinch = remember { GridPinch() }
     val gridState = rememberLazyGridState()
     val scope = rememberCoroutineScope()
+    val pullState = rememberPullToSyncState()
     var fastScrollVisible by remember { mutableStateOf(false) }
     var fastScrollDragging by remember { mutableStateOf(false) }
     var fastScrollToken by remember { mutableIntStateOf(0) }
+
+    // Double-tapping the already-selected Gallery tab asks for a sync even when
+    // the index is already up to date (the result reports "up to date").
+    LaunchedEffect(syncRequest) {
+        if (syncRequest) {
+            vm.sync()
+            onSyncHandled()
+        }
+    }
 
     // Auto-hide the bottom bar while scrolling down, restore on scroll up.
     LaunchedEffect(gridState) {
@@ -301,7 +315,8 @@ fun GalleryScreen(
                             pinch = pinch,
                             onMoreColumns = vm::cycleGridColumns,
                             onFewerColumns = vm::stepGridColumnsBack,
-                        ),
+                        )
+                        .pullToSync(pullState, vm::sync),
                     contentPadding = padding,
                 ) {
                     sections.forEach { section ->
@@ -343,6 +358,16 @@ fun GalleryScreen(
                         }
                     }
                 }
+
+                // Pull-to-sync indicator under the top bar.
+                PullToSyncIndicator(
+                    pull = pullState.pull,
+                    syncing = state.syncing,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = padding.calculateTopPadding() + 8.dp)
+                        .graphicsLayer { translationY = pullState.pull * 0.5f },
+                )
 
                 // Fast-scroll lane: drag anywhere on the right edge to jump.
                 FastScrollBar(

@@ -91,6 +91,8 @@
     <string name="detail_dimensions">尺寸</string>
     <string name="detail_path">路径</string>
     <string name="detail_readonly_video">视频为只读：可查看、删除或加入相册，不会参与识别和压缩</string>
+    <string name="action_view_adjacent">查看相邻照片</string>
+    <string name="action_back_to_result">返回搜索照片</string>
 
     <!-- OCR (phase 3) -->
     <string name="scan_title">识别</string>

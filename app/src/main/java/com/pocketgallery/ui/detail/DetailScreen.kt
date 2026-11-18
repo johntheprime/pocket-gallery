@@ -68,6 +68,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -84,6 +85,7 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.decode.VideoFrameDecoder
@@ -340,6 +342,8 @@ fun DetailScreen(
                             showInfo = false
                         }
                     },
+                    // Pull down from the photo (at 1×) to go back to the list.
+                    onPullBack = leaveViewer,
                 )
             }
 
@@ -431,9 +435,16 @@ fun DetailScreen(
 }
 
 @Composable
-private fun ViewerPage(photo: PhotoEntity, onTap: () -> Unit) {
+private fun ViewerPage(
+    photo: PhotoEntity,
+    onTap: () -> Unit,
+    onPullBack: () -> Unit = {},
+) {
     var scale by remember(photo.id) { mutableFloatStateOf(ViewerZoom.MIN) }
     var offset by remember(photo.id) { mutableStateOf(Offset.Zero) }
+    // Downward drag distance in px; committed on release past the threshold.
+    var pull by remember(photo.id) { mutableFloatStateOf(0f) }
+    val thresholdPx = with(LocalDensity.current) { ViewerDismiss.THRESHOLD_DP.dp.toPx() }
 
     val builder = ImageRequest.Builder(LocalContext.current)
         .data(photoUri(photo))
@@ -475,6 +486,24 @@ private fun ViewerPage(photo: PhotoEntity, onTap: () -> Unit) {
                     }
                 }
             }
+            // At 1× a downward pull closes the viewer (like the system
+            // gallery). Horizontal drags are left to the pager.
+            .pointerInput(photo.id, scale > ViewerZoom.MIN) {
+                if (scale <= ViewerZoom.MIN) {
+                    detectVerticalDragGestures(
+                        onVerticalDrag = { change, drag ->
+                            pull = (pull + drag).coerceAtLeast(0f)
+                            if (pull > 0f) change.consume()
+                        },
+                        onDragEnd = {
+                            val dismiss = ViewerDismiss.shouldDismiss(pull, thresholdPx)
+                            pull = 0f
+                            if (dismiss) onPullBack()
+                        },
+                        onDragCancel = { pull = 0f },
+                    )
+                }
+            }
             .pointerInput(photo.id) {
                 detectTapGestures(
                     onTap = { onTap() },
@@ -495,7 +524,8 @@ private fun ViewerPage(photo: PhotoEntity, onTap: () -> Unit) {
                     scaleX = scale
                     scaleY = scale
                     translationX = offset.x
-                    translationY = offset.y
+                    translationY = offset.y + pull * ViewerDismiss.OFFSET_FACTOR
+                    alpha = 1f - ViewerDismiss.progress(pull, thresholdPx) * 0.35f
                 },
         )
     }

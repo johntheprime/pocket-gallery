@@ -90,11 +90,15 @@ class DetailViewModel(
     val neighborsMode: StateFlow<Boolean> get() = neighbors
 
     /**
-     * One-shot pager jump request: (sequence, target page). Both the initial
-     * start page and the search ↔ neighbours list swap use it.
+     * One-shot pager jump request. Both the initial start page and the
+     * search ↔ neighbours list swap use it. The fields are named so callers
+     * cannot mix up the sequence number with the target page (a plain Pair
+     * destructured the wrong way made every tap land on page 1).
      */
-    private val jump = MutableStateFlow(1 to session.startIndex)
-    val jumpRequest: StateFlow<Pair<Int, Int>> get() = jump
+    data class PagerJump(val seq: Int, val page: Int)
+
+    private val jump = MutableStateFlow(PagerJump(1, session.startIndex))
+    val jumpRequest: StateFlow<PagerJump> get() = jump
     private var jumpSeq = 1
 
     private var originalPhotos: List<PhotoEntity> = emptyList()
@@ -150,7 +154,7 @@ class DetailViewModel(
             index.value = target
             selectedLine.value = null
             jumpSeq += 1
-            jump.value = jumpSeq to target
+            jump.value = PagerJump(jumpSeq, target)
         }
     }
 
@@ -163,7 +167,7 @@ class DetailViewModel(
         index.value = back
         selectedLine.value = null
         jumpSeq += 1
-        jump.value = jumpSeq to back
+        jump.value = PagerJump(jumpSeq, back)
     }
 
     fun toggleSelectedLine(lineIndex: Int) {

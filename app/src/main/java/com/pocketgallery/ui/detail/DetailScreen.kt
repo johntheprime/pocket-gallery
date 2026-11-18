@@ -153,10 +153,10 @@ fun DetailScreen(
     )
     var appliedJump by remember { mutableIntStateOf(-1) }
     LaunchedEffect(jumpRequest, photos) {
-        val (target, requestId) = jumpRequest
-        if (requestId == appliedJump || photos.isEmpty()) return@LaunchedEffect
-        pagerState.scrollToPage(target.coerceIn(0, photos.lastIndex))
-        appliedJump = requestId
+        val jump = jumpRequest
+        if (jump.seq == appliedJump || photos.isEmpty()) return@LaunchedEffect
+        pagerState.scrollToPage(jump.page.coerceIn(0, photos.lastIndex))
+        appliedJump = jump.seq
     }
 
     LaunchedEffect(pagerState) {

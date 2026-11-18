@@ -58,6 +58,7 @@ import com.pocketgallery.R
 import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.ui.common.ManageMediaPolicy
 import com.pocketgallery.ui.common.VMFactory
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Settings (phase 2): folder blocklist. Compression target and backup
@@ -89,10 +90,13 @@ fun SettingsScreen(
     LaunchedEffect(syncState.banner) {
         val banner = syncState.banner ?: return@LaunchedEffect
         val (msg, args) = banner.value
-        snackbar.showSnackbar(
-            context.getString(msg, *args.toTypedArray()),
-            duration = SnackbarDuration.Short,
-        )
+        // Sync results should not linger: dismiss after ~1 s.
+        withTimeoutOrNull(1_000L) {
+            snackbar.showSnackbar(
+                context.getString(msg, *args.toTypedArray()),
+                duration = SnackbarDuration.Short,
+            )
+        }
         // Shown once — returning to Settings must not replay it.
         vm.consumeSyncMessage()
     }

@@ -320,3 +320,34 @@ scroll event (longer while dragging), and maps lane position to item index.
 - Pulling down at the top of the gallery starts a sync when released.
 - An explicit sync always reports back, including “已是最新 / Already up to
   date” when nothing changed.
+
+---
+
+## 9. Round 5
+
+Requested 2026-11-18 (base 0.6.22 / code 29). Implemented in 0.7.0 / code 30.
+
+### B12 — Tapping any photo opened the same fixed page
+
+**Symptom.** In both the gallery and the search results, every tap landed on
+the same viewer page instead of the tapped photo.
+
+**Cause.** `DetailViewModel` stores its one-shot pager jump as a plain
+`Pair<Int, Int>` `(sequence, target page)`, but `DetailScreen` destructured it
+as `(target, requestId)` — the arguments were swapped. The pager was therefore
+told to scroll to the *sequence number* (1, 2, 3, …), which is always 1 for a
+freshly opened viewer, so every photo opened page 1.
+
+**Fix.** The jump is now a named `PagerJump(seq, page)` data class; the viewer
+uses `jump.page` and `jump.seq` explicitly, so the fields cannot be mixed up
+again. Search-hit viewing and the neighbour list swap use the same request and
+are fixed by the same change.
+
+### F10 — Month hint while fast scrolling
+
+The fast-scroll thumb now shows the month it is pointing at (same
+`month_pattern` as the grid headers) in a small pill beside the lane. While
+dragging, the pill follows the thumb's exact target item; during normal
+scrolling it follows the first visible item. `MonthSections.sectionAtItem`
+maps a grid item index to its month section (year gap + header + photos per
+section) and is unit-tested in `MonthSectionsTest`.

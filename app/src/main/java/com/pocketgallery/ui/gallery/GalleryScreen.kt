@@ -518,6 +518,20 @@ fun GalleryScreen(
                         ),
                         color = MaterialTheme.colorScheme.primary,
                     )
+                    if (!MediaManageAccess.isGranted(context)) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.compress_grant_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        TextButton(
+                            onClick = { MediaManageAccess.openSettings(context) },
+                            modifier = Modifier.padding(0.dp),
+                        ) {
+                            Text(stringResource(R.string.manage_media_grant))
+                        }
+                    }
                 }
             },
             confirmButton = {

@@ -330,7 +330,17 @@ fun DetailScreen(
                 key = { photos.getOrNull(it)?.id ?: it.toLong() },
             ) { page ->
                 val photo = photos.getOrNull(page) ?: return@HorizontalPager
-                ViewerPage(photo)
+                ViewerPage(
+                    photo = photo,
+                    // A plain tap on the photo dismisses the OCR text and info
+                    // panels (taps inside those panels are consumed by them).
+                    onTap = {
+                        if (showTextTab || showInfo) {
+                            showTextTab = false
+                            showInfo = false
+                        }
+                    },
+                )
             }
 
             // Text-tab overlay + search-hit rectangles. Search hits are drawn
@@ -421,7 +431,7 @@ fun DetailScreen(
 }
 
 @Composable
-private fun ViewerPage(photo: PhotoEntity) {
+private fun ViewerPage(photo: PhotoEntity, onTap: () -> Unit) {
     var scale by remember(photo.id) { mutableFloatStateOf(ViewerZoom.MIN) }
     var offset by remember(photo.id) { mutableStateOf(Offset.Zero) }
 
@@ -467,6 +477,7 @@ private fun ViewerPage(photo: PhotoEntity) {
             }
             .pointerInput(photo.id) {
                 detectTapGestures(
+                    onTap = { onTap() },
                     onDoubleTap = {
                         scale = ViewerZoom.nextDoubleTap(scale)
                         if (scale <= ViewerZoom.MIN) offset = Offset.Zero
@@ -493,7 +504,12 @@ private fun ViewerPage(photo: PhotoEntity) {
 @Composable
 private fun InfoPanel(photo: PhotoEntity, modifier: Modifier = Modifier) {
     Surface(
-        modifier = modifier.fillMaxWidth().padding(12.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(12.dp)
+            // Taps on the panel itself must not fall through to the photo
+            // (which would dismiss this panel).
+            .pointerInput(Unit) { detectTapGestures { } },
         shape = MaterialTheme.shapes.medium,
         tonalElevation = 4.dp,
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
@@ -653,7 +669,12 @@ private fun TextTab(
     }
 
     Surface(
-        modifier = modifier.fillMaxWidth().sizeIn(maxHeight = 260.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .sizeIn(maxHeight = 260.dp)
+            // Keep taps inside the text panel (line taps still copy); they
+            // must not reach the photo and dismiss the panel.
+            .pointerInput(Unit) { detectTapGestures { } },
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
         tonalElevation = 6.dp,
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),

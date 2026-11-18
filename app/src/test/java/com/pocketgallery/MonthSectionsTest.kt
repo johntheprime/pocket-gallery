@@ -78,4 +78,26 @@ class MonthSectionsTest {
         assertEquals("2026年11月", section.label("%1\$d年%2\$d月"))
         assertEquals("11/2026", section.label("%2\$d/%1\$d"))
     }
+
+    @Test
+    fun `fast-scroll item index maps to the right month`() {
+        // 2026-11 (2 photos), 2026-10 (1), 2025-11 (1).
+        val sections = MonthSections.group(
+            listOf(photo(1, nov1), photo(2, nov1 - 1), photo(3, oct31), photo(4, nov1PrevYear)),
+            zone,
+        )
+        assertEquals(3, sections.size)
+        // Items: year gap(0), header(1), photos(2,3) | header(4), photo(5) |
+        // year gap(6), header(7), photo(8).
+        assertEquals(2026 to 11, MonthSections.sectionAtItem(sections, 0)!!.let { it.year to it.month })
+        assertEquals(2026 to 11, MonthSections.sectionAtItem(sections, 3)!!.let { it.year to it.month })
+        assertEquals(2026 to 10, MonthSections.sectionAtItem(sections, 4)!!.let { it.year to it.month })
+        assertEquals(2026 to 10, MonthSections.sectionAtItem(sections, 5)!!.let { it.year to it.month })
+        assertEquals(2025 to 11, MonthSections.sectionAtItem(sections, 6)!!.let { it.year to it.month })
+        assertEquals(2025 to 11, MonthSections.sectionAtItem(sections, 8)!!.let { it.year to it.month })
+        // Out-of-range indices clamp.
+        assertEquals(2026 to 11, MonthSections.sectionAtItem(sections, -5)!!.let { it.year to it.month })
+        assertEquals(2025 to 11, MonthSections.sectionAtItem(sections, 99)!!.let { it.year to it.month })
+        assertEquals(null, MonthSections.sectionAtItem(emptyList(), 0))
+    }
 }

@@ -125,6 +125,8 @@ fun GalleryScreen(
     var fastScrollVisible by remember { mutableStateOf(false) }
     var fastScrollDragging by remember { mutableStateOf(false) }
     var fastScrollToken by remember { mutableIntStateOf(0) }
+    // Item under the thumb while dragging; -1 = follow the first visible item.
+    var fastScrollHintItem by remember { mutableIntStateOf(-1) }
 
     // Double-tapping the already-selected Gallery tab asks for a sync even when
     // the index is already up to date (the result reports "up to date").
@@ -174,6 +176,7 @@ fun GalleryScreen(
         if (fastScrollVisible && !fastScrollDragging) {
             delay(FastScroll.VISIBLE_MS)
             fastScrollVisible = false
+            fastScrollHintItem = -1
         }
     }
 
@@ -184,6 +187,12 @@ fun GalleryScreen(
 
     val visible = if (state.showArchived) archived else photos
     val sections = remember(visible) { MonthSections.group(visible) }
+    // Month under the thumb: the dragged item while dragging, otherwise the
+    // first visible one (regular scrolling also reveals the thumb).
+    val hintSection = MonthSections.sectionAtItem(
+        sections,
+        if (fastScrollHintItem >= 0) fastScrollHintItem else gridState.firstVisibleItemIndex,
+    )
 
     val trashLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
@@ -369,12 +378,34 @@ fun GalleryScreen(
                         .graphicsLayer { translationY = pullState.pull * 0.5f },
                 )
 
+                // Month hint next to the thumb: which month the user is
+                // jumping through (much easier than guessing from the dates).
+                if (fastScrollVisible && hintSection != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.95f),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(padding)
+                            .padding(end = 44.dp),
+                    ) {
+                        Text(
+                            hintSection.label(stringResource(R.string.month_pattern)),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+
                 // Fast-scroll lane: drag anywhere on the right edge to jump.
                 FastScrollBar(
                     itemCount = gridState.layoutInfo.totalItemsCount,
                     currentIndex = gridState.firstVisibleItemIndex,
                     visible = fastScrollVisible,
-                    onScrollTo = { index -> scope.launch { gridState.scrollToItem(index) } },
+                    onScrollTo = { index ->
+                        fastScrollHintItem = index
+                        scope.launch { gridState.scrollToItem(index) }
+                    },
                     onInteraction = {
                         fastScrollVisible = true
                         fastScrollToken++

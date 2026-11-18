@@ -275,16 +275,14 @@ fun GalleryScreen(
                 contentPadding = padding,
             ) {
                 sections.forEach { section ->
+                    // Yearly gap: spacing only — no year text. The month
+                    // header right after already includes the year.
                     if (section.firstOfYear) {
                         item(
                             key = "year-${section.year}",
                             span = { GridItemSpan(maxLineSpan) },
                         ) {
-                            Text(
-                                section.year.toString(),
-                                style = MaterialTheme.typography.headlineSmall,
-                                modifier = Modifier.padding(start = 12.dp, top = 20.dp),
-                            )
+                            Spacer(Modifier.height(8.dp))
                         }
                     }
                     item(

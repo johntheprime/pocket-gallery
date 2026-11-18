@@ -68,3 +68,17 @@ proportionally through every photo (much faster than flinging to old years).
 While scrolling — and especially while dragging the side thumb — a small pill
 next to the lane shows the month under the thumb, so the user can aim for a
 date instead of guessing from photo thumbnails.
+
+---
+
+# Round 6 — requested features (2026-11-18)
+
+Implemented in 0.8.0 / code 31; details in `docs/FIXES.md` §10.
+
+## F11 — Pull down to leave the viewer
+## F12 — Live compression progress and a non-blocking batch
+## F13 — Keep-original backup option (default off)
+## F14 — Smooth 16-column grid scrolling
+
+See “Ideas from other phone galleries” in `docs/IDEAS.md` for the suggested
+next features.

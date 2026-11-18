@@ -4,7 +4,7 @@ Workflow (see AGENTS.md): one item per commit — implement → unit test where 
 logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release build
 + install → user verifies → check the box.
 
-**Status: 0.7.0 / versionCode 30 (round 5) — implemented, tested, built and
+**Status: 0.8.0 / versionCode 31 (round 6) — implemented, tested, built and
 installed. Checked boxes await your on-device check.**
 
 ## Fixes
@@ -62,3 +62,21 @@ installed. Checked boxes await your on-device check.**
       (`MonthSections.sectionAtItem`, tested in `MonthSectionsTest`).
 - [x] Version bump rule recorded in `AGENTS.md`: fix → patch, feature → minor,
       `versionCode` always +1.
+
+## Round 6 — compression UX + dense-grid scrolling (0.8.0 / 31)
+
+- [x] FV-10 Compression no longer asks for the system write consent when
+      MANAGE_MEDIA is granted; the estimate dialog links to the grant page
+      otherwise (`GalleryViewModel.confirmCompressSelection`).
+- [x] FV-11 Back in selection mode clears the selection instead of exiting the
+      app (`BackHandler` in `GalleryScreen`).
+- [x] FT-12 Pull down from the photo in the viewer to return to the list
+      (`ViewerDismiss` + gesture, tested).
+- [x] FT-13 Compression progress in the top bar (`done/total`), selection
+      released before the batch so the grid stays scrollable; photo taken date
+      preserved; compression date shown in the info panel.
+- [x] FT-14 "Keep original backup" checkbox in the estimate dialog, off by
+      default (`Compressor(keepOriginal = ...)`).
+- [x] FT-15 Dense-grid scrolling: thumbnails decode at cell width and reuse a
+      remembered request, with a placeholder tint (16 columns stays smooth).
+- [x] FV-12 Sync result snackbar dismisses after ~1 s.

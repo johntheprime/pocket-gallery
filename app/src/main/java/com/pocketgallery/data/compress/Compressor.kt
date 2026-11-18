@@ -207,7 +207,11 @@ class Compressor(
                 styleTag = photo.styleTag,
                 ocrStatus = photo.ocrStatus,
                 archived = photo.archived,
-                // Keep the first original size when re-compressing.
+                // MediaStore may rewrite DATE_TAKEN when the file is
+                // overwritten; the photo's creation date must survive
+                // compression (grid order and EXIF info depend on it).
+                dateTakenMs = photo.dateTakenMs,
+                // Compression time is separate metadata.
                 compressedAtMs = System.currentTimeMillis(),
                 originalSizeBytes = photo.originalSizeBytes ?: outcome.originalBytes,
             )

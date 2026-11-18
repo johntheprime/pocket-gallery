@@ -66,6 +66,11 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     private val pendingCompress = MutableStateFlow<CompressEstimate?>(null)
     val compressEstimate: StateFlow<CompressEstimate?> = pendingCompress
 
+    /** Set while a batch compression runs, so the top bar can show progress. */
+    data class CompressProgress(val done: Int, val total: Int)
+    private val compressProgressState = MutableStateFlow<CompressProgress?>(null)
+    val compressProgress: StateFlow<CompressProgress?> = compressProgressState
+
     /** Custom albums for the add-to-album chooser (system = buckets, implicit). */
     val customAlbums: StateFlow<List<com.pocketgallery.data.db.entity.AlbumEntity>> =
         repo.observeAlbums()
@@ -314,31 +319,48 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
             token.value += 1
             return
         }
+        startCompression(ids)
+    }
+
+    /**
+     * Run the batch in the background. The selection is released first so the
+     * user can keep browsing while photos are compressed; progress is exposed
+     * for the top-bar indicator.
+     */
+    private fun startCompression(ids: List<Long>) {
+        selection.value = emptySet()
         viewModelScope.launch {
             var ok = 0
             var failed = 0
             val targetKb = repo.settings.compression.first().targetKb
             val images = repo.photos(ids).filterNot { it.isVideo }
-            // Decode/WebP work is heavy: keep it off the main thread or the
-            // whole UI freezes and the OS suggests killing the app.
-            withContext(Dispatchers.Default) {
-                BatchLoop.forEach(
-                    images,
-                    pauseBetweenMs = 150,
-                ) { photo ->
-                    try {
-                        Container.compressor.compress(photo, targetKb)
-                        ok++
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        failed++
+            compressProgressState.value = CompressProgress(0, images.size)
+            try {
+                // Decode/WebP work is heavy: keep it off the main thread or the
+                // whole UI freezes and the OS suggests killing the app.
+                withContext(Dispatchers.Default) {
+                    BatchLoop.forEach(
+                        images,
+                        pauseBetweenMs = 150,
+                        onProgress = { done, total ->
+                            compressProgressState.value = CompressProgress(done, total)
+                        },
+                    ) { photo ->
+                        try {
+                            Container.compressor.compress(photo, targetKb)
+                            ok++
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            failed++
+                        }
                     }
                 }
+                message.value = R.string.selection_compress_done to listOf(ok, failed)
+                token.value += 1
+            } finally {
+                compressProgressState.value = null
             }
-            selection.value = emptySet()
-            message.value = R.string.selection_compress_done to listOf(ok, failed)
-            token.value += 1
         }
     }
 

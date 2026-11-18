@@ -119,6 +119,7 @@ fun GalleryScreen(
     val pendingPlans by vm.pendingPlans.collectAsState()
     val writeRequest by vm.writeRequest.collectAsState()
     val compressEstimate by vm.compressEstimate.collectAsState()
+    val compressProgress by vm.compressProgress.collectAsState()
     val pinch = remember { GridPinch() }
     val gridState = rememberLazyGridState()
     val scope = rememberCoroutineScope()
@@ -273,8 +274,34 @@ fun GalleryScreen(
                     IconButton(onClick = onOpenScan) {
                         Icon(Icons.Default.DocumentScanner, stringResource(R.string.scan_title))
                     }
-                    IconButton(onClick = vm::compressSelectedOrHint) {
-                        Icon(Icons.Default.Compress, stringResource(R.string.action_compress_selected))
+                    // While a batch runs, the compress action turns into a
+                    // determinate spinner + count so progress is visible
+                    // without blocking the grid.
+                    if (compressProgress != null) {
+                        val done = compressProgress!!.done
+                        val total = compressProgress!!.total.coerceAtLeast(1)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 6.dp),
+                        ) {
+                            CircularProgressIndicator(
+                                progress = done.toFloat() / total,
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                "$done/$total",
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                    } else {
+                        IconButton(onClick = vm::compressSelectedOrHint) {
+                            Icon(
+                                Icons.Default.Compress,
+                                stringResource(R.string.action_compress_selected),
+                            )
+                        }
                     }
                     Spacer(Modifier.width(8.dp))
                 }

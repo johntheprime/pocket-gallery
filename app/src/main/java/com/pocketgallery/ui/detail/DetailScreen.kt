@@ -566,6 +566,12 @@ private fun InfoPanel(photo: PhotoEntity, modifier: Modifier = Modifier) {
                     stringResource(R.string.detail_saved),
                     "${formatKb(saved)} (${String.format("%.0f", pct)}%)",
                 )
+                photo.compressedAtMs?.let { at ->
+                    InfoLine(
+                        stringResource(R.string.detail_compressed_at),
+                        DateFormat.getDateTimeInstance().format(Date(at)),
+                    )
+                }
             }
             InfoLine(
                 stringResource(R.string.detail_size),

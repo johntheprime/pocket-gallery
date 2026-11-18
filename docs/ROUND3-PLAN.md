@@ -63,22 +63,26 @@ Current base: 0.6.13 (versionCode 20).
 
 ## B. Requested features
 
-- [ ] G1 — Remove the redundant year header text
+- [x] G1 — Remove the redundant year header text
   - The yearly gap keeps its spacing but no longer renders the year line
     (the following month header already includes the year).
   - Acceptance: no "2026" line above "2026 · March".
+  - **Done (0.6.22/29).** Year items render an 8 dp `Spacer`; no year text.
 
-- [ ] G2 — Fast scroll thumb in the gallery
+- [x] G2 — Fast scroll thumb in the gallery
   - A slim draggable thumb appears while scrolling and lingers ~1.5 s after;
     dragging jumps proportionally through the grid (older photos fast).
   - Tests: `FastScroll` position mapping (fraction → item index).
   - Acceptance: dragging the thumb reaches the oldest photos quickly.
+  - **Done (0.6.22/29).** `FastScrollBar` + `FastScroll` (clamping tested).
 
-- [ ] G3 — Double-tap the Gallery tab to sync
+- [x] G3 — Double-tap the Gallery tab to sync
   - Tapping the already-selected Gallery tab runs an incremental sync and
     reports the result (even when everything is already up to date).
   - Acceptance: second tap on Gallery syncs and shows "already up to date"
     or the change counts.
+  - **Done (0.6.22/29).** Double-tap flag + pull-to-sync; empty diffs report
+    “已是最新 / Already up to date”.
 
 ## C. Notes
 

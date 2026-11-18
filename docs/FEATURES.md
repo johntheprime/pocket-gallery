@@ -36,3 +36,29 @@ the four bottom-nav columns.
 
 Already identified as P1-1 in [docs/PHASE4-REVIEW.md](PHASE4-REVIEW.md); keep it
 on the feature list until the multi-select bar exposes these actions.
+
+---
+
+# Feature requests — round 4 (2026-11-18)
+
+Implemented in 0.6.22 / code 29; see `docs/FIXES.md` §8 and `docs/TODO.md`.
+
+## F7 — Link from a search hit to adjacent photos
+
+While viewing a search result, a link button swaps the pager to the full
+gallery around that photo so related neighbours can be checked. Back (or the
+same button) returns to the search hit, then the next back returns to the
+preserved search results.
+
+## F8 — Fast-scroll thumb on the gallery
+
+A slim side thumb appears while the grid scrolls and lingers ~1.5 s after the
+last scroll event so it can be grabbed. Dragging/tapping maps the lane position
+proportionally through every photo (much faster than flinging to old years).
+
+## F9 — Sync gestures for the gallery
+
+- Double-tap the already-selected Gallery tab to run an incremental sync.
+- Pull down at the top of the gallery (even when already up to date) to sync.
+- Both report a result, including “已是最新 / Already up to date” when nothing
+  changed.

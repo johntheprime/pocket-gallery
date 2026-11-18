@@ -35,7 +35,12 @@ class Compressor(
 ) {
     val backupDir: File get() = File(context.filesDir, "originals")
 
-    suspend fun compress(photo: PhotoEntity, targetKb: Int): CompressOutcome {
+    suspend fun compress(
+        photo: PhotoEntity,
+        targetKb: Int,
+        /** Keep the pre-compression backup after a successful write. */
+        keepOriginal: Boolean = true,
+    ): CompressOutcome {
         require(!photo.isVideo) { "Videos are read-only and never compressed" }
         val uri = MediaStoreRow.itemUri(photo.isVideo, photo.id)
         val original = readBytes(uri)
@@ -82,6 +87,7 @@ class Compressor(
                     // Write THIS encoding, not just the tracked best.
                     writeThrough(uri, encoded.bytesArray, original, backup)
                     scaled.recycle()
+                    if (!keepOriginal) backup.delete()
                     return refreshRow(
                         photo,
                         CompressOutcome(
@@ -104,6 +110,7 @@ class Compressor(
         // (the old code re-encoded a fixed 384 px rung, discarding `best`).
         val fallback = requireNotNull(best) { "No encodable result" }
         writeThrough(uri, fallback.data, original, backup)
+        if (!keepOriginal) backup.delete()
         return refreshRow(
             photo,
             CompressOutcome(

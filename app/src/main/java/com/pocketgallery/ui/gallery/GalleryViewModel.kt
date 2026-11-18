@@ -71,6 +71,14 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     private val compressProgressState = MutableStateFlow<CompressProgress?>(null)
     val compressProgress: StateFlow<CompressProgress?> = compressProgressState
 
+    /** "Keep original" checkbox in the estimate dialog; off by default. */
+    private val keepOriginal = MutableStateFlow(false)
+    val keepOriginalOnCompress: StateFlow<Boolean> = keepOriginal
+
+    fun setKeepOriginal(keep: Boolean) {
+        keepOriginal.value = keep
+    }
+
     /** Custom albums for the add-to-album chooser (system = buckets, implicit). */
     val customAlbums: StateFlow<List<com.pocketgallery.data.db.entity.AlbumEntity>> =
         repo.observeAlbums()
@@ -249,6 +257,8 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     fun compressSelection() {
         val ids = selection.value.toList()
         if (ids.isEmpty()) return
+        // Each batch starts with the option unselected, as requested.
+        keepOriginal.value = false
         viewModelScope.launch {
             val targetKb = repo.settings.compression.first().targetKb
             val photos = repo.photos(ids)
@@ -329,6 +339,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun startCompression(ids: List<Long>) {
         selection.value = emptySet()
+        val keep = keepOriginal.value
         viewModelScope.launch {
             var ok = 0
             var failed = 0
@@ -347,7 +358,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                         },
                     ) { photo ->
                         try {
-                            Container.compressor.compress(photo, targetKb)
+                            Container.compressor.compress(photo, targetKb, keepOriginal = keep)
                             ok++
                         } catch (e: CancellationException) {
                             throw e

@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Unarchive
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
@@ -120,6 +121,7 @@ fun GalleryScreen(
     val writeRequest by vm.writeRequest.collectAsState()
     val compressEstimate by vm.compressEstimate.collectAsState()
     val compressProgress by vm.compressProgress.collectAsState()
+    val keepOriginal by vm.keepOriginalOnCompress.collectAsState()
     val pinch = remember { GridPinch() }
     val gridState = rememberLazyGridState()
     val scope = rememberCoroutineScope()
@@ -552,8 +554,22 @@ fun GalleryScreen(
                         ),
                         color = MaterialTheme.colorScheme.primary,
                     )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Checkbox(
+                            checked = keepOriginal,
+                            onCheckedChange = vm::setKeepOriginal,
+                        )
+                        Text(
+                            stringResource(R.string.compress_keep_original),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                     if (!MediaManageAccess.isGranted(context)) {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             stringResource(R.string.compress_grant_hint),
                             style = MaterialTheme.typography.bodySmall,

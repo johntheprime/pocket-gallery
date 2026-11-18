@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +50,8 @@ fun PhotoCell(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    /** Decode target for the thumbnail (cell width in px); 0 = unconstrained. */
+    thumbSizePx: Int = 0,
 ) {
     val borderColor = MaterialTheme.colorScheme.primary
     Box(
@@ -71,12 +74,24 @@ fun PhotoCell(
                 },
             ),
     ) {
-        val builder = ImageRequest.Builder(LocalContext.current)
-            .data(photoUri(photo))
-            .setParameter("v", photo.sizeBytes.toString())
-        if (photo.isVideo) builder.decoderFactory(VideoFrameDecoder.Factory())
+        val context = LocalContext.current
+        // Building the request once per photo/size keeps scrolling cheap; a
+        // small decode target is what makes the 16-column grid smooth.
+        val model = remember(photo.id, photo.sizeBytes, thumbSizePx) {
+            ImageRequest.Builder(context)
+                .data(photoUri(photo))
+                .apply {
+                    if (thumbSizePx > 0) size(thumbSizePx)
+                    setParameter("v", photo.sizeBytes.toString())
+                    if (photo.isVideo) decoderFactory(VideoFrameDecoder.Factory())
+                }
+                .build()
+        }
+        // Placeholder tint paints instantly while the decode is in flight, so
+        // cells appear top-down instead of popping in at random.
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant))
         AsyncImage(
-            model = builder.build(),
+            model = model,
             contentDescription = photo.displayName,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),

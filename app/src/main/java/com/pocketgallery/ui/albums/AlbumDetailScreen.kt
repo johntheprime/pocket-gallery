@@ -2,6 +2,7 @@ package com.pocketgallery.ui.albums
 
 import android.app.Application
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -133,6 +136,12 @@ fun AlbumDetailScreen(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     val gridState = rememberLazyGridState()
     val pinch = remember { GridPinch() }
+    // Same cell-sized thumbnail decode as the main gallery (smooth at 16 cols).
+    val density = LocalDensity.current
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val thumbSizePx = remember(columns, screenWidthDp, density) {
+        with(density) { (screenWidthDp.toFloat() / columns).dp.roundToPx() }
+    }
 
     LaunchedEffect(gridState) {
         var previousIndex = gridState.firstVisibleItemIndex
@@ -201,6 +210,7 @@ fun AlbumDetailScreen(
                 items(state.photos, key = { it.id }) { photo ->
                     AlbumPhotoCell(
                         photo = photo,
+                        thumbSizePx = thumbSizePx,
                         onClick = {
                             onOpenViewer(
                                 state.photos.map { it.id },
@@ -239,7 +249,7 @@ fun AlbumDetailScreen(
 }
 
 @Composable
-private fun AlbumPhotoCell(photo: PhotoEntity, onClick: () -> Unit) {
+private fun AlbumPhotoCell(photo: PhotoEntity, thumbSizePx: Int = 0, onClick: () -> Unit) {
     Box(
         Modifier
             .padding(1.dp)
@@ -247,12 +257,20 @@ private fun AlbumPhotoCell(photo: PhotoEntity, onClick: () -> Unit) {
             .clip(RoundedCornerShape(6.dp))
             .clickable(onClick = onClick),
     ) {
-        val builder = ImageRequest.Builder(LocalContext.current)
-            .data(photoUri(photo))
-            .setParameter("v", photo.sizeBytes.toString())
-        if (photo.isVideo) builder.decoderFactory(VideoFrameDecoder.Factory())
+        val context = LocalContext.current
+        val model = remember(photo.id, photo.sizeBytes, thumbSizePx) {
+            ImageRequest.Builder(context)
+                .data(photoUri(photo))
+                .apply {
+                    if (thumbSizePx > 0) size(thumbSizePx)
+                    setParameter("v", photo.sizeBytes.toString())
+                    if (photo.isVideo) decoderFactory(VideoFrameDecoder.Factory())
+                }
+                .build()
+        }
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant))
         AsyncImage(
-            model = builder.build(),
+            model = model,
             contentDescription = photo.displayName,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),

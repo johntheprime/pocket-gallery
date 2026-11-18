@@ -77,6 +77,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -197,6 +199,14 @@ fun GalleryScreen(
 
     val visible = if (state.showArchived) archived else photos
     val sections = remember(visible) { MonthSections.group(visible) }
+    // Decode thumbnails at the actual cell width: at 16 columns this is a few
+    // hundred px instead of full-size decodes, which is what kept scrolling
+    // laggy in the dense grid.
+    val density = LocalDensity.current
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val thumbSizePx = remember(columns, screenWidthDp, density) {
+        with(density) { (screenWidthDp.toFloat() / columns).dp.roundToPx() }
+    }
     // Month under the thumb: the dragged item while dragging, otherwise the
     // first visible one (regular scrolling also reveals the thumb).
     val hintSection = MonthSections.sectionAtItem(
@@ -399,6 +409,7 @@ fun GalleryScreen(
                                     }
                                 },
                                 onLongClick = { vm.toggleSelected(photo.id) },
+                                thumbSizePx = thumbSizePx,
                             )
                         }
                     }

@@ -86,6 +86,7 @@
     <string name="compress_estimate_current">Current total: %1$s</string>
     <string name="compress_estimate_ceiling">Target: ≤ %1$d KB each, ≤ %2$s total</string>
     <string name="compress_estimate_saving">Expected saving up to: %1$s</string>
+    <string name="compress_grant_hint">Overwriting originals needs system consent; grant “Modify and delete media” to skip the system confirmation.</string>
     <string name="compress_select_first">Select photos to compress first</string>
     <string name="detail_size">Size</string>
     <string name="detail_bucket">Folder</string>

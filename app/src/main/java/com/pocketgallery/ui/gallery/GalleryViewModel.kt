@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.pocketgallery.Container
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.data.model.OcrStatus
 import com.pocketgallery.data.ocr.BatchLoop
 import com.pocketgallery.data.rules.PlannedChange
@@ -268,6 +269,13 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         pendingCompress.value = null
         val ids = pendingCompressIds
         if (ids.isEmpty()) return
+        // With MANAGE_MEDIA the per-batch "Allow PocketGallery to modify this
+        // photo?" system dialog is redundant: the user already confirmed the
+        // estimate, so compress straight away.
+        if (MediaManageAccess.isGranted(getApplication())) {
+            onWriteRequestResult(granted = true)
+            return
+        }
         viewModelScope.launch {
             try {
                 pendingWrite.value = repo.prepareWrite(ids)

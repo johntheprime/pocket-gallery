@@ -34,7 +34,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -70,20 +72,25 @@ fun SearchScreen(
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
+    // Opening a result must not clear the session: coming back from the viewer
+    // restores the same query and results. Any other leave (back, tab switch)
+    // starts the next visit blank.
+    var openingViewer by remember { mutableStateOf(false) }
 
-    // Leaving the search screen (back, tab switch, or opening a result) clears
-    // the session so the next visit starts blank (reported: old query/results
-    // were still there).
     DisposableEffect(Unit) {
         onDispose {
             keyboard?.hide()
-            vm.reset()
+            if (!openingViewer) vm.reset()
         }
     }
 
     LaunchedEffect(Unit) {
-        focus.requestFocus()
-        keyboard?.show()
+        // Returning from the viewer keeps the query; do not pop the keyboard
+        // over the restored results.
+        if (query.isEmpty()) {
+            focus.requestFocus()
+            keyboard?.show()
+        }
     }
 
     Scaffold(
@@ -194,7 +201,9 @@ fun SearchScreen(
                         selected = false,
                         onClick = {
                             // Carry the query: the viewer highlights the
-                            // matched OCR lines (reverse lookup).
+                            // matched OCR lines (reverse lookup). Mark this as
+                            // a viewer push so the session survives the trip.
+                            openingViewer = true
                             onOpenViewer(results.map { it.id }, index, query)
                         },
                     )

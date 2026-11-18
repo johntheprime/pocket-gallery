@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -43,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -69,7 +69,6 @@ fun SearchScreen(
     val query by vm.queryText.collectAsState()
     val results by vm.results.collectAsState()
     val columns by vm.gridColumns.collectAsState()
-    val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
     // Opening a result must not clear the session: coming back from the viewer
@@ -96,72 +95,79 @@ fun SearchScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            // Compact pill search bar: back chevron + rounded field, aligned
-            // like a native search screen (the old outlined field was oversized
-            // and oddly positioned).
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        Icons.Default.ArrowBack,
-                        stringResource(R.string.action_cancel),
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.weight(1f).height(44.dp),
+            // Compact one-line search bar: back chevron + slim rounded field,
+            // pinned below the status bar. Opaque, so scrolled results cannot
+            // show through behind the field.
+            Surface(color = MaterialTheme.colorScheme.surface) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(start = 2.dp, end = 10.dp, top = 2.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        Modifier.padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
                         Icon(
-                            Icons.Default.Search,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Icons.Default.ArrowBack,
+                            stringResource(R.string.action_cancel),
                             modifier = Modifier.size(20.dp),
                         )
-                        Box(Modifier.weight(1f).padding(start = 8.dp)) {
-                            // foundation BasicTextField has no placeholder
-                            // slot — draw one behind the field.
-                            if (query.isEmpty()) {
-                                Text(
-                                    stringResource(R.string.search_hint),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.weight(1f).height(40.dp),
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.Default.Search,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Box(Modifier.weight(1f).padding(start = 6.dp)) {
+                                // foundation BasicTextField has no placeholder
+                                // slot — draw one behind the field.
+                                if (query.isEmpty()) {
+                                    Text(
+                                        stringResource(R.string.search_hint),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                    )
+                                }
+                                BasicTextField(
+                                    value = query,
+                                    onValueChange = vm::setQuery,
+                                    singleLine = true,
+                                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    ),
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                    keyboardActions = KeyboardActions(
+                                        onSearch = { keyboard?.hide() },
+                                    ),
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .focusRequester(focus),
                                 )
                             }
-                            BasicTextField(
-                                value = query,
-                                onValueChange = vm::setQuery,
-                                singleLine = true,
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                ),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                keyboardActions = KeyboardActions(
-                                    onSearch = { keyboard?.hide() },
-                                ),
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .focusRequester(focus),
-                            )
-                        }
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { vm.setQuery("") }, modifier = Modifier.size(28.dp)) {
-                                Icon(
-                                    Icons.Default.Close,
-                                    stringResource(R.string.action_cancel),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp),
-                                )
+                            if (query.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { vm.setQuery("") },
+                                    modifier = Modifier.size(24.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        stringResource(R.string.action_cancel),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
                             }
                         }
                     }

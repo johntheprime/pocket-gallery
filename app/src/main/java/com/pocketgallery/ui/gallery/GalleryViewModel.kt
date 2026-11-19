@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import com.pocketgallery.Container
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.PhotoEntity
-import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.data.model.OcrStatus
 import com.pocketgallery.data.ocr.BatchLoop
 import com.pocketgallery.data.rules.PlannedChange
@@ -284,14 +283,18 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         pendingCompress.value = null
         val ids = pendingCompressIds
         if (ids.isEmpty()) return
-        // With MANAGE_MEDIA the per-batch "Allow PocketGallery to modify this
-        // photo?" system dialog is redundant: the user already confirmed the
-        // estimate, so compress straight away.
-        if (MediaManageAccess.isGranted(getApplication())) {
-            onWriteRequestResult(granted = true)
-            return
-        }
         viewModelScope.launch {
+            // MANAGE_MEDIA is not enough on every OEM build: MIUI reports the
+            // special access as granted while MediaProvider still rejects the
+            // in-place overwrite ("no access to content://media/..."). Probe a
+            // real read-write descriptor and fall back to the system write
+            // consent dialog when the fast path is unavailable.
+            val images = repo.photos(ids).filterNot { it.isVideo }
+            val writable = images.isNotEmpty() && images.all { Container.compressor.canWrite(it) }
+            if (writable) {
+                onWriteRequestResult(granted = true)
+                return@launch
+            }
             try {
                 pendingWrite.value = repo.prepareWrite(ids)
             } catch (e: Exception) {

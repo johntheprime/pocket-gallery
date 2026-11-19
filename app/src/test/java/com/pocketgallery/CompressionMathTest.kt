@@ -66,4 +66,32 @@ class CompressionMathTest {
         assertTrue(ladder.first() <= CompressionMath.MAX_DECODE_DIM)
         assertTrue(ladder.all { it <= CompressionMath.MAX_DECODE_DIM })
     }
+
+    @Test
+    fun `ladder can skip rungs above an estimated start dimension`() {
+        val ladder = CompressionMath.dimensionsFor(4096, startDim = 1761)
+        assertEquals(1761, ladder.first())
+        assertTrue(ladder.all { it <= 1761 })
+        assertEquals(listOf(1600, 1200, 960, 768, 640, 512, 384), ladder.drop(1))
+    }
+
+    @Test
+    fun `small targets start at a resolution that can plausibly fit`() {
+        // 100 KB on a 16 MP photo: the old ladder decoded 4096 px first.
+        val start = CompressionMath.firstDimensionFor(4624, 3472, 100L * 1024)
+        assertTrue("start=$start", start in 1200..2200)
+        assertTrue(start < 4096)
+    }
+
+    @Test
+    fun `large targets keep the original resolution`() {
+        assertEquals(4624, CompressionMath.firstDimensionFor(4624, 3472, 20L * 1024 * 1024))
+    }
+
+    @Test
+    fun `start dimension never exceeds the source or goes below one`() {
+        assertEquals(640, CompressionMath.firstDimensionFor(640, 480, 50L * 1024 * 1024))
+        assertTrue(CompressionMath.firstDimensionFor(640, 480, 1) >= 1)
+        assertEquals(1, CompressionMath.firstDimensionFor(0, 0, 100L * 1024))
+    }
 }

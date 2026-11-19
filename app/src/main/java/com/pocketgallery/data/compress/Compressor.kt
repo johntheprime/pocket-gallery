@@ -9,6 +9,8 @@ import androidx.exifinterface.media.ExifInterface
 import com.pocketgallery.data.db.dao.PhotoDao
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.media.MediaStoreRow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -20,6 +22,35 @@ data class CompressOutcome(
     val width: Int,
     val height: Int,
     val backupPath: String,
+)
+
+/**
+ * Merge the freshly queried MediaStore row with what was actually written.
+ * Right after `openOutputStream` closes, MediaProvider (observed on MIUI) may
+ * still return the old size/dimensions/date — using them left the grid showing
+ * the pre-compression size and the indexer treated the photo as a foreign
+ * change (dropping OCR). The bytes and dimensions we wrote are authoritative,
+ * and DATE_MODIFIED is truncated to whole seconds like MediaStore does.
+ */
+internal fun compressedEntity(
+    original: PhotoEntity,
+    fresh: PhotoEntity,
+    outcome: CompressOutcome,
+    nowMs: Long,
+): PhotoEntity = fresh.copy(
+    width = outcome.width,
+    height = outcome.height,
+    sizeBytes = outcome.newBytes,
+    dateModifiedMs = (nowMs / 1000L) * 1000L,
+    // User/derived state survives an in-place rewrite.
+    styleTag = original.styleTag,
+    ocrStatus = original.ocrStatus,
+    archived = original.archived,
+    // MediaStore may rewrite DATE_TAKEN when the file is overwritten; the
+    // photo's creation date must survive compression.
+    dateTakenMs = original.dateTakenMs,
+    compressedAtMs = nowMs,
+    originalSizeBytes = original.originalSizeBytes ?: outcome.originalBytes,
 )
 
 /**
@@ -46,82 +77,119 @@ class Compressor(
         val original = readBytes(uri)
         val targetBytes = targetKb.coerceAtLeast(20) * 1024L
 
+        // Already within the target: do not re-encode, rewrite the file, or
+        // create a backup. Re-compressing a small photo only loses quality.
+        if (original.size <= targetBytes) {
+            return CompressOutcome(
+                originalBytes = original.size.toLong(),
+                newBytes = original.size.toLong(),
+                quality = 100,
+                width = photo.width,
+                height = photo.height,
+                backupPath = "",
+            )
+        }
+
+        // --- decode + orient ---------------------------------------------
+        // Validate the file before writing a backup, so an undecodable photo
+        // leaves no stray files behind.
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(original, 0, original.size, bounds)
+        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Cannot decode ${photo.displayName}" }
+        val orientation = readOrientationFromBytes(original)
+
         // --- backup BEFORE touching the original -------------------------
         backupDir.mkdirs()
         val ext = photo.displayName.substringAfterLast('.', "bin")
         val backup = File(backupDir, "${photo.id}-${System.currentTimeMillis()}.$ext")
         backup.writeBytes(original)
 
-        // --- decode + orient ---------------------------------------------
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(original, 0, original.size, bounds)
-        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Cannot decode ${photo.displayName}" }
-        val orientation = readOrientationFromBytes(original)
-
         // --- ladders ------------------------------------------------------
-        var best: Encoded? = null
+        // Start where the target can plausibly be met: encoding a 16 MP photo
+        // top-down took ~55 s before failing on device. Everything below this
+        // rung is tried when the estimate was too optimistic.
         val boundsMax = maxOf(bounds.outWidth, bounds.outHeight)
         // Cap the decode itself: a 50 MP original must never materialise as a
         // full-size bitmap (memory spike froze the app and triggered the OS
         // kill suggestion).
         val decodeTop = CompressionMath.decodeCap(boundsMax)
-        for (maxDim in CompressionMath.dimensionsFor(decodeTop)) {
-            val (w, h) = CompressionMath.downscale(bounds.outWidth, bounds.outHeight, maxDim)
-            val sample = CompressionMath.sampleSizeFor(bounds.outWidth, bounds.outHeight, maxDim)
-            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-            val decoded = BitmapFactory.decodeByteArray(original, 0, original.size, opts) ?: continue
-            val scaled = scaleAndRotate(decoded, w, h, orientation)
-            var q = CompressionMath.QUALITY_START
-            while (true) {
-                val encoded = encodeWebp(scaled, q)
-                if (best == null || encoded.bytes < best!!.bytes) {
-                    best = Encoded(
-                        bytes = encoded.bytes,
-                        quality = q,
-                        width = scaled.width,
-                        height = scaled.height,
-                        data = encoded.bytesArray,
-                    )
-                }
-                if (encoded.bytes <= targetBytes) {
-                    // Write THIS encoding, not just the tracked best.
-                    writeThrough(uri, encoded.bytesArray, original, backup)
+        val startDim = CompressionMath.firstDimensionFor(
+            bounds.outWidth,
+            bounds.outHeight,
+            targetBytes,
+        )
+        // A write can fail after the backup was created (MediaStore permission
+        // denials, OOM). Only keep the backup once the original was replaced;
+        // otherwise failed attempts leave 10 MB orphan files behind.
+        var wrote = false
+        try {
+            var best: Encoded? = null
+            for (maxDim in CompressionMath.dimensionsFor(decodeTop, startDim)) {
+                val (w, h) = CompressionMath.downscale(bounds.outWidth, bounds.outHeight, maxDim)
+                val sample = CompressionMath.sampleSizeFor(bounds.outWidth, bounds.outHeight, maxDim)
+                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                val decoded = BitmapFactory.decodeByteArray(original, 0, original.size, opts) ?: continue
+                val scaled = scaleAndRotate(decoded, w, h, orientation)
+                val width = scaled.width
+                val height = scaled.height
+                // Encode the quality floor first. If even that is too large,
+                // this dimension cannot hit the target: remember the smallest
+                // result and move on instead of walking all twelve qualities.
+                val floor = encodeWebp(scaled, CompressionMath.QUALITY_FLOOR)
+                if (floor.bytes <= targetBytes) {
+                    val chosen = bestQualityUnder(scaled, targetBytes, floor)
                     scaled.recycle()
-                    if (!keepOriginal) backup.delete()
-                    return refreshRow(
+                    val written = writeThrough(uri, chosen.bytesArray, original, backup)
+                    wrote = true
+                    val outcome = refreshRow(
                         photo,
                         CompressOutcome(
                             originalBytes = original.size.toLong(),
-                            newBytes = encoded.bytes,
-                            quality = q,
-                            width = scaled.width,
-                            height = scaled.height,
+                            newBytes = written,
+                            quality = chosen.quality,
+                            width = width,
+                            height = height,
                             backupPath = backup.absolutePath,
                         ),
                     )
+                    if (!keepOriginal) backup.delete()
+                    return outcome
                 }
-                val next = CompressionMath.nextQuality(q) ?: break
-                q = next
+                if (best == null || floor.bytes < best!!.bytes) {
+                    best = Encoded(
+                        bytes = floor.bytes,
+                        quality = CompressionMath.QUALITY_FLOOR,
+                        width = width,
+                        height = height,
+                        data = floor.bytesArray,
+                    )
+                }
+                scaled.recycle()
             }
-            scaled.recycle()
-        }
 
-        // Nothing hit the target: write the smallest result actually encoded
-        // (the old code re-encoded a fixed 384 px rung, discarding `best`).
-        val fallback = requireNotNull(best) { "No encodable result" }
-        writeThrough(uri, fallback.data, original, backup)
-        if (!keepOriginal) backup.delete()
-        return refreshRow(
-            photo,
-            CompressOutcome(
-                originalBytes = original.size.toLong(),
-                newBytes = fallback.bytes,
-                quality = fallback.quality,
-                width = fallback.width,
-                height = fallback.height,
-                backupPath = backup.absolutePath,
-            ),
-        )
+            // Nothing hit the target: write the smallest result actually
+            // encoded (the old code re-encoded a fixed 384 px rung).
+            val fallback = requireNotNull(best) { "No encodable result" }
+            val written = writeThrough(uri, fallback.data, original, backup)
+            wrote = true
+            val outcome = refreshRow(
+                photo,
+                CompressOutcome(
+                    originalBytes = original.size.toLong(),
+                    newBytes = written,
+                    quality = fallback.quality,
+                    width = fallback.width,
+                    height = fallback.height,
+                    backupPath = backup.absolutePath,
+                ),
+            )
+            if (!keepOriginal) backup.delete()
+            return outcome
+        } catch (t: Throwable) {
+            // The original is still untouched when no write happened.
+            if (!wrote) backup.delete()
+            throw t
+        }
     }
 
     // --- internals ---------------------------------------------------------
@@ -134,14 +202,56 @@ class Compressor(
         val data: ByteArray,
     )
 
-    private class WebpBytes(val bytesArray: ByteArray) {
+    private class WebpBytes(val bytesArray: ByteArray, val quality: Int) {
         val bytes: Long get() = bytesArray.size.toLong()
     }
 
     private fun encodeWebp(bitmap: Bitmap, quality: Int): WebpBytes {
         val out = ByteArrayOutputStream()
         bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, quality, out)
-        return WebpBytes(out.toByteArray())
+        return WebpBytes(out.toByteArray(), quality)
+    }
+
+    /**
+     * Highest quality on the 5-point grid that still fits [targetBytes],
+     * assuming the quality floor already fits. WebP size grows with quality,
+     * so a binary search needs ~4 encodes instead of the old linear ladder.
+     */
+    private fun bestQualityUnder(
+        bitmap: Bitmap,
+        targetBytes: Long,
+        floor: WebpBytes,
+    ): WebpBytes {
+        var low = CompressionMath.QUALITY_FLOOR
+        var high = CompressionMath.QUALITY_START
+        var chosen = floor
+        while (low < high) {
+            val mid = ((low + high + 1) / 2 / CompressionMath.QUALITY_STEP) *
+                CompressionMath.QUALITY_STEP
+            if (mid <= low) break
+            val encoded = encodeWebp(bitmap, mid)
+            if (encoded.bytes <= targetBytes) {
+                chosen = encoded
+                low = mid
+            } else {
+                high = mid - CompressionMath.QUALITY_STEP
+            }
+        }
+        return chosen
+    }
+
+    /**
+     * Whether this app can actually open the item for writing. Checking
+     * `MANAGE_MEDIA` alone is not enough: some OEM builds report the special
+     * access as granted while MediaProvider still rejects the write. Probing
+     * `rw` (which does not truncate) tells us whether the fast path works.
+     */
+    suspend fun canWrite(photo: PhotoEntity): Boolean = withContext(Dispatchers.IO) {
+        if (photo.isVideo) return@withContext false
+        val uri = MediaStoreRow.itemUri(photo.isVideo, photo.id)
+        runCatching {
+            context.contentResolver.openFileDescriptor(uri, "rw")?.use { }
+        }.isSuccess
     }
 
     /** EXIF-fix: bake rotation into pixels; output needs no orientation tag. */
@@ -167,17 +277,26 @@ class Compressor(
 
     /**
      * Overwrite in place via MediaStore, carrying over the original's EXIF
-     * date fields (orientation is baked into the pixels now).
+     * date fields (orientation is baked into the pixels now). Returns the
+     * final file size: EXIF tags added here make it slightly larger than the
+     * encoded WebP, and MediaStore reports the file length.
      */
-    private fun writeThrough(uri: Uri, webpBytes: ByteArray, original: ByteArray, backup: File) {
+    private fun writeThrough(
+        uri: Uri,
+        webpBytes: ByteArray,
+        original: ByteArray,
+        backup: File,
+    ): Long {
         val temp = File.createTempFile("pg-compress", ".webp", context.cacheDir)
         temp.writeBytes(webpBytes)
         copyExif(original, temp)
+        val written = temp.length()
         context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
             temp.inputStream().use { it.copyTo(out) }
         } ?: error("Cannot open output stream for $uri")
         temp.delete()
         check(backup.exists())
+        return written
     }
 
     /** Copy the date-relevant EXIF tags; orientation stays normal. */
@@ -210,19 +329,9 @@ class Compressor(
         if (fresh != null) {
             // Fresh size/mime/dates from MediaStore; OCR/style/archive state
             // preserved — the indexer will see no file change on next sync.
-            val updated = fresh.toEntity().copy(
-                styleTag = photo.styleTag,
-                ocrStatus = photo.ocrStatus,
-                archived = photo.archived,
-                // MediaStore may rewrite DATE_TAKEN when the file is
-                // overwritten; the photo's creation date must survive
-                // compression (grid order and EXIF info depend on it).
-                dateTakenMs = photo.dateTakenMs,
-                // Compression time is separate metadata.
-                compressedAtMs = System.currentTimeMillis(),
-                originalSizeBytes = photo.originalSizeBytes ?: outcome.originalBytes,
+            photoDao.upsertAll(
+                listOf(compressedEntity(photo, fresh.toEntity(), outcome, System.currentTimeMillis())),
             )
-            photoDao.upsertAll(listOf(updated))
         }
         return outcome
     }

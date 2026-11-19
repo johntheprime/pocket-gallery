@@ -112,7 +112,7 @@ behaviour), and the release does not toggle the cell again.
 
 ---
 
-# Round 8 — 0.10.0 / code 35
+# Round 8 — 0.10.0 / code 35 (label fix in 0.10.1 / 36)
 
 ## F18 — Simplified and Traditional Chinese, in-app language selection
 
@@ -126,3 +126,8 @@ Settings → Language offers **System default / English / 简体中文 / 繁體�
 `attachBaseContext()` can apply it before DI is ready; `LocaleManager` wraps
 the Application and Activity contexts and the Activity is recreated so Compose
 recomposes with the new strings. No runtime download — the app stays offline.
+
+Language names are shown as **endonyms** in every locale — `English`,
+`简体中文`, `繁體中文` — so a speaker who only reads one of those languages can
+always recognise their own option regardless of the current UI language.
+Only the "System default" hint and the dialog text are localised per UI locale.

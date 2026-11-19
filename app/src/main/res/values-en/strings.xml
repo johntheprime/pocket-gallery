@@ -204,6 +204,6 @@
     <string name="settings_language_restart">The app restarts after switching.</string>
     <string name="settings_language_system">System default</string>
     <string name="settings_language_en">English</string>
-    <string name="settings_language_zh_cn">Simplified Chinese</string>
-    <string name="settings_language_zh_tw">Traditional Chinese</string>
+    <string name="settings_language_zh_cn">简体中文</string>
+    <string name="settings_language_zh_tw">繁體中文</string>
 </resources>

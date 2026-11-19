@@ -128,6 +128,11 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         selection.value = selection.value.let { if (id in it) it - id else it + id }
     }
 
+    /** Explicit state, used by swipe-to-select (add or remove while painting). */
+    fun setSelected(id: Long, selected: Boolean) {
+        selection.value = if (selected) selection.value + id else selection.value - id
+    }
+
     fun selectAll(ids: List<Long>) {
         selection.value = ids.toSet()
     }

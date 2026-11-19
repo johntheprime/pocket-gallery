@@ -82,3 +82,30 @@ Implemented in 0.8.0 / code 31; details in `docs/FIXES.md` §10.
 
 See “Ideas from other phone galleries” in `docs/IDEAS.md` for the suggested
 next features.
+
+---
+
+# Round 7 — requested features (2026-11-19)
+
+Implemented in 0.9.0 / code 32; bug details in `docs/FIXES.md` §11.
+
+## F15 — Batch share from the selection bar
+
+A share icon sends every selected photo/video through `ACTION_SEND_MULTIPLE`
+with the system chooser. The MIME type is `image/*`, `video/*` or `*/*` for a
+mixed selection; target apps receive temporary read access to the MediaStore
+URIs. Offline: no `INTERNET` permission is involved.
+
+## F16 — Batch export to a folder
+
+An export icon opens the SAF folder picker and copies the selection into the
+chosen folder. Existing names are numbered (`name (1).jpg`), images and videos
+keep their extensions, and the selection clears once the copy succeeds. A
+snackbar reports the copied count (or the partial result).
+
+## F17 — Swipe to select across the grid
+
+A long press starts selection on the touched cell; dragging across further
+photos selects every cell crossed without lifting the finger. Starting the
+gesture on an already-selected photo deselects as it paints (symmetric
+behaviour), and the release does not toggle the cell again.

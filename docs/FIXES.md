@@ -410,3 +410,53 @@ Thumbnails now request a decode size equal to the cell width (remembered per
 photo/size), and each cell paints a placeholder tint immediately. At 16
 columns the decoder no longer processes full-size images, so scrolling stays
 responsive and cells fill in top-down.
+
+---
+
+## 11. Round 7
+
+Reported 2026-11-19 (base 0.8.0 / code 31). Implemented in 0.9.0 / code 32.
+
+### B16 — Compression stopped working on the latest camera photo
+
+**Symptom.** Selecting the newest 11.6 MB photo, confirming the estimate and
+accepting the system dialog left the file untouched; the estimate kept
+showing ~11.1 MB. `appops get com.pocketgallery MANAGE_MEDIA` reported
+`allow`, yet the write failed with `RecoverableSecurityException: …
+content://media/external_primary/images/media/1001681833`.
+
+**Cause.** The fast path trusted `MediaManageAccess.isGranted()`; this OEM
+reports the special access as granted while MediaProvider still rejects
+in-place writes. The failure also happened after the backup file was created
+but before any bytes were written, leaving ~11 MB orphan files in
+`files/originals`.
+
+**Fix.**
+- `Compressor.canWrite()` probes the item with an `rw` open (no truncation);
+  `confirmCompressSelection` requests `MediaStore.createWriteRequest` consent
+  for the whole selection when any probe fails.
+- The dimension ladder starts at `CompressionMath.firstDimensionFor(...)`
+  (estimated from the 100 KB target) instead of encoding the 4096 px cap
+  first: a batch no longer spends ~55 s per photo before reaching a rung that
+  can actually fit.
+- A failure before the write deletes the just-created backup
+  (`wrote` flag); with "keep original" off, a successful write deletes it too.
+- `refreshRow` now stores the file length (after EXIF is merged) and the
+  encoded dimensions. Querying MediaStore immediately after the overwrite
+  returns the *previous* size on this ROM, which made the grid show the old
+  size and made the next sync treat the row as a foreign change.
+- `DATE_MODIFIED` is truncated to whole seconds to match MediaStore.
+
+**Verified.** 11.6 MB → 89,776 bytes (1739×1306), `compressedAtMs` set, no new
+backup left behind, DB row matches MediaStore exactly after a second
+compression (101,978 bytes).
+
+### B17 — Swipe selection started on the wrong photo
+
+**Cause.** `LazyGridItemInfo.offset` is relative to the padded content area,
+while the long-press pointer position is relative to the whole grid node; the
+Scaffold top padding was missing from the hit test, so a press on the photo in
+row 3 selected row 5.
+
+**Fix.** `photoCellsNow(topPad, startPad)` adds the Scaffold content padding
+back before hit-testing (`GalleryScreen`).

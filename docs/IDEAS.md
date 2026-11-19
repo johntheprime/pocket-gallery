@@ -1,4 +1,4 @@
-# Ideas from other phone galleries
+# Ideas from other mobile phones' galleries
 
 Reviewed 2026-11-18 against the system galleries on other mobile phones.
 PocketGallery is fully offline (no INTERNET), so cloud-only features are
@@ -15,7 +15,7 @@ listed as “not applicable” unless an offline variant exists.
 | Cleanup | “Free up space”, duplicates, blurry shots | Batch compress (size target) |
 | Editing | Crop/rotate/filter, collage | None |
 | Playback | Video player with gestures, live photos | Video thumbnails, system playback |
-| Sharing | Batch share + optional cloud links | None (offline) |
+| Sharing | Batch share + optional cloud links | Batch share + SAF export (offline) |
 | Transitions | Zoom-from-thumb | Instant page |
 
 ## Recommended next steps (offline, high value first)
@@ -36,8 +36,9 @@ listed as “not applicable” unless an offline variant exists.
    add `before:/after:` parsing and per-album filtering.
 7. **Viewer transitions** — shared-element zoom from grid cell to viewer
    (Compose `SharedTransitionLayout`), matching the system-gallery feel.
-8. **Batch share / export** — `ACTION_SEND_MULTIPLE` from the selection bar;
-   no network permission needed.
+8. **Batch share / export** — implemented in 0.9.0: `ACTION_SEND_MULTIPLE`
+   from the selection bar plus a SAF export folder; no network permission
+   needed.
 9. **Slideshow** — full-screen timed paging with a keep-screen-on flag.
 10. **Rotate / crop (non-destructive copy)** — write a new MediaStore item and
     keep the original row untouched; reuse the compression backup pipeline.

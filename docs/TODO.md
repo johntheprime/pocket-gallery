@@ -4,7 +4,7 @@ Workflow (see AGENTS.md): one item per commit — implement → unit test where 
 logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release build
 + install → user verifies → check the box.
 
-**Status: 0.8.0 / versionCode 31 (round 6) — implemented, tested, built and
+**Status: 0.9.0 / versionCode 32 (round 7) — implemented, tested, built and
 installed. Checked boxes await your on-device check.**
 
 ## Fixes
@@ -80,3 +80,25 @@ installed. Checked boxes await your on-device check.**
 - [x] FT-15 Dense-grid scrolling: thumbnails decode at cell width and reuse a
       remembered request, with a placeholder tint (16 columns stays smooth).
 - [x] FV-12 Sync result snackbar dismisses after ~1 s.
+
+## Round 7 — reliable compression + batch share/export + swipe select (0.9.0 / 32)
+
+- [x] FV-13 Compression actually overwrites the latest camera photo again.
+      `MANAGE_MEDIA` reports granted on this ROM but MediaStore still denies
+      the write, so the batch now probes real write access (`canWrite`, an
+      `rw` open) and asks for system consent only when the probe fails. The
+      encoder starts at the estimated dimension instead of re-encoding the
+      full 4624 px original (~55 s/photo before), a failed write deletes its
+      backup, and the refreshed row stores the bytes/dimensions actually
+      written so the grid no longer shows the pre-compression size (and the
+      indexer keeps OCR state).
+- [x] FV-14 Long-press swipe selection starts on the touched photo: grid item
+      offsets are relative to the padded content area, so the Scaffold top
+      padding is added back before hit-testing. Dragging over further cells
+      adds them; starting on a selected cell deselects as it paints.
+      (`SelectionSwipe` + `SelectionSwipeTest`.)
+- [x] FT-16 Batch share from the selection bar (`ACTION_SEND_MULTIPLE`, MIME
+      chosen from the selection; offline, no `INTERNET`).
+- [x] FT-17 Batch export to a folder picked with the SAF
+      `ACTION_OPEN_DOCUMENT_TREE` picker; duplicate names get ` (n)` suffixes
+      (`BatchExport`, verified on device: 2 photos copied byte-identically).

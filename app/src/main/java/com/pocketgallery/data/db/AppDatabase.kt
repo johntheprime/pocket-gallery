@@ -41,10 +41,21 @@ object DbMigrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    private val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE photos ADD COLUMN originalDateTakenMs INTEGER")
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(
+        MIGRATION_1_2,
+        MIGRATION_2_3,
+        MIGRATION_3_4,
+        MIGRATION_4_5,
+    )
 }
 
-/** Schema v4 (v3 = album archive; v4 = compression bookkeeping). */
+/** Schema v5 (v3 = album archive; v4 = compression bookkeeping; v5 = original capture date). */
 @Database(
     entities = [
         PhotoEntity::class,
@@ -55,7 +66,7 @@ object DbMigrations {
         SearchDocEntity::class,
         SearchIndexEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

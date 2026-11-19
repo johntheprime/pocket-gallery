@@ -3,12 +3,30 @@
 Why the **compress** action is far slower than **OCR**, what is inherently
 expensive, and what can be optimized.
 
-Status: the compression logic itself is **unchanged**. This change adds
-per-phase timing instrumentation so the hot path can be measured on a real
-device. Manual testing by the user after installing the instrumented build
+Status: the encode/downscale ladder is **unchanged**. This change adds
+per-phase timing instrumentation plus **lossless metadata handover** (see
+below). Manual testing by the user after installing the instrumented build
 reported the action as noticeably faster; per-phase logcat numbers were not
 captured on the dev host, so the cause of that improvement is not yet
 attributed.
+
+## Metadata preservation
+
+Compression must not cost the photo its metadata. `MetadataCopier` copies the
+original JPEG's EXIF TIFF block, XMP and ICC profile **byte-for-byte** into the
+WebP's `EXIF` / `XMP ` / `ICCP` chunks, so maker notes, lens/exposure data,
+GPS altitude/time, subsecond and timezone-offset dates survive. Only the IFD0
+orientation tag is patched to NORMAL because the rotation is already baked
+into the pixels. Non-JPEG originals fall back to the old tag-by-tag
+`ExifInterface` copy.
+
+MediaProvider can still reset `DATE_TAKEN` to the write time on an in-place
+overwrite, so `PhotoEntity.originalDateTakenMs` (schema v5) keeps the real
+capture date; both `compressedEntity` and `MediaStoreIndexer` use it for
+display/month grouping. Attached metadata makes files slightly larger than
+the raw WebP target, which is the deliberate trade-off for keeping metadata.
+
+See `docs/FIXES.md` §B18.
 
 ## Diagnosis
 

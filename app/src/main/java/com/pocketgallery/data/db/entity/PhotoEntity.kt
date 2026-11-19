@@ -47,4 +47,10 @@ data class PhotoEntity(
     val compressedAtMs: Long? = null,
     /** Size before the first compression (for savings), null = not compressed. */
     val originalSizeBytes: Long? = null,
+    /**
+     * DATE_TAKEN before the first compression. MediaProvider may reset the
+     * file's DATE_TAKEN on an in-place overwrite (to the write time), so this
+     * keeps the real capture date for display/grouping; null = not compressed.
+     */
+    val originalDateTakenMs: Long? = null,
 )

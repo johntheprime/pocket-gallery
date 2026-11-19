@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">口袋圖庫</string>
+
+    <!-- Tabs -->
+    <string name="tab_gallery">圖庫</string>
+    <string name="tab_albums">相簿</string>
+    <string name="tab_settings">設定</string>
+
+    <!-- Permissions -->
+    <string name="perm_title">需要訪問照片</string>
+    <string name="perm_body">口袋圖庫需要讀取照片和影片來建立本地索引。全部處理都在手機本地完成，應用沒有任何聯網權限。</string>
+    <string name="perm_grant">授予權限</string>
+    <string name="perm_denied">權限被拒絕，請在系統設定中允許訪問照片和影片。</string>
+
+    <!-- Sync -->
+    <string name="action_sync">同步</string>
+    <string name="syncing">正在同步…</string>
+    <string name="sync_done">同步完成：新增 %1$d · 更新 %2$d · 刪除 %3$d</string>
+    <string name="sync_up_to_date">已是最新</string>
+    <string name="sync_failed">同步失敗：%1$s</string>
+
+    <!-- Grid / selection -->
+    <string name="month_pattern">%1$d年%2$d月</string>
+    <string name="grid_empty">沒有照片，點右上角“同步”建立索引</string>
+    <string name="grid_empty_archived">資源回收筒之外沒有已封存的照片</string>
+    <string name="selection_count">已選 %1$d 項</string>
+    <string name="action_select_all">全選</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_ok">確定</string>
+    <string name="action_delete">刪除</string>
+    <string name="action_archive">封存</string>
+    <string name="action_unarchive">取消封存</string>
+    <string name="action_add_to_album">加入相簿</string>
+    <string name="action_share">分享</string>
+    <string name="action_export">匯出</string>
+    <string name="share_chooser_title">分享照片</string>
+    <string name="selection_export_done">已匯出 %1$d 張</string>
+    <string name="selection_export_partial">已匯出 %1$d 張 · 失敗 %2$d</string>
+    <string name="action_grid_density">網格密度</string>
+    <string name="action_search">搜尋</string>
+    <string name="search_hint">搜尋 OCR 文字、檔案名、相簿…</string>
+    <string name="search_results">%1$d 個結果</string>
+    <string name="search_no_results">沒有匹配 “%1$s” 的照片</string>
+    <string name="action_ocr_selected">OCR 選中項</string>
+    <string name="action_compress_selected">壓縮選中項</string>
+    <string name="action_apply_rules">應用規則</string>
+    <string name="selection_ocr_done">OCR 完成：%1$d 成功 · %2$d 失敗</string>
+    <string name="selection_compress_done">壓縮完成：%1$d 成功 · %2$d 失敗</string>
+    <string name="selection_write_denied">未授予修改權限，已取消壓縮</string>
+    <string name="selection_write_failed">無法請求修改權限：%1$s</string>
+    <string name="video_badge">影片</string>
+    <string name="filter_show_archived">已封存</string>
+    <string name="filter_show_all">全部照片</string>
+
+    <!-- Trash -->
+    <string name="trash_confirm_title">移入資源回收筒？</string>
+    <string name="trash_confirm_body">將把 %1$d 個項目移入系統資源回收筒，之後可在系統相簿中恢復。</string>
+    <string name="trash_done">已移入資源回收筒</string>
+    <string name="trash_needs_manage_media">未授予“修改和刪除媒體”權限，刪除前系統會要求確認。可在系統設定中授予後静默刪除。</string>
+    <string name="manage_media_prompt_title">開啟静默刪除？</string>
+    <string name="manage_media_grant">去授予</string>
+    <string name="manage_media_continue">仍然刪除</string>
+
+    <!-- Albums -->
+    <string name="album_new">新建相簿</string>
+    <string name="album_name_hint">相簿名稱</string>
+    <string name="album_name_taken">名稱已存在</string>
+    <string name="album_choose">加入相簿</string>
+    <string name="album_added">已加入所選相簿</string>
+    <string name="album_empty">空相簿</string>
+    <string name="album_system_hint">系統相簿（跟隨檔案夾）</string>
+    <string name="album_archived_section">已封存相簿（%1$d）</string>
+    <string name="album_custom_hint">自定義相簿</string>
+    <string name="album_delete">刪除相簿</string>
+    <string name="album_delete_confirm">刪除相簿“%1$s”？相簿中的照片不會被刪除。</string>
+    <string name="album_created">已創建相簿</string>
+
+    <!-- Viewer / detail -->
+    <string name="viewer_of">%1$d / %2$d</string>
+    <string name="detail_date">拍攝時間</string>
+    <string name="detail_info">照片資訊</string>
+    <string name="detail_compression">壓縮狀態</string>
+    <string name="detail_compression_on">已壓縮</string>
+    <string name="detail_compression_off">原圖</string>
+    <string name="detail_original_size">原始大小</string>
+    <string name="detail_saved">已節省</string>
+    <string name="compressed_badge">已壓縮</string>
+    <string name="compress_estimate_title">壓縮預估</string>
+    <string name="compress_estimate_lines">將壓縮 %1$d 張照片</string>
+    <string name="compress_estimate_current">當前總大小：%1$s</string>
+    <string name="compress_estimate_ceiling">目標：每張 ≤ %1$d KB，合計 ≤ %2$s</string>
+    <string name="compress_estimate_saving">預計最多節省：%1$s</string>
+    <string name="compress_keep_original">保留原圖備份（預設不保留）</string>
+    <string name="compress_grant_hint">壓縮完成後覆蓋原圖需要系統授權；授予“修改和刪除媒體”後將不再彈出系統確認。</string>
+    <string name="compress_select_first">請先選擇要壓縮的照片</string>
+    <string name="detail_compressed_at">壓縮日期</string>
+    <string name="detail_size">大小</string>
+    <string name="detail_bucket">檔案夾</string>
+    <string name="detail_dimensions">尺寸</string>
+    <string name="detail_path">路徑</string>
+    <string name="detail_readonly_video">影片為隻讀：可查看、刪除或加入相簿，不會參與辨識和壓縮</string>
+    <string name="action_view_adjacent">查看相鄰照片</string>
+    <string name="action_back_to_result">返回搜尋照片</string>
+
+    <!-- OCR (phase 3) -->
+    <string name="scan_title">辨識</string>
+    <string name="scan_pending">待辨識 %1$d 張</string>
+    <string name="scan_empty">沒有待辨識的照片</string>
+    <string name="scan_start">開始辨識</string>
+    <string name="scan_cancel">取消辨識</string>
+    <string name="scan_running">辨識中…</string>
+    <string name="scan_progress">進度 %1$d / %2$d</string>
+    <string name="scan_done_summary">完成：%1$d 張有文字 · %2$d 張僅水印/無文字 · %3$d 張失敗</string>
+    <string name="notif_channel_scan">後臺辨識</string>
+    <string name="notif_scan_title">正在辨識照片…</string>
+    <string name="notif_scan_done">辨識完成</string>
+    <string name="text_tab">文字</string>
+    <string name="text_tab_empty">沒有辨識到文字（或全部被判定為水印）</string>
+    <string name="text_tab_hint">點擊文字行可高亮並複製；長按可選詞複製</string>
+    <string name="ocr_this_photo">辨識本圖</string>
+    <string name="ocr_copied">已複製</string>
+    <string name="ocr_copy_all">複製全部</string>
+    <string name="ocr_copy_line">複製整行</string>
+    <string name="ocr_word_select_title">選擇文字</string>
+
+    <!-- Rules (phase 4) -->
+    <string name="tab_rules">規則</string>
+    <string name="rules_empty">還沒有規則。規則按順序累積執行：所有匹配的規則都會生效。</string>
+    <string name="rule_new">新建規則</string>
+    <string name="rule_edit">編輯規則</string>
+    <string name="rule_name_hint">規則名稱</string>
+    <string name="rule_conditions">條件（需全部滿足）</string>
+    <string name="rule_actions">動作（按順序執行）</string>
+    <string name="rule_add_condition">添加條件</string>
+    <string name="rule_add_action">添加動作</string>
+    <string name="rule_enabled">啟用</string>
+    <string name="rule_run_now">立即運行</string>
+    <string name="rules_run_all">運行全部</string>
+    <string name="rule_dry_run_title">運行前預覽</string>
+    <string name="rule_dry_run_summary">將影響 %1$d 張照片</string>
+    <string name="rule_dry_run_confirm">確認執行（手動運行，不會自動調度）</string>
+    <string name="rule_dry_run_empty">沒有照片匹配</string>
+    <string name="rule_delete_warning">其中 %1$d 張將移入系統資源回收筒</string>
+    <string name="rule_saved">已保存</string>
+    <string name="rule_delete">刪除規則</string>
+    <string name="rules_run_progress">執行中 %1$d / %2$d</string>
+    <string name="rules_run_done">執行完成：%1$d 項 · 失敗 %2$d</string>
+    <string name="rules_trash_done">已移入資源回收筒 %1$d 張</string>
+
+    <string name="cond_size">大小</string>
+    <string name="cond_size_min">最小 KB</string>
+    <string name="cond_size_max">最大 KB</string>
+    <string name="cond_month">拍攝月份</string>
+    <string name="cond_year">拍攝年份</string>
+    <string name="cond_range">日期範圍</string>
+    <string name="cond_range_from">開始 yyyy-MM-dd</string>
+    <string name="cond_range_to">結束 yyyy-MM-dd</string>
+    <string name="cond_range_invalid">日期格式無效</string>
+    <string name="cond_style">風格標簽</string>
+    <string name="cond_album">屬於相簿</string>
+    <string name="cond_folder">所在檔案夾</string>
+    <string name="cond_folder_hint">檔案夾名或路徑，如 Screenshots</string>
+
+    <string name="act_ocr">辨識文字</string>
+    <string name="act_compress">壓縮</string>
+    <string name="act_compress_target">目標 KB（留空使用全局預設）</string>
+    <string name="act_add_album">加入相簿</string>
+    <string name="act_archive">封存</string>
+    <string name="act_delete">移入資源回收筒</string>
+
+    <string name="style_unknown">未知</string>
+    <string name="style_screenshot">截圖</string>
+    <string name="style_plain">普通照片</string>
+    <string name="style_heavy_text">文字密集</string>
+    <string name="style_watermark">僅水印</string>
+
+    <!-- Settings -->
+    <string name="settings_blocklist_title">屏蔽的檔案夾</string>
+    <string name="settings_rules_hint">構建並執行自動規則</string>
+    <string name="settings_sync_now">立即同步</string>
+    <string name="settings_sync_hint">增量掃描：跳過已索引且未變化的照片</string>
+    <string name="settings_full_rescan">完整重新掃描</string>
+    <string name="settings_full_rescan_hint">重置索引檢查點並重新掃描全部照片（較慢）</string>
+    <string name="settings_confirm_trash_title">刪除前二次確認</string>
+    <string name="settings_confirm_trash_summary">預設關閉：刪除直接進入系統資源回收筒，可隨時恢復</string>
+    <string name="settings_manage_media_title">修改和刪除媒體</string>
+    <string name="settings_manage_media_granted">已授予：刪除和覆蓋原圖不再彈出系統確認</string>
+    <string name="settings_manage_media_missing">未授予：每次刪除或覆蓋都會彈出系統確認。點按前往系統設定授予。</string>
+    <string name="settings_blocklist_hint">檔案夾名或路徑，如 Screenshots 或 DCIM/Private</string>
+    <string name="settings_blocklist_add">添加</string>
+    <string name="settings_blocklist_empty">未屏蔽任何檔案夾</string>
+    <string name="settings_compress_title">壓縮目標大小</string>
+    <string name="settings_compress_summary">%1$d KB（品質下限 40 保證可讀性）</string>
+    <string name="settings_purge_title">原圖保留天數</string>
+    <string name="settings_purge_summary">壓縮前備份的原圖保留 %1$d 天後自動清除</string>
+    <string name="settings_about">關於</string>
+    <string name="settings_about_body">口袋圖庫 %1$s（versionCode %2$d）\n完全離線的本地照片管理器：索引、辨識、壓縮、規則。</string>
+    <string name="settings_about_author">作者：%1$s</string>
+    <string name="settings_about_project">項目地址：%1$s</string>
+    <string name="settings_about_built">構建時間：%1$s</string>
+    <!-- Language -->
+    <string name="settings_language">語言</string>
+    <string name="settings_language_restart">切換後應用程式會重新啟動</string>
+    <string name="settings_language_system">跟隨系統</string>
+    <string name="settings_language_en">英語</string>
+    <string name="settings_language_zh_cn">簡體中文</string>
+    <string name="settings_language_zh_tw">繁體中文</string>
+</resources>

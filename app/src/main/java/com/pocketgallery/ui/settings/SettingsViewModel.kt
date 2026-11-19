@@ -7,7 +7,9 @@ import com.pocketgallery.BuildConfig
 import com.pocketgallery.Container
 import com.pocketgallery.data.media.Blocklist
 import com.pocketgallery.data.media.MediaManageAccess
+import com.pocketgallery.data.settings.AppLanguage
 import com.pocketgallery.data.settings.CompressionSettings
+import com.pocketgallery.data.settings.LanguageStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +30,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val compression: CompressionSettings = CompressionSettings(),
         val confirmTrash: Boolean = false,
         val manageMediaGranted: Boolean = false,
+        val languageTag: String = "",
         val appVersion: String = BuildConfig.VERSION_NAME,
         val versionCode: Int = BuildConfig.VERSION_CODE,
         val author: String = AUTHOR,
@@ -44,20 +47,23 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val error = MutableStateFlow(false)
     private val manageMediaGranted =
         MutableStateFlow(MediaManageAccess.isGranted(appContext))
+    private val languageStore = LanguageStore(appContext)
+    private val language = MutableStateFlow(languageStore.tag)
 
     val state: StateFlow<UiState> = combine(
         repo.observeBlocklist(), input, error, repo.settings.compression,
-        combine(repo.settings.confirmTrash, manageMediaGranted) { confirm, granted ->
-            confirm to granted
+        combine(repo.settings.confirmTrash, manageMediaGranted, language) {
+            confirm, granted, tag -> Triple(confirm, granted, tag)
         },
-    ) { blocklist, text, err, compression, trash ->
+    ) { blocklist, text, err, compression, toggles ->
         UiState(
             blocklist = blocklist.sorted(),
             blocklistInput = text,
             blocklistError = err,
             compression = compression,
-            confirmTrash = trash.first,
-            manageMediaGranted = trash.second,
+            confirmTrash = toggles.first,
+            manageMediaGranted = toggles.second,
+            languageTag = toggles.third,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
@@ -107,6 +113,12 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setConfirmTrash(enabled: Boolean) {
         viewModelScope.launch { repo.settings.setConfirmTrash(enabled) }
+    }
+
+    /** Persist the language; the screen recreates the Activity to apply it. */
+    fun setLanguage(selection: AppLanguage) {
+        languageStore.set(selection)
+        language.value = selection.tag
     }
 
     /** The media-management page has no result callback; re-check on resume. */

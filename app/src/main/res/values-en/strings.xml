@@ -199,4 +199,11 @@
     <string name="settings_about_author">Author: %1$s</string>
     <string name="settings_about_project">Project: %1$s</string>
     <string name="settings_about_built">Built: %1$s</string>
+    <!-- Language -->
+    <string name="settings_language">Language</string>
+    <string name="settings_language_restart">The app restarts after switching.</string>
+    <string name="settings_language_system">System default</string>
+    <string name="settings_language_en">English</string>
+    <string name="settings_language_zh_cn">Simplified Chinese</string>
+    <string name="settings_language_zh_tw">Traditional Chinese</string>
 </resources>

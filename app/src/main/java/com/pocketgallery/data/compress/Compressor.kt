@@ -46,11 +46,13 @@ internal fun compressedEntity(
     styleTag = original.styleTag,
     ocrStatus = original.ocrStatus,
     archived = original.archived,
-    // MediaStore may rewrite DATE_TAKEN when the file is overwritten; the
-    // photo's creation date must survive compression.
-    dateTakenMs = original.dateTakenMs,
+    // MediaStore may rewrite DATE_TAKEN when the file is overwritten; keep the
+    // real capture date both for display and in a dedicated baseline column so
+    // later index passes cannot lose it.
+    dateTakenMs = original.originalDateTakenMs ?: original.dateTakenMs,
     compressedAtMs = nowMs,
     originalSizeBytes = original.originalSizeBytes ?: outcome.originalBytes,
+    originalDateTakenMs = original.originalDateTakenMs ?: original.dateTakenMs,
 )
 
 /**
@@ -290,10 +292,10 @@ class Compressor(
     }
 
     /**
-     * Overwrite in place via MediaStore, carrying over the original's EXIF
-     * date fields (orientation is baked into the pixels now). Returns the
-     * final file size: EXIF tags added here make it slightly larger than the
-     * encoded WebP, and MediaStore reports the file length.
+     * Overwrite in place via MediaStore, carrying over the original's metadata
+     * (EXIF/XMP/ICC) byte-for-byte; orientation is baked into the pixels now.
+     * Returns the final file size — attached metadata makes it slightly larger
+     * than the encoded WebP, and MediaStore reports the file length.
      */
     private fun writeThrough(
         uri: Uri,
@@ -302,12 +304,23 @@ class Compressor(
         backup: File,
         profiler: CompressionProfiler,
     ): Long {
+        // Transfer the original's EXIF TIFF block, XMP and ICC profile
+        // byte-for-byte instead of re-encoding nine whitelisted tags. Camera
+        // maker notes, lens/exposure data, GPS and subsecond/offset dates all
+        // survive; only orientation is patched (rotation is baked into pixels).
+        val finalBytes = profiler.time("metadata") {
+            MetadataCopier.copyIntoWebp(webpBytes, original)
+        } ?: webpBytes
         val temp = profiler.time("writeTemp") {
             File.createTempFile("pg-compress", ".webp", context.cacheDir).also {
-                it.writeBytes(webpBytes)
+                it.writeBytes(finalBytes)
             }
         }
-        profiler.time("writeExif") { copyExif(original, temp) }
+        // Non-JPEG sources cannot be extracted byte-for-byte; fall back to the
+        // tag-by-tag copy so at least the date/camera fields survive.
+        if (finalBytes === webpBytes) {
+            profiler.time("writeExif") { copyExif(original, temp) }
+        }
         val written = temp.length()
         profiler.time("writeMediaStore") {
             context.contentResolver.openOutputStream(uri, "wt")?.use { out ->

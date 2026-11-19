@@ -460,3 +460,28 @@ row 3 selected row 5.
 
 **Fix.** `photoCellsNow(topPad, startPad)` adds the Scaffold content padding
 back before hit-testing (`GalleryScreen`).
+
+### B18 — Compression discarded EXIF metadata and changed the capture date
+
+**Symptom.** After compressing, camera photos lost lens/exposure/GPS details
+and appeared under a different (insertion) date in the grid.
+
+**Cause.** `copyExif` whitelisted nine tags through `ExifInterface`, dropping
+everything else (maker notes, subsecond/timezone dates, XMP, ICC). Worse,
+`MediaStoreIndexer.metadataChanged()` compared `dateTakenMs`: MediaProvider
+resets `DATE_TAKEN` on an in-place overwrite, so the next sync overwrote the
+date that `compressedEntity` had carefully preserved.
+
+**Fix.**
+- `MetadataCopier` transfers the original JPEG's EXIF TIFF block, XMP and ICC
+  profile byte-for-byte into WebP `EXIF`/`XMP `/`ICCP` chunks (orientation
+  patched to NORMAL since rotation is baked into the pixels). Non-JPEG sources
+  fall back to the old tag-by-tag copy.
+- `PhotoEntity.originalDateTakenMs` (schema v5) stores the pre-compression
+  capture date; `compressedEntity` and `preserveCompressionMetadata` (indexer)
+  keep using it even when MediaStore reports the write time.
+- Unit tests: `MetadataCopierTest`, `CompressedEntityTest`,
+  `PreserveCompressionMetadataTest`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; on-device
+verification pending.

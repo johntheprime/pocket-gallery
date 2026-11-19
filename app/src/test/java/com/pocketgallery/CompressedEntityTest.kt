@@ -77,4 +77,29 @@ class CompressedEntityTest {
         assertEquals(11_656_288L, merged.originalSizeBytes)
         assertNull(photo().compressedAtMs)
     }
+
+    @Test
+    fun `capture date is kept as a baseline even when MediaStore reports a new one`() {
+        val original = photo()
+        val fresh = photo().copy(dateTakenMs = 1_900_000_000_000) // MediaProvider reset it
+
+        val merged = compressedEntity(original, fresh, outcome, nowMs = 1_700_000_500_000)
+
+        assertEquals(1_700_000_000_000L, merged.dateTakenMs)
+        assertEquals(1_700_000_000_000L, merged.originalDateTakenMs)
+    }
+
+    @Test
+    fun `recompressing keeps the very first capture date`() {
+        val original = photo().copy(
+            compressedAtMs = 1_600_000_000_000,
+            originalDateTakenMs = 1_500_000_000_000,
+            dateTakenMs = 1_700_000_000_000, // already drifted in MediaStore
+        )
+
+        val merged = compressedEntity(original, photo(), outcome, nowMs = 1_700_000_500_000)
+
+        assertEquals(1_500_000_000_000L, merged.originalDateTakenMs)
+        assertEquals(1_500_000_000_000L, merged.dateTakenMs)
+    }
 }

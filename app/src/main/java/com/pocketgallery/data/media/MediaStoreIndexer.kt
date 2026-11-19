@@ -21,6 +21,24 @@ data class SyncResult(
 )
 
 /**
+ * Compressed photos must not inherit MediaStore's rewritten DATE_TAKEN: an
+ * in-place overwrite makes MediaProvider report the write time as the capture
+ * date. Keep the pre-compression value (and its baseline) so the grid keeps
+ * grouping the photo under the day it was actually taken. Uncompressed rows
+ * pass through unchanged.
+ */
+internal fun preserveCompressionMetadata(old: PhotoEntity, fresh: PhotoEntity): PhotoEntity {
+    if (old.compressedAtMs == null) return fresh
+    val originalDate = old.originalDateTakenMs ?: old.dateTakenMs
+    return fresh.copy(
+        dateTakenMs = originalDate,
+        originalDateTakenMs = originalDate,
+        compressedAtMs = old.compressedAtMs,
+        originalSizeBytes = old.originalSizeBytes,
+    )
+}
+
+/**
  * Incremental MediaStore → Room indexer (docs/PLAN.md phase 1).
  *
  * - Incremental pass keyed on `_ID` (new rows) + `DATE_MODIFIED` (edits),
@@ -89,18 +107,19 @@ class MediaStoreIndexer(
                 old.fileChanged(fresh) -> {
                     // The file changed underneath us: OCR text and style tag
                     // are stale, but `archived` is user state and survives.
-                    changed.add(fresh.copy(archived = old.archived))
+                    changed.add(
+                        preserveCompressionMetadata(old, fresh).copy(archived = old.archived),
+                    )
                     staleIds.add(row.id)
                 }
                 old.metadataChanged(fresh) -> {
-                    // Metadata-only drift; preserve archive/OCR state.
+                    // Metadata-only drift; preserve archive/OCR state and the
+                    // original capture date of compressed photos.
                     changed.add(
-                        fresh.copy(
+                        preserveCompressionMetadata(old, fresh).copy(
                             styleTag = old.styleTag,
                             ocrStatus = old.ocrStatus,
                             archived = old.archived,
-                            compressedAtMs = old.compressedAtMs,
-                            originalSizeBytes = old.originalSizeBytes,
                         ),
                     )
                 }

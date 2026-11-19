@@ -136,6 +136,23 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         selection.value = emptySet()
     }
 
+    /** Export the selection into a folder chosen with the system tree picker. */
+    fun exportSelection(treeUri: android.net.Uri) {
+        val ids = selection.value.toList()
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            val photos = repo.photos(ids)
+            val result = BatchExport.export(getApplication(), photos, treeUri)
+            message.value = if (result.failed == 0) {
+                R.string.selection_export_done to listOf<Any>(result.ok)
+            } else {
+                R.string.selection_export_partial to listOf<Any>(result.ok, result.failed)
+            }
+            token.value += 1
+            if (result.ok > 0) selection.value = emptySet()
+        }
+    }
+
     fun setShowArchived(archived: Boolean) {
         showArchived.value = archived
         selection.value = emptySet()

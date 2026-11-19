@@ -2,6 +2,7 @@ package com.pocketgallery.ui.gallery
 
 import android.app.Activity
 import android.app.Application
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -44,7 +45,9 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.PhotoAlbum
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -223,6 +226,12 @@ fun GalleryScreen(
         ActivityResultContracts.StartIntentSenderForResult(),
     ) { result -> vm.onWriteRequestResult(result.resultCode == Activity.RESULT_OK) }
 
+    // Export writes copies into a user-chosen folder through SAF (no storage
+    // permission and no network involved).
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { uri -> uri?.let(vm::exportSelection) }
+
     LaunchedEffect(writeRequest) {
         writeRequest?.let { pending ->
             try {
@@ -335,6 +344,18 @@ fun GalleryScreen(
                     onOcr = vm::ocrSelection,
                     onCompress = vm::compressSelection,
                     onRules = vm::prepareSelectionRules,
+                    onShare = {
+                        val chosen = visible.filter { it.id in state.selection }
+                        if (chosen.isNotEmpty()) {
+                            context.startActivity(
+                                Intent.createChooser(
+                                    BatchShare.intent(chosen),
+                                    context.getString(R.string.share_chooser_title),
+                                ),
+                            )
+                        }
+                    },
+                    onExport = { exportLauncher.launch(null) },
                     onAlbum = { showAlbumDialog = true },
                     onArchive = {
                         if (state.showArchived) vm.requestUnarchiveSelected() else vm.requestArchiveSelected()
@@ -628,6 +649,8 @@ private fun SelectionBar(
     onOcr: () -> Unit,
     onCompress: () -> Unit,
     onRules: () -> Unit,
+    onShare: () -> Unit,
+    onExport: () -> Unit,
     onAlbum: () -> Unit,
     onArchive: () -> Unit,
     onDelete: () -> Unit,
@@ -662,6 +685,12 @@ private fun SelectionBar(
                 }
                 IconButton(onClick = onRules) {
                     Icon(Icons.Default.PlayArrow, stringResource(R.string.action_apply_rules))
+                }
+                IconButton(onClick = onShare) {
+                    Icon(Icons.Default.Share, stringResource(R.string.action_share))
+                }
+                IconButton(onClick = onExport) {
+                    Icon(Icons.Default.SaveAlt, stringResource(R.string.action_export))
                 }
                 IconButton(onClick = onAlbum) {
                     Icon(Icons.Default.PhotoAlbum, stringResource(R.string.action_add_to_album))

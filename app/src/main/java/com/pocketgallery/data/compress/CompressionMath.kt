@@ -26,11 +26,39 @@ object CompressionMath {
 
     fun decodeCap(maxDim: Int): Int = minOf(maxDim, MAX_DECODE_DIM).coerceAtLeast(1)
 
-    /** Ladder entries that make sense for an image with this max dimension,
-     *  largest (original) first: stop at the first rung that hits the target. */
-    fun dimensionsFor(maxDim: Int): List<Int> =
-        if (maxDim <= 0) emptyList()
-        else listOf(maxDim) + DIMENSION_LADDER.filter { it < maxDim }
+    /**
+     * Conservative WebP bytes per pixel at [QUALITY_FLOOR] for photo content.
+     * Measured on a 16 MP camera JPEG: q40 output is ~0.03–0.05 B/px. Starting
+     * at the smallest rung that can conceivably fit avoids decoding and
+     * encoding multi-megapixel bitmaps that cannot reach a 100 KB target.
+     */
+    private const val FLOOR_BYTES_PER_PIXEL = 0.045
+
+    /**
+     * Ladder entries that make sense for an image with this max dimension,
+     * largest (original) first: stop at the first rung that hits the target.
+     * [startDim] skips rungs above the size that could fit the target.
+     */
+    fun dimensionsFor(maxDim: Int, startDim: Int = maxDim): List<Int> {
+        if (maxDim <= 0) return emptyList()
+        val start = startDim.coerceIn(1, maxDim)
+        return listOf(start) + DIMENSION_LADDER.filter { it < start }
+    }
+
+    /**
+     * Longest side to start the ladder at, estimated from the target size.
+     * Encoding the original 4624 px original first made a 100 KB batch spend
+     * ~55 s per photo (measured on device) before reaching a usable rung.
+     */
+    fun firstDimensionFor(width: Int, height: Int, targetBytes: Long): Int {
+        val longest = maxOf(width, height)
+        if (longest <= 0 || width <= 0 || height <= 0) return 1
+        val pixels = width.toLong() * height.toLong()
+        val budgetPx = (targetBytes / FLOOR_BYTES_PER_PIXEL).toLong()
+        if (budgetPx >= pixels) return longest
+        val ratio = kotlin.math.sqrt(budgetPx.toDouble() / pixels)
+        return (longest * ratio).toInt().coerceIn(1, longest)
+    }
 
     /** Next quality below [q], or null when at/below the floor. */
     fun nextQuality(q: Int): Int? {

@@ -131,3 +131,16 @@ Language names are shown as **endonyms** in every locale — `English`,
 `简体中文`, `繁體中文` — so a speaker who only reads one of those languages can
 always recognise their own option regardless of the current UI language.
 Only the "System default" hint and the dialog text are localised per UI locale.
+
+---
+
+# Round 9 — 0.11.0 / code 37
+
+## F19 — Double-tap returns to the newest photos
+
+Double-tapping the Gallery tab used to trigger a manual sync. It now returns
+to the **latest photos** instead: the selection is cleared, the All-photos
+filter is restored and the grid animates back to item 0, no matter which month
+or scroll position was being browsed. Double-tapping the **All photos** chip in
+the top bar does the same thing. Manual sync remains available through the
+pull-to-sync gesture.

@@ -72,6 +72,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -119,9 +120,8 @@ fun GalleryScreen(
     onOpenScan: () -> Unit,
     onOpenSearch: () -> Unit,
     onBottomBarVisible: (Boolean) -> Unit = {},
-    /** Set by the Gallery tab's double-tap; cleared once the sync starts. */
-    syncRequest: Boolean = false,
-    onSyncHandled: () -> Unit = {},
+    /** Incremented by the Gallery tab's double-tap to return to newest photos. */
+    jumpToLatestTick: Long = 0L,
     modifier: Modifier = Modifier,
     vm: GalleryViewModel = viewModel(factory = VMFactory.of { GalleryViewModel(app) }),
 ) {
@@ -144,6 +144,7 @@ fun GalleryScreen(
     var fastScrollToken by remember { mutableIntStateOf(0) }
     // Item under the thumb while dragging; -1 = follow the first visible item.
     var fastScrollHintItem by remember { mutableIntStateOf(-1) }
+    var lastAllPhotosTapMs by remember { mutableLongStateOf(0L) }
 
     // Swipe-to-select: a long press starts painting photos, and dragging over
     // further cells adds (or removes) them without lifting the finger.
@@ -173,13 +174,17 @@ fun GalleryScreen(
             )
         }
 
-    // Double-tapping the already-selected Gallery tab asks for a sync even when
-    // the index is already up to date (the result reports "up to date").
-    LaunchedEffect(syncRequest) {
-        if (syncRequest) {
-            vm.sync()
-            onSyncHandled()
-        }
+    // Leave the All-photos view at the newest photo, whatever the current
+    // month/scroll position. Also used by double-tapping "All photos" below.
+    fun requestJumpToLatest() {
+        vm.clearSelection()
+        vm.setShowArchived(false)
+        fastScrollHintItem = -1
+        scope.launch { gridState.animateScrollToItem(0) }
+    }
+
+    LaunchedEffect(jumpToLatestTick) {
+        if (jumpToLatestTick > 0L) requestJumpToLatest()
     }
 
     // Auto-hide the bottom bar while scrolling down, restore on scroll up.
@@ -321,7 +326,16 @@ fun GalleryScreen(
                 ) {
                     FilterChip(
                         selected = !state.showArchived,
-                        onClick = { vm.setShowArchived(false) },
+                        onClick = {
+                            val now = System.currentTimeMillis()
+                            if (now - lastAllPhotosTapMs <= 400L) {
+                                lastAllPhotosTapMs = 0L
+                                requestJumpToLatest()
+                            } else {
+                                lastAllPhotosTapMs = now
+                                vm.setShowArchived(false)
+                            }
+                        },
                         label = { Text(stringResource(R.string.filter_show_all)) },
                     )
                     Spacer(Modifier.width(6.dp))

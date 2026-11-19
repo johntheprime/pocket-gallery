@@ -1,6 +1,9 @@
 package com.pocketgallery.ui.settings
 
+import android.app.Activity
 import android.app.Application
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,6 +19,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FolderOff
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
@@ -23,14 +27,17 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -56,6 +63,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketgallery.R
 import com.pocketgallery.data.media.MediaManageAccess
+import com.pocketgallery.data.settings.AppLanguage
 import com.pocketgallery.ui.common.ManageMediaPolicy
 import com.pocketgallery.ui.common.VMFactory
 import kotlinx.coroutines.withTimeoutOrNull
@@ -77,6 +85,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val lifecycleOwner = LocalLifecycleOwner.current
+    var languageDialog by remember { mutableStateOf(false) }
 
     // Returning from the media-management page has no result callback.
     DisposableEffect(lifecycleOwner) {
@@ -114,6 +123,17 @@ fun SettingsScreen(
                 .padding(padding)
                 .verticalScroll(rememberScrollState()),
         ) {
+            // --- language --------------------------------------------------
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_language)) },
+                supportingContent = {
+                    Text(stringResource(AppLanguage.fromTag(state.languageTag).labelRes()))
+                },
+                leadingContent = { Icon(Icons.Default.Language, contentDescription = null) },
+                modifier = Modifier.clickable { languageDialog = true },
+            )
+            Divider()
+
             // --- indexing -------------------------------------------------
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_sync_now)) },
@@ -317,4 +337,56 @@ fun SettingsScreen(
             )
         }
     }
+
+    if (languageDialog) {
+        AlertDialog(
+            onDismissRequest = { languageDialog = false },
+            title = { Text(stringResource(R.string.settings_language)) },
+            text = {
+                Column {
+                    Text(
+                        stringResource(R.string.settings_language_restart),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                    for (lang in AppLanguage.entries) {
+                        val label = stringResource(lang.labelRes())
+                        ListItem(
+                            headlineContent = { Text(label) },
+                            leadingContent = {
+                                RadioButton(
+                                    selected = lang.tag == state.languageTag,
+                                    onClick = null,
+                                )
+                            },
+                            modifier = Modifier.clickable {
+                                vm.setLanguage(lang)
+                                languageDialog = false
+                                context.findActivity()?.recreate()
+                            },
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { languageDialog = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+}
+
+private fun AppLanguage.labelRes(): Int = when (this) {
+    AppLanguage.SYSTEM -> R.string.settings_language_system
+    AppLanguage.ENGLISH -> R.string.settings_language_en
+    AppLanguage.SIMPLIFIED_CHINESE -> R.string.settings_language_zh_cn
+    AppLanguage.TRADITIONAL_CHINESE -> R.string.settings_language_zh_tw
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

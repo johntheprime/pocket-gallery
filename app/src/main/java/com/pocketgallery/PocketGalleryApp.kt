@@ -69,6 +69,10 @@ object Container {
 }
 
 class PocketGalleryApp : Application() {
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(LocaleManager.wrap(base))
+    }
+
     override fun onCreate() {
         super.onCreate()
         Container.init(this)

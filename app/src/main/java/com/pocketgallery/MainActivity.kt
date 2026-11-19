@@ -1,6 +1,7 @@
 package com.pocketgallery
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -56,6 +57,10 @@ import com.pocketgallery.ui.theme.PocketGalleryTheme
  * bottom tabs, plus pushed overlays for album detail and the viewer.
  */
 class MainActivity : ComponentActivity() {
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(LocaleManager.wrap(base))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

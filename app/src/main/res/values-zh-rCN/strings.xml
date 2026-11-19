@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">口袋图库</string>
+
+    <!-- Tabs -->
+    <string name="tab_gallery">图库</string>
+    <string name="tab_albums">相册</string>
+    <string name="tab_settings">设置</string>
+
+    <!-- Permissions -->
+    <string name="perm_title">需要访问照片</string>
+    <string name="perm_body">口袋图库需要读取照片和视频来建立本地索引。全部处理都在手机本地完成，应用没有任何联网权限。</string>
+    <string name="perm_grant">授予权限</string>
+    <string name="perm_denied">权限被拒绝，请在系统设置中允许访问照片和视频。</string>
+
+    <!-- Sync -->
+    <string name="action_sync">同步</string>
+    <string name="syncing">正在同步…</string>
+    <string name="sync_done">同步完成：新增 %1$d · 更新 %2$d · 删除 %3$d</string>
+    <string name="sync_up_to_date">已是最新</string>
+    <string name="sync_failed">同步失败：%1$s</string>
+
+    <!-- Grid / selection -->
+    <string name="month_pattern">%1$d年%2$d月</string>
+    <string name="grid_empty">没有照片，点右上角“同步”建立索引</string>
+    <string name="grid_empty_archived">回收站之外没有已归档的照片</string>
+    <string name="selection_count">已选 %1$d 项</string>
+    <string name="action_select_all">全选</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_ok">确定</string>
+    <string name="action_delete">删除</string>
+    <string name="action_archive">归档</string>
+    <string name="action_unarchive">取消归档</string>
+    <string name="action_add_to_album">加入相册</string>
+    <string name="action_share">分享</string>
+    <string name="action_export">导出</string>
+    <string name="share_chooser_title">分享照片</string>
+    <string name="selection_export_done">已导出 %1$d 张</string>
+    <string name="selection_export_partial">已导出 %1$d 张 · 失败 %2$d</string>
+    <string name="action_grid_density">网格密度</string>
+    <string name="action_search">搜索</string>
+    <string name="search_hint">搜索 OCR 文字、文件名、相册…</string>
+    <string name="search_results">%1$d 个结果</string>
+    <string name="search_no_results">没有匹配 “%1$s” 的照片</string>
+    <string name="action_ocr_selected">OCR 选中项</string>
+    <string name="action_compress_selected">压缩选中项</string>
+    <string name="action_apply_rules">应用规则</string>
+    <string name="selection_ocr_done">OCR 完成：%1$d 成功 · %2$d 失败</string>
+    <string name="selection_compress_done">压缩完成：%1$d 成功 · %2$d 失败</string>
+    <string name="selection_write_denied">未授予修改权限，已取消压缩</string>
+    <string name="selection_write_failed">无法请求修改权限：%1$s</string>
+    <string name="video_badge">视频</string>
+    <string name="filter_show_archived">已归档</string>
+    <string name="filter_show_all">全部照片</string>
+
+    <!-- Trash -->
+    <string name="trash_confirm_title">移入回收站？</string>
+    <string name="trash_confirm_body">将把 %1$d 个项目移入系统回收站，之后可在系统相册中恢复。</string>
+    <string name="trash_done">已移入回收站</string>
+    <string name="trash_needs_manage_media">未授予“修改和删除媒体”权限，删除前系统会要求确认。可在系统设置中授予后静默删除。</string>
+    <string name="manage_media_prompt_title">开启静默删除？</string>
+    <string name="manage_media_grant">去授予</string>
+    <string name="manage_media_continue">仍然删除</string>
+
+    <!-- Albums -->
+    <string name="album_new">新建相册</string>
+    <string name="album_name_hint">相册名称</string>
+    <string name="album_name_taken">名称已存在</string>
+    <string name="album_choose">加入相册</string>
+    <string name="album_added">已加入所选相册</string>
+    <string name="album_empty">空相册</string>
+    <string name="album_system_hint">系统相册（跟随文件夹）</string>
+    <string name="album_archived_section">已归档相册（%1$d）</string>
+    <string name="album_custom_hint">自定义相册</string>
+    <string name="album_delete">删除相册</string>
+    <string name="album_delete_confirm">删除相册“%1$s”？相册中的照片不会被删除。</string>
+    <string name="album_created">已创建相册</string>
+
+    <!-- Viewer / detail -->
+    <string name="viewer_of">%1$d / %2$d</string>
+    <string name="detail_date">拍摄时间</string>
+    <string name="detail_info">照片信息</string>
+    <string name="detail_compression">压缩状态</string>
+    <string name="detail_compression_on">已压缩</string>
+    <string name="detail_compression_off">原图</string>
+    <string name="detail_original_size">原始大小</string>
+    <string name="detail_saved">已节省</string>
+    <string name="compressed_badge">已压缩</string>
+    <string name="compress_estimate_title">压缩预估</string>
+    <string name="compress_estimate_lines">将压缩 %1$d 张照片</string>
+    <string name="compress_estimate_current">当前总大小：%1$s</string>
+    <string name="compress_estimate_ceiling">目标：每张 ≤ %1$d KB，合计 ≤ %2$s</string>
+    <string name="compress_estimate_saving">预计最多节省：%1$s</string>
+    <string name="compress_keep_original">保留原图备份（默认不保留）</string>
+    <string name="compress_grant_hint">压缩完成后覆盖原图需要系统授权；授予“修改和删除媒体”后将不再弹出系统确认。</string>
+    <string name="compress_select_first">请先选择要压缩的照片</string>
+    <string name="detail_compressed_at">压缩日期</string>
+    <string name="detail_size">大小</string>
+    <string name="detail_bucket">文件夹</string>
+    <string name="detail_dimensions">尺寸</string>
+    <string name="detail_path">路径</string>
+    <string name="detail_readonly_video">视频为只读：可查看、删除或加入相册，不会参与识别和压缩</string>
+    <string name="action_view_adjacent">查看相邻照片</string>
+    <string name="action_back_to_result">返回搜索照片</string>
+
+    <!-- OCR (phase 3) -->
+    <string name="scan_title">识别</string>
+    <string name="scan_pending">待识别 %1$d 张</string>
+    <string name="scan_empty">没有待识别的照片</string>
+    <string name="scan_start">开始识别</string>
+    <string name="scan_cancel">取消识别</string>
+    <string name="scan_running">识别中…</string>
+    <string name="scan_progress">进度 %1$d / %2$d</string>
+    <string name="scan_done_summary">完成：%1$d 张有文字 · %2$d 张仅水印/无文字 · %3$d 张失败</string>
+    <string name="notif_channel_scan">后台识别</string>
+    <string name="notif_scan_title">正在识别照片…</string>
+    <string name="notif_scan_done">识别完成</string>
+    <string name="text_tab">文字</string>
+    <string name="text_tab_empty">没有识别到文字（或全部被判定为水印）</string>
+    <string name="text_tab_hint">点击文字行可高亮并复制；长按可选词复制</string>
+    <string name="ocr_this_photo">识别本图</string>
+    <string name="ocr_copied">已复制</string>
+    <string name="ocr_copy_all">复制全部</string>
+    <string name="ocr_copy_line">复制整行</string>
+    <string name="ocr_word_select_title">选择文字</string>
+
+    <!-- Rules (phase 4) -->
+    <string name="tab_rules">规则</string>
+    <string name="rules_empty">还没有规则。规则按顺序累积执行：所有匹配的规则都会生效。</string>
+    <string name="rule_new">新建规则</string>
+    <string name="rule_edit">编辑规则</string>
+    <string name="rule_name_hint">规则名称</string>
+    <string name="rule_conditions">条件（需全部满足）</string>
+    <string name="rule_actions">动作（按顺序执行）</string>
+    <string name="rule_add_condition">添加条件</string>
+    <string name="rule_add_action">添加动作</string>
+    <string name="rule_enabled">启用</string>
+    <string name="rule_run_now">立即运行</string>
+    <string name="rules_run_all">运行全部</string>
+    <string name="rule_dry_run_title">运行前预览</string>
+    <string name="rule_dry_run_summary">将影响 %1$d 张照片</string>
+    <string name="rule_dry_run_confirm">确认执行（手动运行，不会自动调度）</string>
+    <string name="rule_dry_run_empty">没有照片匹配</string>
+    <string name="rule_delete_warning">其中 %1$d 张将移入系统回收站</string>
+    <string name="rule_saved">已保存</string>
+    <string name="rule_delete">删除规则</string>
+    <string name="rules_run_progress">执行中 %1$d / %2$d</string>
+    <string name="rules_run_done">执行完成：%1$d 项 · 失败 %2$d</string>
+    <string name="rules_trash_done">已移入回收站 %1$d 张</string>
+
+    <string name="cond_size">大小</string>
+    <string name="cond_size_min">最小 KB</string>
+    <string name="cond_size_max">最大 KB</string>
+    <string name="cond_month">拍摄月份</string>
+    <string name="cond_year">拍摄年份</string>
+    <string name="cond_range">日期范围</string>
+    <string name="cond_range_from">开始 yyyy-MM-dd</string>
+    <string name="cond_range_to">结束 yyyy-MM-dd</string>
+    <string name="cond_range_invalid">日期格式无效</string>
+    <string name="cond_style">风格标签</string>
+    <string name="cond_album">属于相册</string>
+    <string name="cond_folder">所在文件夹</string>
+    <string name="cond_folder_hint">文件夹名或路径，如 Screenshots</string>
+
+    <string name="act_ocr">识别文字</string>
+    <string name="act_compress">压缩</string>
+    <string name="act_compress_target">目标 KB（留空使用全局默认）</string>
+    <string name="act_add_album">加入相册</string>
+    <string name="act_archive">归档</string>
+    <string name="act_delete">移入回收站</string>
+
+    <string name="style_unknown">未知</string>
+    <string name="style_screenshot">截图</string>
+    <string name="style_plain">普通照片</string>
+    <string name="style_heavy_text">文字密集</string>
+    <string name="style_watermark">仅水印</string>
+
+    <!-- Settings -->
+    <string name="settings_blocklist_title">屏蔽的文件夹</string>
+    <string name="settings_rules_hint">构建并执行自动规则</string>
+    <string name="settings_sync_now">立即同步</string>
+    <string name="settings_sync_hint">增量扫描：跳过已索引且未变化的照片</string>
+    <string name="settings_full_rescan">完整重新扫描</string>
+    <string name="settings_full_rescan_hint">重置索引检查点并重新扫描全部照片（较慢）</string>
+    <string name="settings_confirm_trash_title">删除前二次确认</string>
+    <string name="settings_confirm_trash_summary">默认关闭：删除直接进入系统回收站，可随时恢复</string>
+    <string name="settings_manage_media_title">修改和删除媒体</string>
+    <string name="settings_manage_media_granted">已授予：删除和覆盖原图不再弹出系统确认</string>
+    <string name="settings_manage_media_missing">未授予：每次删除或覆盖都会弹出系统确认。点按前往系统设置授予。</string>
+    <string name="settings_blocklist_hint">文件夹名或路径，如 Screenshots 或 DCIM/Private</string>
+    <string name="settings_blocklist_add">添加</string>
+    <string name="settings_blocklist_empty">未屏蔽任何文件夹</string>
+    <string name="settings_compress_title">压缩目标大小</string>
+    <string name="settings_compress_summary">%1$d KB（质量下限 40 保证可读性）</string>
+    <string name="settings_purge_title">原图保留天数</string>
+    <string name="settings_purge_summary">压缩前备份的原图保留 %1$d 天后自动清除</string>
+    <string name="settings_about">关于</string>
+    <string name="settings_about_body">口袋图库 %1$s（versionCode %2$d）\n完全离线的本地照片管理器：索引、识别、压缩、规则。</string>
+    <string name="settings_about_author">作者：%1$s</string>
+    <string name="settings_about_project">项目地址：%1$s</string>
+    <string name="settings_about_built">构建时间：%1$s</string>
+    <!-- Language -->
+    <string name="settings_language">语言</string>
+    <string name="settings_language_restart">切换后应用会重新启动</string>
+    <string name="settings_language_system">跟随系统</string>
+    <string name="settings_language_en">英语</string>
+    <string name="settings_language_zh_cn">简体中文</string>
+    <string name="settings_language_zh_tw">繁體中文</string>
+</resources>

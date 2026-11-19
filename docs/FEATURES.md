@@ -109,3 +109,20 @@ A long press starts selection on the touched cell; dragging across further
 photos selects every cell crossed without lifting the finger. Starting the
 gesture on an already-selected photo deselects as it paints (symmetric
 behaviour), and the release does not toggle the cell again.
+
+---
+
+# Round 8 — 0.10.0 / code 35
+
+## F18 — Simplified and Traditional Chinese, in-app language selection
+
+The APK bundles four complete string sets: default/简体中文 (`values/`),
+English (`values-en/`), Simplified Chinese (`values-zh-rCN/`) and Traditional
+Chinese (`values-zh-rTW/`, converted from the base with Taiwan-friendly terms
+such as 相簿 / 設定 / 資源回收筒). All four have the same 182 string names.
+
+Settings → Language offers **System default / English / 简体中文 / 繁體中文**.
+`LanguageStore` persists the choice in synchronous SharedPreferences so
+`attachBaseContext()` can apply it before DI is ready; `LocaleManager` wraps
+the Application and Activity contexts and the Activity is recreated so Compose
+recomposes with the new strings. No runtime download — the app stays offline.

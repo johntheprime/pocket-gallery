@@ -1,8 +1,14 @@
-# Compression performance investigation
+# Compression performance
 
 Why the **compress** action is far slower than **OCR**, what is inherently
-expensive, and what can be optimized. Status: investigation + instrumentation
-only — no behaviour changes shipped yet.
+expensive, and what can be optimized.
+
+Status: the compression logic itself is **unchanged**. This change adds
+per-phase timing instrumentation so the hot path can be measured on a real
+device. Manual testing by the user after installing the instrumented build
+reported the action as noticeably faster; per-phase logcat numbers were not
+captured on the dev host, so the cause of that improvement is not yet
+attributed.
 
 ## Diagnosis
 
@@ -11,10 +17,10 @@ inherent. OCR is read-only; compression is a full in-place file rewrite.
 
 | Phase | OCR | Compress |
 | --- | --- | --- |
-| Source read | `InputImage.fromFilePath(uri)` — ML Kit streams from the URI | `readBytes(uri)` loads the **whole 10–20 MB original into RAM** (`Compressor.kt:77,339`) |
-| Decode | once, inside ML Kit | once **per dimension rung**, from scratch (`Compressor.kt:127-131`) |
-| Encode | none | **~5 lossy WebP encodes/photo**: 1 floor + ~4 binary-search (`Compressor.kt:138-140,220-241`) |
-| Disk writes | only small Room text rows | backup write + temp write + full EXIF rewrite + MediaStore overwrite + DB re-query (`Compressor.kt:101-105,284-337`) |
+| Source read | `InputImage.fromFilePath(uri)` — ML Kit streams from the URI | `readBytes(uri)` loads the **whole 10–20 MB original into RAM** (`Compressor.kt:78,359`) |
+| Decode | once, inside ML Kit | once **per dimension rung**, from scratch (`Compressor.kt:130-134`) |
+| Encode | none | **~5 lossy WebP encodes/photo**: 1 floor + ~4 binary-search (`Compressor.kt:143,146,233`) |
+| Disk writes | only small Room text rows | backup write + temp write + full EXIF rewrite + MediaStore overwrite + DB re-query (`Compressor.kt:110-115,298-337`) |
 | Inter-photo delay | 0 ms | **150 ms** (`GalleryViewModel.kt:380`) |
 | Threading | sequential | sequential on `Dispatchers.Default` |
 
@@ -23,20 +29,20 @@ photo at ~2 MP. For a 100-photo batch the 150 ms pauses alone add ~15 s.
 
 ### Ranked bottlenecks
 
-1. **Repeated full-resolution encodes** (`Compressor.kt:138-140`, `220-241`).
+1. **Repeated full-resolution encodes** (`Compressor.kt:143`, `233-252`).
    The floor encode plus a ~4-step quality binary search means ~5 WebP
    encodes of the full bitmap. Encoding, not I/O, is the hot path.
-2. **`readBytes` holds the entire original in memory** (`Compressor.kt:77,339-341`)
+2. **`readBytes` holds the entire original in memory** (`Compressor.kt:78,359-360`)
    for the whole operation, and `backup.writeBytes` writes it straight back
    out. ~10–20 MB allocation per photo plus GC churn.
-3. **Re-decode per rung** (`Compressor.kt:127-131`). If `firstDimensionFor`'s
+3. **Re-decode per rung** (`Compressor.kt:130-134`). If `firstDimensionFor`'s
    `0.045 B/px` estimate (`CompressionMath.kt:35,53-61`) is optimistic, several
    rungs are tried, each doing a fresh `decodeByteArray` + floor encode. A
    miscalibrated estimate cascades into many encodes.
-4. **Bytes written 3×** (`Compressor.kt:284-300`): temp file →
+4. **Bytes written 3×** (`Compressor.kt:298-321`): temp file →
    `ExifInterface.saveAttributes()` rewrites the whole file → copy to
    MediaStore. `copyExif` also re-parses the original a second time
-   (`315-320`).
+   (`323-330`).
 5. **150 ms pause per photo** (`GalleryViewModel.kt:380`), absent in OCR. Added
    as a UI-responsiveness band-aid alongside the sequential design.
 6. **No parallelism.** Both paths are sequential; compression's per-item cost
@@ -49,20 +55,13 @@ started at the full 4624 px original (`CompressionMath.kt:49-52`,
 `docs/TODO.md:91`). `firstDimensionFor`, the 4096 px decode cap and the binary
 search were earlier attempts to bound this cost.
 
-## Instrumentation
+## Instrumentation (implemented)
 
-`CompressionProfiler` (`data/compress/CompressionProfiler.kt`) records
-per-phase timings. It is **debug-build only** (`BuildConfig.DEBUG`); release
-builds compile the timing away. One logcat line is emitted per photo under the
+`data/compress/CompressionProfiler.kt` is wired into every phase of
+`Compressor.compress()`: `read`, `bounds`, `exifRead`, `backup`, `decode`,
+`scale`, `webpFloor`, `webpSearch`, `writeTemp`, `writeExif`,
+`writeMediaStore`, `refresh`. It emits **one logcat line per photo** under the
 `CompressPerf` tag:
-
-```sh
-./scripts/adb-wireless.sh install-debug
-adb logcat -s CompressPerf
-# then trigger a compress batch in the app
-```
-
-Example line:
 
 ```
 D/CompressPerf: IMG_1234.jpg total=1187ms | read=210ms | bounds=12ms | exifRead=8ms | backup=95ms | decode=180msx2 | scale=40msx2 | webpFloor=310msx2 | webpSearch=250msx4 | writeTemp=3ms | writeExif=22ms | writeMediaStore=41ms | refresh=30ms
@@ -78,7 +77,40 @@ encodes). This distinguishes the competing hypotheses directly:
 - high `read` / `backup` → stream from the URI instead of `readBytes`.
 - high `writeExif` → gate the EXIF full-file rewrite on tags actually present.
 
-## Candidate optimizations (not yet applied)
+### Build wiring
+
+- `app/build.gradle.kts`: `buildConfigField("boolean",
+  "ENABLE_COMPRESS_PROFILING", "false")` in `defaultConfig`.
+- A **`profiling`** build type: release-signed (same key as the installed
+  release), `isMinifyEnabled = false`, `isShrinkResources = false`, and the
+  profiling flag set to `true`. This upgrades **in place** with `adb install
+  -r`; installing the debug APK over a release build would need a signing-key
+  clash resolved by uninstalling (which wipes the index/OCR/rules).
+- Gating: `BuildConfig.DEBUG || BuildConfig.ENABLE_COMPRESS_PROFILING`. Release
+  builds keep the flag false, so the inline timing helpers compile away to a
+  plain call.
+- Version bumped **0.9.0 / 32 → 0.9.1 / 33** to allow the in-place upgrade.
+
+Collect timings on a device:
+
+```sh
+./gradlew assembleProfiling
+adb install -r app/build/outputs/apk/profiling/app-profiling.apk
+adb logcat -c
+adb logcat -s 'CompressPerf:*'
+# trigger a compress batch in the app
+```
+
+The debug build (`./scripts/adb-wireless.sh install-debug`) also logs via
+`BuildConfig.DEBUG`; use the `profiling` variant when the installed app is a
+release build.
+
+**On-device caveat (MIUI):** for photos without write access the app probes the
+descriptor, gets a `RecoverableSecurityException` and opens MediaStore's
+write-consent activity. `Compressor.compress()` is not invoked until consent is
+granted, so such an attempt produces no `CompressPerf` line.
+
+## Candidate optimizations (not applied)
 
 **Low risk**
 
@@ -99,8 +131,6 @@ encodes). This distinguishes the competing hypotheses directly:
 
 - No benchmark harness or elapsed-time instrumentation existed before this;
   all prior performance data was inline comments with device measurements.
-- Version bump is intentionally deferred: this change is debug-only
-  instrumentation and nothing user-facing has shipped. The eventual fix will
-  bump `versionName`/`versionCode` per `AGENTS.md`.
-- Verify with `./gradlew testDebugUnitTest assembleDebug` after wiring the
-  profiler, then install a debug build and collect `CompressPerf` lines.
+- Verified with `./gradlew testDebugUnitTest assembleDebug` and
+  `./gradlew assembleProfiling`; both succeed.
+- Only compression timing is instrumented; no OCR measurement was added.

@@ -17,9 +17,10 @@ android {
         minSdk = 31
         targetSdk = 34
         // versionName: semantic versioning (MAJOR.MINOR.PATCH). Bump when you ship user-facing changes.
-        versionName = "0.9.0"
+        versionName = "0.9.1"
         // versionCode: must increase for every release APK that should upgrade in-place (same signing key).
-        versionCode = 32
+        versionCode = 33
+        buildConfigField("boolean", "ENABLE_COMPRESS_PROFILING", "false")
 
         buildConfigField(
             "String",
@@ -59,6 +60,17 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            val releaseSigning = signingConfigs.getByName("release")
+            if (releaseSigning.storeFile != null) {
+                signingConfig = releaseSigning
+            }
+        }
+        // Temporary diagnostic build: release-signed so it upgrades in place
+        // (no data wipe) but emits compression phase timings to logcat.
+        create("profiling") {
+            isMinifyEnabled = false
+            isShrinkResources = false
+            buildConfigField("boolean", "ENABLE_COMPRESS_PROFILING", "true")
             val releaseSigning = signingConfigs.getByName("release")
             if (releaseSigning.storeFile != null) {
                 signingConfig = releaseSigning

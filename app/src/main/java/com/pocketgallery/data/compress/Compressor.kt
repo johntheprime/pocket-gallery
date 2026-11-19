@@ -73,13 +73,15 @@ class Compressor(
         keepOriginal: Boolean = true,
     ): CompressOutcome {
         require(!photo.isVideo) { "Videos are read-only and never compressed" }
+        val profiler = CompressionProfiler(photo.displayName)
         val uri = MediaStoreRow.itemUri(photo.isVideo, photo.id)
-        val original = readBytes(uri)
+        val original = profiler.time("read") { readBytes(uri) }
         val targetBytes = targetKb.coerceAtLeast(20) * 1024L
 
         // Already within the target: do not re-encode, rewrite the file, or
         // create a backup. Re-compressing a small photo only loses quality.
         if (original.size <= targetBytes) {
+            profiler.logTotal()
             return CompressOutcome(
                 originalBytes = original.size.toLong(),
                 newBytes = original.size.toLong(),
@@ -94,15 +96,15 @@ class Compressor(
         // Validate the file before writing a backup, so an undecodable photo
         // leaves no stray files behind.
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(original, 0, original.size, bounds)
+        profiler.time("bounds") { BitmapFactory.decodeByteArray(original, 0, original.size, bounds) }
         require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Cannot decode ${photo.displayName}" }
-        val orientation = readOrientationFromBytes(original)
+        val orientation = profiler.time("exifRead") { readOrientationFromBytes(original) }
 
         // --- backup BEFORE touching the original -------------------------
         backupDir.mkdirs()
         val ext = photo.displayName.substringAfterLast('.', "bin")
         val backup = File(backupDir, "${photo.id}-${System.currentTimeMillis()}.$ext")
-        backup.writeBytes(original)
+        profiler.time("backup") { backup.writeBytes(original) }
 
         // --- ladders ------------------------------------------------------
         // Start where the target can plausibly be met: encoding a 16 MP photo
@@ -128,19 +130,24 @@ class Compressor(
                 val (w, h) = CompressionMath.downscale(bounds.outWidth, bounds.outHeight, maxDim)
                 val sample = CompressionMath.sampleSizeFor(bounds.outWidth, bounds.outHeight, maxDim)
                 val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-                val decoded = BitmapFactory.decodeByteArray(original, 0, original.size, opts) ?: continue
-                val scaled = scaleAndRotate(decoded, w, h, orientation)
+                val decoded = profiler.time("decode") {
+                    BitmapFactory.decodeByteArray(original, 0, original.size, opts)
+                } ?: continue
+                val scaled = profiler.time("scale") { scaleAndRotate(decoded, w, h, orientation) }
                 val width = scaled.width
                 val height = scaled.height
                 // Encode the quality floor first. If even that is too large,
                 // this dimension cannot hit the target: remember the smallest
                 // result and move on instead of walking all twelve qualities.
-                val floor = encodeWebp(scaled, CompressionMath.QUALITY_FLOOR)
+                val floor = profiler.time("webpFloor") {
+                    encodeWebp(scaled, CompressionMath.QUALITY_FLOOR)
+                }
                 if (floor.bytes <= targetBytes) {
-                    val chosen = bestQualityUnder(scaled, targetBytes, floor)
+                    val chosen = bestQualityUnder(scaled, targetBytes, floor, profiler)
                     scaled.recycle()
-                    val written = writeThrough(uri, chosen.bytesArray, original, backup)
+                    val written = writeThrough(uri, chosen.bytesArray, original, backup, profiler)
                     wrote = true
+                    val refreshStart = System.nanoTime()
                     val outcome = refreshRow(
                         photo,
                         CompressOutcome(
@@ -152,7 +159,9 @@ class Compressor(
                             backupPath = backup.absolutePath,
                         ),
                     )
+                    profiler.record("refresh", System.nanoTime() - refreshStart)
                     if (!keepOriginal) backup.delete()
+                    profiler.logTotal()
                     return outcome
                 }
                 if (best == null || floor.bytes < best!!.bytes) {
@@ -170,8 +179,9 @@ class Compressor(
             // Nothing hit the target: write the smallest result actually
             // encoded (the old code re-encoded a fixed 384 px rung).
             val fallback = requireNotNull(best) { "No encodable result" }
-            val written = writeThrough(uri, fallback.data, original, backup)
+            val written = writeThrough(uri, fallback.data, original, backup, profiler)
             wrote = true
+            val refreshStart = System.nanoTime()
             val outcome = refreshRow(
                 photo,
                 CompressOutcome(
@@ -183,11 +193,14 @@ class Compressor(
                     backupPath = backup.absolutePath,
                 ),
             )
+            profiler.record("refresh", System.nanoTime() - refreshStart)
             if (!keepOriginal) backup.delete()
+            profiler.logTotal()
             return outcome
         } catch (t: Throwable) {
             // The original is still untouched when no write happened.
             if (!wrote) backup.delete()
+            profiler.logTotal()
             throw t
         }
     }
@@ -221,6 +234,7 @@ class Compressor(
         bitmap: Bitmap,
         targetBytes: Long,
         floor: WebpBytes,
+        profiler: CompressionProfiler,
     ): WebpBytes {
         var low = CompressionMath.QUALITY_FLOOR
         var high = CompressionMath.QUALITY_START
@@ -229,7 +243,7 @@ class Compressor(
             val mid = ((low + high + 1) / 2 / CompressionMath.QUALITY_STEP) *
                 CompressionMath.QUALITY_STEP
             if (mid <= low) break
-            val encoded = encodeWebp(bitmap, mid)
+            val encoded = profiler.time("webpSearch") { encodeWebp(bitmap, mid) }
             if (encoded.bytes <= targetBytes) {
                 chosen = encoded
                 low = mid
@@ -286,14 +300,20 @@ class Compressor(
         webpBytes: ByteArray,
         original: ByteArray,
         backup: File,
+        profiler: CompressionProfiler,
     ): Long {
-        val temp = File.createTempFile("pg-compress", ".webp", context.cacheDir)
-        temp.writeBytes(webpBytes)
-        copyExif(original, temp)
+        val temp = profiler.time("writeTemp") {
+            File.createTempFile("pg-compress", ".webp", context.cacheDir).also {
+                it.writeBytes(webpBytes)
+            }
+        }
+        profiler.time("writeExif") { copyExif(original, temp) }
         val written = temp.length()
-        context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
-            temp.inputStream().use { it.copyTo(out) }
-        } ?: error("Cannot open output stream for $uri")
+        profiler.time("writeMediaStore") {
+            context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
+                temp.inputStream().use { it.copyTo(out) }
+            } ?: error("Cannot open output stream for $uri")
+        }
         temp.delete()
         check(backup.exists())
         return written

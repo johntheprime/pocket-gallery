@@ -11,6 +11,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -73,16 +75,21 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -137,6 +144,34 @@ fun GalleryScreen(
     var fastScrollToken by remember { mutableIntStateOf(0) }
     // Item under the thumb while dragging; -1 = follow the first visible item.
     var fastScrollHintItem by remember { mutableIntStateOf(-1) }
+
+    // Swipe-to-select: a long press starts painting photos, and dragging over
+    // further cells adds (or removes) them without lifting the finger.
+    val haptics = LocalHapticFeedback.current
+    val liveSelection = rememberUpdatedState(state.selection)
+    var swipeSelectMode by remember { mutableStateOf<Boolean?>(null) }
+    var lastSwipeIndex by remember { mutableIntStateOf(-1) }
+    // The long press starts selection in the parent gesture detector; the
+    // cell's clickable would still treat the release as a tap and toggle the
+    // same photo off. Swallow that tap for the rest of this gesture.
+    val swallowTap = remember { mutableStateOf(false) }
+
+    /** Visible grid items that are photos (headers and year gaps are skipped). */
+    fun photoCellsNow(topPad: Int, startPad: Int): List<SelectionSwipe.Cell> =
+        gridState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
+            val photoId = info.key as? Long ?: return@mapNotNull null
+            SelectionSwipe.Cell(
+                index = info.index,
+                photoId = photoId,
+                // Item offsets are relative to the content viewport; the
+                // pointer is relative to the full grid node, so re-add the
+                // content padding.
+                top = info.offset.y + topPad,
+                left = info.offset.x + startPad,
+                bottom = info.offset.y + topPad + info.size.height,
+                right = info.offset.x + startPad + info.size.width,
+            )
+        }
 
     // Double-tapping the already-selected Gallery tab asks for a sync even when
     // the index is already up to date (the result reports "up to date").
@@ -375,6 +410,13 @@ fun GalleryScreen(
             }
         },
     ) { padding ->
+        // Grid item offsets are relative to the padded content area, while the
+        // pointer positions are relative to the whole grid node.
+        val density = LocalDensity.current
+        val contentTopPx = with(density) { padding.calculateTopPadding().roundToPx() }
+        val contentStartPx = with(density) {
+            padding.calculateStartPadding(LocalLayoutDirection.current).roundToPx()
+        }
         if (visible.isEmpty()) {
             Box(
                 Modifier.fillMaxSize().padding(padding),
@@ -399,7 +441,58 @@ fun GalleryScreen(
                             onMoreColumns = vm::cycleGridColumns,
                             onFewerColumns = vm::stepGridColumnsBack,
                         )
-                        .pullToSync(pullState, vm::sync),
+                        .pullToSync(pullState, vm::sync)
+                        .pointerInput(Unit) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { offset ->
+                                    val hit = SelectionSwipe.cellAt(
+                                        photoCellsNow(contentTopPx, contentStartPx), offset.x, offset.y,
+                                    ) ?: return@detectDragGesturesAfterLongPress
+                                    val add = SelectionSwipe.selectMode(
+                                        liveSelection.value, hit.photoId,
+                                    )
+                                    swipeSelectMode = add
+                                    lastSwipeIndex = hit.index
+                                    swallowTap.value = true
+                                    vm.setSelected(hit.photoId, add)
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                },
+                                onDrag = { change, _ ->
+                                    val mode = swipeSelectMode
+                                    if (mode != null) {
+                                        change.consume()
+                                        val cells = photoCellsNow(contentTopPx, contentStartPx)
+                                        val hit = SelectionSwipe.cellAt(
+                                            cells, change.position.x, change.position.y,
+                                        )
+                                        if (hit != null) {
+                                            val ids = if (lastSwipeIndex >= 0) {
+                                                SelectionSwipe.idsInSpan(
+                                                    cells, lastSwipeIndex, hit.index,
+                                                )
+                                            } else {
+                                                listOf(hit.photoId)
+                                            }
+                                            ids.forEach { vm.setSelected(it, mode) }
+                                            lastSwipeIndex = hit.index
+                                        }
+                                    }
+                                },
+                                onDragEnd = {
+                                    swipeSelectMode = null
+                                    lastSwipeIndex = -1
+                                    scope.launch {
+                                        delay(250)
+                                        swallowTap.value = false
+                                    }
+                                },
+                                onDragCancel = {
+                                    swipeSelectMode = null
+                                    lastSwipeIndex = -1
+                                    swallowTap.value = false
+                                },
+                            )
+                        },
                     contentPadding = padding,
                 ) {
                     sections.forEach { section ->
@@ -429,6 +522,7 @@ fun GalleryScreen(
                                 photo = photo,
                                 selected = photo.id in state.selection,
                                 onClick = {
+                                    if (swallowTap.value) return@PhotoCell
                                     if (state.selection.isEmpty()) {
                                         val index = visible.indexOfFirst { it.id == photo.id }
                                         onOpenViewer(visible.map { it.id }, index)
@@ -436,7 +530,7 @@ fun GalleryScreen(
                                         vm.toggleSelected(photo.id)
                                     }
                                 },
-                                onLongClick = { vm.toggleSelected(photo.id) },
+                                onLongClick = null,
                                 thumbSizePx = thumbSizePx,
                             )
                         }

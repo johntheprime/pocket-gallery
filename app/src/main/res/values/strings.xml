@@ -32,6 +32,11 @@
     <string name="action_archive">归档</string>
     <string name="action_unarchive">取消归档</string>
     <string name="action_add_to_album">加入相册</string>
+    <string name="action_share">分享</string>
+    <string name="action_export">导出</string>
+    <string name="share_chooser_title">分享照片</string>
+    <string name="selection_export_done">已导出 %1$d 张</string>
+    <string name="selection_export_partial">已导出 %1$d 张 · 失败 %2$d</string>
     <string name="action_grid_density">网格密度</string>
     <string name="action_search">搜索</string>
     <string name="search_hint">搜索 OCR 文字、文件名、相册…</string>

@@ -99,9 +99,10 @@ private fun MainTabs(app: android.app.Application) {
     var bottomBarVisible by remember { mutableStateOf(true) }
     val backStack = remember { androidx.compose.runtime.mutableStateListOf<Route>(Route.Root) }
     val route = backStack.last()
-    // Double-tapping the Gallery tab requests a sync; GalleryScreen consumes
-    // the flag so re-entering the tab does not sync again.
-    var syncRequest by remember { mutableStateOf(false) }
+    // Double-tapping the Gallery tab jumps back to the newest photos, wherever
+    // the user currently is in the date/position. The tick makes the intent
+    // unambiguous even if two jumps happen in quick succession.
+    var jumpToLatestTick by remember { mutableLongStateOf(0L) }
     var lastGalleryTapMs by remember { mutableLongStateOf(0L) }
     // The viewer replaces the whole screen below. Keep each route's saveable
     // state (grid scroll position, pager) so returning does not reset it.
@@ -130,12 +131,12 @@ private fun MainTabs(app: android.app.Application) {
                                 val now = System.currentTimeMillis()
                                 if (t == Tab.Gallery) {
                                     // Already on the Gallery root + a quick
-                                    // second tap → incremental sync.
+                                    // second tap → jump to the latest photo.
                                     if (tab == Tab.Gallery &&
                                         route is Route.Root &&
                                         now - lastGalleryTapMs <= 400L
                                     ) {
-                                        syncRequest = true
+                                        jumpToLatestTick += 1
                                         lastGalleryTapMs = 0L
                                     } else {
                                         lastGalleryTapMs = now
@@ -185,8 +186,7 @@ private fun MainTabs(app: android.app.Application) {
                         onOpenScan = { backStack.add(Route.Scan) },
                         onOpenSearch = { backStack.add(Route.Search) },
                         onBottomBarVisible = { bottomBarVisible = it },
-                        syncRequest = syncRequest,
-                        onSyncHandled = { syncRequest = false },
+                        jumpToLatestTick = jumpToLatestTick,
                         modifier = contentModifier,
                     )
                     Tab.Albums -> AlbumsScreen(

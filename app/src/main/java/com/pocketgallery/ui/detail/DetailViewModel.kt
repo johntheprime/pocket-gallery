@@ -10,8 +10,11 @@ import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.ocr.OcrHighlight
 import com.pocketgallery.ui.common.TrashPolicy
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -119,6 +122,14 @@ class DetailViewModel(
     val confirmTrash: StateFlow<Boolean> = Container.settings.confirmTrash
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrashPolicy.CONFIRM_BY_DEFAULT)
 
+    /** Non-null → the UI launches the MediaStore write-consent dialog. */
+    private val pendingWrite = MutableStateFlow<PendingIntent?>(null)
+    val writeRequest: StateFlow<PendingIntent?> get() = pendingWrite
+
+    /** True while the current photo is being compressed in place. */
+    private val compressState = MutableStateFlow(false)
+    val compressing: StateFlow<Boolean> get() = compressState
+
     init {
         viewModelScope.launch {
             val loaded = Container.repository.photos(photoIds)
@@ -182,6 +193,75 @@ class DetailViewModel(
                 Container.ocrPipeline.recognizePhoto(current.id)
             } catch (e: Exception) {
                 fail(e)
+            }
+        }
+    }
+
+    /**
+     * Compress the photo currently on screen in place (round 10). Uses the
+     * global target and keeps a backup, mirroring the batch action. Fast path
+     * when MANAGE_MEDIA is available; otherwise the system write consent sheet
+     * is launched and [onWriteResult] continues the job.
+     */
+    fun compressCurrent() {
+        val current = photos.value.getOrNull(index.value) ?: return
+        if (current.isVideo) {
+            message.value = R.string.detail_readonly_video to emptyList()
+            token.value += 1
+            return
+        }
+        if (compressState.value) return
+        viewModelScope.launch {
+            val writable = Container.compressor.canWrite(current)
+            if (writable) {
+                doCompress(current)
+                return@launch
+            }
+            try {
+                pendingWrite.value = Container.repository.prepareWrite(listOf(current.id))
+            } catch (e: Exception) {
+                fail(e)
+            }
+        }
+    }
+
+    /** Result of the system write-consent dialog for detail compression. */
+    fun onWriteResult(granted: Boolean) {
+        pendingWrite.value = null
+        if (!granted) {
+            message.value = R.string.selection_write_denied to emptyList()
+            token.value += 1
+            return
+        }
+        val current = photos.value.getOrNull(index.value) ?: return
+        doCompress(current)
+    }
+
+    private fun doCompress(photo: PhotoEntity) {
+        if (compressState.value) return
+        compressState.value = true
+        viewModelScope.launch {
+            try {
+                val targetKb = Container.settings.compression.first().targetKb
+                // Decode/encode is heavy; never run it on the main thread.
+                withContext(Dispatchers.Default) {
+                    Container.compressor.compress(photo, targetKb, keepOriginal = true)
+                }
+                // Refresh the row so the info panel and grid reflect the new
+                // size/compressed flag without leaving the viewer.
+                Container.repository.photo(photo.id)?.let { refreshed ->
+                    photos.value = photos.value.map {
+                        if (it.id == refreshed.id) refreshed else it
+                    }
+                }
+                message.value = R.string.detail_compress_done to emptyList()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                fail(e)
+            } finally {
+                compressState.value = false
+                token.value += 1
             }
         }
     }

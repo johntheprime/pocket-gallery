@@ -17,16 +17,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
@@ -34,6 +38,7 @@ import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -95,6 +100,7 @@ import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.ui.common.ManageMediaPolicy
+import com.pocketgallery.ui.common.HintIconButton
 import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.gallery.photoUri
 import java.text.DateFormat
@@ -124,6 +130,8 @@ fun DetailScreen(
     val neighborsMode by vm.neighborsMode.collectAsState()
     val jumpRequest by vm.jumpRequest.collectAsState()
     val confirmTrash by vm.confirmTrash.collectAsState()
+    val writeRequest by vm.writeRequest.collectAsState()
+    val compressing by vm.compressing.collectAsState()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -185,6 +193,22 @@ fun DetailScreen(
     val trashLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
     ) { result -> vm.onTrashResult(result.resultCode == Activity.RESULT_OK) }
+
+    val writeLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result -> vm.onWriteResult(result.resultCode == Activity.RESULT_OK) }
+
+    LaunchedEffect(writeRequest) {
+        writeRequest?.let { pending ->
+            try {
+                writeLauncher.launch(
+                    IntentSenderRequest.Builder(pending.intentSender).build(),
+                )
+            } catch (e: Exception) {
+                vm.onWriteResult(false)
+            }
+        }
+    }
 
     LaunchedEffect(state.pendingTrash) {
         state.pendingTrash?.let { pending ->
@@ -251,74 +275,82 @@ fun DetailScreen(
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // Search results only: temporarily wander into the
                         // surrounding gallery; back returns to the search hit.
                         if (highlightQuery != null) {
-                            IconButton(onClick = {
-                                if (neighborsMode) vm.exitNeighbors() else vm.enterNeighbors()
-                            }) {
-                                Icon(
-                                    if (neighborsMode) Icons.Default.LinkOff else Icons.Default.Link,
-                                    stringResource(
-                                        if (neighborsMode) {
-                                            R.string.action_back_to_result
-                                        } else {
-                                            R.string.action_view_adjacent
-                                        },
-                                    ),
-                                    tint = if (neighborsMode) {
-                                        MaterialTheme.colorScheme.primary
+                            HintIconButton(
+                                icon = if (neighborsMode) Icons.Default.LinkOff else Icons.Default.Link,
+                                hint = stringResource(
+                                    if (neighborsMode) {
+                                        R.string.action_back_to_result
                                     } else {
-                                        Color.White
+                                        R.string.action_view_adjacent
                                     },
-                                )
-                            }
-                        }
-                        IconButton(onClick = { showTextTab = !showTextTab }) {
-                            Icon(
-                                Icons.Default.TextSnippet,
-                                stringResource(R.string.text_tab),
-                                tint = Color.White,
+                                ),
+                                onClick = {
+                                    if (neighborsMode) vm.exitNeighbors() else vm.enterNeighbors()
+                                },
+                                tint = if (neighborsMode) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    Color.White
+                                },
                             )
                         }
-                        IconButton(onClick = { showInfo = !showInfo }) {
-                            Icon(
-                                Icons.Default.Info,
-                                stringResource(R.string.detail_info),
-                                tint = Color.White,
-                            )
-                        }
-                        IconButton(onClick = {
-                            vm.setArchived(current.id, !current.archived)
-                        }) {
-                            if (current.archived) {
-                                Icon(
-                                    Icons.Default.Unarchive,
-                                    stringResource(R.string.action_unarchive),
+                        HintIconButton(
+                            icon = Icons.Default.TextSnippet,
+                            hint = stringResource(R.string.text_tab),
+                            onClick = { showTextTab = !showTextTab },
+                            tint = Color.White,
+                        )
+                        // Compress the current photo in place; the icon becomes
+                        // a spinner while the encode runs.
+                        if (!current.isVideo) {
+                            if (compressing) {
+                                Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp,
+                                        color = Color.White,
+                                    )
+                                }
+                            } else {
+                                HintIconButton(
+                                    icon = Icons.Default.Compress,
+                                    hint = stringResource(R.string.action_compress),
+                                    onClick = vm::compressCurrent,
                                     tint = Color.White,
                                 )
-                            } else {
-                                Icon(
-                                    Icons.Default.Archive,
-                                    stringResource(R.string.action_archive),
-                                    tint = Color.White,
-                                )
                             }
                         }
-                        IconButton(onClick = {
-                            if (confirmTrash) {
-                                showDeleteConfirm = true
-                            } else {
-                                deleteCurrent()
-                            }
-                        }) {
-                            Icon(
-                                Icons.Default.Delete,
-                                stringResource(R.string.action_delete),
-                                tint = Color.White,
-                            )
-                        }
+                        HintIconButton(
+                            icon = Icons.Default.Info,
+                            hint = stringResource(R.string.detail_info),
+                            onClick = { showInfo = !showInfo },
+                            tint = Color.White,
+                        )
+                        HintIconButton(
+                            icon = if (current.archived) Icons.Default.Unarchive else Icons.Default.Archive,
+                            hint = stringResource(
+                                if (current.archived) R.string.action_unarchive else R.string.action_archive,
+                            ),
+                            onClick = { vm.setArchived(current.id, !current.archived) },
+                            tint = Color.White,
+                        )
+                        HintIconButton(
+                            icon = Icons.Default.Delete,
+                            hint = stringResource(R.string.action_delete),
+                            onClick = {
+                                if (confirmTrash) {
+                                    showDeleteConfirm = true
+                                } else {
+                                    deleteCurrent()
+                                }
+                            },
+                            tint = Color.White,
+                        )
                     }
                 }
             }
@@ -697,7 +729,6 @@ private fun TextTab(
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    var wordLine by remember { mutableStateOf<OcrLineEntity?>(null) }
 
     fun copy(text: String) {
         clipboard.setText(AnnotatedString(text))
@@ -735,11 +766,6 @@ private fun TextTab(
                     }
                 }
             }
-            Text(
-                stringResource(R.string.text_tab_hint),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             Spacer(Modifier.height(8.dp))
             if (lines.isEmpty()) {
                 Text(
@@ -748,56 +774,37 @@ private fun TextTab(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    items(lines, key = { it.id }) { line ->
-                        val isSel = line.lineIndex == selected
-                        Text(
-                            text = line.text +
-                                (line.confidence?.let { "  (%d%%)".format((it * 100).toInt()) } ?: ""),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (isSel) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .combinedClickable(
-                                    onClick = {
-                                        onToggleLine(line.lineIndex)
-                                        copy(OcrClipboard.oneLine(line.text))
-                                    },
-                                    onLongClick = { wordLine = line },
-                                )
-                                .padding(6.dp),
-                        )
+                // Tap a line to copy it; long-press starts the platform text
+                // selection, whose expandable handles can sweep across lines
+                // (round 10 replaced the old single-line word dialog).
+                SelectionContainer {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        lines.forEach { line ->
+                            val isSel = line.lineIndex == selected
+                            Text(
+                                text = line.text +
+                                    (line.confidence?.let { "  (%d%%)".format((it * 100).toInt()) } ?: ""),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (isSel) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .combinedClickable(
+                                        onClick = {
+                                            onToggleLine(line.lineIndex)
+                                            copy(OcrClipboard.oneLine(line.text))
+                                        },
+                                    )
+                                    .padding(6.dp),
+                            )
+                        }
                     }
                 }
             }
         }
-    }
-
-    wordLine?.let { line ->
-        AlertDialog(
-            onDismissRequest = { wordLine = null },
-            title = { Text(stringResource(R.string.ocr_word_select_title)) },
-            text = {
-                SelectionContainer {
-                    Text(line.text, style = MaterialTheme.typography.bodyLarge)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    copy(OcrClipboard.oneLine(line.text))
-                    wordLine = null
-                }) { Text(stringResource(R.string.ocr_copy_line)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { wordLine = null }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
     }
 }

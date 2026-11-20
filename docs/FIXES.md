@@ -485,3 +485,21 @@ date that `compressedEntity` had carefully preserved.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; on-device
 verification pending.
+
+### B19 — The selection bar hid actions and put "deselect" last
+
+**Symptom.** The multi-select bar had more icon actions than fit on a phone
+screen, so share/export/album/archive/delete and even "deselect all" required
+a horizontal scroll or were effectively invisible. Selection also left the
+floating tab dock on screen, competing with the action bar.
+
+**Fix.**
+- Reordered the bar: **deselect all** first, count, **show selected only**,
+  compress, OCR, rules, then a `MoreVert` overflow for the destructive and
+  less frequent actions.
+- Added a temporary "show selected only" grid filter.
+- The floating tab dock is hidden while selection mode is active.
+- Every icon action explains itself on long-press (`HintIconButton`).
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; release
+0.12.0 installed and the selection bar fits on the device.

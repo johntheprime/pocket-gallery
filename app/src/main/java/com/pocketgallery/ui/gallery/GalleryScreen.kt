@@ -12,7 +12,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,31 +32,32 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.filled.FilterAlt
+import androidx.compose.material.icons.filled.FilterAltOff
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoAlbum
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -102,6 +102,7 @@ import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.data.rules.RuleEngine
 import com.pocketgallery.ui.albums.AlbumChooserDialog
 import com.pocketgallery.ui.common.ManageMediaPolicy
+import com.pocketgallery.ui.common.HintIconButton
 import com.pocketgallery.ui.common.VMFactory
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -117,9 +118,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 fun GalleryScreen(
     app: Application,
     onOpenViewer: (photoIds: List<Long>, startIndex: Int) -> Unit,
-    onOpenScan: () -> Unit,
     onOpenSearch: () -> Unit,
     onBottomBarVisible: (Boolean) -> Unit = {},
+    /** Selection mode hides the app's floating tab dock. */
+    onSelectionModeChanged: (Boolean) -> Unit = {},
     /** Incremented by the Gallery tab's double-tap to return to newest photos. */
     jumpToLatestTick: Long = 0L,
     modifier: Modifier = Modifier,
@@ -134,6 +136,7 @@ fun GalleryScreen(
     val writeRequest by vm.writeRequest.collectAsState()
     val compressEstimate by vm.compressEstimate.collectAsState()
     val compressProgress by vm.compressProgress.collectAsState()
+    val ocrProgress by vm.ocrProgress.collectAsState()
     val keepOriginal by vm.keepOriginalOnCompress.collectAsState()
     val pinch = remember { GridPinch() }
     val gridState = rememberLazyGridState()
@@ -216,6 +219,15 @@ fun GalleryScreen(
         vm.clearSelection()
     }
 
+    // Hide the floating tab dock while photos are selected (the selection bar
+    // replaces it). Also restored when the gallery leaves composition.
+    LaunchedEffect(state.selection.isNotEmpty()) {
+        onSelectionModeChanged(state.selection.isNotEmpty())
+    }
+    DisposableEffect(Unit) {
+        onDispose { onSelectionModeChanged(false) }
+    }
+
     // Fast-scroll thumb: appears while scrolling and lingers so it can be
     // grabbed; dragging it keeps it visible.
     LaunchedEffect(gridState) {
@@ -241,7 +253,14 @@ fun GalleryScreen(
     var showAlbumDialog by remember { mutableStateOf(false) }
     var showGrantDialog by remember { mutableStateOf(false) }
 
-    val visible = if (state.showArchived) archived else photos
+    val allVisible = if (state.showArchived) archived else photos
+    // "Show selected only" is a temporary view over the current filter; it
+    // falls back automatically when the selection is cleared.
+    val visible = if (state.selectionOnly && state.selection.isNotEmpty()) {
+        allVisible.filter { it.id in state.selection }
+    } else {
+        allVisible
+    }
     val sections = remember(visible) { MonthSections.group(visible) }
     // Decode thumbnails at the actual cell width: at 16 columns this is a few
     // hundred px instead of full-size decodes, which is what kept scrolling
@@ -345,41 +364,29 @@ fun GalleryScreen(
                         label = { Text(stringResource(R.string.filter_show_archived)) },
                     )
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = onOpenSearch) {
-                        Icon(Icons.Default.Search, stringResource(R.string.action_search))
+                    // OCR and compression run automatically; the top bar only
+                    // shows cancellable progress chips (no extra scan button).
+                    ocrProgress?.let { progress ->
+                        TaskChip(
+                            label = stringResource(R.string.task_ocr),
+                            done = progress.done,
+                            total = progress.total,
+                            onCancel = vm::cancelOcr,
+                        )
                     }
-                    IconButton(onClick = onOpenScan) {
-                        Icon(Icons.Default.DocumentScanner, stringResource(R.string.scan_title))
+                    compressProgress?.let { progress ->
+                        TaskChip(
+                            label = stringResource(R.string.task_compress),
+                            done = progress.done,
+                            total = progress.total,
+                            onCancel = vm::cancelCompression,
+                        )
                     }
-                    // While a batch runs, the compress action turns into a
-                    // determinate spinner + count so progress is visible
-                    // without blocking the grid.
-                    if (compressProgress != null) {
-                        val done = compressProgress!!.done
-                        val total = compressProgress!!.total.coerceAtLeast(1)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 6.dp),
-                        ) {
-                            CircularProgressIndicator(
-                                progress = done.toFloat() / total,
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                "$done/$total",
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        }
-                    } else {
-                        IconButton(onClick = vm::compressSelectedOrHint) {
-                            Icon(
-                                Icons.Default.Compress,
-                                stringResource(R.string.action_compress_selected),
-                            )
-                        }
-                    }
+                    HintIconButton(
+                        icon = Icons.Default.Search,
+                        hint = stringResource(R.string.action_search),
+                        onClick = onOpenSearch,
+                    )
                     Spacer(Modifier.width(8.dp))
                 }
             }
@@ -390,6 +397,8 @@ fun GalleryScreen(
                 SelectionBar(
                     count = state.selection.size,
                     showArchived = state.showArchived,
+                    selectionOnly = state.selectionOnly,
+                    onToggleSelectionOnly = { vm.setSelectionOnly(!state.selectionOnly) },
                     onOcr = vm::ocrSelection,
                     onCompress = vm::compressSelection,
                     onRules = vm::prepareSelectionRules,
@@ -754,6 +763,8 @@ private fun formatBytes(bytes: Long): String {
 private fun SelectionBar(
     count: Int,
     showArchived: Boolean,
+    selectionOnly: Boolean,
+    onToggleSelectionOnly: () -> Unit,
     onOcr: () -> Unit,
     onCompress: () -> Unit,
     onRules: () -> Unit,
@@ -764,59 +775,136 @@ private fun SelectionBar(
     onDelete: () -> Unit,
     onClear: () -> Unit,
 ) {
+    var more by remember { mutableStateOf(false) }
     Surface(tonalElevation = 3.dp) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+                .padding(horizontal = 2.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Deselect-all is first now (it used to be the last, hidden action).
+            HintIconButton(
+                icon = Icons.Default.Close,
+                hint = stringResource(R.string.action_deselect_all),
+                onClick = onClear,
+            )
             Text(
                 stringResource(R.string.selection_count, count),
                 style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(start = 16.dp, end = 4.dp),
+                modifier = Modifier.padding(end = 4.dp),
             )
-            // Seven actions can exceed the width; scroll horizontally.
-            Row(
-                Modifier
-                    .weight(1f)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onOcr) {
-                    Icon(Icons.Default.DocumentScanner, stringResource(R.string.action_ocr_selected))
-                }
-                IconButton(onClick = onCompress) {
-                    Icon(Icons.Default.Compress, stringResource(R.string.action_compress_selected))
-                }
-                IconButton(onClick = onRules) {
-                    Icon(Icons.Default.PlayArrow, stringResource(R.string.action_apply_rules))
-                }
-                IconButton(onClick = onShare) {
-                    Icon(Icons.Default.Share, stringResource(R.string.action_share))
-                }
-                IconButton(onClick = onExport) {
-                    Icon(Icons.Default.SaveAlt, stringResource(R.string.action_export))
-                }
-                IconButton(onClick = onAlbum) {
-                    Icon(Icons.Default.PhotoAlbum, stringResource(R.string.action_add_to_album))
-                }
-                IconButton(onClick = onArchive) {
-                    if (showArchived) {
-                        Icon(Icons.Default.Unarchive, stringResource(R.string.action_unarchive))
-                    } else {
-                        Icon(Icons.Default.Archive, stringResource(R.string.action_archive))
-                    }
-                }
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, stringResource(R.string.action_delete))
-                }
-                IconButton(onClick = onClear) {
-                    Icon(Icons.Default.Close, stringResource(R.string.action_cancel))
+            Spacer(Modifier.weight(1f))
+            HintIconButton(
+                icon = if (selectionOnly) Icons.Default.FilterAlt else Icons.Default.FilterAltOff,
+                hint = stringResource(
+                    if (selectionOnly) R.string.selection_show_all_photos else R.string.selection_show_only,
+                ),
+                onClick = onToggleSelectionOnly,
+                tint = if (selectionOnly) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            HintIconButton(
+                icon = Icons.Default.Compress,
+                hint = stringResource(R.string.action_compress_selected),
+                onClick = onCompress,
+            )
+            HintIconButton(
+                icon = Icons.Default.DocumentScanner,
+                hint = stringResource(R.string.action_ocr_selected),
+                onClick = onOcr,
+            )
+            HintIconButton(
+                icon = Icons.Default.PlayArrow,
+                hint = stringResource(R.string.action_apply_rules),
+                onClick = onRules,
+            )
+            Box {
+                HintIconButton(
+                    icon = Icons.Default.MoreVert,
+                    hint = stringResource(R.string.action_more),
+                    onClick = { more = true },
+                )
+                DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_share)) },
+                        leadingIcon = { Icon(Icons.Default.Share, null) },
+                        onClick = { more = false; onShare() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_export)) },
+                        leadingIcon = { Icon(Icons.Default.SaveAlt, null) },
+                        onClick = { more = false; onExport() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_add_to_album)) },
+                        leadingIcon = { Icon(Icons.Default.PhotoAlbum, null) },
+                        onClick = { more = false; onAlbum() },
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(
+                                    if (showArchived) R.string.action_unarchive else R.string.action_archive,
+                                ),
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                if (showArchived) Icons.Default.Unarchive else Icons.Default.Archive,
+                                null,
+                            )
+                        },
+                        onClick = { more = false; onArchive() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_delete)) },
+                        leadingIcon = { Icon(Icons.Default.Delete, null) },
+                        onClick = { more = false; onDelete() },
+                    )
                 }
             }
+        }
+    }
+}
+
+/** Small progress pill with a cancel button for automatic OCR / compression. */
+@Composable
+private fun TaskChip(
+    label: String,
+    done: Int,
+    total: Int,
+    onCancel: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.padding(horizontal = 4.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 8.dp, end = 0.dp),
+        ) {
+            CircularProgressIndicator(
+                progress = if (total > 0) done.toFloat() / total else 0f,
+                modifier = Modifier.size(14.dp),
+                strokeWidth = 2.dp,
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                "$label $done/$total",
+                style = MaterialTheme.typography.labelSmall,
+            )
+            HintIconButton(
+                icon = Icons.Default.Close,
+                hint = stringResource(R.string.action_cancel),
+                onClick = onCancel,
+                buttonSize = 28.dp,
+                iconSize = 16.dp,
+            )
         }
     }
 }

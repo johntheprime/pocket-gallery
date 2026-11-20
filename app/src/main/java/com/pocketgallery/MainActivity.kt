@@ -11,12 +11,27 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.PhotoAlbum
@@ -24,9 +39,8 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +52,9 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -47,7 +64,6 @@ import com.pocketgallery.ui.detail.DetailScreen
 import com.pocketgallery.ui.gallery.GalleryScreen
 import com.pocketgallery.ui.rules.RuleEditorScreen
 import com.pocketgallery.ui.rules.RulesScreen
-import com.pocketgallery.ui.scan.ScanScreen
 import com.pocketgallery.ui.search.SearchScreen
 import com.pocketgallery.ui.settings.SettingsScreen
 import com.pocketgallery.ui.theme.PocketGalleryTheme
@@ -87,7 +103,6 @@ private sealed interface Route {
         /** Search query the viewer was opened from (line highlight); null elsewhere. */
         val query: String? = null,
     ) : Route
-    data object Scan : Route
     data object Search : Route
     data object Rules : Route
     data class RuleEditor(val ruleId: Long?) : Route
@@ -97,6 +112,9 @@ private sealed interface Route {
 private fun MainTabs(app: android.app.Application) {
     var tab by remember { mutableStateOf(Tab.Gallery) }
     var bottomBarVisible by remember { mutableStateOf(true) }
+    // Selection mode owns the bottom area: the gallery's selection bar replaces
+    // the floating dock while photos are selected.
+    var selectionMode by remember { mutableStateOf(false) }
     val backStack = remember { androidx.compose.runtime.mutableStateListOf<Route>(Route.Root) }
     val route = backStack.last()
     // Double-tapping the Gallery tab jumps back to the newest photos, wherever
@@ -122,53 +140,74 @@ private fun MainTabs(app: android.app.Application) {
 
     Scaffold(
         bottomBar = {
-            androidx.compose.animation.AnimatedVisibility(visible = bottomBarVisible) {
-                NavigationBar {
-                    Tab.entries.forEach { t ->
-                        NavigationBarItem(
-                            selected = tab == t,
-                            onClick = {
-                                val now = System.currentTimeMillis()
-                                if (t == Tab.Gallery) {
-                                    // Already on the Gallery root + a quick
-                                    // second tap → jump to the latest photo.
-                                    if (tab == Tab.Gallery &&
-                                        route is Route.Root &&
-                                        now - lastGalleryTapMs <= 400L
-                                    ) {
-                                        jumpToLatestTick += 1
-                                        lastGalleryTapMs = 0L
-                                    } else {
-                                        lastGalleryTapMs = now
-                                    }
-                                }
-                                tab = t
-                                bottomBarVisible = true
-                                backStack.clear()
-                                backStack.add(Route.Root)
-                            },
-                            icon = {
-                                Icon(
-                                    when (t) {
+            // iOS 26 "Liquid Glass" style floating dock: a translucent rounded
+            // surface inset from every screen edge, not a full-width bar.
+            AnimatedVisibility(
+                visible = bottomBarVisible && !selectionMode,
+                enter = fadeIn() + slideInVertically { it / 2 },
+                exit = fadeOut() + slideOutVertically { it / 2 },
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 28.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.80f),
+                        tonalElevation = 10.dp,
+                        shadowElevation = 12.dp,
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.15f),
+                        ),
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Tab.entries.forEach { t ->
+                                DockItem(
+                                    selected = tab == t,
+                                    icon = when (t) {
                                         Tab.Gallery -> Icons.Default.Photo
                                         Tab.Albums -> Icons.Default.PhotoAlbum
                                         Tab.Settings -> Icons.Default.Settings
                                     },
-                                    contentDescription = null,
-                                )
-                            },
-                            label = {
-                                Text(
-                                    stringResource(
+                                    label = stringResource(
                                         when (t) {
                                             Tab.Gallery -> R.string.tab_gallery
                                             Tab.Albums -> R.string.tab_albums
                                             Tab.Settings -> R.string.tab_settings
                                         },
                                     ),
+                                    onClick = {
+                                        val now = System.currentTimeMillis()
+                                        if (t == Tab.Gallery) {
+                                            // Already on the Gallery root + a
+                                            // quick second tap → jump to the
+                                            // latest photo.
+                                            if (tab == Tab.Gallery &&
+                                                route is Route.Root &&
+                                                now - lastGalleryTapMs <= 400L
+                                            ) {
+                                                jumpToLatestTick += 1
+                                                lastGalleryTapMs = 0L
+                                            } else {
+                                                lastGalleryTapMs = now
+                                            }
+                                        }
+                                        tab = t
+                                        bottomBarVisible = true
+                                        backStack.clear()
+                                        backStack.add(Route.Root)
+                                    },
                                 )
-                            },
-                        )
+                            }
+                        }
                     }
                 }
             }
@@ -183,9 +222,9 @@ private fun MainTabs(app: android.app.Application) {
                         onOpenViewer = { ids, index ->
                             backStack.add(Route.Viewer(ids, index))
                         },
-                        onOpenScan = { backStack.add(Route.Scan) },
                         onOpenSearch = { backStack.add(Route.Search) },
                         onBottomBarVisible = { bottomBarVisible = it },
+                        onSelectionModeChanged = { selectionMode = it },
                         jumpToLatestTick = jumpToLatestTick,
                         modifier = contentModifier,
                     )
@@ -208,13 +247,6 @@ private fun MainTabs(app: android.app.Application) {
                     onBack = { backStack.removeLastOrNull() },
                     onOpenViewer = { ids, index -> backStack.add(Route.Viewer(ids, index)) },
                     onBottomBarVisible = { bottomBarVisible = it },
-                    modifier = contentModifier,
-                )
-            }
-            is Route.Scan -> saveableState.SaveableStateProvider("scan") {
-                ScanScreen(
-                    app = app,
-                    onBack = { backStack.removeLastOrNull() },
                     modifier = contentModifier,
                 )
             }
@@ -250,6 +282,53 @@ private fun MainTabs(app: android.app.Application) {
 
     BackHandler(enabled = backStack.size > 1) {
         backStack.removeLastOrNull()
+    }
+}
+
+/**
+ * One tab in the floating dock. The selected item gets a soft rounded
+ * highlight, like the iOS 26 Liquid Glass tab pill.
+ */
+@Composable
+private fun DockItem(
+    selected: Boolean,
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
+    val background by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            Color.Transparent
+        },
+        label = "dockItemBackground",
+    )
+    val foreground = if (selected) {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Column(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .background(background)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = foreground,
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = foreground,
+        )
     }
 }
 /**

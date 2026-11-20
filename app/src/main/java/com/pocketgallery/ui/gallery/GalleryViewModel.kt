@@ -4,6 +4,8 @@ import android.app.Application
 import android.app.PendingIntent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import com.pocketgallery.Container
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.PhotoEntity
@@ -12,9 +14,11 @@ import com.pocketgallery.data.ocr.BatchLoop
 import com.pocketgallery.data.rules.PlannedChange
 import com.pocketgallery.data.rules.WriteScope
 import com.pocketgallery.data.settings.GridDensity
+import com.pocketgallery.ocr.OcrScanWorker
 import com.pocketgallery.ui.common.TrashPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +38,8 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
 
     data class UiState(
         val selection: Set<Long> = emptySet(),
+        /** Temporary grid filter: show only the selected photos. */
+        val selectionOnly: Boolean = false,
         val syncing: Boolean = false,
         val showArchived: Boolean = false,
         /** Non-null → launch this system trash confirm; cleared after launch. */
@@ -45,6 +51,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     private val selection = MutableStateFlow<Set<Long>>(emptySet())
+    private val selectionOnly = MutableStateFlow(false)
     private val syncing = MutableStateFlow(false)
     private val showArchived = MutableStateFlow(false)
     private val pendingTrash = MutableStateFlow<PendingIntent?>(null)
@@ -69,6 +76,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     data class CompressProgress(val done: Int, val total: Int)
     private val compressProgressState = MutableStateFlow<CompressProgress?>(null)
     val compressProgress: StateFlow<CompressProgress?> = compressProgressState
+    private var compressJob: Job? = null
 
     /** "Keep original" checkbox in the estimate dialog; off by default. */
     private val keepOriginal = MutableStateFlow(false)
@@ -95,6 +103,51 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     val gridColumns: StateFlow<Int> = repo.settings.gridColumns
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GridDensity.LEVELS.first())
 
+    private val workManager = WorkManager.getInstance(app)
+
+    data class OcrProgress(val done: Int, val total: Int)
+
+    /** Non-null while the automatic OCR batch is running. */
+    val ocrProgress: StateFlow<OcrProgress?> = combine(
+        repo.observePendingOcrCount(),
+        repo.settings.pendingOcrScanTotal,
+        workManager.getWorkInfosForUniqueWorkFlow(OcrScanWorker.UNIQUE_WORK),
+    ) { pending, scanTotal, infos ->
+        val active = infos.any {
+            it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED
+        }
+        if (active && scanTotal > 0) {
+            val total = scanTotal.toInt()
+            OcrProgress((total - pending).coerceIn(0, total), total)
+        } else {
+            null
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Auto OCR starts after indexing; cancelling it does not restart this session. */
+    private var autoOcrCancelled = false
+
+    init {
+        maybeStartAutoOcr()
+    }
+
+    private fun maybeStartAutoOcr() {
+        if (autoOcrCancelled) return
+        viewModelScope.launch {
+            val automation = repo.settings.automation.first()
+            if (automation.autoOcr && repo.pendingOcrCount() > 0) {
+                OcrScanWorker.enqueue(getApplication())
+            }
+        }
+    }
+
+    /** Top-bar cancel for the automatic OCR batch. */
+    fun cancelOcr() {
+        autoOcrCancelled = true
+        workManager.cancelUniqueWork(OcrScanWorker.UNIQUE_WORK)
+        viewModelScope.launch { repo.settings.setPendingOcrScanTotal(0) }
+    }
+
     /** One "zoom out" step: 3 → 4 → 8 → 16 → 3. */
     fun cycleGridColumns() {
         viewModelScope.launch {
@@ -110,11 +163,13 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     val state: StateFlow<UiState> = combine(
-        selection, syncing, showArchived, pendingTrash,
+        combine(selection, selectionOnly) { sel, only -> sel to only },
+        syncing, showArchived, pendingTrash,
         combine(message, token) { m, t -> m to t },
-    ) { sel, sync, archived, trash, msg ->
+    ) { selOnly, sync, archived, trash, msg ->
         UiState(
-            selection = sel,
+            selection = selOnly.first,
+            selectionOnly = selOnly.second,
             syncing = sync,
             showArchived = archived,
             pendingTrash = trash,
@@ -125,12 +180,16 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
     fun toggleSelected(id: Long) {
-        selection.value = selection.value.let { if (id in it) it - id else it + id }
+        val next = selection.value.let { if (id in it) it - id else it + id }
+        selection.value = next
+        if (next.isEmpty()) selectionOnly.value = false
     }
 
     /** Explicit state, used by swipe-to-select (add or remove while painting). */
     fun setSelected(id: Long, selected: Boolean) {
-        selection.value = if (selected) selection.value + id else selection.value - id
+        val next = if (selected) selection.value + id else selection.value - id
+        selection.value = next
+        if (next.isEmpty()) selectionOnly.value = false
     }
 
     fun selectAll(ids: List<Long>) {
@@ -139,6 +198,12 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearSelection() {
         selection.value = emptySet()
+        selectionOnly.value = false
+    }
+
+    /** "Show selected only" toggle in the selection bar. */
+    fun setSelectionOnly(enabled: Boolean) {
+        selectionOnly.value = enabled && selection.value.isNotEmpty()
     }
 
     /** Export the selection into a folder chosen with the system tree picker. */
@@ -154,13 +219,17 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                 R.string.selection_export_partial to listOf<Any>(result.ok, result.failed)
             }
             token.value += 1
-            if (result.ok > 0) selection.value = emptySet()
+            if (result.ok > 0) {
+                selection.value = emptySet()
+                selectionOnly.value = false
+            }
         }
     }
 
     fun setShowArchived(archived: Boolean) {
         showArchived.value = archived
         selection.value = emptySet()
+        selectionOnly.value = false
     }
 
     fun consumeMessage() {
@@ -184,6 +253,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                         listOf<Any>(result.inserted, result.updated, result.deleted)
                 }
                 token.value += 1
+                maybeStartAutoOcr()
             } catch (e: Exception) {
                 message.value = R.string.sync_failed to listOf(e.message ?: "?")
                 token.value += 1
@@ -214,6 +284,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         pendingTrash.value = null
         if (!TrashPolicy.shouldRemoveLocalRow(osResultOk)) return
         selection.value = emptySet()
+        selectionOnly.value = false
         message.value = R.string.trash_done to emptyList()
         token.value += 1
         sync()
@@ -229,6 +300,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             repo.setArchived(ids, archive)
             selection.value = emptySet()
+            selectionOnly.value = false
         }
     }
 
@@ -247,6 +319,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
             }
             target.forEach { repo.addToAlbum(it, ids) }
             selection.value = emptySet()
+            selectionOnly.value = false
         }
     }
 
@@ -270,6 +343,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             selection.value = emptySet()
+            selectionOnly.value = false
             message.value = R.string.selection_ocr_done to listOf(ok, failed)
             token.value += 1
         }
@@ -364,8 +438,9 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun startCompression(ids: List<Long>) {
         selection.value = emptySet()
+        selectionOnly.value = false
         val keep = keepOriginal.value
-        viewModelScope.launch {
+        compressJob = viewModelScope.launch {
             var ok = 0
             var failed = 0
             val targetKb = repo.settings.compression.first().targetKb
@@ -394,10 +469,22 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 message.value = R.string.selection_compress_done to listOf(ok, failed)
                 token.value += 1
+            } catch (e: CancellationException) {
+                message.value = R.string.selection_compress_cancelled to emptyList()
+                token.value += 1
+                throw e
             } finally {
                 compressProgressState.value = null
+                compressJob = null
             }
         }
+    }
+
+    /** Top-bar cancel for the manual compression batch. */
+    fun cancelCompression() {
+        compressJob?.cancel()
+        compressJob = null
+        compressProgressState.value = null
     }
 
     /** Dry-run the enabled rules for the selection; result shows a preview. */
@@ -448,6 +535,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                 pendingTrash.value = repo.prepareTrash(result.deletePhotoIds)
             }
             selection.value = emptySet()
+            selectionOnly.value = false
             message.value = R.string.rules_run_done to listOf(result.processed, result.failed)
             token.value += 1
         }

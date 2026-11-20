@@ -199,6 +199,32 @@
     <string name="settings_about_author">Author: %1$s</string>
     <string name="settings_about_project">Project: %1$s</string>
     <string name="settings_about_built">Built: %1$s</string>
+
+    <!-- Round 10: selection bar, detail compression, automation -->
+    <string name="action_deselect_all">Deselect all</string>
+    <string name="selection_show_only">Show selected only</string>
+    <string name="selection_show_all_photos">Show all photos</string>
+    <string name="action_more">More actions</string>
+    <string name="task_ocr">OCR</string>
+    <string name="task_compress">Compress</string>
+    <string name="action_compress">Compress</string>
+    <string name="detail_compress_done">Compression complete</string>
+    <string name="selection_compress_cancelled">Compression cancelled</string>
+    <string name="cond_ocr_text">Text amount</string>
+    <string name="cond_ocr_lines">≥ %1$d lines</string>
+    <string name="cond_ocr_chars">≥ %1$d chars</string>
+    <string name="cond_ocr_text_hint">Selects text-heavy photos (screenshots, documents); scenery with no text is skipped. Fill in at least one threshold.</string>
+    <string name="cond_ocr_min_lines">Minimum lines</string>
+    <string name="cond_ocr_min_chars">Minimum characters</string>
+    <string name="settings_automation_title">Automation</string>
+    <string name="settings_auto_ocr_title">Automatic OCR</string>
+    <string name="settings_auto_ocr_summary">Starts OCR after indexing; cancel anytime from the top bar</string>
+    <string name="settings_auto_compress_title">Scheduled compression for text photos</string>
+    <string name="settings_auto_compress_summary">Runs matching compression rules in the background while charging with enough battery; never deletes or archives</string>
+    <string name="settings_auto_compress_interval">Runs every %1$d day(s)</string>
+    <string name="settings_auto_compress_run_now">Run once now</string>
+    <string name="settings_auto_compress_run_now_hint">Runs the compression rules once, manually (compress actions only)</string>
+
     <!-- Language -->
     <string name="settings_language">Language</string>
     <string name="settings_language_restart">The app restarts after switching.</string>

@@ -44,6 +44,7 @@ object RuleEngine {
         rules: List<RuleEntity>,
         albumIdsOfPhoto: Set<Long>,
         zone: ZoneId,
+        ocrStats: OcrStats = OcrStats.EMPTY,
     ): List<RuleAction> {
         val out = ArrayList<RuleAction>()
         for (rule in rules.filter { it.enabled }) {
@@ -51,7 +52,7 @@ object RuleEngine {
             val actions = decodeActions(rule.actionsJson)
             if (actions.isEmpty()) continue
             // ALL conditions of a rule must match (rule = conjunction).
-            val matches = conditions.all { it.matches(photo, albumIdsOfPhoto, zone) }
+            val matches = conditions.all { it.matches(photo, albumIdsOfPhoto, zone, ocrStats) }
             if (matches) {
                 for (action in actions) {
                     if (out.none { it.sameIntent(action) }) out.add(action)

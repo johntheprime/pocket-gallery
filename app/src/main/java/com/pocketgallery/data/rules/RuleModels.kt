@@ -12,6 +12,16 @@ import java.time.ZoneId
  * instead of polymorphic sealed classes keeps Gson round-trips trivial and
  * the builder UI simple; matching logic is pure and unit-tested.
  */
+/** OCR result size for one photo, used by the OCR_TEXT rule condition. */
+data class OcrStats(
+    val lines: Int = 0,
+    val chars: Int = 0,
+) {
+    companion object {
+        val EMPTY = OcrStats()
+    }
+}
+
 data class RuleCondition(
     val type: Type,
     val minKb: Long? = null,
@@ -23,14 +33,24 @@ data class RuleCondition(
     val style: StyleTag? = null,
     val albumId: Long? = null,
     val folder: String? = null,
+    /** OCR_TEXT: minimum number of kept OCR lines. */
+    val minLines: Int? = null,
+    /** OCR_TEXT: minimum number of characters across all kept lines. */
+    val minChars: Int? = null,
 ) {
-    enum class Type { SIZE, DATE_MONTH, DATE_YEAR, DATE_RANGE, STYLE, ALBUM, FOLDER }
+    enum class Type { SIZE, DATE_MONTH, DATE_YEAR, DATE_RANGE, STYLE, ALBUM, FOLDER, OCR_TEXT }
 
     /**
      * @param albumIdsOfPhoto ids of ALL albums the photo belongs to, including
      *        the implicit bucket album of system albums.
+     * @param ocrStats line/character counts from the stored OCR index.
      */
-    fun matches(photo: PhotoEntity, albumIdsOfPhoto: Set<Long>, zone: ZoneId): Boolean =
+    fun matches(
+        photo: PhotoEntity,
+        albumIdsOfPhoto: Set<Long>,
+        zone: ZoneId,
+        ocrStats: OcrStats = OcrStats.EMPTY,
+    ): Boolean =
         when (type) {
             Type.SIZE -> {
                 val kb = photo.sizeBytes / 1024
@@ -50,6 +70,14 @@ data class RuleCondition(
             Type.STYLE -> style != null && StyleTag.from(photo.styleTag) == style
             Type.ALBUM -> albumId != null && albumId in albumIdsOfPhoto
             Type.FOLDER -> folder != null && folderMatches(photo.relativePath, folder)
+            Type.OCR_TEXT -> {
+                // At least one threshold must be set; both are minimums
+                // (conjunction), matching the rule engine's other conditions.
+                val hasThreshold = minLines != null || minChars != null
+                hasThreshold &&
+                    (minLines == null || ocrStats.lines >= minLines) &&
+                    (minChars == null || ocrStats.chars >= minChars)
+            }
         }
 
     companion object {

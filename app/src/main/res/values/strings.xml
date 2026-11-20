@@ -199,6 +199,32 @@
     <string name="settings_about_author">作者：%1$s</string>
     <string name="settings_about_project">项目地址：%1$s</string>
     <string name="settings_about_built">构建时间：%1$s</string>
+
+    <!-- Round 10: selection bar, detail compression, automation -->
+    <string name="action_deselect_all">取消全选</string>
+    <string name="selection_show_only">只看选中</string>
+    <string name="selection_show_all_photos">显示全部照片</string>
+    <string name="action_more">更多操作</string>
+    <string name="task_ocr">OCR</string>
+    <string name="task_compress">压缩</string>
+    <string name="action_compress">压缩</string>
+    <string name="detail_compress_done">压缩完成</string>
+    <string name="selection_compress_cancelled">已取消压缩</string>
+    <string name="cond_ocr_text">文字数量</string>
+    <string name="cond_ocr_lines">≥ %1$d 行</string>
+    <string name="cond_ocr_chars">≥ %1$d 字</string>
+    <string name="cond_ocr_text_hint">只压缩文字密集的照片（截图、文档）；风景照通常没有文字，不会被选中。至少填写一项。</string>
+    <string name="cond_ocr_min_lines">最少行数</string>
+    <string name="cond_ocr_min_chars">最少字数</string>
+    <string name="settings_automation_title">自动处理</string>
+    <string name="settings_auto_ocr_title">自动识别文字</string>
+    <string name="settings_auto_ocr_summary">索引完成后自动 OCR，可随时在顶栏取消</string>
+    <string name="settings_auto_compress_title">定时压缩文字照片</string>
+    <string name="settings_auto_compress_summary">仅在充电、电量充足时后台执行匹配的压缩规则；不会删除或归档</string>
+    <string name="settings_auto_compress_interval">每 %1$d 天运行一次</string>
+    <string name="settings_auto_compress_run_now">立即运行一次</string>
+    <string name="settings_auto_compress_run_now_hint">手动执行一次压缩规则（仅压缩动作）</string>
+
     <!-- Language -->
     <string name="settings_language">语言</string>
     <string name="settings_language_restart">切换后应用会重新启动</string>

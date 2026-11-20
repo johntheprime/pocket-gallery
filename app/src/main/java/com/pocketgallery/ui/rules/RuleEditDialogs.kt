@@ -51,6 +51,8 @@ fun ConditionDialog(
     var style by remember { mutableStateOf(initial?.style ?: StyleTag.HEAVY_TEXT) }
     var albumId by remember { mutableStateOf(initial?.albumId ?: albums.firstOrNull()?.id) }
     var folder by remember { mutableStateOf(initial?.folder ?: "") }
+    var minLines by remember { mutableStateOf(initial?.minLines?.toString() ?: "") }
+    var minChars by remember { mutableStateOf(initial?.minChars?.toString() ?: "") }
     var rangeInvalid by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -79,6 +81,7 @@ fun ConditionDialog(
                                 RuleCondition.Type.STYLE -> stringResource(R.string.cond_style)
                                 RuleCondition.Type.ALBUM -> stringResource(R.string.cond_album)
                                 RuleCondition.Type.FOLDER -> stringResource(R.string.cond_folder)
+                                RuleCondition.Type.OCR_TEXT -> stringResource(R.string.cond_ocr_text)
                             },
                         )
                     }
@@ -170,6 +173,25 @@ fun ConditionDialog(
                             singleLine = true,
                         )
                     }
+                    RuleCondition.Type.OCR_TEXT -> item(key = "fields-ocr-text") {
+                        Column {
+                            Text(
+                                stringResource(R.string.cond_ocr_text_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            OutlinedTextField(
+                                value = minLines, onValueChange = { minLines = it },
+                                label = { Text(stringResource(R.string.cond_ocr_min_lines)) },
+                                singleLine = true,
+                            )
+                            OutlinedTextField(
+                                value = minChars, onValueChange = { minChars = it },
+                                label = { Text(stringResource(R.string.cond_ocr_min_chars)) },
+                                singleLine = true,
+                            )
+                        }
+                    }
                 }
             }
         },
@@ -177,6 +199,7 @@ fun ConditionDialog(
             TextButton(onClick = {
                 val built = buildCondition(
                     type, minKb, maxKb, month, year, from, to, style, albumId, folder,
+                    minLines, minChars,
                 ) { rangeInvalid = it } ?: return@TextButton
                 onConfirm(built)
             }) { Text(stringResource(R.string.action_ok)) }
@@ -198,6 +221,8 @@ private fun buildCondition(
     style: StyleTag,
     albumId: Long?,
     folder: String,
+    minLines: String,
+    minChars: String,
     setRangeInvalid: (Boolean) -> Unit,
 ): RuleCondition? = when (type) {
     RuleCondition.Type.SIZE -> RuleCondition(
@@ -222,6 +247,17 @@ private fun buildCondition(
     RuleCondition.Type.STYLE -> RuleCondition(type = type, style = style)
     RuleCondition.Type.ALBUM -> RuleCondition(type = type, albumId = albumId)
     RuleCondition.Type.FOLDER -> RuleCondition(type = type, folder = folder.trim())
+    RuleCondition.Type.OCR_TEXT -> {
+        val lines = minLines.toIntOrNull()?.coerceAtLeast(1)
+        val chars = minChars.toIntOrNull()?.coerceAtLeast(1)
+        // At least one threshold is required; a condition with no threshold
+        // would match every photo, which is never what the user meant.
+        if (lines == null && chars == null) {
+            RuleCondition(type = type, minLines = 1)
+        } else {
+            RuleCondition(type = type, minLines = lines, minChars = chars)
+        }
+    }
 }
 
 @Composable

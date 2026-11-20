@@ -80,6 +80,11 @@ class GalleryRepository(
 
     fun observeArchived(): Flow<List<PhotoEntity>> = photoDao.observeArchived()
 
+    /** OCR queue size, used by the automatic-scan trigger and the top bar. */
+    suspend fun pendingOcrCount(): Int = photoDao.pendingOcr().size
+
+    fun observePendingOcrCount(): Flow<Int> = photoDao.observePendingOcrCount()
+
     fun observeCounts(): Flow<Pair<Int, Int>> =
         kotlinx.coroutines.flow.combine(
             photoDao.observeTotalCount(),

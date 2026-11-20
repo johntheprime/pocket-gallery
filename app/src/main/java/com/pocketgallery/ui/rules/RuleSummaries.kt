@@ -29,6 +29,13 @@ object RuleSummaries {
         RuleCondition.Type.ALBUM -> stringResource(R.string.cond_album)
         RuleCondition.Type.FOLDER ->
             stringResource(R.string.cond_folder) + " " + (cond.folder ?: "")
+        RuleCondition.Type.OCR_TEXT -> {
+            val parts = buildList {
+                cond.minLines?.let { add(stringResource(R.string.cond_ocr_lines, it)) }
+                cond.minChars?.let { add(stringResource(R.string.cond_ocr_chars, it)) }
+            }
+            stringResource(R.string.cond_ocr_text) + " " + parts.joinToString(" · ")
+        }
     }
 
     @Composable

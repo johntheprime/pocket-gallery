@@ -3,6 +3,7 @@ package com.pocketgallery
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.db.entity.RuleEntity
 import com.pocketgallery.data.model.StyleTag
+import com.pocketgallery.data.rules.OcrStats
 import com.pocketgallery.data.rules.RuleAction
 import com.pocketgallery.data.rules.RuleCondition
 import com.pocketgallery.data.rules.RuleEngine
@@ -207,6 +208,79 @@ class RuleEngineTest {
             listOf(RuleAction(RuleAction.Type.ARCHIVE)),
         )
         assertEquals(0, RuleEngine.evaluate(photo(), listOf(outside), emptySet(), zone).size)
+    }
+
+    @Test
+    fun `ocr text condition matches text-heavy photos only`() {
+        val rule = rule(
+            1,
+            listOf(RuleCondition(RuleCondition.Type.OCR_TEXT, minLines = 3)),
+            listOf(RuleAction(RuleAction.Type.COMPRESS)),
+        )
+        // Scenery: no OCR text → kept as-is.
+        assertEquals(
+            0,
+            RuleEngine.evaluate(photo(), listOf(rule), emptySet(), zone, OcrStats.EMPTY).size,
+        )
+        // Two short labels: below the line minimum.
+        assertEquals(
+            0,
+            RuleEngine.evaluate(photo(), listOf(rule), emptySet(), zone, OcrStats(2, 80)).size,
+        )
+        // A screenshot/document with several lines → compressed.
+        assertEquals(
+            1,
+            RuleEngine.evaluate(photo(), listOf(rule), emptySet(), zone, OcrStats(4, 120)).size,
+        )
+    }
+
+    @Test
+    fun `ocr text line and char thresholds are conjunctive`() {
+        val rule = rule(
+            1,
+            listOf(RuleCondition(RuleCondition.Type.OCR_TEXT, minLines = 3, minChars = 100)),
+            listOf(RuleAction(RuleAction.Type.COMPRESS)),
+        )
+        // Enough lines but too few characters.
+        assertEquals(
+            0,
+            RuleEngine.evaluate(photo(), listOf(rule), emptySet(), zone, OcrStats(5, 40)).size,
+        )
+        // Enough characters but too few lines.
+        assertEquals(
+            0,
+            RuleEngine.evaluate(photo(), listOf(rule), emptySet(), zone, OcrStats(1, 400)).size,
+        )
+        assertEquals(
+            1,
+            RuleEngine.evaluate(photo(), listOf(rule), emptySet(), zone, OcrStats(5, 400)).size,
+        )
+    }
+
+    @Test
+    fun `ocr text condition without a threshold never matches`() {
+        val rule = rule(
+            1,
+            listOf(RuleCondition(RuleCondition.Type.OCR_TEXT)),
+            listOf(RuleAction(RuleAction.Type.COMPRESS)),
+        )
+        assertEquals(
+            0,
+            RuleEngine.evaluate(photo(), listOf(rule), emptySet(), zone, OcrStats(99, 9999)).size,
+        )
+    }
+
+    @Test
+    fun `ocr text thresholds survive json round-trip`() {
+        val condition = RuleCondition(
+            RuleCondition.Type.OCR_TEXT,
+            minLines = 2,
+            minChars = 50,
+        )
+        val decoded = RuleEngine.decodeConditions(
+            RuleEngine.encodeConditions(listOf(condition)),
+        )
+        assertEquals(listOf(condition), decoded)
     }
 
     @Test

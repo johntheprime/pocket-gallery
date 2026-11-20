@@ -9,10 +9,15 @@ import com.pocketgallery.data.db.DbMigrations
 import com.pocketgallery.data.ocr.MlKitOcrEngine
 import com.pocketgallery.data.ocr.OcrEngine
 import com.pocketgallery.data.ocr.OcrPipeline
+import com.pocketgallery.data.rules.AutoCompressScheduler
 import com.pocketgallery.data.rules.RuleRunner
 import com.pocketgallery.data.search.SearchDocWriter
 import com.pocketgallery.data.settings.SettingsStore
 import androidx.room.Room
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Manual service locator (no DI framework, mirroring earlier Android template).
@@ -54,6 +59,7 @@ object Container {
         RuleRunner(
             appContext,
             db.photoDao(),
+            db.ocrLineDao(),
             ocrPipeline,
             compressor,
             settings,
@@ -69,6 +75,8 @@ object Container {
 }
 
 class PocketGalleryApp : Application() {
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(LocaleManager.wrap(base))
     }
@@ -76,6 +84,9 @@ class PocketGalleryApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Container.init(this)
+        // Re-apply the periodic compression schedule on every launch: it
+        // survives process death but the interval may have changed.
+        appScope.launch { AutoCompressScheduler.apply(this@PocketGalleryApp) }
         // Indexing is triggered by the UI (phase 2 sync button), never on
         // startup without the user's media permission granted.
     }

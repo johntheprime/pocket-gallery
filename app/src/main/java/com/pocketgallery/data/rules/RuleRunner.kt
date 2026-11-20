@@ -3,6 +3,7 @@ package com.pocketgallery.data.rules
 import android.content.Context
 import com.pocketgallery.data.compress.BackupPurge
 import com.pocketgallery.data.compress.Compressor
+import com.pocketgallery.data.db.dao.OcrLineDao
 import com.pocketgallery.data.db.dao.PhotoDao
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.db.entity.RuleEntity
@@ -39,6 +40,7 @@ data class ExecutionResult(
 class RuleRunner(
     private val context: Context,
     private val photoDao: PhotoDao,
+    private val ocrLineDao: OcrLineDao,
     private val ocrPipeline: OcrPipeline,
     private val compressor: Compressor,
     private val settings: SettingsStore,
@@ -47,17 +49,41 @@ class RuleRunner(
     /** photoId → all album ids it belongs to (members + bucket album). */
     suspend fun albumMembership(): Map<Long, Set<Long>> = albumOps.membershipMap()
 
-    /** Mandatory pre-apply preview over the given photos. */
+    /**
+     * Mandatory pre-apply preview over the given photos.
+     *
+     * @param onlyCompress scheduled automation: keep only COMPRESS actions so a
+     *        background job can never delete, archive or move photos.
+     * @param skipAlreadyCompressed scheduled automation: avoid repeated lossy
+     *        re-encodes on every run.
+     */
     suspend fun dryRun(
         photos: List<PhotoEntity>,
         rules: List<RuleEntity>,
         membership: Map<Long, Set<Long>>,
+        onlyCompress: Boolean = false,
+        skipAlreadyCompressed: Boolean = false,
     ): List<PlannedChange> = withContext(Dispatchers.Default) {
         val zone = ZoneId.systemDefault()
-        photos.mapNotNull { photo ->
-            val actions = RuleEngine.evaluate(photo, rules, membership[photo.id] ?: emptySet(), zone)
-            if (actions.isEmpty()) null else PlannedChange(photo, actions)
+        val stats = ocrLineDao.statsForAll().associate { row ->
+            row.photoId to OcrStats(row.lineCount, row.charCount)
         }
+        photos.asSequence()
+            .filter { !skipAlreadyCompressed || it.compressedAtMs == null }
+            .mapNotNull { photo ->
+                var actions = RuleEngine.evaluate(
+                    photo,
+                    rules,
+                    membership[photo.id] ?: emptySet(),
+                    zone,
+                    stats[photo.id] ?: OcrStats.EMPTY,
+                )
+                if (onlyCompress) {
+                    actions = actions.filter { it.type == RuleAction.Type.COMPRESS }
+                }
+                if (actions.isEmpty()) null else PlannedChange(photo, actions)
+            }
+            .toList()
     }
 
     /**
@@ -69,6 +95,7 @@ class RuleRunner(
         plans: List<PlannedChange>,
         globalTargetKb: Int,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+        isCancelled: () -> Boolean = { false },
     ): ExecutionResult = withContext(Dispatchers.IO) {
         var ocrDone = 0
         var compressed = 0
@@ -80,16 +107,31 @@ class RuleRunner(
         var done = 0
 
         for (plan in plans) {
+            if (isCancelled()) break
             val projection = RuleEngine.project(plan.actions)
             try {
                 if (projection.ocr && !plan.photo.isVideo) {
-                    runCatching { ocrPipeline.recognizePhoto(plan.photo.id) }
-                        .onSuccess { if (it != com.pocketgallery.data.model.OcrStatus.FAILED) ocrDone++ }
+                    try {
+                        if (ocrPipeline.recognizePhoto(plan.photo.id) !=
+                            com.pocketgallery.data.model.OcrStatus.FAILED
+                        ) {
+                            ocrDone++
+                        }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // counted as a failed photo below
+                        throw e
+                    }
                 }
                 if (projection.compress && !plan.photo.isVideo) {
                     val target = projection.compressKb ?: globalTargetKb
-                    runCatching { compressor.compress(plan.photo, target) }
-                        .onSuccess { compressed++ }
+                    try {
+                        compressor.compress(plan.photo, target)
+                        compressed++
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    }
                 }
                 for (albumId in projection.addToAlbums) {
                     if (albumOps.addToAlbum(albumId, plan.photo.id)) albumAdds++
@@ -99,6 +141,8 @@ class RuleRunner(
                     archived++
                 }
                 if (projection.delete) deleteIds.add(plan.photo.id)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 failed++
             }

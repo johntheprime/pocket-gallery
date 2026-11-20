@@ -178,9 +178,13 @@ class RulesViewModel(app: Application) : AndroidViewModel(app) {
         phase.value = Phase.Running(0, plans.size)
         viewModelScope.launch {
             val globalTarget = Container.settings.compression.first().targetKb
-            val result = runner.execute(plans, globalTarget) { done, total ->
-                phase.value = Phase.Running(done, total)
-            }
+            val result = runner.execute(
+                plans = plans,
+                globalTargetKb = globalTarget,
+                onProgress = { done, total ->
+                    phase.value = Phase.Running(done, total)
+                },
+            )
             runner.purgeOldBackups()
             phase.value = Phase.Done(result, result.deletePhotoIds)
         }

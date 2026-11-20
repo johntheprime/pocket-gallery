@@ -32,6 +32,16 @@ data class CompressionSettings(
     val backupPurgeDays: Int = 30,
 )
 
+/** Background automation (round 10): auto OCR + scheduled rule-based compression. */
+data class AutomationSettings(
+    /** Start the OCR scan automatically after indexing (cancellable from the top bar). */
+    val autoOcr: Boolean = true,
+    /** Run matching COMPRESS rules on a schedule (never destructive actions). */
+    val autoCompress: Boolean = false,
+    /** How often the scheduled compression runs. */
+    val autoCompressIntervalDays: Int = 1,
+)
+
 class SettingsStore(private val context: Context) {
 
     private object Keys {
@@ -43,6 +53,9 @@ class SettingsStore(private val context: Context) {
         val PENDING_OCR_TOTAL = longPreferencesKey("pending_ocr_scan_total")
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
         val CONFIRM_TRASH = booleanPreferencesKey("confirm_trash")
+        val AUTO_OCR = booleanPreferencesKey("auto_ocr")
+        val AUTO_COMPRESS = booleanPreferencesKey("auto_compress")
+        val AUTO_COMPRESS_DAYS = intPreferencesKey("auto_compress_interval_days")
     }
 
     val blocklist: Flow<Set<String>> =
@@ -116,5 +129,29 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setConfirmTrash(enabled: Boolean) {
         context.dataStore.edit { it[Keys.CONFIRM_TRASH] = enabled }
+    }
+
+    val automation: Flow<AutomationSettings> =
+        context.dataStore.data.map { prefs ->
+            AutomationSettings(
+                autoOcr = prefs[Keys.AUTO_OCR] ?: true,
+                autoCompress = prefs[Keys.AUTO_COMPRESS] ?: false,
+                autoCompressIntervalDays =
+                    (prefs[Keys.AUTO_COMPRESS_DAYS] ?: 1).coerceIn(1, 30),
+            )
+        }
+
+    suspend fun automationOnce(): AutomationSettings = automation.first()
+
+    suspend fun setAutoOcr(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.AUTO_OCR] = enabled }
+    }
+
+    suspend fun setAutoCompress(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.AUTO_COMPRESS] = enabled }
+    }
+
+    suspend fun setAutoCompressIntervalDays(days: Int) {
+        context.dataStore.edit { it[Keys.AUTO_COMPRESS_DAYS] = days.coerceIn(1, 30) }
     }
 }

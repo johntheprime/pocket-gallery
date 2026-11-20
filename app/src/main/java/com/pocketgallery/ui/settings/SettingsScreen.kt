@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FolderOff
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Sync
@@ -297,6 +298,63 @@ fun SettingsScreen(
                 onValueChangeFinished = { vm.setBackupPurgeDays(purgeDays.toInt()) },
                 valueRange = 1f..90f,
                 modifier = Modifier.padding(horizontal = 16.dp),
+            )
+
+            Divider(Modifier.padding(vertical = 12.dp))
+
+            // --- background automation (round 10) -------------------------
+            Text(
+                stringResource(R.string.settings_automation_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_auto_ocr_title)) },
+                supportingContent = { Text(stringResource(R.string.settings_auto_ocr_summary)) },
+                trailingContent = {
+                    androidx.compose.material3.Switch(
+                        checked = state.automation.autoOcr,
+                        onCheckedChange = vm::setAutoOcr,
+                    )
+                },
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_auto_compress_title)) },
+                supportingContent = { Text(stringResource(R.string.settings_auto_compress_summary)) },
+                trailingContent = {
+                    androidx.compose.material3.Switch(
+                        checked = state.automation.autoCompress,
+                        onCheckedChange = vm::setAutoCompress,
+                    )
+                },
+            )
+            if (state.automation.autoCompress) {
+                Text(
+                    stringResource(
+                        R.string.settings_auto_compress_interval,
+                        state.automation.autoCompressIntervalDays,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+                var intervalDays by remember(state.automation.autoCompressIntervalDays) {
+                    mutableFloatStateOf(state.automation.autoCompressIntervalDays.toFloat())
+                }
+                Slider(
+                    value = intervalDays,
+                    onValueChange = { intervalDays = it },
+                    onValueChangeFinished = { vm.setAutoCompressIntervalDays(intervalDays.toInt()) },
+                    valueRange = 1f..30f,
+                    steps = 28,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_auto_compress_run_now)) },
+                supportingContent = { Text(stringResource(R.string.settings_auto_compress_run_now_hint)) },
+                leadingContent = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
+                modifier = Modifier.clickable { vm.runAutoCompressNow() },
             )
 
             Divider(Modifier.padding(vertical = 12.dp))

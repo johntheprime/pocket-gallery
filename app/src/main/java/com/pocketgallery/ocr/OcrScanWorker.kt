@@ -6,7 +6,10 @@ import android.app.NotificationManager
 import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.pocketgallery.Container
@@ -127,5 +130,14 @@ class OcrScanWorker(
         const val KEY_WATERMARK = "watermark"
         const val KEY_FAILED = "failed"
         private const val PROGRESS_STEP = 5
+
+        /** Auto OCR and the settings entry share one queue (KEEP = no duplicates). */
+        fun enqueue(context: Context) {
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                UNIQUE_WORK,
+                ExistingWorkPolicy.KEEP,
+                OneTimeWorkRequestBuilder<OcrScanWorker>().build(),
+            )
+        }
     }
 }

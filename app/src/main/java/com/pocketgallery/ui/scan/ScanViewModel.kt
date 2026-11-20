@@ -4,8 +4,6 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.pocketgallery.Container
@@ -59,11 +57,7 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
     fun startScan() {
-        workManager.enqueueUniqueWork(
-            OcrScanWorker.UNIQUE_WORK,
-            ExistingWorkPolicy.KEEP,
-            OneTimeWorkRequestBuilder<OcrScanWorker>().build(),
-        )
+        OcrScanWorker.enqueue(getApplication())
     }
 
     fun cancelScan() {

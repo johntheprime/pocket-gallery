@@ -102,3 +102,24 @@ installed. Checked boxes await your on-device check.**
 - [x] FT-17 Batch export to a folder picked with the SAF
       `ACTION_OPEN_DOCUMENT_TREE` picker; duplicate names get ` (n)` suffixes
       (`BatchExport`, verified on device: 2 photos copied byte-identically).
+
+## Round 10 — OCR rules, selection UX, automation, floating dock (0.12.0 / 38)
+
+- [x] FT-18 `OCR_TEXT` rule condition (minimum lines / characters, conjunctive)
+      with OCR stats from `ocr_lines`; editor hints that scenic photos are
+      skipped (`RuleModels`, `RuleEngine`, `OcrLineDao.statsForAll`, tested).
+- [x] FT-19 Scheduled compression: WorkManager periodic job runs only COMPRESS
+      actions, requires charging/battery/storage and skips already-compressed
+      photos (`AutoCompressScheduler`, `AutoCompressWorker`); Settings offers
+      auto OCR, scheduled compression, interval and "run once now".
+- [x] FT-20 Selection bar: deselect-all first, "show selected only", overflow
+      menu for share/export/album/archive/delete; dock hidden in selection.
+- [x] FV-15 Swipe-to-select deselects photos that are already selected.
+- [x] FT-21 Automatic OCR after indexing with a cancellable progress chip;
+      manual compression batch is cancellable too; top-right OCR button gone.
+- [x] FT-22 Long-press hint Toast on every icon action (`HintIconButton`).
+- [x] FT-23 OCR text tab: tap copies immediately, long-press uses the native
+      `SelectionContainer` handles across lines; hint text removed.
+- [x] FT-24 Compress button in the detail viewer with inline progress.
+- [x] FT-25 Floating translucent iOS 26-style dock, inset from the edges.
+- [x] FT-26 Offline semantic-search research recorded in `docs/IDEAS.md`.

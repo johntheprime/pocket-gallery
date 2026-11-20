@@ -144,3 +144,72 @@ filter is restored and the grid animates back to item 0, no matter which month
 or scroll position was being browsed. Double-tapping the **All photos** chip in
 the top bar does the same thing. Manual sync remains available through the
 pull-to-sync gesture.
+
+---
+
+# Round 10 — 0.12.0 / code 38
+
+## F20 — OCR-based compression rules + scheduled automation
+
+`RuleCondition.Type.OCR_TEXT` matches on the stored OCR index: a photo can be
+selected by a minimum number of kept lines, a minimum character count, or both
+(the thresholds are conjunctive, and at least one is required). This keeps
+scenery photos, which normally produce no OCR text, out of the compression
+pass. `OcrLineDao.statsForAll()` supplies `COUNT(*)` / `SUM(LENGTH(text))` per
+photo; `RuleEngine.evaluate` accepts the stats so the logic stays pure and
+unit-tested.
+
+Settings → Automation adds:
+
+- **Automatic OCR** (default on): starts the OCR batch after indexing.
+- **Scheduled compression** (default off): a WorkManager periodic job runs the
+  enabled rules with **COMPRESS actions only**. Deletion, archiving and album
+  moves remain manual (they need the dry-run preview). The job requires
+  charging, a healthy battery and free storage, and skips photos already
+  compressed so a daily run never re-encodes lossily.
+- **Run once now** for an immediate pass.
+
+## F21 — Selection bar cleanup
+
+The gallery selection bar now starts with **Deselect all**, then count,
+**Show selected only** (temporarily filters the grid to the selection),
+compress, OCR, rules, and a `MoreVert` overflow for share / export / album /
+archive / delete. Every action is reachable without horizontal scrolling, and
+the dock disappears entirely while selection mode is active.
+
+## F22 — Swipe again to deselect
+
+Swipe-to-select is symmetric: starting the drag on a selected photo removes it,
+and crossing already-selected cells while painting deselects them.
+
+## F23 — Automatic, cancellable OCR and compression
+
+The top-right OCR button is gone. Automatic OCR exposes a progress chip with a
+cancel action; the manual compression batch exposes the same chip and cancels
+its coroutine job. Selection-mode OCR still runs on demand.
+
+## F24 — Long-press hints on every icon action
+
+`HintIconButton` wraps icon actions with a long-press Toast explaining the
+symbol. It is used across the selection bar, task chips, gallery top bar and
+the detail viewer.
+
+## F25 — Native OCR text selection, no popup
+
+The text tab no longer shows the "tap a line to highlight" hint. Tapping a line
+copies it immediately; long-pressing enters the platform `SelectionContainer`,
+whose expandable handles sweep across lines. The old single-line word dialog
+was removed.
+
+## F26 — Compress from the detail viewer
+
+The viewer's bottom bar has a compress action with an inline spinner, using the
+global target and keeping a backup. It reuses the same `canWrite` probe and
+system write-consent fallback as the batch action, then refreshes the row so
+the info panel shows the new size.
+
+## F27 — iOS 26-style floating dock
+
+The bottom navigation is now a translucent, rounded, edge-inset floating dock
+with a soft highlight behind the selected tab. It slides away while scrolling
+and while selection mode is active.

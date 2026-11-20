@@ -8,8 +8,10 @@ import com.pocketgallery.Container
 import com.pocketgallery.data.media.Blocklist
 import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.data.settings.AppLanguage
+import com.pocketgallery.data.settings.AutomationSettings
 import com.pocketgallery.data.settings.CompressionSettings
 import com.pocketgallery.data.settings.LanguageStore
+import com.pocketgallery.data.rules.AutoCompressScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +30,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val blocklistInput: String = "",
         val blocklistError: Boolean = false,
         val compression: CompressionSettings = CompressionSettings(),
+        val automation: AutomationSettings = AutomationSettings(),
         val confirmTrash: Boolean = false,
         val manageMediaGranted: Boolean = false,
         val languageTag: String = "",
@@ -52,8 +55,13 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     val state: StateFlow<UiState> = combine(
         repo.observeBlocklist(), input, error, repo.settings.compression,
-        combine(repo.settings.confirmTrash, manageMediaGranted, language) {
-            confirm, granted, tag -> Triple(confirm, granted, tag)
+        combine(
+            repo.settings.confirmTrash,
+            manageMediaGranted,
+            language,
+            repo.settings.automation,
+        ) { confirm, granted, tag, automation ->
+            Toggles(confirm, granted, tag, automation)
         },
     ) { blocklist, text, err, compression, toggles ->
         UiState(
@@ -61,11 +69,19 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             blocklistInput = text,
             blocklistError = err,
             compression = compression,
-            confirmTrash = toggles.first,
-            manageMediaGranted = toggles.second,
-            languageTag = toggles.third,
+            automation = toggles.automation,
+            confirmTrash = toggles.confirmTrash,
+            manageMediaGranted = toggles.manageMediaGranted,
+            languageTag = toggles.languageTag,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+
+    private data class Toggles(
+        val confirmTrash: Boolean,
+        val manageMediaGranted: Boolean,
+        val languageTag: String,
+        val automation: AutomationSettings,
+    )
 
     data class SyncUi(
         val running: Boolean = false,
@@ -113,6 +129,29 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setConfirmTrash(enabled: Boolean) {
         viewModelScope.launch { repo.settings.setConfirmTrash(enabled) }
+    }
+
+    fun setAutoOcr(enabled: Boolean) {
+        viewModelScope.launch { repo.settings.setAutoOcr(enabled) }
+    }
+
+    fun setAutoCompress(enabled: Boolean) {
+        viewModelScope.launch {
+            repo.settings.setAutoCompress(enabled)
+            AutoCompressScheduler.apply(appContext)
+        }
+    }
+
+    fun setAutoCompressIntervalDays(days: Int) {
+        viewModelScope.launch {
+            repo.settings.setAutoCompressIntervalDays(days)
+            AutoCompressScheduler.apply(appContext)
+        }
+    }
+
+    /** Run one compression pass now, even when the schedule is off. */
+    fun runAutoCompressNow() {
+        AutoCompressScheduler.runNow(appContext)
     }
 
     /** Persist the language; the screen recreates the Activity to apply it. */

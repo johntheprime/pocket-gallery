@@ -61,6 +61,7 @@ import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.RuleEntity
 import com.pocketgallery.data.rules.RuleEngine
 import com.pocketgallery.ui.common.VMFactory
+import com.pocketgallery.ui.theme.withDockClearance
 
 /**
  * Rules list (phase 4): cumulative order shown with reorder arrows, per-rule
@@ -167,7 +168,8 @@ fun RulesScreen(
             }
         } else {
             LazyColumn(
-                Modifier.fillMaxSize().padding(padding),
+                Modifier.fillMaxSize(),
+                contentPadding = padding.withDockClearance(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(state.rules, key = { it.id }) { rule ->

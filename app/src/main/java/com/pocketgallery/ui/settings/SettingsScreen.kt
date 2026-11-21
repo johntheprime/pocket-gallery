@@ -67,6 +67,7 @@ import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.data.settings.AppLanguage
 import com.pocketgallery.ui.common.ManageMediaPolicy
 import com.pocketgallery.ui.common.VMFactory
+import com.pocketgallery.ui.theme.DockBottomClearance
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -122,7 +123,8 @@ fun SettingsScreen(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = DockBottomClearance),
         ) {
             // --- language --------------------------------------------------
             ListItem(

@@ -50,6 +50,7 @@ import com.pocketgallery.data.rules.RuleCondition
 import com.pocketgallery.data.rules.RuleEngine
 import com.pocketgallery.data.rules.RulePayload
 import com.pocketgallery.ui.common.VMFactory
+import com.pocketgallery.ui.theme.DockBottomClearance
 
 /**
  * Rule builder (phase 4): condition/action pickers, cumulative semantics are
@@ -106,6 +107,7 @@ fun RuleEditorScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
+                .padding(bottom = DockBottomClearance)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

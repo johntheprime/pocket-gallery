@@ -142,7 +142,9 @@ private fun MainTabs(app: android.app.Application) {
         Box(Modifier.fillMaxSize()) {
         // The floating dock is overlaid on the content (photos scroll under it),
         // so the translucent pill shows the list behind it - no opaque strip.
-        val contentModifier = Modifier.fillMaxSize().padding(padding)
+        // Each screen's own Scaffold/TopAppBar applies the status-bar and nav-bar
+        // insets, so pass a plain full-size modifier (no extra insets here).
+        val contentModifier = Modifier.fillMaxSize()
         when (route) {
             is Route.Root -> saveableState.SaveableStateProvider("root-$tab") {
                 when (tab) {

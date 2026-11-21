@@ -123,3 +123,19 @@ installed. Checked boxes await your on-device check.**
 - [x] FT-24 Compress button in the detail viewer with inline progress.
 - [x] FT-25 Floating translucent iOS 26-style dock, inset from the edges.
 - [x] FT-26 Offline semantic-search research recorded in `docs/IDEAS.md`.
+
+## Round 11 — long-press accuracy, one-time grant, gallery dates (0.13.0 / 47)
+
+- [x] FV-16 Long press near a photo's bottom edge now selects that photo:
+      the initial hit test uses the recorded down position instead of the
+      drifted long-press position. (`SelectionSwipe.startCell`, tested)
+- [x] FV-17 Pull-to-sync no longer reports a phantom "updated 1": no-op
+      re-queries of compressed boundary rows are dropped before counting.
+      (`mergeIndexedPhoto`/`normalizedFresh`, tested)
+- [x] FT-27 Compression estimate offers the one-time "modify media" grant
+      whenever a real write probe fails, even when `canManageMedia` lies.
+      (`ManageMediaPolicy.shouldOfferOneTimeGrant`, tested)
+- [x] FT-28 Compressed photos keep their original `DATE_TAKEN`/`DATE_ADDED`
+      in MediaStore, so they stay in their original place in the system gallery.
+      (`preservedDateTakenMs`, tested)
+- [x] Version bumped to 0.13.0 / 47 (was manually edited to 0.12.8 / 46).

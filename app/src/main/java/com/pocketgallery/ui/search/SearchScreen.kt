@@ -52,6 +52,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketgallery.R
 import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.gallery.PhotoCell
+import com.pocketgallery.ui.theme.withDockClearance
 
 /**
  * Full-text search (OCR text + filenames + album names). Results keep FTS
@@ -187,7 +188,7 @@ fun SearchScreen(
             else -> LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = padding,
+                contentPadding = padding.withDockClearance(),
                 verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 item(

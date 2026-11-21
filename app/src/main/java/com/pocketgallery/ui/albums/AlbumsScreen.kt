@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketgallery.R
 import com.pocketgallery.ui.common.VMFactory
+import com.pocketgallery.ui.theme.withDockClearance
 
 /**
  * Album list (phase 2): system albums (buckets) + custom albums, with
@@ -90,7 +91,10 @@ fun AlbumsScreen(
         // The album list can exceed the viewport, so it must live in a lazy
         // scrollable container — a plain Column clipped the tail (bug: albums
         // were not scrollable).
-        LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = padding.withDockClearance(),
+        ) {
             albumGroup(
                 title = systemHeader,
                 albums = system,

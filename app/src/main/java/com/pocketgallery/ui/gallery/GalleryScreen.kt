@@ -104,6 +104,7 @@ import com.pocketgallery.ui.albums.AlbumChooserDialog
 import com.pocketgallery.ui.common.ManageMediaPolicy
 import com.pocketgallery.ui.common.HintIconButton
 import com.pocketgallery.ui.common.VMFactory
+import com.pocketgallery.ui.theme.withDockClearance
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -516,7 +517,7 @@ fun GalleryScreen(
                                 },
                             )
                         },
-                    contentPadding = padding,
+                    contentPadding = padding.withDockClearance(),
                 ) {
                     sections.forEach { section ->
                         // Yearly gap: spacing only — no year text. The month header

@@ -60,6 +60,7 @@ import com.pocketgallery.ui.gallery.GridPinch
 import com.pocketgallery.ui.gallery.ScrollDirection
 import com.pocketgallery.ui.gallery.photoUri
 import com.pocketgallery.ui.gallery.pinchDensity
+import com.pocketgallery.ui.theme.withDockClearance
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -205,7 +206,7 @@ fun AlbumDetailScreen(
                         onMoreColumns = vm::cycleGridColumns,
                         onFewerColumns = vm::stepGridColumnsBack,
                     ),
-                contentPadding = padding,
+                contentPadding = padding.withDockClearance(),
             ) {
                 items(state.photos, key = { it.id }) { photo ->
                     AlbumPhotoCell(

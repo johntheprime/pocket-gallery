@@ -12,6 +12,15 @@ object ManageMediaPolicy {
     /** Offer the system-settings shortcut before the OS confirmation dialog. */
     fun shouldPromptBeforeDelete(manageMediaGranted: Boolean): Boolean = !manageMediaGranted
 
+    /**
+     * Offer the one-time "modify media" grant for compression. `canManageMedia`
+     * can report true on OEM builds while MediaProvider still denies the write,
+     * so a real `rw` probe is part of the decision: either signal means the
+     * user will keep seeing the per-photo system confirmation.
+     */
+    fun shouldOfferOneTimeGrant(manageMediaGranted: Boolean, canWrite: Boolean): Boolean =
+        !manageMediaGranted || !canWrite
+
     /** Settings row summary: granted vs. still missing. */
     fun settingsSummaryRes(manageMediaGranted: Boolean): Int =
         if (manageMediaGranted) {

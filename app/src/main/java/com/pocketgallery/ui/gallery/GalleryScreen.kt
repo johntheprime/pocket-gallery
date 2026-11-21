@@ -142,6 +142,7 @@ fun GalleryScreen(
     val compressProgress by vm.compressProgress.collectAsState()
     val ocrProgress by vm.ocrProgress.collectAsState()
     val keepOriginal by vm.keepOriginalOnCompress.collectAsState()
+    val needsWriteGrant by vm.needsWriteGrant.collectAsState()
     val pinch = remember { GridPinch() }
     val gridState = rememberLazyGridState()
     val scope = rememberCoroutineScope()
@@ -749,7 +750,7 @@ fun GalleryScreen(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    if (!MediaManageAccess.isGranted(context)) {
+                    if (needsWriteGrant) {
                         Spacer(Modifier.height(4.dp))
                         Text(
                             stringResource(R.string.compress_grant_hint),

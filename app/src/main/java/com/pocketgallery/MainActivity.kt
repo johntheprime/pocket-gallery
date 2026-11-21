@@ -138,81 +138,11 @@ private fun MainTabs(app: android.app.Application) {
         return
     }
 
-    Scaffold(
-        bottomBar = {
-            // iOS 26 "Liquid Glass" style floating dock: a translucent rounded
-            // surface inset from every screen edge, not a full-width bar.
-            AnimatedVisibility(
-                visible = bottomBarVisible && !selectionMode,
-                enter = fadeIn() + slideInVertically { it / 2 },
-                exit = fadeOut() + slideOutVertically { it / 2 },
-            ) {
-                Box(
-                    Modifier
-                        .navigationBarsPadding()
-                        .padding(horizontal = 28.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.80f),
-                        tonalElevation = 10.dp,
-                        shadowElevation = 12.dp,
-                        border = BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.outline.copy(alpha = 0.15f),
-                        ),
-                    ) {
-                        Row(
-                            Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Tab.entries.forEach { t ->
-                                DockItem(
-                                    selected = tab == t,
-                                    icon = when (t) {
-                                        Tab.Gallery -> Icons.Default.Photo
-                                        Tab.Albums -> Icons.Default.PhotoAlbum
-                                        Tab.Settings -> Icons.Default.Settings
-                                    },
-                                    label = stringResource(
-                                        when (t) {
-                                            Tab.Gallery -> R.string.tab_gallery
-                                            Tab.Albums -> R.string.tab_albums
-                                            Tab.Settings -> R.string.tab_settings
-                                        },
-                                    ),
-                                    onClick = {
-                                        val now = System.currentTimeMillis()
-                                        if (t == Tab.Gallery) {
-                                            // Already on the Gallery root + a
-                                            // quick second tap → jump to the
-                                            // latest photo.
-                                            if (tab == Tab.Gallery &&
-                                                route is Route.Root &&
-                                                now - lastGalleryTapMs <= 400L
-                                            ) {
-                                                jumpToLatestTick += 1
-                                                lastGalleryTapMs = 0L
-                                            } else {
-                                                lastGalleryTapMs = now
-                                            }
-                                        }
-                                        tab = t
-                                        bottomBarVisible = true
-                                        backStack.clear()
-                                        backStack.add(Route.Root)
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        },
-    ) { padding ->
-        val contentModifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())
+    Scaffold { padding ->
+        Box(Modifier.fillMaxSize()) {
+        // The floating dock is overlaid on the content (photos scroll under it),
+        // so the translucent pill shows the list behind it - no opaque strip.
+        val contentModifier = Modifier.fillMaxSize().padding(padding)
         when (route) {
             is Route.Root -> saveableState.SaveableStateProvider("root-$tab") {
                 when (tab) {
@@ -276,6 +206,70 @@ private fun MainTabs(app: android.app.Application) {
                 )
             }
             is Route.Viewer -> Unit // handled above
+        }
+
+        AnimatedVisibility(
+            visible = bottomBarVisible && !selectionMode,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = fadeIn() + slideInVertically { it / 2 },
+            exit = fadeOut() + slideOutVertically { it / 2 },
+        ) {
+            Surface(
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .padding(horizontal = 28.dp, vertical = 10.dp),
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                tonalElevation = 10.dp,
+                shadowElevation = 12.dp,
+                border = BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.15f),
+                ),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Tab.entries.forEach { t ->
+                        DockItem(
+                            selected = tab == t,
+                            icon = when (t) {
+                                Tab.Gallery -> Icons.Default.Photo
+                                Tab.Albums -> Icons.Default.PhotoAlbum
+                                Tab.Settings -> Icons.Default.Settings
+                            },
+                            label = stringResource(
+                                when (t) {
+                                    Tab.Gallery -> R.string.tab_gallery
+                                    Tab.Albums -> R.string.tab_albums
+                                    Tab.Settings -> R.string.tab_settings
+                                },
+                            ),
+                            onClick = {
+                                val now = System.currentTimeMillis()
+                                if (t == Tab.Gallery) {
+                                    if (tab == Tab.Gallery &&
+                                        route is Route.Root &&
+                                        now - lastGalleryTapMs <= 400L
+                                    ) {
+                                        jumpToLatestTick += 1
+                                        lastGalleryTapMs = 0L
+                                    } else {
+                                        lastGalleryTapMs = now
+                                    }
+                                }
+                                tab = t
+                                bottomBarVisible = true
+                                backStack.clear()
+                                backStack.add(Route.Root)
+                            },
+                        )
+                    }
+                }
+            }
+        }
         }
     }
 

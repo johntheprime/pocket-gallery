@@ -31,6 +31,23 @@ class SelectionSwipeTest {
     }
 
     @Test
+    fun `long press uses the down position when the finger drifted into the next row`() {
+        // The drag detector reports where the finger was when the long-press
+        // timer fired (y=104, row 2), not where it touched down (y=96, row 1).
+        assertEquals(
+            10L,
+            SelectionSwipe.startCell(cells, downX = 50f, downY = 96f, dragX = 50f, dragY = 104f)
+                ?.photoId,
+        )
+        // A down over a header/gap has no photo; fall back to the reported spot.
+        assertEquals(
+            13L,
+            SelectionSwipe.startCell(cells, downX = 150f, downY = 150f, dragX = 20f, dragY = 250f)
+                ?.photoId,
+        )
+    }
+
+    @Test
     fun `swipe starting on an unselected photo adds, on a selected one removes`() {
         assertTrue(SelectionSwipe.selectMode(emptySet(), 10L))
         assertTrue(SelectionSwipe.selectMode(setOf(11L), 10L))

@@ -22,6 +22,22 @@ object SelectionSwipe {
         x >= it.left && x < it.right && y >= it.top && y < it.bottom
     }
 
+    /**
+     * Cell a long press actually started on. `detectDragGesturesAfterLongPress`
+     * reports the pointer position when the long-press timer fires, not the
+     * original down — a finger often settles a few pixels during those ~500 ms.
+     * Near a cell's bottom edge that drift crosses into the row below, so the
+     * photo *under* the finger was selected instead of the one it pressed.
+     * Prefer the recorded down position when it still lands on a photo.
+     */
+    fun startCell(
+        cells: List<Cell>,
+        downX: Float,
+        downY: Float,
+        dragX: Float,
+        dragY: Float,
+    ): Cell? = cellAt(cells, downX, downY) ?: cellAt(cells, dragX, dragY)
+
     /** Inclusive index span, regardless of drag direction. */
     fun span(from: Int, to: Int): IntRange = if (from <= to) from..to else to..from
 

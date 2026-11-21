@@ -4,7 +4,7 @@
 
 设计决策与背景：[docs/CONTEXT.md](docs/CONTEXT.md)。
 构建顺序与路线图：[PLAN.md](PLAN.md)。
-英文版本：[README.md](README.md)。
+英文版本：[英文](README.md)。
 
 ## 功能
 

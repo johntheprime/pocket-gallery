@@ -6,7 +6,7 @@ A gallery manager, an offline OCR indexer, and a rule-based photo compressor in 
 
 Full background, decisions and research context: [docs/CONTEXT.md](docs/CONTEXT.md).
 Build order / roadmap: [PLAN.md](PLAN.md).
-Chinese README: [README-zh.md](README-zh.md).
+Chinese README: [中文](README-zh.md).
 
 ## What it does
 

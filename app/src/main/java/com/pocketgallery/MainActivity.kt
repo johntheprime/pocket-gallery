@@ -147,13 +147,22 @@ private fun MainTabs(app: android.app.Application) {
                 enter = fadeIn() + slideInVertically { it / 2 },
                 exit = fadeOut() + slideOutVertically { it / 2 },
             ) {
-Box(
+                Box(
                     Modifier
                         .navigationBarsPadding()
-                        .size(352.dp, 60.dp)
                         .padding(horizontal = 28.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.80f),
+                        tonalElevation = 10.dp,
+                        shadowElevation = 12.dp,
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.15f),
+                        ),
+                    ) {
                         Row(
                             Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -200,6 +209,7 @@ Box(
                         }
                     }
                 }
+            }
         },
     ) { padding ->
         val contentModifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())

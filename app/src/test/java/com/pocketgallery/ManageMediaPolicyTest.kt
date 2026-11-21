@@ -16,6 +16,19 @@ class ManageMediaPolicyTest {
     }
 
     @Test
+    fun `one-time grant is offered when either signal says writes need consent`() {
+        assertTrue(
+            ManageMediaPolicy.shouldOfferOneTimeGrant(manageMediaGranted = false, canWrite = true),
+        )
+        assertTrue(
+            ManageMediaPolicy.shouldOfferOneTimeGrant(manageMediaGranted = true, canWrite = false),
+        )
+        assertFalse(
+            ManageMediaPolicy.shouldOfferOneTimeGrant(manageMediaGranted = true, canWrite = true),
+        )
+    }
+
+    @Test
     fun `settings summary reflects the grant state`() {
         assertEquals(
             R.string.settings_manage_media_missing,

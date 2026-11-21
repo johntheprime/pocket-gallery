@@ -9,12 +9,14 @@ import androidx.work.WorkManager
 import com.pocketgallery.Container
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.data.model.OcrStatus
 import com.pocketgallery.data.ocr.BatchLoop
 import com.pocketgallery.data.rules.PlannedChange
 import com.pocketgallery.data.rules.WriteScope
 import com.pocketgallery.data.settings.GridDensity
 import com.pocketgallery.ocr.OcrScanWorker
+import com.pocketgallery.ui.common.ManageMediaPolicy
 import com.pocketgallery.ui.common.TrashPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -81,6 +83,14 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     /** "Keep original" checkbox in the estimate dialog; off by default. */
     private val keepOriginal = MutableStateFlow(false)
     val keepOriginalOnCompress: StateFlow<Boolean> = keepOriginal
+
+    /**
+     * Whether the compress estimate dialog should offer the one-time
+     * "modify media" grant. Probed from a real `rw` open because some ROMs
+     * report MANAGE_MEDIA as granted while still demanding per-photo consent.
+     */
+    private val needsWriteGrantState = MutableStateFlow(false)
+    val needsWriteGrant: StateFlow<Boolean> = needsWriteGrantState
 
     fun setKeepOriginal(keep: Boolean) {
         keepOriginal.value = keep
@@ -359,7 +369,16 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
             val photos = repo.photos(ids)
             val estimate = CompressEstimator.of(photos, targetKb)
             if (estimate.count == 0) return@launch
-            pendingCompressIds = photos.filterNot { it.isVideo }.map { it.id }
+            val images = photos.filterNot { it.isVideo }
+            pendingCompressIds = images.map { it.id }
+            // Probe real write access, not just the reported permission bit:
+            // MIUI can claim MANAGE_MEDIA is granted and still show the
+            // per-photo "allow modify" dialog on every overwrite.
+            val writable = images.isNotEmpty() && images.all { Container.compressor.canWrite(it) }
+            needsWriteGrantState.value = ManageMediaPolicy.shouldOfferOneTimeGrant(
+                manageMediaGranted = MediaManageAccess.isGranted(getApplication()),
+                canWrite = writable,
+            )
             pendingCompress.value = estimate
         }
     }
@@ -377,6 +396,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     /** User accepted the estimate → ask the OS for write access. */
     fun confirmCompressSelection() {
         pendingCompress.value = null
+        needsWriteGrantState.value = false
         val ids = pendingCompressIds
         if (ids.isEmpty()) return
         viewModelScope.launch {
@@ -403,6 +423,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
 
     fun cancelCompressSelection() {
         pendingCompress.value = null
+        needsWriteGrantState.value = false
         pendingCompressIds = emptyList()
     }
 

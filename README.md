@@ -1,19 +1,20 @@
-# PocketGallery — 离线图库 + OCR + 自动压缩
+# PocketGallery
 
-Offline-first Android gallery app with OCR and rule-based compression.
-It is a gallery manager, an offline OCR indexer and a rule-based photo compressor,
-in one. **No network permission at all** — everything happens on-device.
+Offline-first Android photo gallery with OCR indexing and rule-based compression.
+A gallery manager, an offline OCR indexer, and a rule-based photo compressor in one.
+**No network permission at all** — everything happens on-device.
 
 Full background, decisions and research context: [docs/CONTEXT.md](docs/CONTEXT.md).
 Build order / roadmap: [PLAN.md](PLAN.md).
+Chinese README: [README-zh.md](README-zh.md).
 
 ## What it does
 
 1. **Gallery** — month-grouped photo grid, multi-select, system buckets + custom
    albums, OS-trash delete, DB-flag archive, blocklist by folder.
-2. **OCR** — ML Kit Chinese (bundled models, fully offline), manual "scan" button,
-   aggressive watermark filter so date stamps don't pollute the index; per-photo
-   text tab with tap-to-highlight bounding boxes.
+2. **OCR** — ML Kit Chinese text recognition (bundled models, fully offline),
+   manual "scan" button, aggressive watermark filter so date stamps don't pollute
+   the index; per-photo text tab with tap-to-highlight bounding boxes.
 3. **Compress** — WebP quality ladder + downscale toward a 100 KB target
    (configurable), floor at quality 40, original backed up first.
 4. **Rules** — builder-UI rules (conditions: size / date / style / album / folder;
@@ -24,15 +25,15 @@ Build order / roadmap: [PLAN.md](PLAN.md).
 
 ## Status
 
-Phase 4 (compression + rules) — see PLAN.md for the phase list and
-[docs/PHASE4-REVIEW.md](docs/PHASE4-REVIEW.md) for the review/follow-ups.
-Recent UI/phase 0–3 fixes are logged in [docs/FIXES.md](docs/FIXES.md);
-pending feature requests in [docs/FEATURES.md](docs/FEATURES.md).
+See [docs/TODO.md](docs/TODO.md) for the per-item build/commit trail and the
+current release version. Recent UI/phase 0–3 fixes are logged in
+[docs/FIXES.md](docs/FIXES.md); pending feature requests in
+[docs/FEATURES.md](docs/FEATURES.md).
 
 ## Build
 
-Same toolchain as earlier Android template: JDK 17 (macOS: Android Studio's bundled JBR),
-Android SDK 34, Gradle 8.5, AGP 8.3.0, Kotlin 1.9.20.
+JDK 17 (macOS: Android Studio's bundled JBR), Android SDK 34, Gradle 8.5,
+AGP 8.3.0, Kotlin 1.9.20.
 
 ```bash
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"  # macOS direct gradle only
@@ -64,3 +65,9 @@ secrets/      keystore material, gitignored except README
 - One commit per topic; `./gradlew test assembleDebug` before every commit.
 - Offline always: if a dependency might call the network, use its offline variant
   (ML Kit "bundled", never "latest"/"thin").
+
+## i18n
+
+The UI ships with Chinese (default) and English string sets. The README itself is
+bilingual: this file is English; see [README-zh.md](README-zh.md) for the Chinese
+version. Code keeps the two string directories in sync — one topic per commit.

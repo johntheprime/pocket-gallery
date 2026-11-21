@@ -213,3 +213,30 @@ the info panel shows the new size.
 The bottom navigation is now a translucent, rounded, edge-inset floating dock
 with a soft highlight behind the selected tab. It slides away while scrolling
 and while selection mode is active.
+
+---
+
+# Round 11 — 0.13.0 / code 47
+
+## F28 — One-time grant for modifying photos
+
+The compression estimate dialog now offers the "Grant" shortcut whenever a
+real `rw` probe fails, even if `MediaStore.canManageMedia()` claims the special
+access is already granted (reported on MIUI). Granting "Modify and delete
+media" once in system settings stops the per-photo "Allow PocketGallery to
+modify this photo?" confirmation from appearing on every overwrite. The
+decision is pure (`ManageMediaPolicy.shouldOfferOneTimeGrant`) and unit-tested.
+
+## F29 — Compressed photos keep their place in the system gallery
+
+After an in-place compression the EXIF date is carried into the WebP, but
+MediaProvider indexes its own `DATE_TAKEN`/`DATE_ADDED` columns and used to set
+them to the write time. The system gallery therefore showed the compressed
+photo as a brand-new picture at the top of the timeline. `Compressor` now
+snapshots both fields before truncating the row and writes the original
+capture date (and the original `DATE_ADDED`) back afterwards, so the system
+gallery keeps the compressed photo next to its original. Best-effort: a ROM
+that rejects the update does not fail the compression.
+
+`preservedDateTakenMs(...)` is framework-free and unit-tested
+(`PreservedDateTakenTest`).

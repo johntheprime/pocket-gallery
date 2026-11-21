@@ -503,3 +503,47 @@ floating tab dock on screen, competing with the action bar.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; release
 0.12.0 installed and the selection bar fits on the device.
+
+---
+
+# Round 11 — 0.13.0 / code 47
+
+## B20 — Long press near a photo's bottom edge selected the photo below
+
+**Symptom.** Long-pressing a photo close to its lower edge selected the next
+row's photo even though the touch was accurate.
+
+**Cause.** `detectDragGesturesAfterLongPress` calls `onDragStart` with the
+pointer position at the moment the long-press timer fires, not the original
+down position (confirmed in the framework bytecode: the change returned by
+`awaitLongPressOrCancellation` is used). A finger settles a few pixels during
+those ~500 ms; near a cell's bottom edge that drift crosses into the cell
+below, so the wrong photo was painted.
+
+**Fix.** `GalleryScreen` records the real down position in a separate
+`pointerInput`/`awaitEachGesture` and `SelectionSwipe.startCell(...)` prefers it
+for the initial hit, falling back to the reported drag position only when the
+down was over a header/gap. `SelectionSwipeTest` covers the drift case.
+
+## B21 — Pull-to-sync always reported "updated 1"
+
+**Symptom.** Pulling to refresh reported one updated photo even when nothing
+was added, changed or deleted.
+
+**Cause.** The incremental query deliberately uses `date_modified >=
+checkpoint` so same-second edits are not missed, which re-queries the boundary
+row every time. For a compressed photo that row always looked changed:
+MediaProvider rewrites `DATE_TAKEN` on the in-place overwrite, and Room keeps
+the original value, so `metadataChanged()` was true forever. A one-second
+`DATE_MODIFIED` skew between MediaProvider and the wall-clock stamp stored by
+`compressedEntity` had the same effect and also discarded OCR state.
+
+**Fix.** `MediaStoreIndexer.mergeIndexedPhoto(...)` merges first and drops rows
+whose merged value is identical to the indexed one, so no-op re-queries are
+neither persisted nor counted. `normalizedFresh(...)` absorbs the ±1 s
+`DATE_MODIFIED` skew for compressed photos and is shared with the
+OCR-invalidation decision. `IndexedPhotoMergeTest` covers both cases and real
+metadata/file changes.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; on-device
+verification pending.

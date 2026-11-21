@@ -39,6 +39,50 @@ internal fun preserveCompressionMetadata(old: PhotoEntity, fresh: PhotoEntity): 
 }
 
 /**
+ * MediaProvider can stamp DATE_MODIFIED in the second before the wall-clock
+ * value stored by compressedEntity. With the byte count unchanged, a one
+ * second skew is the same overwrite, not a new file change — normalise it so
+ * neither the diff nor the OCR-invalidation decision sees a phantom edit.
+ */
+internal fun normalizedFresh(old: PhotoEntity, fresh: PhotoEntity): PhotoEntity =
+    if (
+        old.compressedAtMs != null &&
+        fresh.sizeBytes == old.sizeBytes &&
+        kotlin.math.abs(fresh.dateModifiedMs - old.dateModifiedMs) <= 1_000L
+    ) {
+        fresh.copy(dateModifiedMs = old.dateModifiedMs)
+    } else {
+        fresh
+    }
+
+/**
+ * Merge a freshly queried row into the indexed state; null when the merged row
+ * would be identical to [old] and must not be written or counted.
+ *
+ * The incremental query intentionally uses `date_modified >= checkpoint` so
+ * edits inside the checkpoint's second are not missed. That re-queries the
+ * boundary row on every sync. A compressed photo always looks changed there
+ * because MediaProvider rewrote its DATE_TAKEN — preserving the original date
+ * turns it back into the exact row we already have. Writing it again reported
+ * a phantom "updated 1" on every pull (and needlessly rewrote OCR state).
+ */
+internal fun mergeIndexedPhoto(old: PhotoEntity, fresh: PhotoEntity): PhotoEntity? {
+    val effectiveFresh = normalizedFresh(old, fresh)
+    val merged = when {
+        old.fileChanged(effectiveFresh) ->
+            preserveCompressionMetadata(old, effectiveFresh).copy(archived = old.archived)
+        old.metadataChanged(effectiveFresh) ->
+            preserveCompressionMetadata(old, effectiveFresh).copy(
+                styleTag = old.styleTag,
+                ocrStatus = old.ocrStatus,
+                archived = old.archived,
+            )
+        else -> return null
+    }
+    return merged.takeIf { it != old }
+}
+
+/**
  * Incremental MediaStore → Room indexer (docs/PLAN.md phase 1).
  *
  * - Incremental pass keyed on `_ID` (new rows) + `DATE_MODIFIED` (edits),
@@ -98,32 +142,21 @@ class MediaStoreIndexer(
 
         for (row in incoming) {
             val old = existing[row.id]
-            val fresh = row.toEntity()
-            when {
-                old == null -> {
-                    changed.add(fresh)
-                    staleIds.add(row.id)
-                }
-                old.fileChanged(fresh) -> {
-                    // The file changed underneath us: OCR text and style tag
-                    // are stale, but `archived` is user state and survives.
-                    changed.add(
-                        preserveCompressionMetadata(old, fresh).copy(archived = old.archived),
-                    )
-                    staleIds.add(row.id)
-                }
-                old.metadataChanged(fresh) -> {
-                    // Metadata-only drift; preserve archive/OCR state and the
-                    // original capture date of compressed photos.
-                    changed.add(
-                        preserveCompressionMetadata(old, fresh).copy(
-                            styleTag = old.styleTag,
-                            ocrStatus = old.ocrStatus,
-                            archived = old.archived,
-                        ),
-                    )
-                }
+            if (old == null) {
+                val fresh = row.toEntity()
+                changed.add(fresh)
+                staleIds.add(row.id)
+                continue
             }
+            val fresh = normalizedFresh(old, row.toEntity())
+            // mergeIndexedPhoto keeps archive/OCR state and the original
+            // capture date, and drops re-queried boundary rows that merge back
+            // into exactly what we already have.
+            val merged = mergeIndexedPhoto(old, fresh) ?: continue
+            changed.add(merged)
+            // A real file change voids OCR text and style tag; a metadata-only
+            // drift does not.
+            if (old.fileChanged(fresh)) staleIds.add(row.id)
         }
 
         if (staleIds.isNotEmpty()) {

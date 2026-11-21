@@ -46,6 +46,24 @@ VERSION_NAME="$(sed -n 's/^        versionName = "\(.*\)"$/\1/p' app/build.gradl
 VERSION_CODE="$(sed -n 's/^        versionCode = \([0-9]*\)$/\1/p' app/build.gradle.kts)"
 [ -n "$VERSION_NAME" ] && [ -n "$VERSION_CODE" ] || { echo "[FAIL] cannot parse versionName/versionCode" >&2; exit 1; }
 
+# Guard against shipping two APKs with the same (or lower) versionCode, which
+# would not upgrade in place on the device. Each release bumps versionCode in
+# its own commit, so the previous commit's build.gradle.kts holds the last
+# shipped value (AGENTS.md: versionCode always increments by 1).
+PREV_CODE=""
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  PREV_CODE="$(git show HEAD~1:app/build.gradle.kts 2>/dev/null \
+    | sed -n 's/^        versionCode = \([0-9]*\)$/\1/p' | tail -n 1)"
+fi
+[ "$VERSION_CODE" -gt 0 ] 2>/dev/null || { echo "[FAIL] versionCode is not a positive integer: $VERSION_CODE" >&2; exit 1; }
+if [ -n "$PREV_CODE" ]; then
+  [ "$VERSION_CODE" -gt "$PREV_CODE" ] 2>/dev/null || {
+    echo "[FAIL] versionCode $VERSION_CODE is not greater than the previous release's $PREV_CODE" >&2
+    echo "    Bump versionCode in app/build.gradle.kts before releasing (AGENTS.md: versionCode always +1)." >&2
+    exit 1
+  }
+fi
+
 # shellcheck disable=SC2086
 ./gradlew assembleRelease --stacktrace $GRADLE_ARGS
 

@@ -11,6 +11,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,6 +84,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -160,6 +163,11 @@ fun GalleryScreen(
     // cell's clickable would still treat the release as a tap and toggle the
     // same photo off. Swallow that tap for the rest of this gesture.
     val swallowTap = remember { mutableStateOf(false) }
+    // The drag detector reports the pointer position when the long-press timer
+    // expires, which can have drifted downward while the finger settled. Keep
+    // the real down position so a press near a cell's bottom edge still
+    // selects that photo instead of the one in the row below.
+    val pressDown = remember { mutableStateOf<Offset?>(null) }
 
     /** Visible grid items that are photos (headers and year gaps are skipped). */
     fun photoCellsNow(topPad: Int, startPad: Int): List<SelectionSwipe.Cell> =
@@ -467,11 +475,27 @@ fun GalleryScreen(
                         )
                         .pullToSync(pullState, vm::sync)
                         .pointerInput(Unit) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                pressDown.value = down.position
+                                // Drain this gesture so a later press cannot reuse a stale down.
+                                while (awaitPointerEvent().changes.any { it.pressed }) {
+                                    // keep observing until every finger lifts
+                                }
+                            }
+                        }
+                        .pointerInput(Unit) {
                             detectDragGesturesAfterLongPress(
                                 onDragStart = { offset ->
-                                    val hit = SelectionSwipe.cellAt(
-                                        photoCellsNow(contentTopPx, contentStartPx), offset.x, offset.y,
-                                    ) ?: return@detectDragGesturesAfterLongPress
+                                    val cells = photoCellsNow(contentTopPx, contentStartPx)
+                                    val down = pressDown.value
+                                    val hit = if (down == null) {
+                                        SelectionSwipe.cellAt(cells, offset.x, offset.y)
+                                    } else {
+                                        SelectionSwipe.startCell(
+                                            cells, down.x, down.y, offset.x, offset.y,
+                                        )
+                                    } ?: return@detectDragGesturesAfterLongPress
                                     val add = SelectionSwipe.selectMode(
                                         liveSelection.value, hit.photoId,
                                     )

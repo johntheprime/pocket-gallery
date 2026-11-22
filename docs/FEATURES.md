@@ -240,3 +240,16 @@ that rejects the update does not fail the compression.
 
 `preservedDateTakenMs(...)` is framework-free and unit-tested
 (`PreservedDateTakenTest`).
+
+---
+
+# Round 12 — 0.13.1 / code 48
+
+## F30 — Complete one-time write-access setup
+
+The compression estimate now checks all three signals Android needs for silent
+in-place writes: `MANAGE_MEDIA`, `ACCESS_MEDIA_LOCATION`, and a real `rw` probe.
+Its Grant button requests photo-location access first, then opens Media
+management when needed. The resulting write permission is requested once for
+the whole selection through `MediaStore.createWriteRequest()` rather than
+being inferred from a probe that can succeed while `wt` still prompts.

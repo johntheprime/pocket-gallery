@@ -23,12 +23,11 @@
     <!-- Grid / selection -->
     <string name="month_pattern">%1$d年%2$d月</string>
     <string name="grid_empty">没有照片，点右上角“同步”建立索引</string>
-    <string name="grid_empty_archived">回收站之外没有已归档的照片</string>
+    <string name="grid_empty_archived">没有已归档的照片</string>
     <string name="selection_count">已选 %1$d 项</string>
     <string name="action_select_all">全选</string>
     <string name="action_cancel">取消</string>
     <string name="action_ok">确定</string>
-    <string name="action_delete">删除</string>
     <string name="action_archive">归档</string>
     <string name="action_unarchive">取消归档</string>
     <string name="action_add_to_album">加入相册</string>
@@ -49,18 +48,14 @@
     <string name="selection_compress_done">压缩完成：%1$d 成功 · %2$d 失败</string>
     <string name="selection_write_denied">未授予修改权限，已取消压缩</string>
     <string name="selection_write_failed">无法请求修改权限：%1$s</string>
+    <string name="manage_media_grant">去授予</string>
+    <string name="archive_done">%1$s完成：%2$d 张 · 系统相册同步 %3$d 张</string>
+    <string name="archive_partial">已在应用内%1$s，但 %2$d 张未能同步到系统相册</string>
+    <string name="archive_failed">无法%1$s所选照片</string>
+    <string name="archive_write_denied">未授予修改权限，已取消归档</string>
     <string name="video_badge">视频</string>
     <string name="filter_show_archived">已归档</string>
     <string name="filter_show_all">全部照片</string>
-
-    <!-- Trash -->
-    <string name="trash_confirm_title">移入回收站？</string>
-    <string name="trash_confirm_body">将把 %1$d 个项目移入系统回收站，之后可在系统相册中恢复。</string>
-    <string name="trash_done">已移入回收站</string>
-    <string name="trash_needs_manage_media">未授予“修改和删除媒体”权限，删除前系统会要求确认。可在系统设置中授予后静默删除。</string>
-    <string name="manage_media_prompt_title">开启静默删除？</string>
-    <string name="manage_media_grant">去授予</string>
-    <string name="manage_media_continue">仍然删除</string>
 
     <!-- Albums -->
     <string name="album_new">新建相册</string>
@@ -99,7 +94,7 @@
     <string name="detail_bucket">文件夹</string>
     <string name="detail_dimensions">尺寸</string>
     <string name="detail_path">路径</string>
-    <string name="detail_readonly_video">视频为只读：可查看、删除或加入相册，不会参与识别和压缩</string>
+    <string name="detail_readonly_video">视频为只读：可查看或加入相册，不会参与识别和压缩</string>
     <string name="action_view_adjacent">查看相邻照片</string>
     <string name="action_back_to_result">返回搜索照片</string>
 
@@ -141,12 +136,11 @@
     <string name="rule_dry_run_summary">将影响 %1$d 张照片</string>
     <string name="rule_dry_run_confirm">确认执行（手动运行，不会自动调度）</string>
     <string name="rule_dry_run_empty">没有照片匹配</string>
-    <string name="rule_delete_warning">其中 %1$d 张将移入系统回收站</string>
     <string name="rule_saved">已保存</string>
     <string name="rule_delete">删除规则</string>
     <string name="rules_run_progress">执行中 %1$d / %2$d</string>
     <string name="rules_run_done">执行完成：%1$d 项 · 失败 %2$d</string>
-    <string name="rules_trash_done">已移入回收站 %1$d 张</string>
+    <string name="rules_run_failed">规则执行失败，未更改任何照片</string>
 
     <string name="cond_size">大小</string>
     <string name="cond_size_min">最小 KB</string>
@@ -167,7 +161,6 @@
     <string name="act_compress_target">目标 KB（留空使用全局默认）</string>
     <string name="act_add_album">加入相册</string>
     <string name="act_archive">归档</string>
-    <string name="act_delete">移入回收站</string>
 
     <string name="style_unknown">未知</string>
     <string name="style_screenshot">截图</string>
@@ -182,11 +175,9 @@
     <string name="settings_sync_hint">增量扫描：跳过已索引且未变化的照片</string>
     <string name="settings_full_rescan">完整重新扫描</string>
     <string name="settings_full_rescan_hint">重置索引检查点并重新扫描全部照片（较慢）</string>
-    <string name="settings_confirm_trash_title">删除前二次确认</string>
-    <string name="settings_confirm_trash_summary">默认关闭：删除直接进入系统回收站，可随时恢复</string>
     <string name="settings_manage_media_title">修改和删除媒体</string>
-    <string name="settings_manage_media_granted">已授予：删除和覆盖原图不再弹出系统确认</string>
-    <string name="settings_manage_media_missing">未授予：每次删除或覆盖都会弹出系统确认。点按前往系统设置授予。</string>
+    <string name="settings_manage_media_granted">已授予：覆盖原图和归档移动不再弹出系统确认</string>
+    <string name="settings_manage_media_missing">未授予：每次覆盖或归档移动都会弹出系统确认。点按前往系统设置授予。</string>
     <string name="settings_blocklist_hint">文件夹名或路径，如 Screenshots 或 DCIM/Private</string>
     <string name="settings_blocklist_add">添加</string>
     <string name="settings_blocklist_empty">未屏蔽任何文件夹</string>
@@ -199,6 +190,7 @@
     <string name="settings_about_author">作者：%1$s</string>
     <string name="settings_about_project">项目地址：%1$s</string>
     <string name="settings_about_built">构建时间：%1$s</string>
+    <string name="settings_about_build_type">构建类型：%1$s</string>
 
     <!-- Round 10: selection bar, detail compression, automation -->
     <string name="action_deselect_all">取消全选</string>

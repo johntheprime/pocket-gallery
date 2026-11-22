@@ -6,10 +6,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pocketgallery.Container
 import com.pocketgallery.R
+import com.pocketgallery.data.GalleryRepository.ArchiveResult
 import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.ocr.OcrHighlight
-import com.pocketgallery.ui.common.TrashPolicy
+import com.pocketgallery.ui.common.ArchiveFeedback
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
@@ -34,13 +35,12 @@ class DetailViewModel(
     private val photoIds: List<Long>,
     startIndex: Int,
     private val highlightQuery: String? = null,
+    private val filterArchived: Boolean = false,
 ) : AndroidViewModel(app) {
 
     data class UiState(
         val photos: List<PhotoEntity> = emptyList(),
         val index: Int = 0,
-        /** Non-null → launch this system trash confirm; cleared after launch. */
-        val pendingTrash: PendingIntent? = null,
         val message: Int? = null,
         val messageArgs: List<Any> = emptyList(),
         val token: Int = 0,
@@ -49,18 +49,16 @@ class DetailViewModel(
     private val session = DetailSession(photoIds, startIndex)
     private val photos = MutableStateFlow<List<PhotoEntity>>(emptyList())
     private val index = MutableStateFlow(session.currentIndex)
-    private val pendingTrash = MutableStateFlow<PendingIntent?>(null)
     private val message = MutableStateFlow<Pair<Int, List<Any>>?>(null)
     private val token = MutableStateFlow(0)
 
     private val stateFlow: StateFlow<UiState> = combine(
-        photos, index, pendingTrash,
+        photos, index,
         combine(message, token) { m, t -> m to t },
-    ) { list, idx, trash, msg ->
+    ) { list, idx, msg ->
         UiState(
             photos = list,
             index = idx,
-            pendingTrash = trash,
             message = msg.first?.first,
             messageArgs = msg.first?.second ?: emptyList(),
             token = msg.second,
@@ -118,13 +116,12 @@ class DetailViewModel(
             .toSet()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
-    /** In-app confirm before the OS trash request (settings; default off). */
-    val confirmTrash: StateFlow<Boolean> = Container.settings.confirmTrash
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrashPolicy.CONFIRM_BY_DEFAULT)
-
     /** Non-null → the UI launches the MediaStore write-consent dialog. */
     private val pendingWrite = MutableStateFlow<PendingIntent?>(null)
     val writeRequest: StateFlow<PendingIntent?> get() = pendingWrite
+
+    /** Archive/unarchive waiting for the write-consent result. */
+    private var pendingArchive: Pair<Long, Boolean>? = null
 
     /** True while the current photo is being compressed in place. */
     private val compressState = MutableStateFlow(false)
@@ -225,9 +222,20 @@ class DetailViewModel(
         }
     }
 
-    /** Result of the system write-consent dialog for detail compression. */
+    /** Result of the system write-consent dialog (detail compression / archive). */
     fun onWriteResult(granted: Boolean) {
         pendingWrite.value = null
+        val archive = pendingArchive
+        pendingArchive = null
+        if (archive != null) {
+            if (granted) {
+                applyArchived(archive.first, archive.second)
+            } else {
+                message.value = R.string.archive_write_denied to emptyList()
+                token.value += 1
+            }
+            return
+        }
         if (!granted) {
             message.value = R.string.selection_write_denied to emptyList()
             token.value += 1
@@ -270,45 +278,47 @@ class DetailViewModel(
         message.value = null
     }
 
-    fun requestDelete(photoId: Long) {
+    fun setArchived(photoId: Long, archived: Boolean) {
+        pendingWrite.value = null
+        pendingArchive = photoId to archived
         viewModelScope.launch {
             try {
-                pendingTrash.value = Container.repository.prepareTrash(listOf(photoId))
+                pendingWrite.value = Container.repository.prepareWrite(listOf(photoId))
+            } catch (e: CancellationException) {
+                pendingArchive = null
+                throw e
             } catch (e: Exception) {
-                fail(e)
+                // Consent may already be held; fall back to a direct move.
+                pendingArchive = null
+                applyArchived(photoId, archived)
             }
         }
     }
 
-    fun onTrashLaunched() {
-        // Backwards-compatible alias used nowhere critical.
-        onTrashResult(true)
-    }
-
-    /** Result of the OS trash sheet; cancel must not delete locally. */
-    fun onTrashResult(osResultOk: Boolean) {
-        pendingTrash.value = null
-        if (!TrashPolicy.shouldRemoveLocalRow(osResultOk)) return
-        message.value = R.string.trash_done to emptyList()
-        token.value += 1
-        // Remove the photo from the local list; rows disappear on resync.
-        val current = photos.value
-        if (index.value < current.size) {
-            photos.value = current.filterNot { it.id == current[index.value].id }
-            viewModelScope.launch {
-                runCatching { Container.repository.syncMediaStore() }
-            }
-        }
-    }
-
-    fun setArchived(photoId: Long, archived: Boolean) {
+    private fun applyArchived(photoId: Long, archived: Boolean) {
         viewModelScope.launch {
-            Container.repository.setArchived(listOf(photoId), archived)
-            message.value = (if (archived) R.string.action_archive else R.string.action_unarchive) to emptyList()
+            val result = try {
+                Container.repository.setArchived(listOf(photoId), archived)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ArchiveResult()
+            }
+            val (res, args) = if (result.updated == 0) {
+                ArchiveFeedback.failure(getApplication(), archived)
+            } else {
+                ArchiveFeedback.message(getApplication(), archived, result)
+            }
+            message.value = res to args
             token.value += 1
-            // The viewer always shows the active filter's contents, so the
-            // photo leaves the local list either way.
-            photos.value = photos.value.filterNot { it.id == photoId }
+            // The viewer shows only the active filter's contents, so a
+            // successful flag change removes the photo from the local list
+            // only when its new flag no longer matches the filter the viewer
+            // was opened under. Search/album viewers keep the photo because
+            // their list is not defined by the archive flag.
+            if (result.updated > 0 && archived != filterArchived) {
+                photos.value = photos.value.filterNot { it.id == photoId }
+            }
         }
     }
 

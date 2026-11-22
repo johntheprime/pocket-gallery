@@ -31,7 +31,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Compress
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LinkOff
@@ -98,8 +97,6 @@ import coil.request.ImageRequest
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
-import com.pocketgallery.data.media.MediaManageAccess
-import com.pocketgallery.ui.common.ManageMediaPolicy
 import com.pocketgallery.ui.common.HintIconButton
 import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.gallery.photoUri
@@ -117,10 +114,15 @@ fun DetailScreen(
     photoIds: List<Long>,
     startIndex: Int,
     highlightQuery: String? = null,
+    filterArchived: Boolean = false,
+    /** Album / search viewers must not archive-unarchive photos out of view. */
+    archiveToggleDisabled: Boolean = false,
     onBack: () -> Unit,
     vm: DetailViewModel = viewModel(
-        key = "detail-${photoIds.hashCode()}-$startIndex",
-        factory = VMFactory.of { DetailViewModel(app, photoIds, startIndex, highlightQuery) },
+        key = "detail-${photoIds.hashCode()}-$startIndex-$filterArchived-$archiveToggleDisabled",
+        factory = VMFactory.of {
+            DetailViewModel(app, photoIds, startIndex, highlightQuery, filterArchived)
+        },
     ),
 ) {
     val state by vm.state.collectAsState()
@@ -129,13 +131,10 @@ fun DetailScreen(
     val matchedLines by vm.matchedLines.collectAsState()
     val neighborsMode by vm.neighborsMode.collectAsState()
     val jumpRequest by vm.jumpRequest.collectAsState()
-    val confirmTrash by vm.confirmTrash.collectAsState()
     val writeRequest by vm.writeRequest.collectAsState()
     val compressing by vm.compressing.collectAsState()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
-    var showGrantDialog by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
     var showTextTab by remember { mutableStateOf(false) }
 
@@ -182,18 +181,6 @@ fun DetailScreen(
         leaveViewer()
     }
 
-    val deleteCurrent: () -> Unit = {
-        if (ManageMediaPolicy.shouldPromptBeforeDelete(MediaManageAccess.isGranted(context))) {
-            showGrantDialog = true
-        } else {
-            photos.getOrNull(pagerState.currentPage)?.let { vm.requestDelete(it.id) }
-        }
-    }
-
-    val trashLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartIntentSenderForResult(),
-    ) { result -> vm.onTrashResult(result.resultCode == Activity.RESULT_OK) }
-
     val writeLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
     ) { result -> vm.onWriteResult(result.resultCode == Activity.RESULT_OK) }
@@ -206,18 +193,6 @@ fun DetailScreen(
                 )
             } catch (e: Exception) {
                 vm.onWriteResult(false)
-            }
-        }
-    }
-
-    LaunchedEffect(state.pendingTrash) {
-        state.pendingTrash?.let { pending ->
-            try {
-                trashLauncher.launch(
-                    IntentSenderRequest.Builder(pending.intentSender).build(),
-                )
-            } catch (e: Exception) {
-                vm.onTrashLaunched()
             }
         }
     }
@@ -331,26 +306,16 @@ fun DetailScreen(
                             onClick = { showInfo = !showInfo },
                             tint = Color.White,
                         )
-                        HintIconButton(
-                            icon = if (current.archived) Icons.Default.Unarchive else Icons.Default.Archive,
-                            hint = stringResource(
-                                if (current.archived) R.string.action_unarchive else R.string.action_archive,
-                            ),
-                            onClick = { vm.setArchived(current.id, !current.archived) },
-                            tint = Color.White,
-                        )
-                        HintIconButton(
-                            icon = Icons.Default.Delete,
-                            hint = stringResource(R.string.action_delete),
-                            onClick = {
-                                if (confirmTrash) {
-                                    showDeleteConfirm = true
-                                } else {
-                                    deleteCurrent()
-                                }
-                            },
-                            tint = Color.White,
-                        )
+                        if (!archiveToggleDisabled) {
+                            HintIconButton(
+                                icon = if (current.archived) Icons.Default.Unarchive else Icons.Default.Archive,
+                                hint = stringResource(
+                                    if (current.archived) R.string.action_unarchive else R.string.action_archive,
+                                ),
+                                onClick = { vm.setArchived(current.id, !current.archived) },
+                                tint = Color.White,
+                            )
+                        }
                     }
                 }
             }
@@ -416,53 +381,6 @@ fun DetailScreen(
                 }
             }
         }
-    }
-
-    if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text(stringResource(R.string.trash_confirm_title)) },
-            text = {
-                Text(stringResource(R.string.trash_confirm_body, 1))
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteConfirm = false
-                        deleteCurrent()
-                    },
-                ) { Text(stringResource(R.string.action_ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
-    }
-
-    if (showGrantDialog) {
-        AlertDialog(
-            onDismissRequest = { showGrantDialog = false },
-            title = { Text(stringResource(R.string.manage_media_prompt_title)) },
-            text = { Text(stringResource(R.string.trash_needs_manage_media)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showGrantDialog = false
-                        MediaManageAccess.openSettings(context)
-                    },
-                ) { Text(stringResource(R.string.manage_media_grant)) }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showGrantDialog = false
-                        photos.getOrNull(pagerState.currentPage)?.let { vm.requestDelete(it.id) }
-                    },
-                ) { Text(stringResource(R.string.manage_media_continue)) }
-            },
-        )
     }
 }
 

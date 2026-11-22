@@ -42,7 +42,6 @@ import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Compress
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.FilterAltOff
@@ -109,7 +108,6 @@ import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.data.rules.RuleEngine
 import com.pocketgallery.ui.albums.AlbumChooserDialog
-import com.pocketgallery.ui.common.ManageMediaPolicy
 import com.pocketgallery.ui.common.HintIconButton
 import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.theme.DockBottomClearance
@@ -120,14 +118,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Month-grouped gallery grid (phase 2): tap opens the viewer, long-press
- * selects; the action bar offers delete (OS trash) / archive / album.
+ * selects; the action bar offers archive / album / OCR / compress / rules.
  * OCR, compress and apply-rules join the bar in phases 3–4.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GalleryScreen(
     app: Application,
-    onOpenViewer: (photoIds: List<Long>, startIndex: Int) -> Unit,
+    onOpenViewer: (photoIds: List<Long>, startIndex: Int, archived: Boolean) -> Unit,
     onOpenSearch: () -> Unit,
     onBottomBarVisible: (Boolean) -> Unit = {},
     /** Selection mode hides the app's floating tab dock. */
@@ -271,7 +269,6 @@ fun GalleryScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val snackbar = remember { SnackbarHostState() }
     var showAlbumDialog by remember { mutableStateOf(false) }
-    var showGrantDialog by remember { mutableStateOf(false) }
     // Media-management settings have no result callback, so re-probe on return.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -305,10 +302,6 @@ fun GalleryScreen(
         if (fastScrollHintItem >= 0) fastScrollHintItem else gridState.firstVisibleItemIndex,
     )
 
-    val trashLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartIntentSenderForResult(),
-    ) { result -> vm.onTrashResult(result.resultCode == Activity.RESULT_OK) }
-
     val writeLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
     ) { result -> vm.onWriteRequestResult(result.resultCode == Activity.RESULT_OK) }
@@ -336,18 +329,6 @@ fun GalleryScreen(
                 )
             } catch (e: Exception) {
                 vm.onWriteRequestResult(false)
-            }
-        }
-    }
-
-    LaunchedEffect(state.pendingTrash) {
-        state.pendingTrash?.let { pending ->
-            try {
-                trashLauncher.launch(
-                    IntentSenderRequest.Builder(pending.intentSender).build(),
-                )
-            } catch (e: Exception) {
-                vm.onTrashLaunched() // dialog could not start; treat as done
             }
         }
     }
@@ -458,16 +439,6 @@ fun GalleryScreen(
                     onAlbum = { showAlbumDialog = true },
                     onArchive = {
                         if (state.showArchived) vm.requestUnarchiveSelected() else vm.requestArchiveSelected()
-                    },
-                    onDelete = {
-                        if (ManageMediaPolicy.shouldPromptBeforeDelete(
-                                MediaManageAccess.isGranted(context),
-                            )
-                        ) {
-                            showGrantDialog = true
-                        } else {
-                            vm.requestDelete()
-                        }
                     },
                     onClear = vm::clearSelection,
                 )
@@ -623,7 +594,7 @@ fun GalleryScreen(
                                     if (swallowTap.value) return@PhotoCell
                                     if (state.selection.isEmpty()) {
                                         val index = visible.indexOfFirst { it.id == photo.id }
-                                        onOpenViewer(visible.map { it.id }, index)
+                                        onOpenViewer(visible.map { it.id }, index, state.showArchived)
                                     } else {
                                         vm.toggleSelected(photo.id)
                                     }
@@ -688,30 +659,6 @@ fun GalleryScreen(
         }
     }
 
-    if (showGrantDialog) {
-        AlertDialog(
-            onDismissRequest = { showGrantDialog = false },
-            title = { Text(stringResource(R.string.manage_media_prompt_title)) },
-            text = { Text(stringResource(R.string.trash_needs_manage_media)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showGrantDialog = false
-                        MediaManageAccess.openSettings(context)
-                    },
-                ) { Text(stringResource(R.string.manage_media_grant)) }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showGrantDialog = false
-                        vm.requestDelete()
-                    },
-                ) { Text(stringResource(R.string.manage_media_continue)) }
-            },
-        )
-    }
-
     if (showAlbumDialog) {
         AlbumChooserDialog(
             albums = customAlbums,
@@ -724,7 +671,6 @@ fun GalleryScreen(
     }
 
     pendingPlans?.let { plans ->
-        val deleteCount = plans.count { RuleEngine.project(it.actions).delete }
         AlertDialog(
             onDismissRequest = vm::cancelSelectionRules,
             title = { Text(stringResource(R.string.rule_dry_run_title)) },
@@ -734,14 +680,6 @@ fun GalleryScreen(
                         stringResource(R.string.rule_dry_run_summary, plans.size),
                         style = MaterialTheme.typography.titleSmall,
                     )
-                    if (deleteCount > 0) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            stringResource(R.string.rule_delete_warning, deleteCount),
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
                 }
             },
             confirmButton = {
@@ -857,7 +795,6 @@ private fun SelectionBar(
     onExport: () -> Unit,
     onAlbum: () -> Unit,
     onArchive: () -> Unit,
-    onDelete: () -> Unit,
     onClear: () -> Unit,
 ) {
     var more by remember { mutableStateOf(false) }
@@ -944,11 +881,6 @@ private fun SelectionBar(
                             )
                         },
                         onClick = { more = false; onArchive() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_delete)) },
-                        leadingIcon = { Icon(Icons.Default.Delete, null) },
-                        onClick = { more = false; onDelete() },
                     )
                 }
             }

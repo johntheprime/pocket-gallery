@@ -8,6 +8,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.pocketgallery.Container
 import com.pocketgallery.R
+import com.pocketgallery.data.GalleryRepository.ArchiveResult
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.data.model.OcrStatus
@@ -16,8 +17,8 @@ import com.pocketgallery.data.rules.PlannedChange
 import com.pocketgallery.data.rules.WriteScope
 import com.pocketgallery.data.settings.GridDensity
 import com.pocketgallery.ocr.OcrScanWorker
+import com.pocketgallery.ui.common.ArchiveFeedback
 import com.pocketgallery.ui.common.ManageMediaPolicy
-import com.pocketgallery.ui.common.TrashPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,7 +33,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Gallery grid + selection + filter. OCR / compress / apply-rules actions
- * join the selection bar in phases 3–4; delete/archive/album live here.
+ * join the selection bar in phases 3–4; archive/album live here (no delete).
  */
 class GalleryViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -44,8 +45,6 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         val selectionOnly: Boolean = false,
         val syncing: Boolean = false,
         val showArchived: Boolean = false,
-        /** Non-null → launch this system trash confirm; cleared after launch. */
-        val pendingTrash: PendingIntent? = null,
         /** Snackbar text (already resolved to a resource string id). */
         val message: Int? = null,
         val messageArgs: List<Any> = emptyList(),
@@ -56,7 +55,6 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     private val selectionOnly = MutableStateFlow(false)
     private val syncing = MutableStateFlow(false)
     private val showArchived = MutableStateFlow(false)
-    private val pendingTrash = MutableStateFlow<PendingIntent?>(null)
     private val message = MutableStateFlow<Pair<Int, List<Any>>?>(null)
     private val token = MutableStateFlow(0)
 
@@ -69,6 +67,10 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     val writeRequest: StateFlow<PendingIntent?> = pendingWrite
     private var pendingCompressIds: List<Long> = emptyList()
     private var pendingRuleWritePlans: List<PlannedChange>? = null
+
+    /** Archive request waiting for the system write-consent result. */
+    private data class PendingArchive(val ids: List<Long>, val archived: Boolean)
+    private var pendingArchive: PendingArchive? = null
 
     /** Non-null → show the compress estimate confirmation. */
     private val pendingCompress = MutableStateFlow<CompressEstimate?>(null)
@@ -175,15 +177,14 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
 
     val state: StateFlow<UiState> = combine(
         combine(selection, selectionOnly) { sel, only -> sel to only },
-        syncing, showArchived, pendingTrash,
+        syncing, showArchived,
         combine(message, token) { m, t -> m to t },
-    ) { selOnly, sync, archived, trash, msg ->
+    ) { selOnly, sync, archived, msg ->
         UiState(
             selection = selOnly.first,
             selectionOnly = selOnly.second,
             syncing = sync,
             showArchived = archived,
-            pendingTrash = trash,
             message = msg.first?.first,
             messageArgs = msg.first?.second ?: emptyList(),
             token = msg.second,
@@ -274,44 +275,52 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Queues a system trash request for the selection; UI launches it. */
-    fun requestDelete() {
-        val ids = selection.value.toList()
-        if (ids.isEmpty()) return
-        viewModelScope.launch {
-            try {
-                pendingTrash.value = repo.prepareTrash(ids)
-            } catch (e: Exception) {
-                message.value = R.string.sync_failed to listOf(e.message ?: "?")
-                token.value += 1
-            }
-        }
-    }
-
-    /** Called right after the trash IntentSender result — resync the grid. */
-    fun onTrashLaunched() = onTrashResult(true)
-
-    fun onTrashResult(osResultOk: Boolean) {
-        pendingTrash.value = null
-        if (!TrashPolicy.shouldRemoveLocalRow(osResultOk)) return
-        selection.value = emptySet()
-        selectionOnly.value = false
-        message.value = R.string.trash_done to emptyList()
-        token.value += 1
-        sync()
-    }
-
     fun requestArchiveSelected() = archiveSelection(true)
 
     fun requestUnarchiveSelected() = archiveSelection(false)
 
+    /**
+     * Moving a MediaStore row needs write consent (or MANAGE_MEDIA). Ask once
+     * for the whole selection; if the request cannot be created we still try
+     * the move directly — OEM builds differ on whether consent is required.
+     */
     private fun archiveSelection(archive: Boolean) {
         val ids = selection.value.toList()
         if (ids.isEmpty()) return
+        pendingWrite.value = null
+        pendingArchive = PendingArchive(ids, archive)
         viewModelScope.launch {
-            repo.setArchived(ids, archive)
+            try {
+                pendingWrite.value = repo.prepareWrite(ids)
+            } catch (e: CancellationException) {
+                pendingArchive = null
+                throw e
+            } catch (e: Exception) {
+                // Consent already held, or unsupported: try the move anyway.
+                pendingArchive = null
+                applyArchive(ids, archive)
+            }
+        }
+    }
+
+    private fun applyArchive(ids: List<Long>, archived: Boolean) {
+        viewModelScope.launch {
+            val result = try {
+                repo.setArchived(ids, archived)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ArchiveResult()
+            }
             selection.value = emptySet()
             selectionOnly.value = false
+            val (res, args) = if (result.updated == 0) {
+                ArchiveFeedback.failure(getApplication(), archived)
+            } else {
+                ArchiveFeedback.message(getApplication(), archived, result)
+            }
+            message.value = res to args
+            token.value += 1
         }
     }
 
@@ -441,6 +450,17 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     /** Result of the system write-consent dialog (compress selection / rules). */
     fun onWriteRequestResult(granted: Boolean) {
         pendingWrite.value = null
+        val archive = pendingArchive
+        pendingArchive = null
+        if (archive != null) {
+            if (granted) {
+                applyArchive(archive.ids, archive.archived)
+            } else {
+                message.value = R.string.archive_write_denied to emptyList()
+                token.value += 1
+            }
+            return
+        }
         val rulePlans = pendingRuleWritePlans
         pendingRuleWritePlans = null
         if (rulePlans != null) {
@@ -524,16 +544,23 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         val ids = selection.value.toList()
         if (ids.isEmpty()) return
         viewModelScope.launch {
-            val plans = Container.ruleRunner.dryRun(
-                photos = repo.photos(ids),
-                rules = repo.rules().filter { it.enabled },
-                membership = repo.albumMembershipMap(),
-            )
-            if (plans.isEmpty()) {
-                message.value = R.string.rule_dry_run_empty to emptyList()
+            try {
+                val plans = Container.ruleRunner.dryRun(
+                    photos = repo.photos(ids),
+                    rules = repo.rules().filter { it.enabled },
+                    membership = repo.albumMembershipMap(),
+                )
+                if (plans.isEmpty()) {
+                    message.value = R.string.rule_dry_run_empty to emptyList()
+                    token.value += 1
+                } else {
+                    pendingRulePlans.value = plans
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                message.value = R.string.rules_run_failed to emptyList()
                 token.value += 1
-            } else {
-                pendingRulePlans.value = plans
             }
         }
     }
@@ -541,15 +568,15 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     fun confirmSelectionRules() {
         val plans = pendingRulePlans.value ?: return
         pendingRulePlans.value = null
-        val compressIds = WriteScope.compressPhotoIds(plans)
-        if (compressIds.isEmpty()) {
+        val writeIds = WriteScope.writePhotoIds(plans)
+        if (writeIds.isEmpty()) {
             executeSelectionRules(plans)
             return
         }
         viewModelScope.launch {
             try {
                 pendingRuleWritePlans = plans
-                pendingWrite.value = repo.prepareWrite(compressIds)
+                pendingWrite.value = repo.prepareWrite(writeIds)
             } catch (e: Exception) {
                 // Consent could not be requested (e.g. already granted).
                 executeSelectionRules(plans)
@@ -559,16 +586,19 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun executeSelectionRules(plans: List<PlannedChange>) {
         viewModelScope.launch {
-            val result = Container.ruleRunner.execute(
-                plans = plans,
-                globalTargetKb = repo.settings.compression.first().targetKb,
-            )
-            if (result.deletePhotoIds.isNotEmpty()) {
-                pendingTrash.value = repo.prepareTrash(result.deletePhotoIds)
+            try {
+                val result = Container.ruleRunner.execute(
+                    plans = plans,
+                    globalTargetKb = repo.settings.compression.first().targetKb,
+                )
+                selection.value = emptySet()
+                selectionOnly.value = false
+                message.value = R.string.rules_run_done to listOf(result.processed, result.failed)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                message.value = R.string.rules_run_failed to emptyList()
             }
-            selection.value = emptySet()
-            selectionOnly.value = false
-            message.value = R.string.rules_run_done to listOf(result.processed, result.failed)
             token.value += 1
         }
     }

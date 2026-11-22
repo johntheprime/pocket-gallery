@@ -23,12 +23,11 @@
     <!-- Grid / selection -->
     <string name="month_pattern">%1$d年%2$d月</string>
     <string name="grid_empty">沒有照片，點右上角“同步”建立索引</string>
-    <string name="grid_empty_archived">資源回收筒之外沒有已封存的照片</string>
+    <string name="grid_empty_archived">沒有已封存的照片</string>
     <string name="selection_count">已選 %1$d 項</string>
     <string name="action_select_all">全選</string>
     <string name="action_cancel">取消</string>
     <string name="action_ok">確定</string>
-    <string name="action_delete">刪除</string>
     <string name="action_archive">封存</string>
     <string name="action_unarchive">取消封存</string>
     <string name="action_add_to_album">加入相簿</string>
@@ -49,18 +48,14 @@
     <string name="selection_compress_done">壓縮完成：%1$d 成功 · %2$d 失敗</string>
     <string name="selection_write_denied">未授予修改權限，已取消壓縮</string>
     <string name="selection_write_failed">無法請求修改權限：%1$s</string>
+    <string name="manage_media_grant">去授予</string>
+    <string name="archive_done">%1$s完成：%2$d 張 · 系統相簿同步 %3$d 張</string>
+    <string name="archive_partial">已在應用程式內%1$s，但 %2$d 張未能同步到系統相簿</string>
+    <string name="archive_failed">無法%1$s所選照片</string>
+    <string name="archive_write_denied">未授予修改權限，已取消封存</string>
     <string name="video_badge">影片</string>
     <string name="filter_show_archived">已封存</string>
     <string name="filter_show_all">全部照片</string>
-
-    <!-- Trash -->
-    <string name="trash_confirm_title">移入資源回收筒？</string>
-    <string name="trash_confirm_body">將把 %1$d 個項目移入系統資源回收筒，之後可在系統相簿中恢復。</string>
-    <string name="trash_done">已移入資源回收筒</string>
-    <string name="trash_needs_manage_media">未授予“修改和刪除媒體”權限，刪除前系統會要求確認。可在系統設定中授予後静默刪除。</string>
-    <string name="manage_media_prompt_title">開啟静默刪除？</string>
-    <string name="manage_media_grant">去授予</string>
-    <string name="manage_media_continue">仍然刪除</string>
 
     <!-- Albums -->
     <string name="album_new">新建相簿</string>
@@ -99,7 +94,7 @@
     <string name="detail_bucket">檔案夾</string>
     <string name="detail_dimensions">尺寸</string>
     <string name="detail_path">路徑</string>
-    <string name="detail_readonly_video">影片為隻讀：可查看、刪除或加入相簿，不會參與辨識和壓縮</string>
+    <string name="detail_readonly_video">影片為隻讀：可查看或加入相簿，不會參與辨識和壓縮</string>
     <string name="action_view_adjacent">查看相鄰照片</string>
     <string name="action_back_to_result">返回搜尋照片</string>
 
@@ -141,12 +136,11 @@
     <string name="rule_dry_run_summary">將影響 %1$d 張照片</string>
     <string name="rule_dry_run_confirm">確認執行（手動運行，不會自動調度）</string>
     <string name="rule_dry_run_empty">沒有照片匹配</string>
-    <string name="rule_delete_warning">其中 %1$d 張將移入系統資源回收筒</string>
     <string name="rule_saved">已保存</string>
     <string name="rule_delete">刪除規則</string>
     <string name="rules_run_progress">執行中 %1$d / %2$d</string>
     <string name="rules_run_done">執行完成：%1$d 項 · 失敗 %2$d</string>
-    <string name="rules_trash_done">已移入資源回收筒 %1$d 張</string>
+    <string name="rules_run_failed">規則執行失敗，未變更任何照片</string>
 
     <string name="cond_size">大小</string>
     <string name="cond_size_min">最小 KB</string>
@@ -167,7 +161,6 @@
     <string name="act_compress_target">目標 KB（留空使用全局預設）</string>
     <string name="act_add_album">加入相簿</string>
     <string name="act_archive">封存</string>
-    <string name="act_delete">移入資源回收筒</string>
 
     <string name="style_unknown">未知</string>
     <string name="style_screenshot">截圖</string>
@@ -182,11 +175,9 @@
     <string name="settings_sync_hint">增量掃描：跳過已索引且未變化的照片</string>
     <string name="settings_full_rescan">完整重新掃描</string>
     <string name="settings_full_rescan_hint">重置索引檢查點並重新掃描全部照片（較慢）</string>
-    <string name="settings_confirm_trash_title">刪除前二次確認</string>
-    <string name="settings_confirm_trash_summary">預設關閉：刪除直接進入系統資源回收筒，可隨時恢復</string>
     <string name="settings_manage_media_title">修改和刪除媒體</string>
-    <string name="settings_manage_media_granted">已授予：刪除和覆蓋原圖不再彈出系統確認</string>
-    <string name="settings_manage_media_missing">未授予：每次刪除或覆蓋都會彈出系統確認。點按前往系統設定授予。</string>
+    <string name="settings_manage_media_granted">已授予：覆蓋原圖和封存移動不再彈出系統確認</string>
+    <string name="settings_manage_media_missing">未授予：每次覆蓋或封存移動都會彈出系統確認。點按前往系統設定授予。</string>
     <string name="settings_blocklist_hint">檔案夾名或路徑，如 Screenshots 或 DCIM/Private</string>
     <string name="settings_blocklist_add">添加</string>
     <string name="settings_blocklist_empty">未屏蔽任何檔案夾</string>
@@ -199,6 +190,7 @@
     <string name="settings_about_author">作者：%1$s</string>
     <string name="settings_about_project">項目地址：%1$s</string>
     <string name="settings_about_built">構建時間：%1$s</string>
+    <string name="settings_about_build_type">構建類型：%1$s</string>
 
     <!-- Round 10: selection bar, detail compression, automation -->
     <string name="action_deselect_all">取消全選</string>

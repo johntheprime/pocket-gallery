@@ -584,3 +584,26 @@ offset. `HintToastPlacementTest` covers the offset calculation.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; signed release
 0.13.1 / code 48 installed and both behaviors confirmed on-device.
+
+---
+
+# Round 13 — 0.13.2 / code 49
+
+## B24 — Bottom-edge long press still painted the photo below
+
+**Symptom.** A long press near a photo's lower edge could still end up selecting
+the next row's photo, even though the long-press start used the recorded down
+position.
+
+**Cause.** The fix only covered `onDragStart`. The first `onDrag` events still
+hit-tested the pointer position reported after the ~500 ms long-press timer, so
+the same settling drift immediately extended the selection into the row below.
+
+**Fix.** `GalleryScreen` stores the start cell and its down position, and
+`SelectionSwipe.cellAfterDrift(...)` keeps that cell until the pointer moves
+more than the platform touch slop. Once the finger really drags, normal
+hit-testing resumes. `SelectionSwipeTest` covers both the drift and a real
+downward drag.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; signed release
+0.13.2 / code 49 installed and the bottom-edge long press confirmed on-device.

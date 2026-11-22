@@ -96,6 +96,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -174,6 +175,9 @@ fun GalleryScreen(
     // the real down position so a press near a cell's bottom edge still
     // selects that photo instead of the one in the row below.
     val pressDown = remember { mutableStateOf<Offset?>(null) }
+    // Anchor for the early move events: settling drift must not paint the row
+    // below the photo the long press started on.
+    val swipeAnchor = remember { mutableStateOf<Pair<Offset, SelectionSwipe.Cell>?>(null) }
 
     /** Visible grid items that are photos (headers and year gaps are skipped). */
     fun photoCellsNow(topPad: Int, startPad: Int): List<SelectionSwipe.Cell> =
@@ -473,6 +477,7 @@ fun GalleryScreen(
         // Grid item offsets are relative to the padded content area, while the
         // pointer positions are relative to the whole grid node.
         val density = LocalDensity.current
+        val touchSlopPx = LocalViewConfiguration.current.touchSlop
         val contentTopPx = with(density) { padding.calculateTopPadding().roundToPx() }
         val contentStartPx = with(density) {
             padding.calculateStartPadding(LocalLayoutDirection.current).roundToPx()
@@ -524,6 +529,8 @@ fun GalleryScreen(
                                             cells, down.x, down.y, offset.x, offset.y,
                                         )
                                     } ?: return@detectDragGesturesAfterLongPress
+                                    val anchorPoint = down ?: Offset(offset.x, offset.y)
+                                    swipeAnchor.value = anchorPoint to hit
                                     val add = SelectionSwipe.selectMode(
                                         liveSelection.value, hit.photoId,
                                     )
@@ -538,9 +545,22 @@ fun GalleryScreen(
                                     if (mode != null) {
                                         change.consume()
                                         val cells = photoCellsNow(contentTopPx, contentStartPx)
-                                        val hit = SelectionSwipe.cellAt(
-                                            cells, change.position.x, change.position.y,
-                                        )
+                                        val anchor = swipeAnchor.value
+                                        val hit = if (anchor != null) {
+                                            SelectionSwipe.cellAfterDrift(
+                                                cells,
+                                                start = anchor.second,
+                                                downX = anchor.first.x,
+                                                downY = anchor.first.y,
+                                                x = change.position.x,
+                                                y = change.position.y,
+                                                slopPx = touchSlopPx,
+                                            )
+                                        } else {
+                                            SelectionSwipe.cellAt(
+                                                cells, change.position.x, change.position.y,
+                                            )
+                                        }
                                         if (hit != null) {
                                             val ids = if (lastSwipeIndex >= 0) {
                                                 SelectionSwipe.idsInSpan(
@@ -556,6 +576,7 @@ fun GalleryScreen(
                                 },
                                 onDragEnd = {
                                     swipeSelectMode = null
+                                    swipeAnchor.value = null
                                     lastSwipeIndex = -1
                                     scope.launch {
                                         delay(250)
@@ -564,6 +585,7 @@ fun GalleryScreen(
                                 },
                                 onDragCancel = {
                                     swipeSelectMode = null
+                                    swipeAnchor.value = null
                                     lastSwipeIndex = -1
                                     swallowTap.value = false
                                 },

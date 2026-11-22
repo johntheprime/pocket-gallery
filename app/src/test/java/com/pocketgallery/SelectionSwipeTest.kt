@@ -48,6 +48,37 @@ class SelectionSwipeTest {
     }
 
     @Test
+    fun `early drag drift stays on the long-pressed cell`() {
+        val start = requireNotNull(SelectionSwipe.startCell(cells, 50f, 96f, 50f, 104f))
+        // Small settling drift must not paint the photo in the next row.
+        assertEquals(
+            10L,
+            SelectionSwipe.cellAfterDrift(
+                cells,
+                start = start,
+                downX = 50f,
+                downY = 96f,
+                x = 50f,
+                y = 104f,
+                slopPx = 12f,
+            ).photoId,
+        )
+        // A deliberate downward drag does select the next row.
+        assertEquals(
+            12L,
+            SelectionSwipe.cellAfterDrift(
+                cells,
+                start = start,
+                downX = 50f,
+                downY = 96f,
+                x = 50f,
+                y = 130f,
+                slopPx = 12f,
+            ).photoId,
+        )
+    }
+
+    @Test
     fun `swipe starting on an unselected photo adds, on a selected one removes`() {
         assertTrue(SelectionSwipe.selectMode(emptySet(), 10L))
         assertTrue(SelectionSwipe.selectMode(setOf(11L), 10L))

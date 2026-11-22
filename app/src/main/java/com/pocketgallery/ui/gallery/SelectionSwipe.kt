@@ -38,6 +38,31 @@ object SelectionSwipe {
         dragY: Float,
     ): Cell? = cellAt(cells, downX, downY) ?: cellAt(cells, dragX, dragY)
 
+    /**
+     * Cell used while swiping. The first move events after a long press still
+     * carry the same settling drift as `startCell`; without a tolerance they
+     * select the row below immediately after the correct photo was painted.
+     * Stay on the start cell until the finger has moved more than [slopPx],
+     * then follow the pointer normally.
+     */
+    fun cellAfterDrift(
+        cells: List<Cell>,
+        start: Cell,
+        downX: Float,
+        downY: Float,
+        x: Float,
+        y: Float,
+        slopPx: Float,
+    ): Cell {
+        val dx = x - downX
+        val dy = y - downY
+        return if (dx * dx + dy * dy <= slopPx * slopPx) {
+            start
+        } else {
+            cellAt(cells, x, y) ?: start
+        }
+    }
+
     /** Inclusive index span, regardless of drag direction. */
     fun span(from: Int, to: Int): IntRange = if (from <= to) from..to else to..from
 

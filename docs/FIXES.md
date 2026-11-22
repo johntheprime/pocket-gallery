@@ -607,3 +607,61 @@ downward drag.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; signed release
 0.13.2 / code 49 installed and the bottom-edge long press confirmed on-device.
+
+---
+
+# Round 14 — 0.14.0 / code 50
+
+## B26 — Unfinished round-14 work could crash and silently fail
+
+**Symptom.** The in-progress delete removal and archive-album change removed
+`RuleAction.Type.DELETE` outright, used unbounded `IN (...)` queries, dropped
+blocklist filtering from the sync deletion pass, and moved archived files with
+no write consent.
+
+**Cause.** Gson maps an unknown enum name to `null` without throwing, so a
+saved DELETE action decoded to a `RuleAction` with a null type and crashed the
+Rules list's exhaustive `when`. The archive implementation also wrote full
+`PhotoEntity` rows (reverting concurrent OCR/compression state), overwrote the
+saved pre-archive folder on repeated archive, and fell back to the archive
+directory when unarchiving a legacy row.
+
+**Fix.**
+- Keep DELETE as a deprecated, non-selectable enum value; drop unknown/null
+  actions and conditions during decode and add defensive `else` branches.
+- Request one MediaStore write consent for archive batches; route rule
+  ARCHIVE actions through the repository's targeted update; chunk every `IN`
+  query at 900 and rethrow cancellation instead of swallowing it.
+- Preserve `originalRelativePath` through compression and re-sync; skip file
+  moves for legacy rows; restore blocklist/`.nomedia` deletion filtering with
+  an id+path projection; normalise DATE_MODIFIED after an archive move so OCR
+  text is not discarded.
+- Report MediaStore sync failures in the UI instead of claiming unconditional
+  success. `RuleEngineTest`, `ArchiveAlbumTest`, `WriteScopeTest`,
+  `CompressedEntityTest` and `IndexedPhotoMergeTest` cover the regressions.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; on-device
+verification of the archive album is still pending.
+
+## B27 — Archived-filter viewer could crash when toggling archive
+
+**Symptom.** Opening a photo from the "archived" filter and using the detail
+viewer's archive/unarchive button could leave the pager pointing past the end of
+its photo list, or hide a photo the viewer was still displaying.
+
+**Cause.** The viewer was opened with a fixed id list but no knowledge of the
+filter it came from. `DetailViewModel.applyArchived()` removed the photo from
+that list on every successful flag change, even when the viewer was opened from
+"all photos" or from search/album screens where the photo must remain visible.
+
+**Fix.**
+- Pass `filterArchived` and `archiveToggleDisabled` through `Route.Viewer` and
+  `DetailScreen`; hide the toggle entirely on album/search viewers.
+- Only remove a photo from the local viewer list when its new flag actually
+  matches the filter the viewer was opened under.
+- Include both flags in the ViewModel key so the same id list cannot reuse a
+  stale viewer state after switching filters.
+
+Bumped to 0.14.1 / code 51 (patch) for this crash-safety fix. The signed release
+was installed on the device; on-device verification of the full round is still
+pending.

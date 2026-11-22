@@ -23,8 +23,8 @@ full rationale); no open questions remain.
 
 ## Phase 2 — gallery UI
 - Month-grouped grid (photos + read-only video badges), Material You + dark.
-- Multi-select: delete (OS trash) / archive (DB flag) / album / OCR / compress /
-  apply-rules.
+- Multi-select: archive (system-album synced) / album / OCR / compress /
+  apply-rules. No photo delete: the app must never cause permanent loss.
 - Detail viewer; system buckets + custom albums; folder blocklist in Settings.
 
 ## Phase 3 — OCR engine + pipeline

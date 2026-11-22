@@ -174,7 +174,7 @@ Settings → Automation adds:
 The gallery selection bar now starts with **Deselect all**, then count,
 **Show selected only** (temporarily filters the grid to the selection),
 compress, OCR, rules, and a `MoreVert` overflow for share / export / album /
-archive / delete. Every action is reachable without horizontal scrolling, and
+archive. Every action is reachable without horizontal scrolling, and
 the dock disappears entirely while selection mode is active.
 
 ## F22 — Swipe again to deselect
@@ -226,6 +226,8 @@ access is already granted (reported on MIUI). Granting "Modify and delete
 media" once in system settings stops the per-photo "Allow PocketGallery to
 modify this photo?" confirmation from appearing on every overwrite. The
 decision is pure (`ManageMediaPolicy.shouldOfferOneTimeGrant`) and unit-tested.
+Since round 14 the same grant also covers archive moves; delete is no longer a
+feature.
 
 ## F29 — Compressed photos keep their place in the system gallery
 
@@ -253,3 +255,60 @@ Its Grant button requests photo-location access first, then opens Media
 management when needed. The resulting write permission is requested once for
 the whole selection through `MediaStore.createWriteRequest()` rather than
 being inferred from a probe that can succeed while `wt` still prompts.
+
+
+# Round 14 — 0.14.0 / code 50
+
+## B25 — Photo delete removed entirely
+
+**Symptom / request.** Deleting a photo did not move it to the system trash —
+it was erased permanently. To guarantee the app can never cause permanent
+photo loss, the delete feature is removed from the gallery selection bar, the
+detail viewer, and rules.
+
+**Fix.**
+- Removed the gallery selection-bar delete, the viewer delete button and the
+  trash-confirm / manage-media-grant dialogs.
+- Removed `GalleryRepository.prepareTrash()`, `TrashPolicy`, the `confirmTrash`
+  setting and `ManageMediaPolicy.shouldPromptBeforeDelete()`.
+- Rule actions no longer offer or execute DELETE. The enum constant is kept
+  only so Gson can still read rules saved by older versions; it is filtered on
+  decode, hidden from the picker, and ignored by the engine. Unknown/null
+  action and condition values are also dropped instead of crashing the Rules
+  screen. `PhotoDao.deleteByIds` is kept — it is only used by the indexer to
+  drop rows whose files vanished externally.
+- Removed the delete-related strings from all four locales and updated the
+  remaining "modify media" strings so they no longer promise deletion.
+
+## F31 — Archived photos are a real system gallery album
+
+**Request.** When a photo is archived in PocketGallery it should also appear in
+a system gallery album, named "archived" (or "pg-archived" if the system
+already owns an "archived" album).
+
+**Fix.**
+- Archiving relocates the photo's MediaStore row into `DCIM/archived/`
+  (or `DCIM/pg-archived/`). The `_ID` is preserved, so the Room `archived`
+  flag stays valid; unarchive moves the photo back to its saved folder (or
+  `Pictures/` / `Movies/` for legacy rows with no saved path).
+- `ArchiveAlbum.resolveName()` checks MediaStore buckets and the local index
+  case-insensitively, sanitises the persisted name, and falls back to
+  `pg-archived` when an `archived` album already exists.
+- The gallery and detail views request one MediaStore write consent for the
+  whole archive batch. Rule ARCHIVE actions join the same consent scope.
+- `PhotoEntity.originalRelativePath` (schema v6) records the pre-archive
+  folder. Targeted Room updates replace the earlier full-row upserts, so
+  concurrent OCR/compression state cannot be reverted; compression and sync
+  preserve the saved path.
+- `ArchiveAlbum.relocate()` is best-effort: failures are counted and reported,
+  never thrown into the UI. Date fields are written back so a folder move is
+  not mistaken for a file edit that would discard OCR text. Videos remain
+  read-only (flag only, no MediaStore move).
+- Robustness: every `IN (...)` query is chunked (900 ids); the deletion pass
+  keeps blocklist/`.nomedia` filtering with a small id+path projection;
+  cancellation is rethrown while ordinary failures are reported as results.
+
+The feature would normally ship as 0.14.0 / versionCode 50, but a follow-up
+crash-safety fix in the detail viewer (see `docs/FIXES.md` B27) bumps it to
+0.14.1 / versionCode 51. All changes are uncommitted and awaiting on-device
+verification.

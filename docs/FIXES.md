@@ -547,3 +547,40 @@ metadata/file changes.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; on-device
 verification pending.
+
+---
+
+# Round 12 — 0.13.1 / code 48
+
+## B22 — Compression still showed per-photo write confirmations
+
+**Symptom.** Even with "Modify and delete media" granted and the new grant hint,
+compression still asked "Allow PocketGallery to modify this photo?" repeatedly.
+
+**Cause.** Android requires `ACCESS_MEDIA_LOCATION` alongside `MANAGE_MEDIA`
+before `MediaStore.createWriteRequest()` can skip the confirmation dialog. The
+manifest never declared it. A successful `rw` descriptor probe also made the
+app skip the batch write request entirely, so each `wt` overwrite fell back to
+the system's per-item prompt.
+
+**Fix.**
+- Declare and request `ACCESS_MEDIA_LOCATION` with the media reads.
+- `ManageMediaPolicy.shouldOfferOneTimeGrant` now includes the location grant,
+  and the compression dialog can request it before opening Media management.
+- `confirmCompressSelection()` always builds one `createWriteRequest()` for the
+  whole selection. With both grants present it is silent; otherwise it is one
+  dialog instead of one per photo.
+- The gallery re-probes the grant state after returning from settings.
+  `ManageMediaPolicyTest` covers all grant combinations.
+
+## B23 — Gallery toasts/snackbars were hidden by the floating dock
+
+**Symptom.** Short messages in the photo list and long-press icon hints were
+drawn at the bottom of the screen, behind the translucent navigation dock.
+
+**Fix.** The gallery's `SnackbarHost` is lifted by `DockBottomClearance`, and
+`HintIconButton` text toasts use top-centre gravity with a density-scaled
+offset. `HintToastPlacementTest` covers the offset calculation.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; signed release
+0.13.1 / code 48 installed and both behaviors confirmed on-device.

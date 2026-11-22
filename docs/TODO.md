@@ -139,3 +139,13 @@ installed. Checked boxes await your on-device check.**
       in MediaStore, so they stay in their original place in the system gallery.
       (`preservedDateTakenMs`, tested)
 - [x] Version bumped to 0.13.0 / 47 (was manually edited to 0.12.8 / 46).
+
+## Round 12 — silent write grant + visible toasts (0.13.1 / 48)
+
+- [x] FV-18 Compression write grant works in one go: `ACCESS_MEDIA_LOCATION`
+      is requested with the media reads, the estimate's Grant button completes
+      the setup, and one batch `createWriteRequest()` covers the whole
+      selection. (`ManageMediaPolicyTest`)
+- [x] FV-19 Gallery snackbars and long-press hint toasts are no longer covered
+      by the floating dock. (`HintToastPlacementTest`)
+- [x] Version bumped to 0.13.1 / 48.

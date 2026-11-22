@@ -12,7 +12,7 @@ import androidx.core.content.ContextCompat
 
 /**
  * MANAGE_MEDIA special app access (Android 12+). When granted, MediaStore
- * trash/write requests apply without the per-item system confirmation.
+ * write requests apply without the per-item system confirmation.
  * The system page has no result callback: re-check [isGranted] on resume.
  */
 object MediaManageAccess {

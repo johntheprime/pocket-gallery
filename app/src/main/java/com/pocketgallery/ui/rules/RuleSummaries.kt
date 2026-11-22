@@ -36,6 +36,7 @@ object RuleSummaries {
             }
             stringResource(R.string.cond_ocr_text) + " " + parts.joinToString(" · ")
         }
+        else -> "" // unknown/null enum value from old JSON: never crash the list
     }
 
     @Composable
@@ -47,7 +48,8 @@ object RuleSummaries {
         }
         RuleAction.Type.ADD_TO_ALBUM -> stringResource(R.string.act_add_album)
         RuleAction.Type.ARCHIVE -> stringResource(R.string.act_archive)
-        RuleAction.Type.DELETE -> stringResource(R.string.act_delete)
+        RuleAction.Type.DELETE -> "" // retired: old rules are filtered on decode
+        else -> ""
     }
 
     @Composable

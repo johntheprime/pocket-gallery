@@ -81,14 +81,6 @@ fun RulesScreen(
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
 
-    val trashLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartIntentSenderForResult(),
-    ) {
-        val done = phase as? RulesViewModel.Phase.Done
-        vm.notifyTrashDone(done?.deletePhotoIds?.size ?: 0)
-        vm.consumePhase()
-    }
-
     val writeRequest by vm.writeRequest.collectAsState()
     val writeLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
@@ -111,18 +103,7 @@ fun RulesScreen(
                 context.getString(R.string.rules_run_done, p.result.processed, p.result.failed),
                 duration = SnackbarDuration.Long,
             )
-            val ids = p.deletePhotoIds
-            if (ids.isNotEmpty()) {
-                runCatching {
-                    val pi = com.pocketgallery.Container.repository.prepareTrash(ids)
-                    trashLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
-                }.onFailure {
-                    vm.notifyTrashDone(0)
-                    vm.consumePhase()
-                }
-            } else {
-                vm.consumePhase()
-            }
+            vm.consumePhase()
         }
     }
 
@@ -264,9 +245,6 @@ private fun DryRunDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val deleteCount = plans.count { plan ->
-        com.pocketgallery.data.rules.RuleEngine.project(plan.actions).delete
-    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.rule_dry_run_title)) },
@@ -276,14 +254,6 @@ private fun DryRunDialog(
                     stringResource(R.string.rule_dry_run_summary, plans.size),
                     style = MaterialTheme.typography.titleSmall,
                 )
-                if (deleteCount > 0) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        stringResource(R.string.rule_delete_warning, deleteCount),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
                 Spacer(Modifier.height(8.dp))
                 if (plans.isEmpty()) {
                     Text(stringResource(R.string.rule_dry_run_empty))

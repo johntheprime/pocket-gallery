@@ -17,8 +17,8 @@ import kotlinx.coroutines.flow.first
 /**
  * Schedules the rule-based automatic compression (round 10).
  *
- * Only COMPRESS actions run in the background: DELETE / ARCHIVE / ALBUM moves
- * remain manual because they are destructive and need the dry-run preview.
+ * Only COMPRESS actions run in the background: ARCHIVE / ALBUM moves remain
+ * manual and need the dry-run preview; DELETE has been removed entirely.
  * The job requires charging + a healthy battery so a long WebP encode never
  * drains the phone, and it skips photos already compressed to avoid repeated
  * lossy encodes on every run.

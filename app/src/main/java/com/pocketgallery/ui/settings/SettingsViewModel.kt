@@ -31,7 +31,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val blocklistError: Boolean = false,
         val compression: CompressionSettings = CompressionSettings(),
         val automation: AutomationSettings = AutomationSettings(),
-        val confirmTrash: Boolean = false,
         val manageMediaGranted: Boolean = false,
         val languageTag: String = "",
         val appVersion: String = BuildConfig.VERSION_NAME,
@@ -39,6 +38,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val author: String = AUTHOR,
         val projectUrl: String = PROJECT_URL,
         val buildDate: String = BuildConfig.BUILD_DATE,
+        val buildType: String = if (BuildConfig.DEBUG) "Debug" else "Release",
     )
 
     companion object {
@@ -56,12 +56,11 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<UiState> = combine(
         repo.observeBlocklist(), input, error, repo.settings.compression,
         combine(
-            repo.settings.confirmTrash,
             manageMediaGranted,
             language,
             repo.settings.automation,
-        ) { confirm, granted, tag, automation ->
-            Toggles(confirm, granted, tag, automation)
+        ) { granted, tag, automation ->
+            Toggles(granted, tag, automation)
         },
     ) { blocklist, text, err, compression, toggles ->
         UiState(
@@ -70,14 +69,12 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             blocklistError = err,
             compression = compression,
             automation = toggles.automation,
-            confirmTrash = toggles.confirmTrash,
             manageMediaGranted = toggles.manageMediaGranted,
             languageTag = toggles.languageTag,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
     private data class Toggles(
-        val confirmTrash: Boolean,
         val manageMediaGranted: Boolean,
         val languageTag: String,
         val automation: AutomationSettings,
@@ -125,10 +122,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setBackupPurgeDays(days: Int) {
         viewModelScope.launch { repo.settings.setBackupPurgeDays(days) }
-    }
-
-    fun setConfirmTrash(enabled: Boolean) {
-        viewModelScope.launch { repo.settings.setConfirmTrash(enabled) }
     }
 
     fun setAutoOcr(enabled: Boolean) {

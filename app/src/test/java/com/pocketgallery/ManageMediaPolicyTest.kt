@@ -10,12 +10,6 @@ import org.junit.Test
 class ManageMediaPolicyTest {
 
     @Test
-    fun `prompt is only shown until media management is granted`() {
-        assertTrue(ManageMediaPolicy.shouldPromptBeforeDelete(manageMediaGranted = false))
-        assertFalse(ManageMediaPolicy.shouldPromptBeforeDelete(manageMediaGranted = true))
-    }
-
-    @Test
     fun `one-time grant is offered when any write signal is missing`() {
         assertTrue(
             ManageMediaPolicy.shouldOfferOneTimeGrant(

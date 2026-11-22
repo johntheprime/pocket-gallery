@@ -14,7 +14,7 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
 
-    <!-- Silent modify/delete without per-item system dialogs (Android 11+);
+    <!-- Silent writes without per-item system dialogs (Android 11+);
          granted via Settings > Special app access. Root fallback exists. -->
     <uses-permission android:name="android.permission.MANAGE_MEDIA" tools:ignore="ProtectedPermissions" />
 

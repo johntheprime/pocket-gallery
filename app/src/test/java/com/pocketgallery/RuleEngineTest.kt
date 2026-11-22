@@ -126,7 +126,7 @@ class RuleEngineTest {
         val r = rule(
             1,
             listOf(RuleCondition(RuleCondition.Type.FOLDER, folder = "Screenshots")),
-            listOf(RuleAction(RuleAction.Type.DELETE)),
+            listOf(RuleAction(RuleAction.Type.ARCHIVE)),
             enabled = false,
         )
         assertEquals(0, RuleEngine.evaluate(photo(), listOf(r), emptySet(), zone).size)
@@ -291,7 +291,6 @@ class RuleEngineTest {
                 RuleAction(RuleAction.Type.COMPRESS, targetKb = 80),
                 RuleAction(RuleAction.Type.ADD_TO_ALBUM, albumId = 3),
                 RuleAction(RuleAction.Type.ARCHIVE),
-                RuleAction(RuleAction.Type.DELETE),
             ),
         )
         assertTrue(p.ocr)
@@ -299,12 +298,38 @@ class RuleEngineTest {
         assertEquals(80, p.compressKb)
         assertEquals(listOf(3L), p.addToAlbums)
         assertTrue(p.archive)
-        assertTrue(p.delete)
 
         // COMPRESS without an explicit target still compresses (global default).
         val globalTarget = RuleEngine.project(listOf(RuleAction(RuleAction.Type.COMPRESS)))
         assertTrue(globalTarget.compress)
         assertEquals(null, globalTarget.compressKb)
+    }
+
+    @Test
+    fun `legacy DELETE actions are dropped instead of crashing old installs`() {
+        // Gson maps an unknown enum name to null; a persisted DELETE action
+        // must neither reach the UI nor execute after the feature is removed.
+        val decoded = RuleEngine.decodeActions(
+            """[{"type":"DELETE"},{"type":"ARCHIVE"},{"type":"NO_SUCH_ACTION"}]""",
+        )
+        assertEquals(listOf(RuleAction.Type.ARCHIVE), decoded.map { it.type })
+
+        val rule = rule(
+            id = 9,
+            conditions = emptyList(),
+            actions = listOf(RuleAction(RuleAction.Type.ARCHIVE)),
+            enabled = true,
+        ).copy(
+            actionsJson = """[{"type":"DELETE"}]""",
+        )
+        assertEquals(0, RuleEngine.evaluate(photo(), listOf(rule), emptySet(), zone).size)
+        assertEquals(false, RuleEngine.project(listOf(RuleAction(RuleAction.Type.DELETE))).archive)
+    }
+
+    @Test
+    fun `malformed action json never throws`() {
+        assertEquals(emptyList<RuleAction>(), RuleEngine.decodeActions("not json"))
+        assertEquals(emptyList<RuleCondition>(), RuleEngine.decodeConditions("{}"))
     }
 
     @Test
@@ -323,12 +348,10 @@ class RuleEngineTest {
         val actions = RuleEngine.encodeActions(
             listOf(
                 RuleAction(RuleAction.Type.COMPRESS, targetKb = 80),
-                RuleAction(RuleAction.Type.DELETE),
             ),
         )
         assertTrue(actions.contains("\"targetKb\""))
         assertTrue(actions.contains("COMPRESS"))
-        assertTrue(actions.contains("DELETE"))
 
         // Round-trip through the same path used by Room storage.
         val payload = RuleEngine.decodePayload(conditions, actions)

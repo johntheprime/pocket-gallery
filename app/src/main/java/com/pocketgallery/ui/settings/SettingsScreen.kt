@@ -170,7 +170,7 @@ fun SettingsScreen(
                 modifier = Modifier.clickable(onClick = onOpenRules),
             )
 
-            // --- trash behaviour -----------------------------------------
+            // --- write access (compression + archive moves) --------------
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_manage_media_title)) },
                 supportingContent = {
@@ -188,16 +188,6 @@ fun SettingsScreen(
                     )
                 },
                 modifier = Modifier.clickable { MediaManageAccess.openSettings(context) },
-            )
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_confirm_trash_title)) },
-                supportingContent = { Text(stringResource(R.string.settings_confirm_trash_summary)) },
-                trailingContent = {
-                    androidx.compose.material3.Switch(
-                        checked = state.confirmTrash,
-                        onCheckedChange = vm::setConfirmTrash,
-                    )
-                },
             )
             Divider()
 
@@ -391,6 +381,12 @@ fun SettingsScreen(
             )
             Text(
                 stringResource(R.string.settings_about_built, state.buildDate),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+            )
+            Text(
+                stringResource(R.string.settings_about_build_type, state.buildType),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),

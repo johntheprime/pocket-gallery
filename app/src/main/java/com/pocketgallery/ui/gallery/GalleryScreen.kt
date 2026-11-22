@@ -111,6 +111,7 @@ import com.pocketgallery.ui.albums.AlbumChooserDialog
 import com.pocketgallery.ui.common.ManageMediaPolicy
 import com.pocketgallery.ui.common.HintIconButton
 import com.pocketgallery.ui.common.VMFactory
+import com.pocketgallery.ui.theme.DockBottomClearance
 import com.pocketgallery.ui.theme.withDockClearance
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -423,7 +424,11 @@ fun GalleryScreen(
                 }
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        // The floating dock is drawn above this Scaffold, so lift messages clear
+        // of it instead of letting the translucent pill cover the text.
+        snackbarHost = {
+            SnackbarHost(snackbar, modifier = Modifier.padding(bottom = DockBottomClearance))
+        },
         bottomBar = {
             if (state.selection.isNotEmpty()) {
                 SelectionBar(

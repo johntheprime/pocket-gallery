@@ -1,5 +1,6 @@
 package com.pocketgallery.ui.common
 
+import android.view.Gravity
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -48,7 +49,13 @@ fun HintIconButton(
                 enabled = enabled,
                 onClick = onClick,
                 onLongClick = {
-                    Toast.makeText(context, hint, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, hint, Toast.LENGTH_SHORT).apply {
+                        setGravity(
+                            Gravity.TOP or Gravity.CENTER_HORIZONTAL,
+                            0,
+                            HintToastPlacement.topOffsetPx(context.resources.displayMetrics.density),
+                        )
+                    }.show()
                 },
             )
             .semantics {

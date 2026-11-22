@@ -267,7 +267,12 @@ fun ActionDialog(
     onDismiss: () -> Unit,
     onConfirm: (RuleAction) -> Unit,
 ) {
-    var type by remember { mutableStateOf(initial?.type ?: RuleAction.Type.COMPRESS) }
+    var type by remember {
+        mutableStateOf(
+            initial?.type?.takeIf { it in RuleAction.Type.SELECTABLE }
+                ?: RuleAction.Type.COMPRESS,
+        )
+    }
     var targetKb by remember { mutableStateOf(initial?.targetKb?.toString() ?: "") }
     var albumId by remember { mutableStateOf(initial?.albumId ?: albums.firstOrNull()?.id) }
 
@@ -277,7 +282,7 @@ fun ActionDialog(
         text = {
             // Single lazy container — see ConditionDialog above.
             LazyColumn(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                items(RuleAction.Type.entries, key = { "type-${it.name}" }) { t ->
+                items(RuleAction.Type.SELECTABLE, key = { "type-${it.name}" }) { t ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
@@ -291,7 +296,7 @@ fun ActionDialog(
                                 RuleAction.Type.COMPRESS -> stringResource(R.string.act_compress)
                                 RuleAction.Type.ADD_TO_ALBUM -> stringResource(R.string.act_add_album)
                                 RuleAction.Type.ARCHIVE -> stringResource(R.string.act_archive)
-                                RuleAction.Type.DELETE -> stringResource(R.string.act_delete)
+                                else -> "" // DELETE is retired and not selectable
                             },
                         )
                     }

@@ -78,6 +78,7 @@ data class RuleCondition(
                     (minLines == null || ocrStats.lines >= minLines) &&
                     (minChars == null || ocrStats.chars >= minChars)
             }
+            else -> false // unknown/null enum value from old JSON never matches
         }
 
     companion object {
@@ -105,7 +106,19 @@ data class RuleAction(
     /** COMPRESS per-rule target, KB; null → global default. */
     val targetKb: Int? = null,
 ) {
-    enum class Type { OCR, COMPRESS, ADD_TO_ALBUM, ARCHIVE, DELETE }
+    /**
+     * DELETE is kept only so Gson can still read rules saved by older versions.
+     * It is never offered in the editor and [RuleEngine] ignores it; removing
+     * the constant would make Gson decode it to `null` and crash the Rules UI.
+     */
+    enum class Type {
+        OCR, COMPRESS, ADD_TO_ALBUM, ARCHIVE, DELETE;
+
+        companion object {
+            /** Action types the user can still add to a rule. */
+            val SELECTABLE = listOf(OCR, COMPRESS, ADD_TO_ALBUM, ARCHIVE)
+        }
+    }
 
     /** Same action appearing twice is redundant but harmless — dedupe. */
     fun sameIntent(other: RuleAction): Boolean =

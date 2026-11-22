@@ -4,14 +4,10 @@ import com.pocketgallery.R
 
 /**
  * MANAGE_MEDIA UX policy: without the special access, MediaStore asks for
- * confirmation on every trash/write request. Keep the prompt logic pure so
+ * confirmation on every write request (compression, archive moves). Keep the prompt logic pure so
  * the mapping can be unit-tested without an Android context.
  */
 object ManageMediaPolicy {
-
-    /** Offer the system-settings shortcut before the OS confirmation dialog. */
-    fun shouldPromptBeforeDelete(manageMediaGranted: Boolean): Boolean = !manageMediaGranted
-
     /**
      * Offer the one-time "modify media" grant for compression. Android needs
      * both MANAGE_MEDIA and ACCESS_MEDIA_LOCATION before a write request is

@@ -16,15 +16,34 @@ class ManageMediaPolicyTest {
     }
 
     @Test
-    fun `one-time grant is offered when either signal says writes need consent`() {
+    fun `one-time grant is offered when any write signal is missing`() {
         assertTrue(
-            ManageMediaPolicy.shouldOfferOneTimeGrant(manageMediaGranted = false, canWrite = true),
+            ManageMediaPolicy.shouldOfferOneTimeGrant(
+                manageMediaGranted = false,
+                locationGranted = true,
+                canWrite = true,
+            ),
         )
         assertTrue(
-            ManageMediaPolicy.shouldOfferOneTimeGrant(manageMediaGranted = true, canWrite = false),
+            ManageMediaPolicy.shouldOfferOneTimeGrant(
+                manageMediaGranted = true,
+                locationGranted = false,
+                canWrite = true,
+            ),
+        )
+        assertTrue(
+            ManageMediaPolicy.shouldOfferOneTimeGrant(
+                manageMediaGranted = true,
+                locationGranted = true,
+                canWrite = false,
+            ),
         )
         assertFalse(
-            ManageMediaPolicy.shouldOfferOneTimeGrant(manageMediaGranted = true, canWrite = true),
+            ManageMediaPolicy.shouldOfferOneTimeGrant(
+                manageMediaGranted = true,
+                locationGranted = true,
+                canWrite = true,
+            ),
         )
     }
 

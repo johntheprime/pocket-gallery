@@ -1,5 +1,6 @@
 package com.pocketgallery.ui.gallery
 
+import android.Manifest
 import android.app.Activity
 import android.app.Application
 import android.content.Intent
@@ -94,8 +95,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.decode.VideoFrameDecoder
 import coil.request.ImageRequest
@@ -259,9 +263,18 @@ fun GalleryScreen(
     }
 
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val snackbar = remember { SnackbarHostState() }
     var showAlbumDialog by remember { mutableStateOf(false) }
     var showGrantDialog by remember { mutableStateOf(false) }
+    // Media-management settings have no result callback, so re-probe on return.
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) vm.refreshWriteGrantState()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val allVisible = if (state.showArchived) archived else photos
     // "Show selected only" is a temporary view over the current filter; it
@@ -294,6 +307,15 @@ fun GalleryScreen(
     val writeLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
     ) { result -> vm.onWriteRequestResult(result.resultCode == Activity.RESULT_OK) }
+
+    var openManageSettingsAfterLocation by remember { mutableStateOf(false) }
+    val locationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { _ ->
+        if (openManageSettingsAfterLocation) MediaManageAccess.openSettings(context)
+        openManageSettingsAfterLocation = false
+        vm.refreshWriteGrantState()
+    }
 
     // Export writes copies into a user-chosen folder through SAF (no storage
     // permission and no network involved).
@@ -758,7 +780,17 @@ fun GalleryScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         TextButton(
-                            onClick = { MediaManageAccess.openSettings(context) },
+                            onClick = {
+                                val needManage = !MediaManageAccess.isGranted(context)
+                                if (!MediaManageAccess.hasLocationAccess(context)) {
+                                    openManageSettingsAfterLocation = needManage
+                                    locationLauncher.launch(Manifest.permission.ACCESS_MEDIA_LOCATION)
+                                } else if (needManage) {
+                                    MediaManageAccess.openSettings(context)
+                                } else {
+                                    vm.refreshWriteGrantState()
+                                }
+                            },
                             modifier = Modifier.padding(0.dp),
                         ) {
                             Text(stringResource(R.string.manage_media_grant))

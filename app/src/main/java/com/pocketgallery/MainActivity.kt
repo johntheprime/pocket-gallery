@@ -397,9 +397,14 @@ private fun mediaPermissions(): Array<String> =
         arrayOf(
             Manifest.permission.READ_MEDIA_IMAGES,
             Manifest.permission.READ_MEDIA_VIDEO,
+            // Needed with MANAGE_MEDIA for silent write consent (compression).
+            Manifest.permission.ACCESS_MEDIA_LOCATION,
         )
     } else {
-        arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        arrayOf(
+            Manifest.permission.READ_EXTERNAL_STORAGE,
+            Manifest.permission.ACCESS_MEDIA_LOCATION,
+        )
     }
 
 private fun hasMediaPermission(app: android.app.Application): Boolean {

@@ -48,6 +48,8 @@ internal fun compressedEntity(
     styleTag = original.styleTag,
     ocrStatus = original.ocrStatus,
     archived = original.archived,
+    // An in-place compress must not forget where an archived photo came from.
+    originalRelativePath = original.originalRelativePath,
     // MediaStore may rewrite DATE_TAKEN when the file is overwritten; keep the
     // real capture date both for display and in a dedicated baseline column so
     // later index passes cannot lose it.

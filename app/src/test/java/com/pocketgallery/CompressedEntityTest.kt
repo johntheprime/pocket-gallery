@@ -56,6 +56,7 @@ class CompressedEntityTest {
             styleTag = "HEAVY_TEXT",
             ocrStatus = "DONE",
             archived = true,
+            originalRelativePath = "DCIM/Camera/",
             compressedAtMs = 1_600_000_000_000,
             originalSizeBytes = 12_000_000,
         )
@@ -65,6 +66,7 @@ class CompressedEntityTest {
         assertEquals("HEAVY_TEXT", merged.styleTag)
         assertEquals("DONE", merged.ocrStatus)
         assertEquals(true, merged.archived)
+        assertEquals("DCIM/Camera/", merged.originalRelativePath)
         // The first compression's baseline is not overwritten.
         assertEquals(12_000_000L, merged.originalSizeBytes)
         assertEquals(1_700_000_500_123L, merged.compressedAtMs)

@@ -41,7 +41,7 @@ data class PhotoEntity(
     val styleTag: String = StyleTag.UNKNOWN.name,
     /** [OcrStatus.name]; photos start NOT_RUN, videos stay NOT_RUN forever. */
     val ocrStatus: String = OcrStatus.NOT_RUN.name,
-    /** Archive is a DB flag only — no file movement, filtered out of the grid. */
+    /** Mirrors the system archive album; archived photos are filtered out of the grid. */
     val archived: Boolean = false,
     /** Epoch ms of the last in-place compression, null = original. */
     val compressedAtMs: Long? = null,
@@ -53,4 +53,6 @@ data class PhotoEntity(
      * keeps the real capture date for display/grouping; null = not compressed.
      */
     val originalDateTakenMs: Long? = null,
+    /** Folder the photo lived in before being archived into the system album, so unarchive can move it back. */
+    val originalRelativePath: String? = null,
 )

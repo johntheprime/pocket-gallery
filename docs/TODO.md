@@ -156,3 +156,11 @@ installed. Checked boxes await your on-device check.**
       drag drift is absorbed by the platform touch slop, while a real drag still
       paints the next row. (`SelectionSwipe.cellAfterDrift`, tested)
 - [x] Version bumped to 0.13.2 / 49.
+
+## Round 14 — delete removal + system archive album (0.14.1 / 51)
+
+- [ ] FV-21 Install the build and verify on-device: no delete action anywhere,
+      legacy rules with DELETE open safely, archiving creates/syncs the
+      `archived` (or `pg-archived`) system album and unarchive restores the
+      photo. Check this box after verification, then commit this round.
+- [x] Version bumped to 0.14.1 / 51 (patch bump for the viewer crash-safety fix).

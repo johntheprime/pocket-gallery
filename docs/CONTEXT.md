@@ -13,7 +13,7 @@ with a root manager). The use case is a screenshot-heavy photo collection
 classify → dHash dedupe → static gallery + FTS-ish search). That pipeline proved
 the concept; this app is the same idea running entirely on the phone:
 
-1. **Manage photos** like a gallery app: delete, archive, albums.
+1. **Manage photos** like a gallery app: archive, albums.
 2. **OCR photos** — detect whether meaningful text exists (a date watermark does
    NOT count), extract it, store it for future search.
 3. **Resize photos** toward ~100 KB to reclaim space on text-heavy images
@@ -37,12 +37,14 @@ runtime; the manifest declares no network permission at all.
 | Versioning | Start `0.1.0` / versionCode 1; bump versionCode per shippable change |
 | Git flow | Direct to main, one commit per topic, `./gradlew test assembleDebug` before every commit; lightweight docs only (README/PLAN/CONTEXT, no FEATURE/FIX ledgers) |
 | Signing | Fresh keystore generated into `secrets/` (gitignored, earlier Android template's layout: `secrets/keystore.properties` + relative storeFile) + `scripts/build-release.sh` |
-| Videos | Read-only in the grid (badge, viewer, delete, album) — never OCR'd or compressed |
+| Videos | Read-only in the grid (badge, viewer, album) — never OCR'd or compressed |
 | Scan scope | Index everything in MediaStore images + folder blocklist in Settings; skip `.nomedia` dirs even though root could see them |
 | Albums | System buckets (Camera, Screenshots…) shown as albums + user-defined custom albums |
-| Delete | OS trash (`MediaStore` trash, recoverable from system gallery too), purge after N days |
-| Multi-select | All actions: delete / archive / album / OCR / compress / apply-rules |
-| Archive | **DB flag only** — filtered out of the grid, no file movement, reversible |
+| Multi-select | All actions: archive / album / OCR / compress / apply-rules |
+| Archive | Photo is moved into a real system gallery album ("archived", or "pg-archived"
+          if the system already owns an "archived" album) so archived photos surface
+          in the system gallery too; the Room `archived` flag still filters the grid
+          and the move is reversible via unarchive |
 | OCR engines | `OcrEngine` interface from day one. Engine #1 = **ML Kit Chinese bundled** (`com.google.mlkit:text-recognition-chinese:16.0.1`, models in APK, ~20–40 MB APK size — accepted). Tesseract deferred. Engine #3 = experimental MIUI-Paddle via root |
 | OCR trigger | **Manual only**: a scan button processes all photos lacking OCR results (resumable, progress screen); per-photo OCR from detail view. Never automatic background OCR |
 | OCR scope | OCR everything, filter after (no cheap pre-screening that could miss text) |
@@ -50,11 +52,11 @@ runtime; the manifest declares no network permission at all.
 | OCR storage | Per-line text + bounding box + confidence in Room; `engine_version` on rows; detail "text tab" with tap-to-highlight overlay |
 | Compression | WebP output; quality ladder + downscale; target **100 KB global default, per-rule override**; **floor at quality 40** (readability beats the size target); EXIF orientation/date preserved |
 | Compress backups | Original copied to app-private dir before in-place overwrite; auto-purge after N days (configurable) |
-| Rules | Builder UI (condition/action pickers); conditions: size / date (month, year, range) / style tag / album / folder; actions: OCR / compress (per-rule KB) / move to album / archive / delete |
+| Rules | Builder UI (condition/action pickers); conditions: size / date (month, year, range) / style tag / album / folder; actions: OCR / compress (per-rule KB) / move to album / archive |
 | Rule matching | **Cumulative** — all matching rules apply in display order; a photo can be OCR'd by rule A and compressed by rule B |
 | Rule execution | **Manual "run now"** per rule or all; optional scheduling explicitly not wanted for now |
 | Rule safety | Dry-run preview before applying (what would change, then confirm) |
-| Root usage | **Opt-in per feature**, each with its own toggle: (a) silent-ops `su` fallback for delete/album ops; (b) experimental MIUI-Paddle OCR engine. App fully functional without root via `MANAGE_MEDIA` + SAF |
+| Root usage | **Opt-in per feature**, each with its own toggle: (a) silent-ops `su` fallback for album ops; (b) experimental MIUI-Paddle OCR engine. App fully functional without root via `MANAGE_MEDIA` + SAF |
 | Root OCR engine | **Attempt, cut guilt-free if stuck** — ML Kit is the real default; don't sink weeks into the JNI wrapper |
 | Search | FTS5 schema (CJK bigram tokenization) built in phase 1, **search UI deferred to phase 5** |
 | Network | Manifest has **no INTERNET permission**. ML Kit must be the "bundled" variant, never "latest"/"thin" (those download models at runtime) |
@@ -129,7 +131,6 @@ Full write-up: `companion device-experiment notes`
 - **Dry-run preview before destructive rule runs** (the one safety feature that
   was non-negotiable).
 - Original-backup-before-compress with configurable purge window.
-- OS trash instead of instant delete; purge after N days.
 - `engine_version` on OCR rows so old indexes can be lazily re-OCRed when an
   engine or filter improves.
 - Style tags (`HEAVY_TEXT`, `WATERMARK_ONLY`, `PLAIN_PHOTO`, `SCREENSHOT-ish`)

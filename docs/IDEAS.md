@@ -10,7 +10,7 @@ listed as “not applicable” unless an offline variant exists.
 | --- | --- | --- |
 | Grid scrubbing | Year/month scrubber with a date bubble | Fast-scroll thumb with month hint |
 | Viewer gestures | Swipe down to close, pinch/double-tap zoom | Pull-down close (new), pinch/double-tap |
-| Organising | Favourites, hidden album, trash | Custom albums + archive flag |
+| Organising | Favourites, hidden album, trash | Custom albums + archive synced to a system album (no delete) |
 | Search | OCR/text, objects, places, people | OCR text, filenames, album names |
 | Cleanup | “Free up space”, duplicates, blurry shots | Batch compress (size target) |
 | Editing | Crop/rotate/filter, collage | None |
@@ -22,9 +22,9 @@ listed as “not applicable” unless an offline variant exists.
 
 1. **Favourites + hidden album** — a DB flag like `archived` already proves the
    pattern; add a heart toggle and a "Hidden" filter. Zero storage cost.
-2. **Recently deleted with restore** — the app already uses the OS trash; add
-   a list of recently trashed DB rows (ids kept before sync removes them) and
-   a restore path via MediaStore.
+2. **Recently deleted with restore** — delete was deliberately removed (it
+   risked permanent loss). If reintroduced, it must use OS trash with a restore
+   path and explicit confirmation.
 3. **Auto albums** — Screenshots, Camera, Downloads, “Large photos”,
    “Not backed up”. The style heuristic (`SCREENSHOTISH`) is already there.
 4. **Duplicate / near-duplicate finder** — hash (size + dimensions + optional

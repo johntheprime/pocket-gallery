@@ -11,14 +11,15 @@ Chinese README: [中文](README-zh.md).
 ## What it does
 
 1. **Gallery** — month-grouped photo grid, multi-select, system buckets + custom
-   albums, OS-trash delete, DB-flag archive, blocklist by folder.
+   albums, reversible archive synced to a system album, blocklist by folder.
+   There is no in-app photo delete: the app never permanently removes photos.
 2. **OCR** — ML Kit Chinese text recognition (bundled models, fully offline),
    manual "scan" button, aggressive watermark filter so date stamps don't pollute
    the index; per-photo text tab with tap-to-highlight bounding boxes.
 3. **Compress** — WebP quality ladder + downscale toward a 100 KB target
    (configurable), floor at quality 40, original backed up first.
 4. **Rules** — builder-UI rules (conditions: size / date / style / album / folder;
-   actions: OCR / compress / album / archive / delete), cumulative matching,
+   actions: OCR / compress / album / archive), cumulative matching,
    manual "run now" only, dry-run preview before applying.
 5. **Root, opt-in per feature** — silent-ops `su` fallback and an experimental
    MIUI-Paddle OCR engine; the app is fully functional without root.

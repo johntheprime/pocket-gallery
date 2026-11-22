@@ -102,6 +102,9 @@ private sealed interface Route {
         val startIndex: Int,
         /** Search query the viewer was opened from (line highlight); null elsewhere. */
         val query: String? = null,
+        /** Which filter the viewer was opened under; archive toggles obey it. */
+        val filterArchived: Boolean = false,
+        val archiveToggleDisabled: Boolean = false,
     ) : Route
     data object Search : Route
     data object Rules : Route
@@ -133,6 +136,8 @@ private fun MainTabs(app: android.app.Application) {
             photoIds = route.photoIds,
             startIndex = route.startIndex,
             highlightQuery = route.query,
+            filterArchived = route.filterArchived,
+            archiveToggleDisabled = route.archiveToggleDisabled,
             onBack = { backStack.removeLastOrNull() },
         )
         return
@@ -150,8 +155,14 @@ private fun MainTabs(app: android.app.Application) {
                 when (tab) {
                     Tab.Gallery -> GalleryScreen(
                         app = app,
-                        onOpenViewer = { ids, index ->
-                            backStack.add(Route.Viewer(ids, index))
+                        onOpenViewer = { ids, index, archived ->
+                            backStack.add(
+                                Route.Viewer(
+                                    ids, index,
+                                    filterArchived = archived,
+                                    archiveToggleDisabled = false,
+                                ),
+                            )
                         },
                         onOpenSearch = { backStack.add(Route.Search) },
                         onBottomBarVisible = { bottomBarVisible = it },
@@ -176,7 +187,11 @@ private fun MainTabs(app: android.app.Application) {
                     app = app,
                     albumId = route.albumId,
                     onBack = { backStack.removeLastOrNull() },
-                    onOpenViewer = { ids, index -> backStack.add(Route.Viewer(ids, index)) },
+                    onOpenViewer = { ids, index ->
+                        backStack.add(
+                            Route.Viewer(ids, index, archiveToggleDisabled = true),
+                        )
+                    },
                     onBottomBarVisible = { bottomBarVisible = it },
                     modifier = contentModifier,
                 )
@@ -185,7 +200,9 @@ private fun MainTabs(app: android.app.Application) {
                 SearchScreen(
                     app = app,
                     onOpenViewer = { ids, index, query ->
-                        backStack.add(Route.Viewer(ids, index, query))
+                        backStack.add(
+                            Route.Viewer(ids, index, query, archiveToggleDisabled = true),
+                        )
                     },
                     onBack = { backStack.removeLastOrNull() },
                     modifier = contentModifier,
@@ -329,7 +346,7 @@ private fun DockItem(
 /**
  * Media-permission gate (Android 13 granular, Android 12 legacy). The app
  * is useless offline-cold without it; read access is the only hard need —
- * MANAGE_MEDIA (silent delete) is optional and granted via system settings.
+ * MANAGE_MEDIA (silent writes) is optional and granted via system settings.
  */
 @Composable
 private fun PermissionGate(

@@ -92,7 +92,7 @@
     <string name="compress_estimate_ceiling">Target: ≤ %1$d KB each, ≤ %2$s total</string>
     <string name="compress_estimate_saving">Expected saving up to: %1$s</string>
     <string name="compress_keep_original">Keep a backup of the originals (off by default)</string>
-    <string name="compress_grant_hint">Overwriting originals needs system consent; grant “Modify and delete media” to skip the system confirmation.</string>
+    <string name="compress_grant_hint">To skip the per-photo confirmation, allow photo location access and grant “Modify and delete media” once.</string>
     <string name="compress_select_first">Select photos to compress first</string>
     <string name="detail_compressed_at">Compressed on</string>
     <string name="detail_size">Size</string>

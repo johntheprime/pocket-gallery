@@ -107,9 +107,9 @@ class GalleryRepository(
     }
 
     /**
-     * One system consent for writing into these MediaStore items (needed for
-     * in-place compression without MANAGE_MEDIA). The UI launches the
-     * returned intent sender; write access lasts for that batch.
+     * One system consent for writing into these MediaStore items. The UI
+     * launches the returned intent sender; write access lasts for that batch.
+     * With MANAGE_MEDIA + ACCESS_MEDIA_LOCATION this is granted silently.
      */
     suspend fun prepareWrite(ids: List<Long>): PendingIntent = withContext(Dispatchers.IO) {
         val uris = mediaUris(ids)

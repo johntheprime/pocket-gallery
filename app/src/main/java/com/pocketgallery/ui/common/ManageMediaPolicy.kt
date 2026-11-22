@@ -13,13 +13,17 @@ object ManageMediaPolicy {
     fun shouldPromptBeforeDelete(manageMediaGranted: Boolean): Boolean = !manageMediaGranted
 
     /**
-     * Offer the one-time "modify media" grant for compression. `canManageMedia`
-     * can report true on OEM builds while MediaProvider still denies the write,
-     * so a real `rw` probe is part of the decision: either signal means the
-     * user will keep seeing the per-photo system confirmation.
+     * Offer the one-time "modify media" grant for compression. Android needs
+     * both MANAGE_MEDIA and ACCESS_MEDIA_LOCATION before a write request is
+     * silent; a real `rw` probe also catches OEM builds where MediaProvider
+     * still denies the overwrite. Any missing signal means the user will keep
+     * seeing the per-photo system confirmation.
      */
-    fun shouldOfferOneTimeGrant(manageMediaGranted: Boolean, canWrite: Boolean): Boolean =
-        !manageMediaGranted || !canWrite
+    fun shouldOfferOneTimeGrant(
+        manageMediaGranted: Boolean,
+        locationGranted: Boolean,
+        canWrite: Boolean,
+    ): Boolean = !manageMediaGranted || !locationGranted || !canWrite
 
     /** Settings row summary: granted vs. still missing. */
     fun settingsSummaryRes(manageMediaGranted: Boolean): Int =

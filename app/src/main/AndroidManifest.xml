@@ -18,6 +18,10 @@
          granted via Settings > Special app access. Root fallback exists. -->
     <uses-permission android:name="android.permission.MANAGE_MEDIA" tools:ignore="ProtectedPermissions" />
 
+    <!-- Android requires this alongside MANAGE_MEDIA before createWriteRequest()
+         can skip the per-photo confirmation. Requested with the media reads. -->
+    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+
     <!-- Foreground service for long OCR / compress batches. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />

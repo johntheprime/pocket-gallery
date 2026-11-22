@@ -92,7 +92,7 @@
     <string name="compress_estimate_ceiling">目標：每張 ≤ %1$d KB，合計 ≤ %2$s</string>
     <string name="compress_estimate_saving">預計最多節省：%1$s</string>
     <string name="compress_keep_original">保留原圖備份（預設不保留）</string>
-    <string name="compress_grant_hint">壓縮完成後覆蓋原圖需要系統授權；授予“修改和刪除媒體”後將不再彈出系統確認。</string>
+    <string name="compress_grant_hint">要略過逐張確認，請允許存取照片位置資訊，並一次性授予「修改和刪除媒體」權限。</string>
     <string name="compress_select_first">請先選擇要壓縮的照片</string>
     <string name="detail_compressed_at">壓縮日期</string>
     <string name="detail_size">大小</string>

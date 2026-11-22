@@ -86,8 +86,9 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Whether the compress estimate dialog should offer the one-time
-     * "modify media" grant. Probed from a real `rw` open because some ROMs
-     * report MANAGE_MEDIA as granted while still demanding per-photo consent.
+     * "modify media" grant. Android needs MANAGE_MEDIA plus ACCESS_MEDIA_LOCATION
+     * for silent writes; a real `rw` probe also catches OEM builds that still
+     * demand per-photo consent.
      */
     private val needsWriteGrantState = MutableStateFlow(false)
     val needsWriteGrant: StateFlow<Boolean> = needsWriteGrantState
@@ -371,16 +372,32 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
             if (estimate.count == 0) return@launch
             val images = photos.filterNot { it.isVideo }
             pendingCompressIds = images.map { it.id }
-            // Probe real write access, not just the reported permission bit:
-            // MIUI can claim MANAGE_MEDIA is granted and still show the
-            // per-photo "allow modify" dialog on every overwrite.
-            val writable = images.isNotEmpty() && images.all { Container.compressor.canWrite(it) }
-            needsWriteGrantState.value = ManageMediaPolicy.shouldOfferOneTimeGrant(
-                manageMediaGranted = MediaManageAccess.isGranted(getApplication()),
-                canWrite = writable,
-            )
+            updateWriteGrantState(images)
             pendingCompress.value = estimate
         }
+    }
+
+    /**
+     * Re-check the grant hints after returning from system settings or after a
+     * runtime permission result. The settings page has no result callback.
+     */
+    fun refreshWriteGrantState() {
+        if (pendingCompress.value == null) return
+        viewModelScope.launch {
+            val images = repo.photos(pendingCompressIds).filterNot { it.isVideo }
+            updateWriteGrantState(images)
+        }
+    }
+
+    private suspend fun updateWriteGrantState(images: List<PhotoEntity>) {
+        // Probe real write access too: some ROMs claim MANAGE_MEDIA is granted
+        // and still show the per-photo "allow modify" dialog on every overwrite.
+        val writable = images.isNotEmpty() && images.all { Container.compressor.canWrite(it) }
+        needsWriteGrantState.value = ManageMediaPolicy.shouldOfferOneTimeGrant(
+            manageMediaGranted = MediaManageAccess.isGranted(getApplication()),
+            locationGranted = MediaManageAccess.hasLocationAccess(getApplication()),
+            canWrite = writable,
+        )
     }
 
     /** Top-bar compress button: guides the user when nothing is selected. */
@@ -400,17 +417,11 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         val ids = pendingCompressIds
         if (ids.isEmpty()) return
         viewModelScope.launch {
-            // MANAGE_MEDIA is not enough on every OEM build: MIUI reports the
-            // special access as granted while MediaProvider still rejects the
-            // in-place overwrite ("no access to content://media/..."). Probe a
-            // real read-write descriptor and fall back to the system write
-            // consent dialog when the fast path is unavailable.
-            val images = repo.photos(ids).filterNot { it.isVideo }
-            val writable = images.isNotEmpty() && images.all { Container.compressor.canWrite(it) }
-            if (writable) {
-                onWriteRequestResult(granted = true)
-                return@launch
-            }
+            // Always request consent for the whole selection. A successful `rw`
+            // probe does not prove that the actual `wt` overwrite will be
+            // silent (MIUI prompts per photo), while createWriteRequest covers
+            // every URI in one dialog — and is silent once MANAGE_MEDIA plus
+            // ACCESS_MEDIA_LOCATION are granted.
             try {
                 pendingWrite.value = repo.prepareWrite(ids)
             } catch (e: Exception) {

@@ -47,15 +47,22 @@ object DbMigrations {
         }
     }
 
+    private val MIGRATION_5_6 = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE photos ADD COLUMN originalRelativePath TEXT")
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
         MIGRATION_3_4,
         MIGRATION_4_5,
+        MIGRATION_5_6,
     )
 }
 
-/** Schema v5 (v3 = album archive; v4 = compression bookkeeping; v5 = original capture date). */
+/** Schema v6 (v6 = archive original path, so archived photos can move to and from a system album). */
 @Database(
     entities = [
         PhotoEntity::class,
@@ -66,7 +73,7 @@ object DbMigrations {
         SearchDocEntity::class,
         SearchIndexEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

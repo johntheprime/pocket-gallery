@@ -47,10 +47,9 @@ class OcrPipeline(
         isCancelled: () -> Boolean = { false },
     ): ScanSummary {
         // A previous pass may have died mid-photo; RUNNING rows are fair game.
-        photoDao.setOcrStatus(
-            photoDao.all().filter { it.ocrStatus == OcrStatus.RUNNING.name }.map { it.id },
-            OcrStatus.NOT_RUN.name,
-        )
+        for (chunk in photoDao.runningOcrIds().chunked(900)) {
+            photoDao.setOcrStatus(chunk, OcrStatus.NOT_RUN.name)
+        }
         val pending = photoDao.pendingOcr()
         var withText = 0
         var watermarkOnly = 0

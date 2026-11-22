@@ -56,6 +56,22 @@ internal fun normalizedFresh(old: PhotoEntity, fresh: PhotoEntity): PhotoEntity 
     }
 
 /**
+ * An archive move changes only the folder. MediaProvider may stamp a new
+ * DATE_MODIFIED on the move; without this normalisation the indexer would treat
+ * the relocation as a file edit and delete the photo's OCR text.
+ */
+internal fun normalizedArchiveMove(old: PhotoEntity, fresh: PhotoEntity): PhotoEntity =
+    if (
+        old.relativePath != fresh.relativePath &&
+        old.sizeBytes == fresh.sizeBytes &&
+        old.displayName == fresh.displayName
+    ) {
+        fresh.copy(dateModifiedMs = old.dateModifiedMs)
+    } else {
+        fresh
+    }
+
+/**
  * Merge a freshly queried row into the indexed state; null when the merged row
  * would be identical to [old] and must not be written or counted.
  *
@@ -70,12 +86,14 @@ internal fun mergeIndexedPhoto(old: PhotoEntity, fresh: PhotoEntity): PhotoEntit
     val effectiveFresh = normalizedFresh(old, fresh)
     val merged = when {
         old.fileChanged(effectiveFresh) ->
-            preserveCompressionMetadata(old, effectiveFresh).copy(archived = old.archived)
+            preserveCompressionMetadata(old, effectiveFresh)
+                .copy(archived = old.archived, originalRelativePath = old.originalRelativePath)
         old.metadataChanged(effectiveFresh) ->
             preserveCompressionMetadata(old, effectiveFresh).copy(
                 styleTag = old.styleTag,
                 ocrStatus = old.ocrStatus,
                 archived = old.archived,
+                originalRelativePath = old.originalRelativePath,
             )
         else -> return null
     }
@@ -89,7 +107,7 @@ internal fun mergeIndexedPhoto(old: PhotoEntity, fresh: PhotoEntity): PhotoEntit
  *   diffed against the DB so untouched rows are never rewritten.
  * - A full `_ID` projection runs every sync to detect deletions.
  * - Blocklisted folders and `.nomedia` directories are skipped.
- * - Videos are indexed read-only (view/delete/album only, never OCR/compress).
+ * - Videos are indexed read-only (view/album only, never OCR/compress/move).
  * - System albums track MediaStore buckets, including renames.
  */
 class MediaStoreIndexer(
@@ -128,7 +146,9 @@ class MediaStoreIndexer(
                 // pinned and force a full re-scan on every sync.
                 maxId = maxOf(maxId, row.id)
                 maxModified = maxOf(maxModified, row.dateModifiedSec)
-                if (row.isNomediaDir || Blocklist.isBlocked(row.relativePath, blocklist)) {
+                if (Blocklist.isHidden(row.relativePath) ||
+                    Blocklist.isBlocked(row.relativePath, blocklist)
+                ) {
                     blocked++
                     continue
                 }
@@ -136,7 +156,13 @@ class MediaStoreIndexer(
             }
         }
 
-        val existing = photoDao.all().associateBy { it.id }
+        val existing = if (incoming.isNotEmpty()) {
+            incoming.map { it.id }.chunked(900)
+                .flatMap { photoDao.byIds(it) }
+                .associateBy { it.id }
+        } else {
+            emptyMap<Long, PhotoEntity>()
+        }
         val changed = ArrayList<PhotoEntity>()
         val staleIds = ArrayList<Long>() // file content changed → OCR state void
 
@@ -148,7 +174,7 @@ class MediaStoreIndexer(
                 staleIds.add(row.id)
                 continue
             }
-            val fresh = normalizedFresh(old, row.toEntity())
+            val fresh = normalizedFresh(old, normalizedArchiveMove(old, row.toEntity()))
             // mergeIndexedPhoto keeps archive/OCR state and the original
             // capture date, and drops re-queried boundary rows that merge back
             // into exactly what we already have.
@@ -162,7 +188,9 @@ class MediaStoreIndexer(
         if (staleIds.isNotEmpty()) {
             // Drop the FTS docs AND the stale lines; otherwise old text is
             // still shown in the viewer's text tab after the file changed.
-            ocrLineDao.deleteByPhotos(staleIds)
+            for (chunk in staleIds.chunked(900)) {
+                ocrLineDao.deleteByPhotos(chunk)
+            }
             docWriter.dropOcrDocs(staleIds)
         }
         if (changed.isNotEmpty()) {
@@ -187,18 +215,25 @@ class MediaStoreIndexer(
             }
         }
         // Guard: a failed/empty projection must never wipe the whole index.
-        // Blocklisted rows are still in MediaStore, so remove them explicitly
-        // (the incremental pass only skips them and would leave stale rows).
+        // Keep the blocklist check here (as well as in the incremental pass):
+        // blocked rows still exist in MediaStore, so an id-only diff would
+        // leave them visible in the grid forever.
+        val indexed = photoDao.idAndPaths()
         val deletedIds = if (projectionOk && storeIds.isNotEmpty()) {
-            existing.values
-                .filter { it.id !in storeIds || Blocklist.isBlocked(it.relativePath, blocklist) }
-                .map { it.id }
+            indexed.filter { row ->
+                row.id !in storeIds ||
+                    Blocklist.isBlocked(row.relativePath, blocklist) ||
+                    row.relativePath.contains(Blocklist.NOMEDIA_MARKER, ignoreCase = true)
+            }.map { it.id }
         } else {
             emptyList()
         }
         if (deletedIds.isNotEmpty()) {
-            // Cascades ocr_lines / album_members / search_doc via FKs.
-            photoDao.deleteByIds(deletedIds)
+            // Cascades ocr_lines / album_members / search_doc via FKs. Chunked
+            // so a large rescan never hits SQLite's parameter limit.
+            for (chunk in deletedIds.chunked(900)) {
+                photoDao.deleteByIds(chunk)
+            }
         }
 
         // --- system albums track buckets ---------------------------------

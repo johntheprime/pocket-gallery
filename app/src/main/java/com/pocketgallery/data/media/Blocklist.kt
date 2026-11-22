@@ -10,6 +10,12 @@ package com.pocketgallery.data.media
  */
 object Blocklist {
 
+    /** Marker Android uses to hide a folder from gallery apps and MediaStore scans. */
+    const val NOMEDIA_MARKER = ".nomedia"
+
+    fun isHidden(relativePath: String): Boolean =
+        relativePath.contains(NOMEDIA_MARKER, ignoreCase = true)
+
     fun normalize(entry: String): String =
         entry.trim().trim('/').replace('\\', '/').trimEnd('/')
 

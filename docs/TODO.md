@@ -149,3 +149,10 @@ installed. Checked boxes await your on-device check.**
 - [x] FV-19 Gallery snackbars and long-press hint toasts are no longer covered
       by the floating dock. (`HintToastPlacementTest`)
 - [x] Version bumped to 0.13.1 / 48.
+
+## Round 13 — bottom-edge long press regression (0.13.2 / 49)
+
+- [x] FV-20 Long press near a photo's bottom edge stays on that photo: early
+      drag drift is absorbed by the platform touch slop, while a real drag still
+      paints the next row. (`SelectionSwipe.cellAfterDrift`, tested)
+- [x] Version bumped to 0.13.2 / 49.

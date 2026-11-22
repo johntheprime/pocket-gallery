@@ -58,7 +58,6 @@ object Container {
     val ruleRunner: RuleRunner by lazy {
         RuleRunner(
             appContext,
-            db.photoDao(),
             db.ocrLineDao(),
             ocrPipeline,
             compressor,
@@ -69,6 +68,9 @@ object Container {
 
                 override suspend fun addToAlbum(albumId: Long, photoId: Long): Boolean =
                     repository.addToAlbum(albumId, listOf(photoId))
+
+                override suspend fun setArchived(photoId: Long, archived: Boolean): Boolean =
+                    repository.setArchived(listOf(photoId), archived).updated > 0
             },
         )
     }

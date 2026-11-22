@@ -4,7 +4,6 @@ import android.content.Context
 import com.pocketgallery.data.compress.BackupPurge
 import com.pocketgallery.data.compress.Compressor
 import com.pocketgallery.data.db.dao.OcrLineDao
-import com.pocketgallery.data.db.dao.PhotoDao
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.db.entity.RuleEntity
 import com.pocketgallery.data.ocr.OcrPipeline
@@ -29,8 +28,6 @@ data class ExecutionResult(
     val archived: Int,
     val addedToAlbums: Int,
     val failed: Int,
-    /** Photos to move to the OS trash — the UI launches the trash request. */
-    val deletePhotoIds: List<Long>,
 )
 
 /**
@@ -39,7 +36,6 @@ data class ExecutionResult(
  */
 class RuleRunner(
     private val context: Context,
-    private val photoDao: PhotoDao,
     private val ocrLineDao: OcrLineDao,
     private val ocrPipeline: OcrPipeline,
     private val compressor: Compressor,
@@ -54,6 +50,7 @@ class RuleRunner(
      *
      * @param onlyCompress scheduled automation: keep only COMPRESS actions so a
      *        background job can never delete, archive or move photos.
+     *        (Archive remains available only through manual rule runs.)
      * @param skipAlreadyCompressed scheduled automation: avoid repeated lossy
      *        re-encodes on every run.
      */
@@ -87,9 +84,8 @@ class RuleRunner(
     }
 
     /**
-     * Apply plans. DELETE actions are NOT executed here — they return as
-     * [ExecutionResult.deletePhotoIds] so the UI can launch one system trash
-     * request (with its own confirmation) for the whole batch.
+     * Apply plans. Rules never delete photos — that action has been removed
+     * from the app so nothing is permanently lost.
      */
     suspend fun execute(
         plans: List<PlannedChange>,
@@ -102,14 +98,15 @@ class RuleRunner(
         var archived = 0
         var albumAdds = 0
         var failed = 0
-        val deleteIds = ArrayList<Long>()
         val total = plans.size
         var done = 0
 
         for (plan in plans) {
             if (isCancelled()) break
-            val projection = RuleEngine.project(plan.actions)
             try {
+                // Projection is inside the guard: a malformed/legacy action can
+                // never escape and cancel the whole rule run.
+                val projection = RuleEngine.project(plan.actions)
                 if (projection.ocr && !plan.photo.isVideo) {
                     try {
                         if (ocrPipeline.recognizePhoto(plan.photo.id) !=
@@ -137,10 +134,10 @@ class RuleRunner(
                     if (albumOps.addToAlbum(albumId, plan.photo.id)) albumAdds++
                 }
                 if (projection.archive) {
-                    photoDao.setArchived(listOf(plan.photo.id), true)
-                    archived++
+                    // Go through the repository so the system album is kept
+                    // in step, just like the gallery/detail archive buttons.
+                    if (albumOps.setArchived(plan.photo.id, true)) archived++
                 }
-                if (projection.delete) deleteIds.add(plan.photo.id)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -149,7 +146,7 @@ class RuleRunner(
             done++
             onProgress(done, total)
         }
-        ExecutionResult(done, ocrDone, compressed, archived, albumAdds, failed, deleteIds)
+        ExecutionResult(done, ocrDone, compressed, archived, albumAdds, failed)
     }
 
     /** Backup originals older than the retention window. */
@@ -161,5 +158,7 @@ class RuleRunner(
     interface AlbumOps {
         suspend fun membershipMap(): Map<Long, Set<Long>>
         suspend fun addToAlbum(albumId: Long, photoId: Long): Boolean
+        /** Returns true when the archived flag was updated in Room. */
+        suspend fun setArchived(photoId: Long, archived: Boolean): Boolean
     }
 }

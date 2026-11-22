@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import com.pocketgallery.data.media.ArchiveAlbum
 
 private val Context.dataStore by preferencesDataStore(name = "pocketgallery_settings")
 
@@ -52,10 +53,10 @@ class SettingsStore(private val context: Context) {
         val COMPRESS_PURGE_DAYS = intPreferencesKey("backup_purge_days")
         val PENDING_OCR_TOTAL = longPreferencesKey("pending_ocr_scan_total")
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
-        val CONFIRM_TRASH = booleanPreferencesKey("confirm_trash")
         val AUTO_OCR = booleanPreferencesKey("auto_ocr")
         val AUTO_COMPRESS = booleanPreferencesKey("auto_compress")
         val AUTO_COMPRESS_DAYS = intPreferencesKey("auto_compress_interval_days")
+        val ARCHIVE_ALBUM_NAME = stringPreferencesKey("archive_album_name")
     }
 
     val blocklist: Flow<Set<String>> =
@@ -123,14 +124,6 @@ class SettingsStore(private val context: Context) {
         }
     }
 
-    /** Show the in-app confirm before moving photos to the OS trash. */
-    val confirmTrash: Flow<Boolean> =
-        context.dataStore.data.map { it[Keys.CONFIRM_TRASH] ?: false }
-
-    suspend fun setConfirmTrash(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.CONFIRM_TRASH] = enabled }
-    }
-
     val automation: Flow<AutomationSettings> =
         context.dataStore.data.map { prefs ->
             AutomationSettings(
@@ -153,5 +146,18 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setAutoCompressIntervalDays(days: Int) {
         context.dataStore.edit { it[Keys.AUTO_COMPRESS_DAYS] = days.coerceIn(1, 30) }
+    }
+
+    /** The archive album directory name in use ("archived" or "pg-archived"). */
+    val archiveAlbumName: Flow<String> =
+        context.dataStore.data.map { prefs ->
+            prefs[Keys.ARCHIVE_ALBUM_NAME] ?: ArchiveAlbum.DEFAULT_ARCHIVE_ALBUM
+        }
+
+    suspend fun archiveAlbumNamePersisted(): String? =
+        context.dataStore.data.first()[Keys.ARCHIVE_ALBUM_NAME]
+
+    suspend fun setArchiveAlbumName(name: String) {
+        context.dataStore.edit { it[Keys.ARCHIVE_ALBUM_NAME] = name }
     }
 }

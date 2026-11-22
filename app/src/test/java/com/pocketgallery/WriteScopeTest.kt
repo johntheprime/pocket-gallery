@@ -37,10 +37,27 @@ class WriteScopeTest {
     }
 
     @Test
-    fun `plans without compression need no consent`() {
+    fun `plans without compression need no compress consent`() {
         val plans = listOf(
             PlannedChange(photo(1), listOf(RuleAction(RuleAction.Type.ARCHIVE))),
         )
         assertEquals(emptyList<Long>(), WriteScope.compressPhotoIds(plans))
+    }
+
+    @Test
+    fun `archive moves need write consent too`() {
+        val plans = listOf(
+            PlannedChange(photo(1), listOf(RuleAction(RuleAction.Type.ARCHIVE))),
+            PlannedChange(photo(2), listOf(RuleAction(RuleAction.Type.OCR))),
+            PlannedChange(photo(3), listOf(RuleAction(RuleAction.Type.COMPRESS))),
+            PlannedChange(photo(4), listOf(RuleAction(RuleAction.Type.COMPRESS))),
+        )
+        assertEquals(listOf(1L, 3L, 4L), WriteScope.writePhotoIds(plans))
+        assertEquals(
+            emptyList<Long>(),
+            WriteScope.writePhotoIds(
+                listOf(PlannedChange(photo(9, video = true), listOf(RuleAction(RuleAction.Type.ARCHIVE)))),
+            ),
+        )
     }
 }

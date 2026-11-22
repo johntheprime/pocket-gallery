@@ -39,8 +39,6 @@ class RulesViewModel(app: Application) : AndroidViewModel(app) {
         data class Running(val done: Int, val total: Int) : Phase
         data class Done(
             val result: ExecutionResult,
-            /** Non-null → UI launches the system trash request for these. */
-            val deletePhotoIds: List<Long>,
         ) : Phase
     }
 
@@ -129,30 +127,37 @@ class RulesViewModel(app: Application) : AndroidViewModel(app) {
     /** Mandatory dry-run before any apply. */
     fun prepareDryRun(ruleId: Long?) {
         viewModelScope.launch {
-            val all = repo.rules()
-            val scope = if (ruleId == null) all else all.filter { it.id == ruleId }
-            if (scope.isEmpty()) {
-                message.value = Triple(R.string.rule_dry_run_empty, emptyList<Any>(), nextToken())
-                return@launch
+            try {
+                val all = repo.rules()
+                val scope = if (ruleId == null) all else all.filter { it.id == ruleId }
+                if (scope.isEmpty()) {
+                    message.value = Triple(R.string.rule_dry_run_empty, emptyList<Any>(), nextToken())
+                    return@launch
+                }
+                val membership = runner.albumMembership()
+                val plans = runner.dryRun(repo.imagesForRules(), scope, membership)
+                phase.value = Phase.DryRun(plans)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                phase.value = Phase.Idle
+                message.value = Triple(R.string.rules_run_failed, emptyList<Any>(), nextToken())
             }
-            val membership = runner.albumMembership()
-            val plans = runner.dryRun(repo.imagesForRules(), scope, membership)
-            phase.value = Phase.DryRun(plans)
         }
     }
 
     /** Confirmed apply of the last dry-run. */
     fun confirmRun() {
         val plans = (phase.value as? Phase.DryRun)?.plans ?: return
-        val compressIds = WriteScope.compressPhotoIds(plans)
-        if (compressIds.isEmpty()) {
+        val writeIds = WriteScope.writePhotoIds(plans)
+        if (writeIds.isEmpty()) {
             executePlans(plans)
             return
         }
         viewModelScope.launch {
             try {
                 pendingWritePlans = plans
-                pendingWrite.value = repo.prepareWrite(compressIds)
+                pendingWrite.value = repo.prepareWrite(writeIds)
             } catch (e: Exception) {
                 // Could not request (e.g. consent already held): try anyway.
                 executePlans(plans)
@@ -177,16 +182,23 @@ class RulesViewModel(app: Application) : AndroidViewModel(app) {
     private fun executePlans(plans: List<PlannedChange>) {
         phase.value = Phase.Running(0, plans.size)
         viewModelScope.launch {
-            val globalTarget = Container.settings.compression.first().targetKb
-            val result = runner.execute(
-                plans = plans,
-                globalTargetKb = globalTarget,
-                onProgress = { done, total ->
-                    phase.value = Phase.Running(done, total)
-                },
-            )
-            runner.purgeOldBackups()
-            phase.value = Phase.Done(result, result.deletePhotoIds)
+            try {
+                val globalTarget = Container.settings.compression.first().targetKb
+                val result = runner.execute(
+                    plans = plans,
+                    globalTargetKb = globalTarget,
+                    onProgress = { done, total ->
+                        phase.value = Phase.Running(done, total)
+                    },
+                )
+                runCatching { runner.purgeOldBackups() }
+                phase.value = Phase.Done(result)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                phase.value = Phase.Idle
+                message.value = Triple(R.string.rules_run_failed, emptyList<Any>(), nextToken())
+            }
         }
     }
 
@@ -196,10 +208,6 @@ class RulesViewModel(app: Application) : AndroidViewModel(app) {
 
     fun consumePhase() {
         if (phase.value is Phase.Done) phase.value = Phase.Idle
-    }
-
-    fun notifyTrashDone(count: Int) {
-        message.value = Triple(R.string.rules_trash_done, listOf(count), nextToken())
     }
 
     private fun nextToken(): Int = (message.value?.third ?: 0) + 1

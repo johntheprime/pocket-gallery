@@ -12,6 +12,15 @@ interface OcrEngine {
     val version: String
 
     suspend fun recognize(input: OcrInput): OcrResult
+
+    /**
+     * A separate instance for one batch worker. Engines that keep a recognizer
+     * session (ML Kit) must override this so workers never share native state.
+     */
+    fun newSession(): OcrEngine = this
+
+    /** Release a session created by [newSession]; no-op for stateless engines. */
+    fun close() = Unit
 }
 
 data class OcrInput(

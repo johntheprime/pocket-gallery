@@ -309,6 +309,32 @@ already owns an "archived" album).
   cancellation is rethrown while ordinary failures are reported as results.
 
 The feature would normally ship as 0.14.0 / versionCode 50, but a follow-up
-crash-safety fix in the detail viewer (see `docs/FIXES.md` B27) bumps it to
-0.14.1 / versionCode 51. All changes are uncommitted and awaiting on-device
-verification.
+crash-safety fix in the detail viewer (see `docs/FIXES.md` B27) bumped it to
+0.14.1 / versionCode 51. Round 14 is committed; on-device verification of the
+archive album is still pending.
+
+
+# Round 15 — 0.15.2 / code 54
+
+## F32 — Parallel OCR workers for large scans
+
+**Request.** With more than 10,000 photos, OCR is still slow. Each photo's
+recognition is independent, so the scan should overlap work and be at least 4x
+faster.
+
+**Fix.**
+- `ParallelBatch` runs a fixed pool of four workers on non-low-RAM devices
+  (two on low-RAM devices), handing out items through an atomic cursor. Each
+  item is processed exactly once; progress callbacks are serialised so they
+  stay monotonic even when workers finish out of order.
+- `OcrEngine.newSession()` / `close()` let ML Kit create one recognizer per
+  worker instead of sharing a native session across concurrent calls. Sessions
+  are released in `finally`, including on cancellation.
+- `OcrPipeline.scanAll()` uses isolated sessions and atomic result counters.
+  Cancellation is still checked before every item, so WorkManager stop requests
+  end within one photo. `ParallelBatchTest` pins 4x overlap, progress order,
+  clamping and cancellation.
+
+The 10k-photo test also exposed CursorWindow overflows in the old unbounded
+`SELECT *` scan and gallery queries (see `docs/FIXES.md` B28), so the shipped
+version is 0.15.2 / versionCode 54 (patch bump, code +1).

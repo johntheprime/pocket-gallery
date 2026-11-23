@@ -750,3 +750,53 @@ to all of them.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; on-device
 verification of the system-gallery date is pending.
+
+---
+
+# Round 17 — 0.15.5 / code 57
+
+## B31 — DATE_TAKEN restore must go through a media re-scan
+
+**Symptom.** Round 16 (0.15.3) still left compressed photos at the top of the
+system gallery. The row's `DATE_TAKEN` was the compression time while
+`DATE_ADDED` still held the original day — clearest on screenshots, which have
+no EXIF to fall back on.
+
+**Cause.** `DATE_TAKEN` and `DATE_ADDED` are indexed, read-only columns for
+apps. The device log is explicit:
+
+```
+W MediaProvider: Ignoring mutation of datetaken from com.pocketgallery
+W MediaProvider: Ignoring mutation of date_added from com.pocketgallery
+```
+
+So neither the plain `ContentValues` update nor the `IS_PENDING` retry in
+0.15.3 could ever change the value; both were silent no-ops. The provider only
+refreshes `DATE_TAKEN` when it re-scans the file, deriving the date from EXIF
+`DateTimeOriginal` (or `DATE_MODIFIED` when the file has no EXIF).
+
+**Fix.**
+- Before the MediaStore write, `Compressor.stampDateTakenExif` rewrites the
+  WebP's `DateTimeOriginal`/`DateTime` to the preserved instant **in device-local
+  time with the matching UTC offset**. The metadata copier keeps the original
+  EXIF byte-for-byte, but that date may be in another timezone or carry no
+  offset; a scanner that ignores `OffsetTimeOriginal` parses the raw string as
+  local and would shift the photo. Local time round-trips correctly either way,
+  and the same call creates the tags for screenshots with no EXIF at all.
+- After the write, `Compressor.restoreDateTaken` calls
+  `MediaScannerConnection.scanFile(...)` and waits (bounded, suspending) for the
+  callback, then re-reads the row and verifies it with `mediaDatesRestored(...)`
+  at second precision (EXIF has no sub-second part).
+- `DATE_ADDED` is no longer touched: it is immutable and an in-place overwrite
+  never changes it.
+- The 0.15.3 detail-viewer write-consent change is kept: the single-photo path
+  now requests the same batch write consent as the gallery selection path.
+- `exifDateLocal(...)` is framework-free and unit-tested
+  (`PreservedDateTakenTest`); the scan itself is best-effort and only logs if a
+  ROM refuses it. The scan no longer blocks a cancellation behind a 5 s latch.
+
+Both compression entry points (batch selection, rules/scheduled work and the
+detail viewer) share `Compressor`, so the re-scan applies to all of them.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; on-device
+verification of the system-gallery date is pending.

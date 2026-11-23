@@ -200,10 +200,10 @@ class DetailViewModel(
      *
      * Always ask for the batch write consent first, exactly like the gallery
      * selection path: a successful `rw` probe does not prove that MediaStore
-     * will accept the in-place overwrite or the follow-up DATE_TAKEN/DATE_ADDED
-     * restore. With MANAGE_MEDIA + ACCESS_MEDIA_LOCATION the request is silent.
-     * [onWriteResult] continues the job. If the request itself fails but the
-     * photo is really writable, fall back to the direct path.
+     * will accept the in-place overwrite or the follow-up re-scan that restores
+     * DATE_TAKEN. With MANAGE_MEDIA + ACCESS_MEDIA_LOCATION the request is
+     * silent. [onWriteResult] continues the job. If the request itself fails
+     * but the photo is really writable, fall back to the direct path.
      */
     fun compressCurrent() {
         val current = photos.value.getOrNull(index.value) ?: return

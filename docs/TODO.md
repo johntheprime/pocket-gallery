@@ -187,3 +187,21 @@ installed. Checked boxes await your on-device check.**
       single-photo path requests the same write consent as the batch path
       (`mediaDatesRestored`, tested).
 - [x] Version bumped to 0.15.3 / 55 (patch bump for the date-restore regression).
+
+## Round 17 — compression date restore via media re-scan (0.15.5 / 57)
+
+- [ ] FV-25 Verify on-device that compressing a photo (batch selection and the
+      single-photo viewer) keeps its original `DATE_TAKEN` in the system gallery
+      for both camera photos with EXIF and screenshots without EXIF. Check this
+      box after verification.
+- [x] `Compressor` now always rewrites the WebP's capture-date tags to the
+      preserved instant in **device-local time plus the matching offset**, then
+      triggers `MediaScannerConnection.scanFile(...)` so MediaProvider
+      re-derives `DATE_TAKEN`; the result is re-read and verified at second
+      precision (`mediaDatesRestored`, `exifDateLocal`, tested). Local time is
+      what makes this work on scanners that ignore `OffsetTimeOriginal`.
+- [x] Removed the ineffective direct `DATE_TAKEN`/`DATE_ADDED` updates and the
+      `IS_PENDING` retry (logcat: `Ignoring mutation of datetaken/date_added`).
+- [x] The media-scan wait is suspending and bounded (2 s), so cancelling a batch
+      is no longer stuck behind a latch.
+- [x] Version bumped to 0.15.5 / 57 (patch bump for the scan-based date restore).

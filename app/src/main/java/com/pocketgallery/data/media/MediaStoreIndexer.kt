@@ -1,6 +1,7 @@
 package com.pocketgallery.data.media
 
 import android.content.Context
+import com.pocketgallery.data.db.PagedIds
 import com.pocketgallery.data.db.dao.AlbumDao
 import com.pocketgallery.data.db.dao.OcrLineDao
 import com.pocketgallery.data.db.dao.PhotoDao
@@ -218,7 +219,17 @@ class MediaStoreIndexer(
         // Keep the blocklist check here (as well as in the incremental pass):
         // blocked rows still exist in MediaStore, so an id-only diff would
         // leave them visible in the grid forever.
-        val indexed = photoDao.idAndPaths()
+        // Page the id/path projection too: a 10k-row cursor can overflow even
+        // for two columns when paths are long.
+        val indexed = buildList {
+            var offset = 0
+            while (true) {
+                val page = photoDao.idAndPaths(PagedIds.PAGE_SIZE, offset)
+                addAll(page)
+                if (page.size < PagedIds.PAGE_SIZE) break
+                offset += page.size
+            }
+        }
         val deletedIds = if (projectionOk && storeIds.isNotEmpty()) {
             indexed.filter { row ->
                 row.id !in storeIds ||

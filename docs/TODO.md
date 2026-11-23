@@ -242,3 +242,15 @@ installed. Checked boxes await your on-device check.**
 - [x] Whole album rows are toggleable; typed names resolve to existing albums
       case-insensitively (`matchingAlbumId`, `AlbumChooserTest`).
 - [x] Version bumped to 0.17.0 / 61 (feature → minor bump).
+
+## Round 22 — parallel + cancellable compression (0.18.0 / 62)
+
+- [ ] FT-31 Verify on-device that a multi-photo compression batch is faster,
+      progress stays accurate, and Cancel stops within the current photo
+      (backup retained when the write already happened). Check this box after
+      verification.
+- [x] Batch compression uses a small worker pool sized from cores/RAM
+      (`CompressionMath.parallelWorkers`, tested).
+- [x] `Compressor` checks for cancellation between every heavy stage and the
+      media scan is suspending/bounded, so cancel is responsive.
+- [x] Version bumped to 0.18.0 / 62 (feature → minor bump).

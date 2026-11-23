@@ -94,4 +94,15 @@ class CompressionMathTest {
         assertTrue(CompressionMath.firstDimensionFor(640, 480, 1) >= 1)
         assertEquals(1, CompressionMath.firstDimensionFor(0, 0, 100L * 1024))
     }
+
+    @Test
+    fun `parallel compression scales with cores but stays memory-safe`() {
+        assertEquals(1, CompressionMath.parallelWorkers(cores = 1))
+        assertEquals(1, CompressionMath.parallelWorkers(cores = 2))
+        assertEquals(2, CompressionMath.parallelWorkers(cores = 4))
+        assertEquals(3, CompressionMath.parallelWorkers(cores = 8))
+        assertEquals(3, CompressionMath.parallelWorkers(cores = 16))
+        // Low-RAM devices never run two bitmap pipelines at once.
+        assertEquals(1, CompressionMath.parallelWorkers(cores = 8, lowRam = true))
+    }
 }

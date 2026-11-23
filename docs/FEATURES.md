@@ -241,7 +241,12 @@ gallery keeps the compressed photo next to its original. Best-effort: a ROM
 that rejects the update does not fail the compression.
 
 `preservedDateTakenMs(...)` is framework-free and unit-tested
-(`PreservedDateTakenTest`).
+(`PreservedDateTakenTest`). Since round 16 the restore updates `DATE_TAKEN` and
+`DATE_ADDED` separately, verifies that the provider kept them, and retries
+through the `IS_PENDING` handshake when it did not; the single-photo viewer also
+requests the same write consent as the batch path. Both entry points share
+`Compressor`, so the retention applies to batch, rules/scheduled compression and
+the detail viewer alike.
 
 ---
 

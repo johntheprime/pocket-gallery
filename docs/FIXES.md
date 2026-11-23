@@ -714,3 +714,39 @@ been flipped, leaving the app and MediaStore out of sync.
 `MANAGE_MEDIA` or the per-batch write consent this is the supported way to
 relocate one media row. Failures are now logged with the photo id and target
 folder, and the existing partial-result message still reports them.
+
+---
+
+# Round 16 — 0.15.3 / code 55
+
+## B30 — Compressed photos could lose their original DATE_TAKEN again
+
+**Symptom.** After an in-place compression the photo could reappear at the top
+of the system gallery (and sometimes under the compression day in PocketGallery)
+even though the original capture date had been preserved before.
+
+**Cause.** The restore after the overwrite wrote `DATE_TAKEN` and `DATE_ADDED`
+in one `ContentValues` update and ignored the result. MediaProvider treats those
+indexed columns as non-mutable on some versions: it accepts the call but keeps
+the write time, or rejects the whole update because of `DATE_ADDED`, so the
+carefully preserved `DATE_TAKEN` never landed. The single-photo viewer also
+skipped the write-consent request whenever the `rw` probe succeeded, unlike the
+batch path, so the follow-up row update could be denied.
+
+**Fix.**
+- `Compressor.restoreMediaDates` updates `DATE_TAKEN` and `DATE_ADDED`
+  separately, logs failures, re-reads the row, and retries through the
+  `IS_PENDING` handshake only when the values did not stick. The pending flag is
+  always cleared in `finally`.
+- `DetailViewModel.compressCurrent` always requests the batch write consent
+  first, matching the gallery selection path; the direct `canWrite` path is now
+  only a fallback when the request itself fails.
+- `mediaDatesRestored(...)` is framework-free and unit-tested
+  (`PreservedDateTakenTest`).
+
+Both compression entry points (batch selection, rules/scheduled work, and the
+single-photo viewer) go through the same `Compressor`, so the restore applies
+to all of them.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; on-device
+verification of the system-gallery date is pending.

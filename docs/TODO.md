@@ -175,3 +175,15 @@ installed. Checked boxes await your on-device check.**
       this box after verification.
 - [x] Version bumped to 0.15.2 / 54 (patch bump for the second CursorWindow
       path and the MediaStore item-URI archive fix).
+
+## Round 16 — compression date restore (0.15.3 / 55)
+
+- [ ] FV-24 Verify on-device that compressing a photo from the batch selection
+      and from the single-photo viewer keeps its original `DATE_TAKEN` (and
+      `DATE_ADDED`) in the system gallery, including photos without EXIF.
+      Check this box after verification.
+- [x] `Compressor` now restores `DATE_TAKEN`/`DATE_ADDED` independently,
+      verifies the row and falls back to the `IS_PENDING` handshake; the
+      single-photo path requests the same write consent as the batch path
+      (`mediaDatesRestored`, tested).
+- [x] Version bumped to 0.15.3 / 55 (patch bump for the date-restore regression).

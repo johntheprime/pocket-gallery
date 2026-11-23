@@ -196,9 +196,14 @@ class DetailViewModel(
 
     /**
      * Compress the photo currently on screen in place (round 10). Uses the
-     * global target and keeps a backup, mirroring the batch action. Fast path
-     * when MANAGE_MEDIA is available; otherwise the system write consent sheet
-     * is launched and [onWriteResult] continues the job.
+     * global target and keeps a backup, mirroring the batch action.
+     *
+     * Always ask for the batch write consent first, exactly like the gallery
+     * selection path: a successful `rw` probe does not prove that MediaStore
+     * will accept the in-place overwrite or the follow-up DATE_TAKEN/DATE_ADDED
+     * restore. With MANAGE_MEDIA + ACCESS_MEDIA_LOCATION the request is silent.
+     * [onWriteResult] continues the job. If the request itself fails but the
+     * photo is really writable, fall back to the direct path.
      */
     fun compressCurrent() {
         val current = photos.value.getOrNull(index.value) ?: return
@@ -209,15 +214,17 @@ class DetailViewModel(
         }
         if (compressState.value) return
         viewModelScope.launch {
-            val writable = Container.compressor.canWrite(current)
-            if (writable) {
-                doCompress(current)
-                return@launch
-            }
             try {
                 pendingWrite.value = Container.repository.prepareWrite(listOf(current.id))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                fail(e)
+                if (Container.compressor.canWrite(current)) {
+                    doCompress(current)
+                } else {
+                    message.value = R.string.selection_write_failed to listOf(e.message ?: "?")
+                    token.value += 1
+                }
             }
         }
     }

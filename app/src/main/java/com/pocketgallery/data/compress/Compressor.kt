@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
 import android.provider.MediaStore
+import android.util.Log
 import androidx.exifinterface.media.ExifInterface
 import com.pocketgallery.data.db.dao.PhotoDao
 import com.pocketgallery.data.db.entity.PhotoEntity
@@ -72,6 +73,20 @@ internal data class MediaDates(val dateTakenMs: Long?, val dateAddedSec: Long?)
  */
 internal fun preservedDateTakenMs(baselineMs: Long?, storedMs: Long?, fallbackMs: Long): Long =
     baselineMs ?: storedMs ?: fallbackMs
+
+/**
+ * Whether a MediaStore row really holds the dates we asked for. A successful
+ * `update()` is not proof: some providers accept the call and silently keep
+ * the indexed write time, which is exactly what sends compressed photos to the
+ * top of the system gallery.
+ */
+internal fun mediaDatesRestored(
+    requestedTakenMs: Long,
+    currentTakenMs: Long?,
+    requestedAddedSec: Long?,
+    currentAddedSec: Long?,
+): Boolean = currentTakenMs == requestedTakenMs &&
+    (requestedAddedSec == null || currentAddedSec == requestedAddedSec)
 
 /**
  * In-place compression (docs/PLAN.md phase 4): decode → EXIF-fix → downscale
@@ -386,14 +401,99 @@ class Compressor(
         }
     }.getOrNull() ?: MediaDates(null, null)
 
+    /**
+     * Put the original dates back on the MediaStore row after the overwrite.
+     *
+     * `DATE_TAKEN`/`DATE_ADDED` are indexed columns, and MediaProvider treats
+     * them as read-only on some versions: it accepts the update but silently
+     * keeps the write time, which is what made compressed photos jump to the
+     * top of the system gallery. Keep the two columns in separate updates (a
+     * rejected `DATE_ADDED` must not block `DATE_TAKEN`) and verify the result.
+     * If the values did not stick, retry through the documented `IS_PENDING`
+     * hop, which is the only way some providers allow non-mutable metadata to
+     * be updated.
+     */
     private fun restoreMediaDates(uri: Uri, dateTakenMs: Long, dateAddedSec: Long?) {
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DATE_TAKEN, dateTakenMs)
+        val takenOk = runCatching {
+            context.contentResolver.update(
+                uri,
+                ContentValues().apply { put(MediaStore.MediaColumns.DATE_TAKEN, dateTakenMs) },
+                null,
+                null,
+            ) > 0
+        }.onFailure {
+            Log.w(TAG, "Could not restore DATE_TAKEN for $uri", it)
+        }.getOrDefault(false)
+        val addedOk = if (dateAddedSec == null) {
+            true
+        } else {
+            runCatching {
+                context.contentResolver.update(
+                    uri,
+                    ContentValues().apply { put(MediaStore.MediaColumns.DATE_ADDED, dateAddedSec) },
+                    null,
+                    null,
+                ) > 0
+            }.onFailure {
+                Log.w(TAG, "Could not restore DATE_ADDED for $uri", it)
+            }.getOrDefault(false)
+        }
+
+        // An update returning >0 does not prove the indexed columns changed:
+        // some providers ignore these columns until the row goes through the
+        // pending handshake. Re-read and use the hop only when needed.
+        val after = readMediaDates(uri)
+        if (takenOk && addedOk &&
+            mediaDatesRestored(dateTakenMs, after.dateTakenMs, dateAddedSec, after.dateAddedSec)
+        ) {
+            return
+        }
+
+        restoreDatesThroughPendingHop(uri, dateTakenMs, dateAddedSec)
+    }
+
+    /**
+     * MediaProvider may refuse to apply indexed metadata to a visible row; the
+     * supported workaround is to mark it pending, then clear pending in the
+     * same update that carries the metadata. `finally` always clears the flag
+     * so a failure cannot leave the photo hidden from other gallery apps.
+     */
+    private fun restoreDatesThroughPendingHop(uri: Uri, dateTakenMs: Long, dateAddedSec: Long?) {
+        val resolver = context.contentResolver
+        val pending = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 1) }
+        val entered = runCatching { resolver.update(uri, pending, null, null) > 0 }
+            .onFailure { Log.w(TAG, "Could not mark $uri pending for date restore", it) }
+            .getOrDefault(false)
+        if (!entered) return
+        try {
+            val ready = ContentValues().apply {
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
+                put(MediaStore.MediaColumns.DATE_TAKEN, dateTakenMs)
+            }
+            runCatching { resolver.update(uri, ready, null, null) }
+                .onFailure { Log.w(TAG, "Could not restore DATE_TAKEN for $uri", it) }
+            // A second update keeps DATE_ADDED from blocking DATE_TAKEN if the
+            // provider still rejects the added timestamp.
             if (dateAddedSec != null) {
-                put(MediaStore.MediaColumns.DATE_ADDED, dateAddedSec)
+                runCatching {
+                    resolver.update(
+                        uri,
+                        ContentValues().apply { put(MediaStore.MediaColumns.DATE_ADDED, dateAddedSec) },
+                        null,
+                        null,
+                    )
+                }.onFailure { Log.w(TAG, "Could not restore DATE_ADDED for $uri", it) }
+            }
+        } finally {
+            runCatching {
+                resolver.update(
+                    uri,
+                    ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },
+                    null,
+                    null,
+                )
             }
         }
-        runCatching { context.contentResolver.update(uri, values, null, null) }
     }
 
     /** Copy the date-relevant EXIF tags; orientation stays normal. */
@@ -438,6 +538,8 @@ class Compressor(
             ?: error("Cannot read $uri")
 
     companion object {
+        private const val TAG = "Compressor"
+
         private val PRESERVED_TAGS = arrayOf(
             ExifInterface.TAG_DATETIME_ORIGINAL,
             ExifInterface.TAG_DATETIME,

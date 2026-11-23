@@ -696,3 +696,21 @@ and `allImages()` returned every row in one cursor.
 
 Bumped to 0.15.2 / code 54 after the second overflow path was found.
 
+## B29 — Archive marked Room rows but never moved photos to the system album
+
+**Symptom.** Archiving showed the photo as archived in PocketGallery, but the
+file stayed in `DCIM/Camera/` and no `archived` / `pg-archived` album appeared
+in the system gallery.
+
+**Cause.** `ArchiveAlbum.relocate()` called
+`resolver.update(collection, values, "_ID = ?", ...)`. MediaProvider rejects a
+collection-wide `RELATIVE_PATH` change when the app does not own every row
+(`Movement ... which isn't part of well-defined collection not allowed`), so
+the update failed and was swallowed as `failed++`. The Room flag had already
+been flipped, leaving the app and MediaStore out of sync.
+
+**Fix.** Move the specific item URI instead:
+`ContentUris.withAppendedId(collection, photo.id)` with a null selection. With
+`MANAGE_MEDIA` or the per-batch write consent this is the supported way to
+relocate one media row. Failures are now logged with the photo id and target
+folder, and the existing partial-result message still reports them.

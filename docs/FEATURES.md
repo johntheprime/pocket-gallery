@@ -345,3 +345,16 @@ faster.
 The 10k-photo test also exposed CursorWindow overflows in the old unbounded
 `SELECT *` scan and gallery queries (see `docs/FIXES.md` B28), so the shipped
 version is 0.15.2 / versionCode 54 (patch bump, code +1).
+
+
+# Round 20 — 0.16.0 / code 60
+
+## F33 — Selection mode keeps the bar quiet
+
+**Request.** When photos are selected, the "run" (apply rules) button is too
+prominent; it should move into the "more" popup to reduce distraction.
+
+**Change.** The selection bar now keeps only deselect, the count, show-selected-
+only, compress, OCR and the overflow button. Apply rules moved into the overflow
+menu, alongside share / export / add-to-album / archive.
+

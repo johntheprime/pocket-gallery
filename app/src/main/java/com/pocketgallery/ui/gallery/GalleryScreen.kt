@@ -856,11 +856,6 @@ private fun SelectionBar(
                 hint = stringResource(R.string.action_ocr_selected),
                 onClick = onOcr,
             )
-            HintIconButton(
-                icon = Icons.Default.PlayArrow,
-                hint = stringResource(R.string.action_apply_rules),
-                onClick = onRules,
-            )
             Box {
                 HintIconButton(
                     icon = Icons.Default.MoreVert,
@@ -868,6 +863,14 @@ private fun SelectionBar(
                     onClick = { more = true },
                 )
                 DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                    // Running rules changes the selection in bulk, so it lives
+                    // in the overflow with the other less-frequent actions
+                    // instead of competing with compress/OCR in the bar.
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_apply_rules)) },
+                        leadingIcon = { Icon(Icons.Default.PlayArrow, null) },
+                        onClick = { more = false; onRules() },
+                    )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_share)) },
                         leadingIcon = { Icon(Icons.Default.Share, null) },

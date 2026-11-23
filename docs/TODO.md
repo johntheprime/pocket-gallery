@@ -224,3 +224,12 @@ installed. Checked boxes await your on-device check.**
       (`shouldJumpToLatest`, `rememberSaveable`); re-entering the gallery no
       longer re-runs it and resets the scroll position.
 - [x] Version bumped to 0.15.7 / 59 (patch bump for the navigation regression).
+
+## Round 20 — quieter selection bar (0.16.0 / 60)
+
+- [ ] FT-29 Verify on-device that the selection bar shows compress/OCR/overflow
+      only and that "apply rules" is inside the overflow menu. Check this box
+      after verification.
+- [x] Apply-rules (`PlayArrow`) moved from the selection bar into the overflow
+      menu with share/export/album/archive.
+- [x] Version bumped to 0.16.0 / 60 (feature → minor bump).

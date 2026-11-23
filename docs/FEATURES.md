@@ -371,3 +371,26 @@ instead of silently doing nothing because `createCustomAlbum` rejected the
 duplicate; a genuinely new name is created and selected in the same confirm.
 `matchingAlbumId(...)` is unit-tested (`AlbumChooserTest`).
 
+
+## F35 — Faster, actually cancellable batch compression
+
+**Request.** Batch compression takes too long and could not be cancelled once
+started. The photos are independent.
+
+**Findings + change.**
+- Compression is CPU-bound: decode → scale → WebP encode (plus file IO and a
+  media scan). Overlapping more work than there are cores does not make a single
+  photo faster.
+- The batch now uses `ParallelBatch` with 1 worker on low-RAM devices, 2 on
+  ≤4-core devices and 3 on larger ones (`CompressionMath.parallelWorkers`,
+  tested). Workers pull from an atomic cursor, so no photo is processed twice,
+  and progress stays monotonic.
+- `Compressor.compress` checks the coroutine between every heavy stage (read,
+  bounds, each rung, each quality search step, before the destructive write). A
+  cancellation now stops within a photo instead of after the whole batch.
+- The post-write media scan is suspending and bounded (2 s) instead of a
+  blocking latch, so it no longer delays cancellation. Cancelling after the
+  write keeps the backup (the original was already replaced).
+- The top-bar progress chip's cancel button is unchanged, but it now takes
+  effect promptly.
+

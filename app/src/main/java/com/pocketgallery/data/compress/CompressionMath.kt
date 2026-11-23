@@ -90,4 +90,17 @@ object CompressionMath {
     }
 
     fun bytesToKb(bytes: Long): Long = bytes / 1024
+
+    /**
+     * Photos are independent, so a batch can encode several at once. Encoding
+     * itself is CPU-bound (decode → scale → WebP), so more workers than free
+     * cores only fights for the same cycles and memory. Low-RAM devices stay
+     * serial to avoid the bitmap/OOM spike.
+     */
+    fun parallelWorkers(cores: Int, lowRam: Boolean = false): Int = when {
+        lowRam -> 1
+        cores <= 2 -> 1
+        cores <= 4 -> 2
+        else -> 3
+    }
 }

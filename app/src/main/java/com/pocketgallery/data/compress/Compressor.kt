@@ -387,7 +387,7 @@ class Compressor(
      * than the encoded WebP, and MediaStore reports the file length — plus the
      * capture date the file was stamped with.
      */
-    private fun writeThrough(
+    private suspend fun writeThrough(
         photo: PhotoEntity,
         uri: Uri,
         webpBytes: ByteArray,
@@ -430,6 +430,9 @@ class Compressor(
             // recover the wrong instant. Screenshots have no EXIF at all, so
             // this also creates the tags for them.
             profiler.time("stampExif") { stampDateTakenExif(temp, dateTaken) }
+            // Last safe cancellation point: after the write starts, the
+            // original is replaced and the caller must keep the backup.
+            checkActive()
             val written = temp.length()
             profiler.time("writeMediaStore") {
                 context.contentResolver.openOutputStream(uri, "wt")?.use { out ->

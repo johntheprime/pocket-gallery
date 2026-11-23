@@ -1,5 +1,6 @@
 package com.pocketgallery.ui.gallery
 
+import android.app.ActivityManager
 import android.app.Application
 import android.app.PendingIntent
 import androidx.lifecycle.AndroidViewModel
@@ -9,10 +10,12 @@ import androidx.work.WorkManager
 import com.pocketgallery.Container
 import com.pocketgallery.R
 import com.pocketgallery.data.GalleryRepository.ArchiveResult
+import com.pocketgallery.data.compress.CompressionMath
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.data.model.OcrStatus
 import com.pocketgallery.data.ocr.BatchLoop
+import com.pocketgallery.data.ocr.ParallelBatch
 import com.pocketgallery.data.rules.PlannedChange
 import com.pocketgallery.data.rules.WriteScope
 import com.pocketgallery.data.settings.GridDensity
@@ -29,7 +32,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Gallery grid + selection + filter. OCR / compress / apply-rules actions
@@ -499,41 +502,54 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         selectionOnly.value = false
         val keep = keepOriginal.value
         compressJob = viewModelScope.launch {
-            var ok = 0
-            var failed = 0
+            val ok = AtomicInteger(0)
+            val failed = AtomicInteger(0)
             val targetKb = repo.settings.compression.first().targetKb
             val images = repo.photos(ids).filterNot { it.isVideo }
             compressProgressState.value = CompressProgress(0, images.size)
+            val manager = getApplication<Application>()
+                .getSystemService(ActivityManager::class.java)
+            val workers = CompressionMath.parallelWorkers(
+                cores = Runtime.getRuntime().availableProcessors(),
+                lowRam = manager?.isLowRamDevice == true,
+            )
             try {
-                // Decode/WebP work is heavy: keep it off the main thread or the
-                // whole UI freezes and the OS suggests killing the app.
-                withContext(Dispatchers.Default) {
-                    BatchLoop.forEach(
-                        images,
-                        pauseBetweenMs = 150,
-                        onProgress = { done, total ->
-                            compressProgressState.value = CompressProgress(done, total)
-                        },
-                    ) { photo ->
-                        try {
-                            Container.compressor.compress(photo, targetKb, keepOriginal = keep)
-                            ok++
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            failed++
-                        }
+                // Each photo is independent, so overlap a few encodes. The
+                // work is CPU-bound (decode + WebP), hence a small cap; the
+                // dispatcher keeps it off the main thread. Every heavy stage in
+                // Compressor checks the job, so cancel takes effect within a
+                // photo instead of after the whole batch.
+                ParallelBatch.forEach(
+                    items = images,
+                    workers = workers,
+                    dispatcher = Dispatchers.Default,
+                    onProgress = { done, total ->
+                        compressProgressState.value = CompressProgress(done, total)
+                    },
+                ) { _, photo ->
+                    try {
+                        Container.compressor.compress(photo, targetKb, keepOriginal = keep)
+                        ok.incrementAndGet()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        failed.incrementAndGet()
                     }
                 }
-                message.value = R.string.selection_compress_done to listOf(ok, failed)
+                message.value = R.string.selection_compress_done to
+                    listOf<Any>(ok.get(), failed.get())
                 token.value += 1
             } catch (e: CancellationException) {
                 message.value = R.string.selection_compress_cancelled to emptyList()
                 token.value += 1
                 throw e
             } finally {
-                compressProgressState.value = null
-                compressJob = null
+                // A cancelled batch may finish after the user started another
+                // one; only clear the handle if it is still this job.
+                if (compressJob === coroutineContext[Job]) {
+                    compressProgressState.value = null
+                    compressJob = null
+                }
             }
         }
     }

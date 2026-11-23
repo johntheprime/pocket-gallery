@@ -823,3 +823,30 @@ show another photo's OCR boxes.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; on-device
 zoom check pending.
+
+---
+
+# Round 19 — 0.15.7 / code 59
+
+## B33 — Back from a photo or search jumped the gallery to the newest photos
+
+**Symptom.** Opening a photo from the middle of the grid and pressing back (or
+coming back from search results) landed on the latest photos instead of the
+position the user left. It only happened after the Gallery tab had been
+double-tapped once in the session.
+
+**Cause.** `MainTabs` keeps the double-tap counter `jumpToLatestTick` for the
+whole activity lifetime. `GalleryScreen` ran `LaunchedEffect(jumpToLatestTick)`
+on every (re-)entry and scrolled to item 0 whenever the tick was greater than
+zero. Leaving the gallery for the viewer or search disposes the screen, so the
+effect started again on return with the old tick and jumped to the newest photo.
+
+**Fix.** The handled tick is now remembered (`rememberSaveable`, so it also
+survives route disposal) and the pure gate
+`shouldJumpToLatest(tick, handledTick)` only fires for a tick that was not
+handled yet. `JumpToLatestTest` covers the initial tick, a fresh double tap and
+the two re-entry cases. The grid's own saved scroll position is restored
+unchanged.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; on-device
+navigation check pending.

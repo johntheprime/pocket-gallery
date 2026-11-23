@@ -358,3 +358,16 @@ prominent; it should move into the "more" popup to reduce distraction.
 only, compress, OCR and the overflow button. Apply rules moved into the overflow
 menu, alongside share / export / add-to-album / archive.
 
+
+## F34 — Add-to-album chooser is fully selectable
+
+**Request.** In the add-to-album popup every available album name should be
+selectable, and a new album should still be creatable from the same place.
+
+**Change.** The chooser now makes the whole album row (checkbox *and* name)
+toggleable, keeps a scrollable list of all custom albums, and explains the empty
+state. Typing a name now resolves to an existing album case-insensitively
+instead of silently doing nothing because `createCustomAlbum` rejected the
+duplicate; a genuinely new name is created and selected in the same confirm.
+`matchingAlbumId(...)` is unit-tested (`AlbumChooserTest`).
+

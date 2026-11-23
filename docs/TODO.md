@@ -233,3 +233,12 @@ installed. Checked boxes await your on-device check.**
 - [x] Apply-rules (`PlayArrow`) moved from the selection bar into the overflow
       menu with share/export/album/archive.
 - [x] Version bumped to 0.16.0 / 60 (feature → minor bump).
+
+## Round 21 — selectable album chooser (0.17.0 / 61)
+
+- [ ] FT-30 Verify on-device that tapping an album name toggles it, the list
+      scrolls, a typed existing name selects that album, and a typed new name
+      creates one. Check this box after verification.
+- [x] Whole album rows are toggleable; typed names resolve to existing albums
+      case-insensitively (`matchingAlbumId`, `AlbumChooserTest`).
+- [x] Version bumped to 0.17.0 / 61 (feature → minor bump).

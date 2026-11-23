@@ -335,9 +335,15 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val target = albumIds.toMutableList()
             newAlbumName?.trim()?.takeIf { it.isNotBlank() }?.let { name ->
-                repo.createCustomAlbum(name)?.let { target.add(it) }
+                // Typing the name of an existing album must select it instead
+                // of trying to create a duplicate (which used to add nothing).
+                val albumId = com.pocketgallery.ui.albums.matchingAlbumId(
+                    customAlbums.value,
+                    name,
+                ) ?: repo.createCustomAlbum(name)
+                albumId?.let(target::add)
             }
-            target.forEach { repo.addToAlbum(it, ids) }
+            target.distinct().forEach { repo.addToAlbum(it, ids) }
             selection.value = emptySet()
             selectionOnly.value = false
         }

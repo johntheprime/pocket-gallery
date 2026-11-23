@@ -67,6 +67,7 @@
     <string name="album_system_hint">系統相簿（跟隨檔案夾）</string>
     <string name="album_archived_section">已封存相簿（%1$d）</string>
     <string name="album_custom_hint">自定義相簿</string>
+    <string name="album_none">尚無自定義相簿，輸入名稱即可新增</string>
     <string name="album_delete">刪除相簿</string>
     <string name="album_delete_confirm">刪除相簿“%1$s”？相簿中的照片不會被刪除。</string>
     <string name="album_created">已創建相簿</string>

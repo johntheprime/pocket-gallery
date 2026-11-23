@@ -1,8 +1,10 @@
 package com.pocketgallery.data.media
 
 import android.content.ContentResolver
+import android.content.ContentUris
 import android.content.ContentValues
 import android.provider.MediaStore
+import android.util.Log
 import com.pocketgallery.data.db.entity.PhotoEntity
 
 /**
@@ -14,6 +16,8 @@ import com.pocketgallery.data.db.entity.PhotoEntity
  * — a ROM that refuses the move must never crash or lose the Room row.
  */
 object ArchiveAlbum {
+
+    private const val TAG = "ArchiveAlbum"
 
     /** Default system-album directory name for archived photos. */
     const val DEFAULT_ARCHIVE_ALBUM = "archived"
@@ -126,13 +130,15 @@ object ArchiveAlbum {
                 put(MediaStore.MediaColumns.DATE_TAKEN, photo.dateTakenMs)
             }
         }
+        // Update the item URI, not the whole collection. MediaProvider rejects
+        // collection-wide RELATIVE_PATH updates from apps that do not own every
+        // row ("not part of a well-defined collection"); the item URI is the
+        // supported way to move one photo with MANAGE_MEDIA or write consent.
+        val item = ContentUris.withAppendedId(collection, photo.id)
         return runCatching {
-            resolver.update(
-                collection,
-                values,
-                "${MediaStore.MediaColumns._ID} = ?",
-                arrayOf(photo.id.toString()),
-            ) > 0
+            resolver.update(item, values, null, null) > 0
+        }.onFailure { error ->
+            Log.w(TAG, "Could not move photo ${photo.id} to $targetDir", error)
         }.getOrDefault(false)
     }
 

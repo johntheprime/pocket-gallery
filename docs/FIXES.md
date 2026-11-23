@@ -800,3 +800,26 @@ detail viewer) share `Compressor`, so the re-scan applies to all of them.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; on-device
 verification of the system-gallery date is pending.
+
+---
+
+# Round 18 — 0.15.6 / code 58
+
+## B32 — Search/OCR highlight rectangles drifted away from the photo when zoomed
+
+**Symptom.** Opening a search hit drew the amber rectangles correctly at 1×,
+but pinch-zooming or panning the photo left the rectangles at their old
+screen position, over the wrong part of the image.
+
+**Cause.** `LineOverlay` was drawn by `DetailScreen` as a sibling of the pager,
+with its own untransformed `FillMaxSize` canvas. `ViewerPage` applied
+`graphicsLayer { scaleX, translationX, … }` only to the `AsyncImage`, so the
+overlay never followed the image.
+
+**Fix.** The overlay now lives inside `ViewerPage`, directly above the image,
+and both use the same `graphicsLayer` block (scale, pan, pull offset and alpha).
+The overlay only renders for the current page, so adjacent pager pages cannot
+show another photo's OCR boxes.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; on-device
+zoom check pending.

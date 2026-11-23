@@ -1,5 +1,6 @@
 package com.pocketgallery.data.ocr
 
+import android.app.ActivityManager
 import android.content.Context
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
@@ -11,8 +12,10 @@ import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.model.OcrStatus
 import com.pocketgallery.data.model.StyleTag
 import com.pocketgallery.data.search.SearchDocWriter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicInteger
 
 data class ScanSummary(
     val processed: Int,
@@ -32,6 +35,8 @@ class OcrPipeline(
     private val photoDao: PhotoDao,
     private val ocrLineDao: OcrLineDao,
     private val docWriter: SearchDocWriter,
+    /** Creates one isolated engine session per batch worker. */
+    private val engineFactory: () -> OcrEngine = { engine },
 ) {
     /** Stored on every ocr_lines row. */
     val engineVersion: String = "${engine.version}/filter-${WatermarkFilter.FILTER_VERSION}"
@@ -56,84 +61,119 @@ class OcrPipeline(
         val pendingIds = PagedIds.load { limit, offset ->
             photoDao.pendingOcrIds(limit, offset)
         }
+        if (pendingIds.isEmpty()) return ScanSummary(0, 0, 0, 0)
         val pending = pendingIds.chunked(PagedIds.PAGE_SIZE)
             .flatMap { photoDao.byIds(it) }
-        var withText = 0
-        var watermarkOnly = 0
-        var failed = 0
-        val done = BatchLoop.forEach(pending, isCancelled, onProgress) { photo ->
-            val status = try {
-                recognizePhoto(photo.id)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                // Never swallow this: it is how a cancelled worker exits.
-                throw e
-            } catch (e: Exception) {
-                OcrStatus.FAILED
+        if (pending.isEmpty()) return ScanSummary(0, 0, 0, 0)
+
+        val workers = workerCount()
+        val sessions = List(workers) {
+            runCatching { engineFactory() }.getOrNull()
+                ?: runCatching { engine.newSession() }.getOrNull()
+                ?: engine
+        }
+        val withText = AtomicInteger(0)
+        val watermarkOnly = AtomicInteger(0)
+        val failed = AtomicInteger(0)
+        try {
+            val done = ParallelBatch.forEach(
+                items = pending,
+                workers = workers,
+                isCancelled = isCancelled,
+                onProgress = onProgress,
+            ) { worker, photo ->
+                val status = try {
+                    recognizePhoto(photo.id, sessions[worker])
+                } catch (e: CancellationException) {
+                    // Never swallow this: it is how a cancelled worker exits.
+                    throw e
+                } catch (e: Exception) {
+                    OcrStatus.FAILED
+                }
+                when (status) {
+                    OcrStatus.DONE -> withText.incrementAndGet()
+                    OcrStatus.WATERMARK_ONLY -> watermarkOnly.incrementAndGet()
+                    OcrStatus.FAILED -> failed.incrementAndGet()
+                    else -> Unit
+                }
             }
-            when (status) {
-                OcrStatus.DONE -> withText++
-                OcrStatus.WATERMARK_ONLY -> watermarkOnly++
-                OcrStatus.FAILED -> failed++
-                else -> Unit
+            return ScanSummary(done, withText.get(), watermarkOnly.get(), failed.get())
+        } finally {
+            // Sessions hold native models; always release them, including on
+            // cancellation, so repeated scans don't leak memory.
+            sessions.forEach { session ->
+                runCatching { session.close() }
             }
         }
-        return ScanSummary(done, withText, watermarkOnly, failed)
+    }
+
+    /**
+     * OCR is IO/native-bound, so four workers overlap image decoding and model
+     * inference. Low-RAM devices get two workers to avoid model pressure.
+     */
+    private fun workerCount(): Int {
+        val lowRam =
+            (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
+        return if (lowRam) 2 else Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
     }
 
     /**
      * OCR one photo, persist kept lines + normalized boxes, update status,
      * style tag and the FTS doc. Returns the resulting status.
      */
-    suspend fun recognizePhoto(photoId: Long): OcrStatus = withContext(Dispatchers.IO) {
-        val photo = photoDao.byId(photoId) ?: return@withContext OcrStatus.FAILED
-        if (photo.isVideo) return@withContext OcrStatus.NOT_RUN
+    suspend fun recognizePhoto(photoId: Long): OcrStatus = recognizePhoto(photoId, engine)
 
-        photoDao.setOcrStatus(listOf(photoId), OcrStatus.RUNNING.name)
-        try {
-            val orientation = readOrientation(photo)
-            val (displayedWidth, displayedHeight) =
-                BoxNormalizer.displayedSize(photo.width, photo.height, orientation)
-            val result = engine.recognize(
-                OcrInput(uri(photo), displayedWidth, displayedHeight),
-            )
-            val kept = WatermarkFilter.keep(result.lines, displayedWidth, displayedHeight)
+    private suspend fun recognizePhoto(photoId: Long, session: OcrEngine): OcrStatus =
+        withContext(Dispatchers.IO) {
+            val photo = photoDao.byId(photoId) ?: return@withContext OcrStatus.FAILED
+            if (photo.isVideo) return@withContext OcrStatus.NOT_RUN
 
-            ocrLineDao.deleteByPhoto(photoId)
-            if (kept.isNotEmpty()) {
-                ocrLineDao.insertAll(
-                    kept.map { line ->
-                        val nb = BoxNormalizer.normalize(
-                            line.box,
-                            displayedWidth,
-                            displayedHeight,
-                            orientation,
-                        )
-                        OcrLineEntity(
-                            photoId = photoId,
-                            lineIndex = line.lineIndex,
-                            text = line.text,
-                            language = line.language,
-                            confidence = line.confidence,
-                            boxLeft = nb.left,
-                            boxTop = nb.top,
-                            boxRight = nb.right,
-                            boxBottom = nb.bottom,
-                            displayRotation = orientation,
-                            engineVersion = engineVersion,
-                        )
-                    },
+            photoDao.setOcrStatus(listOf(photoId), OcrStatus.RUNNING.name)
+            try {
+                val orientation = readOrientation(photo)
+                val (displayedWidth, displayedHeight) =
+                    BoxNormalizer.displayedSize(photo.width, photo.height, orientation)
+                val result = session.recognize(
+                    OcrInput(uri(photo), displayedWidth, displayedHeight),
                 )
+                val kept = WatermarkFilter.keep(result.lines, displayedWidth, displayedHeight)
+
+                ocrLineDao.deleteByPhoto(photoId)
+                if (kept.isNotEmpty()) {
+                    ocrLineDao.insertAll(
+                        kept.map { line ->
+                            val nb = BoxNormalizer.normalize(
+                                line.box,
+                                displayedWidth,
+                                displayedHeight,
+                                orientation,
+                            )
+                            OcrLineEntity(
+                                photoId = photoId,
+                                lineIndex = line.lineIndex,
+                                text = line.text,
+                                language = line.language,
+                                confidence = line.confidence,
+                                boxLeft = nb.left,
+                                boxTop = nb.top,
+                                boxRight = nb.right,
+                                boxBottom = nb.bottom,
+                                displayRotation = orientation,
+                                engineVersion = engineVersion,
+                            )
+                        },
+                    )
+                }
+                val status = if (kept.isEmpty()) OcrStatus.WATERMARK_ONLY else OcrStatus.DONE
+                photoDao.setOcrStatus(listOf(photoId), status.name)
+                photoDao.setStyle(photoId, styleFor(kept.size, result.lines.size, photo))
+                docWriter.writeOcrDoc(photoId, kept.map { it.text })
+                status
+            } catch (e: Exception) {
+                photoDao.setOcrStatus(listOf(photoId), OcrStatus.FAILED.name)
+                throw e
             }
-            val status = if (kept.isEmpty()) OcrStatus.WATERMARK_ONLY else OcrStatus.DONE
-            photoDao.setOcrStatus(listOf(photoId), status.name)
-            photoDao.setStyle(photoId, styleFor(kept.size, result.lines.size, photo))
-            docWriter.writeOcrDoc(photoId, kept.map { it.text })
-            status
-        } catch (e: Exception) {
-            photoDao.setOcrStatus(listOf(photoId), OcrStatus.FAILED.name)
-            throw e
         }
-    }
 
     /** ≥3 kept lines = heavy text; 1–2 keep the screenshot hint if present. */
     private fun styleFor(kept: Int, raw: Int, photo: PhotoEntity): String = when {

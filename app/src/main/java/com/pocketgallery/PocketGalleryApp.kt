@@ -50,6 +50,7 @@ object Container {
             db.photoDao(),
             db.ocrLineDao(),
             SearchDocWriter(db.photoDao(), db.albumDao(), db.searchDao()),
+            engineFactory = { MlKitOcrEngine(appContext) },
         )
     }
 

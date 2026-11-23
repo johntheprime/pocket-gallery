@@ -4,6 +4,7 @@ import android.content.Context
 import android.app.PendingIntent
 import android.provider.MediaStore
 import com.pocketgallery.data.db.AppDatabase
+import com.pocketgallery.data.db.PagedIds
 import com.pocketgallery.data.db.entity.AlbumEntity
 import com.pocketgallery.data.db.entity.AlbumMemberEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
@@ -18,6 +19,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /**
@@ -55,7 +58,19 @@ class GalleryRepository(
 
     // --- gallery ----------------------------------------------------------
 
-    fun observeGallery(): Flow<List<PhotoEntity>> = photoDao.observeGallery()
+    /**
+     * Observe ids, then reload full rows in 900-row chunks. A single
+     * `SELECT *` over 10k photos overflows CursorWindow at ~1,600 rows; OCR
+     * updates invalidate this flow continuously, which made the old query
+     * crash repeatedly during a scan.
+     */
+    fun observeGallery(): Flow<List<PhotoEntity>> =
+        photoDao.observeGalleryIds()
+            // OCR writes photos.ocrStatus for every photo, which invalidates
+            // this flow. The id list is unchanged in that case, so skip the
+            // expensive full-row reload and the UI re-emission.
+            .distinctUntilChanged()
+            .map { photos(it) }
 
     fun observePhoto(id: Long): Flow<PhotoEntity?> =
         kotlinx.coroutines.flow.flow {
@@ -81,10 +96,13 @@ class GalleryRepository(
         return ids.mapNotNull { byId[it] }
     }
 
-    fun observeArchived(): Flow<List<PhotoEntity>> = photoDao.observeArchived()
+    fun observeArchived(): Flow<List<PhotoEntity>> =
+        photoDao.observeArchivedIds()
+            .distinctUntilChanged()
+            .map { photos(it) }
 
     /** OCR queue size, used by the automatic-scan trigger and the top bar. */
-    suspend fun pendingOcrCount(): Int = photoDao.pendingOcr().size
+    suspend fun pendingOcrCount(): Int = photoDao.pendingOcrCount()
 
     fun observePendingOcrCount(): Flow<Int> = photoDao.observePendingOcrCount()
 
@@ -239,7 +257,7 @@ class GalleryRepository(
         val systemByBucket = albumDao.systemAlbums()
             .mapNotNull { a -> a.bucketId?.let { it to a.id } }
             .toMap()
-        for (photo in photoDao.all()) {
+        for (photo in photoDao.idAndBuckets()) {
             systemByBucket[photo.bucketId]?.let { albumId ->
                 memberships.getOrPut(photo.id) { mutableSetOf() }.add(albumId)
             }
@@ -250,8 +268,12 @@ class GalleryRepository(
     suspend fun albumPhotos(albumId: Long): List<PhotoEntity> {
         val system = albumDao.byId(albumId)?.takeIf { it.isSystem }
         return if (system?.bucketId != null) {
-            // System albums are buckets — full scans are cheap for these.
-            photoDao.all().filter { it.bucketId == system.bucketId }
+            // A bucket album can hold >10k photos; page the ids instead of
+            // loading a single full-row cursor that would overflow CursorWindow.
+            val bucket = system.bucketId
+            photos(PagedIds.load { limit, offset ->
+                photoDao.photoIdsByBucket(bucket, limit, offset)
+            })
         } else {
             val ids = albumDao.memberPhotoIds(albumId)
             photos(ids)
@@ -309,7 +331,9 @@ class GalleryRepository(
     suspend fun deleteRule(ruleId: Long) = ruleDao.deleteById(ruleId)
 
     /** Rule scope: every indexed image (videos are read-only). */
-    suspend fun imagesForRules(): List<PhotoEntity> = photoDao.allImages()
+    suspend fun imagesForRules(): List<PhotoEntity> = photos(
+        PagedIds.load { limit, offset -> photoDao.allImageIds(limit, offset) },
+    )
 
     // --- settings ---------------------------------------------------------
 

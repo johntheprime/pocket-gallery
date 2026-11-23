@@ -3,6 +3,7 @@ package com.pocketgallery.data.ocr
 import android.content.Context
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
+import com.pocketgallery.data.db.PagedIds
 import com.pocketgallery.data.db.dao.OcrLineDao
 import com.pocketgallery.data.db.dao.PhotoDao
 import com.pocketgallery.data.db.entity.OcrLineEntity
@@ -35,7 +36,7 @@ class OcrPipeline(
     /** Stored on every ocr_lines row. */
     val engineVersion: String = "${engine.version}/filter-${WatermarkFilter.FILTER_VERSION}"
 
-    suspend fun pendingCount(): Int = photoDao.pendingOcr().size
+    suspend fun pendingCount(): Int = photoDao.pendingOcrCount()
 
     /**
      * Full pass over everything lacking OCR results. Returns per-photo
@@ -50,7 +51,13 @@ class OcrPipeline(
         for (chunk in photoDao.runningOcrIds().chunked(900)) {
             photoDao.setOcrStatus(chunk, OcrStatus.NOT_RUN.name)
         }
-        val pending = photoDao.pendingOcr()
+        // Snapshot ids before marking anything RUNNING: paging uses OFFSET, so
+        // changing status mid-page would shift the queue and skip photos.
+        val pendingIds = PagedIds.load { limit, offset ->
+            photoDao.pendingOcrIds(limit, offset)
+        }
+        val pending = pendingIds.chunked(PagedIds.PAGE_SIZE)
+            .flatMap { photoDao.byIds(it) }
         var withText = 0
         var watermarkOnly = 0
         var failed = 0

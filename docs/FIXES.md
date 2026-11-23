@@ -665,3 +665,34 @@ that list on every successful flag change, even when the viewer was opened from
 Bumped to 0.14.1 / code 51 (patch) for this crash-safety fix. The signed release
 was installed on the device; on-device verification of the full round is still
 pending.
+
+## B28 — 10k-photo OCR scan crashed with CursorWindow overflow
+
+**Symptom.** On a 10k+ library the OCR scan crashed with
+`IllegalStateException: Couldn't read row 1641, col 0 from CursorWindow`, both
+on 0.14.1 and on the first parallel-OCR build 0.15.0. The same crash also
+affected any other code path that did `SELECT *` over the whole `photos` table
+(rules dry-run, bucket albums, album membership).
+
+**Cause.** Android's CursorWindow holds about 1.6 MB per cursor. A full
+`PhotoEntity` row has enough columns that ~1,600 rows exhaust it; `pendingOcr()`
+and `allImages()` returned every row in one cursor.
+
+**Fix.**
+- Added `PagedIds.load()` and `LIMIT/OFFSET` id-only DAO queries for the OCR
+  queue, all images and per-bucket photos. Ids are snapshotted before OCR marks
+  anything RUNNING, so OFFSET does not skip rows.
+- Full rows are reloaded with the existing 900-id `IN (...)` chunks.
+- `pendingCount()` now uses `COUNT(*)` instead of loading the queue.
+- Album membership uses a lightweight `id, bucketId` projection.
+- The first 0.15.1 build still crashed: `observeGallery()` / `observeArchived()`
+  were themselves unbounded `SELECT *` flows, so every OCR status write
+  invalidated them and re-ran the 10k-row cursor. They now observe id-only
+  flows and reload rows in 900-row chunks in `GalleryRepository`.
+- The deletion pass's `id, relativePath` projection is also paged, and the
+  unused unbounded `PhotoDao.all()` was removed.
+- `PagedIdsTest` pins page boundaries and early stop; `ParallelBatchTest` still
+  pins the 4x overlap, progress order, clamping and cancellation.
+
+Bumped to 0.15.2 / code 54 after the second overflow path was found.
+

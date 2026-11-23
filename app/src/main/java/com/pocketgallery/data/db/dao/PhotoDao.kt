@@ -8,12 +8,15 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface PhotoDao {
-    /** Grid source: non-archived, newest first; month grouping happens in Kotlin. */
-    @Query("SELECT * FROM photos WHERE archived = 0 ORDER BY dateTakenMs DESC, id DESC")
-    fun observeGallery(): Flow<List<PhotoEntity>>
+    /**
+     * Grid source: non-archived ids, newest first. Full rows are reloaded in
+     * chunks by the repository — a 10k-row `SELECT *` overflows CursorWindow.
+     */
+    @Query("SELECT id FROM photos WHERE archived = 0 ORDER BY dateTakenMs DESC, id DESC")
+    fun observeGalleryIds(): Flow<List<Long>>
 
-    @Query("SELECT * FROM photos WHERE archived = 1 ORDER BY dateModifiedMs DESC")
-    fun observeArchived(): Flow<List<PhotoEntity>>
+    @Query("SELECT id FROM photos WHERE archived = 1 ORDER BY dateModifiedMs DESC")
+    fun observeArchivedIds(): Flow<List<Long>>
 
     @Query("SELECT * FROM photos WHERE id = :id")
     suspend fun byId(id: Long): PhotoEntity?
@@ -21,12 +24,12 @@ interface PhotoDao {
     @Query("SELECT * FROM photos WHERE id IN (:ids)")
     suspend fun byIds(ids: List<Long>): List<PhotoEntity>
 
-    @Query("SELECT * FROM photos")
-    suspend fun all(): List<PhotoEntity>
-
-    /** Lightweight projection for deletion detection — no full entities in one cursor. */
-    @Query("SELECT id, relativePath FROM photos")
-    suspend fun idAndPaths(): List<PathRef>
+    /**
+     * Lightweight projection for deletion detection. Even this projection is
+     * paged: 10k long paths can still exhaust one CursorWindow.
+     */
+    @Query("SELECT id, relativePath FROM photos ORDER BY id LIMIT :limit OFFSET :offset")
+    suspend fun idAndPaths(limit: Int, offset: Int): List<PathRef>
 
     @Query("SELECT DISTINCT bucketId, bucketName FROM photos ORDER BY bucketName COLLATE NOCASE")
     suspend fun distinctBuckets(): List<BucketRef>
@@ -37,17 +40,40 @@ interface PhotoDao {
     /** Projection POJO for [idAndPaths]. */
     data class PathRef(val id: Long, val relativePath: String)
 
-    /** OCR scan queue: images lacking usable OCR results; videos are read-only. */
-    @Query("SELECT * FROM photos WHERE NOT isVideo AND ocrStatus IN ('NOT_RUN', 'FAILED') ORDER BY dateModifiedMs DESC")
-    suspend fun pendingOcr(): List<PhotoEntity>
+    /**
+     * OCR scan queue ids. A 10k-photo `SELECT *` overflows CursorWindow, so all
+     * full-entity batch reads are paged by id and reloaded in 900-row chunks.
+     */
+    @Query(
+        "SELECT id FROM photos WHERE NOT isVideo AND ocrStatus IN ('NOT_RUN', 'FAILED') " +
+            "ORDER BY dateModifiedMs DESC, id DESC LIMIT :limit OFFSET :offset",
+    )
+    suspend fun pendingOcrIds(limit: Int, offset: Int): List<Long>
+
+    @Query("SELECT COUNT(*) FROM photos WHERE NOT isVideo AND ocrStatus IN ('NOT_RUN', 'FAILED')")
+    suspend fun pendingOcrCount(): Int
+
+    @Query(
+        "SELECT id FROM photos WHERE NOT isVideo ORDER BY dateModifiedMs DESC, id DESC " +
+            "LIMIT :limit OFFSET :offset",
+    )
+    suspend fun allImageIds(limit: Int, offset: Int): List<Long>
+
+    @Query(
+        "SELECT id FROM photos WHERE bucketId = :bucketId ORDER BY dateModifiedMs DESC, id DESC " +
+            "LIMIT :limit OFFSET :offset",
+    )
+    suspend fun photoIdsByBucket(bucketId: String, limit: Int, offset: Int): List<Long>
+
+    /** Lightweight projection for album membership; safe for a 10k-row cursor. */
+    @Query("SELECT id, bucketId FROM photos")
+    suspend fun idAndBuckets(): List<IdBucketRef>
+
+    data class IdBucketRef(val id: Long, val bucketId: String)
 
     /** IDs of photos whose OCR status is RUNNING — small query to reset stale state at scan start. */
     @Query("SELECT id FROM photos WHERE ocrStatus = 'RUNNING'")
     suspend fun runningOcrIds(): List<Long>
-
-    /** Compress candidates, same read-only-video exclusion. */
-    @Query("SELECT * FROM photos WHERE NOT isVideo")
-    suspend fun allImages(): List<PhotoEntity>
 
     @Query("SELECT COUNT(*) FROM photos WHERE NOT isVideo AND ocrStatus IN ('NOT_RUN', 'FAILED')")
     fun observePendingOcrCount(): Flow<Int>

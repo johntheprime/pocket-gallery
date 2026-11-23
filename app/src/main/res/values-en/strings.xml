@@ -67,6 +67,7 @@
     <string name="album_system_hint">System albums (follow folders)</string>
     <string name="album_archived_section">Archived albums (%1$d)</string>
     <string name="album_custom_hint">Custom albums</string>
+    <string name="album_none">No albums yet — type a name to create one</string>
     <string name="album_delete">Delete album</string>
     <string name="album_delete_confirm">Delete album “%1$s”? Photos inside are not deleted.</string>
     <string name="album_created">Album created</string>

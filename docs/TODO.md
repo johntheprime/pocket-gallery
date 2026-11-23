@@ -214,3 +214,13 @@ installed. Checked boxes await your on-device check.**
 - [x] `LineOverlay` moved inside `ViewerPage` and shares the image's
       `graphicsLayer` transform, so zoom/pan keeps the boxes aligned.
 - [x] Version bumped to 0.15.6 / 58 (patch bump for the drifting overlay).
+
+## Round 19 — gallery position survives back navigation (0.15.7 / 59)
+
+- [ ] FV-27 Verify on-device that back from a photo detail and back from search
+      return to the previous grid position, and that double-tapping the Gallery
+      tab still jumps to the newest photos. Check this box after verification.
+- [x] The double-tap "jump to latest" counter is now consumed once
+      (`shouldJumpToLatest`, `rememberSaveable`); re-entering the gallery no
+      longer re-runs it and resets the scroll position.
+- [x] Version bumped to 0.15.7 / 59 (patch bump for the navigation regression).

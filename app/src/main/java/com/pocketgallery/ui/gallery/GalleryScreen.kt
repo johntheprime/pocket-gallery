@@ -79,6 +79,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -115,6 +116,14 @@ import com.pocketgallery.ui.theme.withDockClearance
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * One-shot gate for the double-tap "jump to latest" tick. A tick that was
+ * already handled must not fire again when the gallery re-enters composition
+ * (back from the viewer or from search).
+ */
+internal fun shouldJumpToLatest(tick: Long, handledTick: Long): Boolean =
+    tick > handledTick
 
 /**
  * Month-grouped gallery grid (phase 2): tap opens the viewer, long-press
@@ -203,8 +212,16 @@ fun GalleryScreen(
         scope.launch { gridState.animateScrollToItem(0) }
     }
 
+    // One-shot: remember which tick was already handled. Without this, every
+    // re-entry into the gallery (back from the viewer or from search) restarted
+    // the effect with a tick that was still > 0 and scrolled to the latest
+    // photo, losing the position the user came back from.
+    var handledJumpTick by rememberSaveable { mutableLongStateOf(0L) }
     LaunchedEffect(jumpToLatestTick) {
-        if (jumpToLatestTick > 0L) requestJumpToLatest()
+        if (shouldJumpToLatest(jumpToLatestTick, handledJumpTick)) {
+            handledJumpTick = jumpToLatestTick
+            requestJumpToLatest()
+        }
     }
 
     // Auto-hide the bottom bar while scrolling down, restore on scroll up.

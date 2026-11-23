@@ -232,19 +232,21 @@ feature.
 ## F29 — Compressed photos keep their place in the system gallery
 
 After an in-place compression the EXIF date is carried into the WebP, but
-MediaProvider indexes its own `DATE_TAKEN`/`DATE_ADDED` columns and used to set
-them to the write time. The system gallery therefore showed the compressed
-photo as a brand-new picture at the top of the timeline. `Compressor` now
-snapshots both fields before truncating the row and writes the original
-capture date (and the original `DATE_ADDED`) back afterwards, so the system
-gallery keeps the compressed photo next to its original. Best-effort: a ROM
-that rejects the update does not fail the compression.
+MediaProvider indexes its own `DATE_TAKEN` column and treats app writes to it
+as read-only (logcat: `Ignoring mutation of datetaken`), leaving the write time.
+The system gallery therefore showed the compressed photo as a brand-new picture
+at the top of the timeline. Since round 17 `Compressor` rewrites the file's EXIF
+date tags to the preserved capture instant in **device-local time with the
+matching offset** (so screenshots without EXIF and originals from another
+timezone are covered, and scanners that ignore the offset still recover the same
+instant) and then triggers a media re-scan — the only supported way to make the
+provider re-derive `DATE_TAKEN` — and verifies the re-read value. `DATE_ADDED`
+is immutable and an in-place overwrite never changes it, so it is left alone.
+Best-effort: a ROM that refuses the scan does not fail the compression.
 
-`preservedDateTakenMs(...)` is framework-free and unit-tested
-(`PreservedDateTakenTest`). Since round 16 the restore updates `DATE_TAKEN` and
-`DATE_ADDED` separately, verifies that the provider kept them, and retries
-through the `IS_PENDING` handshake when it did not; the single-photo viewer also
-requests the same write consent as the batch path. Both entry points share
+`preservedDateTakenMs(...)`, `mediaDatesRestored(...)` and `exifDateLocal(...)`
+are framework-free and unit-tested (`PreservedDateTakenTest`). The single-photo
+viewer requests the same write consent as the batch path. Both entry points share
 `Compressor`, so the retention applies to batch, rules/scheduled compression and
 the detail viewer alike.
 

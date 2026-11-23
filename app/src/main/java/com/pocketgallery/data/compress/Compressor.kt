@@ -1,11 +1,12 @@
 package com.pocketgallery.data.compress
 
-import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.media.MediaScannerConnection
 import android.net.Uri
+import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
 import androidx.exifinterface.media.ExifInterface
@@ -13,10 +14,19 @@ import com.pocketgallery.data.db.dao.PhotoDao
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.media.MediaStoreRow
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import kotlin.coroutines.resume
 
 data class CompressOutcome(
     val originalBytes: Long,
@@ -60,32 +70,62 @@ internal fun compressedEntity(
     originalDateTakenMs = original.originalDateTakenMs ?: original.dateTakenMs,
 )
 
-/** Date fields worth restoring on the MediaStore row after an overwrite. */
+/** Date fields read from a MediaStore row before an in-place overwrite. */
 internal data class MediaDates(val dateTakenMs: Long?, val dateAddedSec: Long?)
 
 /**
- * DATE_TAKEN to put back into MediaStore after the in-place write. MediaProvider
- * (on MIUI at least) replaces it with the write time even when the WebP still
- * carries the original EXIF date, which makes the system gallery show the
- * compressed copy as a brand-new photo. The pre-compression baseline wins;
- * the value currently in MediaStore is the fallback for already-compressed
- * photos, then the value we hold in Room.
+ * Capture date to preserve across an in-place write. MediaProvider replaces
+ * MediaStore's DATE_TAKEN with the write time, and the compressed copy must
+ * still show the original capture date (in the system gallery too). The
+ * pre-compression baseline wins; the value currently in MediaStore is the
+ * fallback for already-compressed photos, then the value we hold in Room.
  */
 internal fun preservedDateTakenMs(baselineMs: Long?, storedMs: Long?, fallbackMs: Long): Long =
     baselineMs ?: storedMs ?: fallbackMs
 
+/** EXIF ASCII timestamp layout. */
+private const val EXIF_DATE_PATTERN = "yyyy:MM:dd HH:mm:ss"
+
+/** An EXIF DateTimeOriginal value plus its explicit UTC offset. */
+internal data class ExifDate(val dateTime: String, val offset: String)
+
+/**
+ * Format [epochMs] for EXIF using [timeZone]'s wall-clock time and offset.
+ *
+ * MediaProvider re-derives DATE_TAKEN from EXIF. Some versions honour
+ * `OffsetTimeOriginal`, others parse the timestamp as device-local time and
+ * ignore the offset. Stamping the capture instant in the device's local time
+ * round-trips correctly in both cases (a UTC stamp would shift the date by the
+ * timezone offset on ROMs that ignore the offset tag).
+ */
+internal fun exifDateLocal(
+    epochMs: Long,
+    timeZone: TimeZone = TimeZone.getDefault(),
+): ExifDate {
+    val format = SimpleDateFormat(EXIF_DATE_PATTERN, Locale.US)
+    format.timeZone = timeZone
+    val dateTime = format.format(Date(epochMs))
+    val totalMinutes = timeZone.getOffset(epochMs) / 60_000
+    val sign = if (totalMinutes < 0) "-" else "+"
+    val minutes = kotlin.math.abs(totalMinutes)
+    val offset = String.format(Locale.US, "%s%02d:%02d", sign, minutes / 60, minutes % 60)
+    return ExifDate(dateTime, offset)
+}
+
 /**
  * Whether a MediaStore row really holds the dates we asked for. A successful
- * `update()` is not proof: some providers accept the call and silently keep
- * the indexed write time, which is exactly what sends compressed photos to the
- * top of the system gallery.
+ * `update()` is not proof (MediaProvider ignores app writes to these indexed
+ * columns), so the scan result is checked against this. DATE_TAKEN is compared
+ * at second precision because EXIF timestamps have no sub-second part. A null
+ * request skips that column; DATE_ADDED is immutable and never requested.
  */
 internal fun mediaDatesRestored(
     requestedTakenMs: Long,
     currentTakenMs: Long?,
     requestedAddedSec: Long?,
     currentAddedSec: Long?,
-): Boolean = currentTakenMs == requestedTakenMs &&
+): Boolean = currentTakenMs != null &&
+    currentTakenMs / 1000L == requestedTakenMs / 1000L &&
     (requestedAddedSec == null || currentAddedSec == requestedAddedSec)
 
 /**
@@ -108,9 +148,11 @@ class Compressor(
         keepOriginal: Boolean = true,
     ): CompressOutcome {
         require(!photo.isVideo) { "Videos are read-only and never compressed" }
+        checkActive()
         val profiler = CompressionProfiler(photo.displayName)
         val uri = MediaStoreRow.itemUri(photo.isVideo, photo.id)
         val original = profiler.time("read") { readBytes(uri) }
+        checkActive()
         val targetBytes = targetKb.coerceAtLeast(20) * 1024L
 
         // Already within the target: do not re-encode, rewrite the file, or
@@ -134,6 +176,7 @@ class Compressor(
         profiler.time("bounds") { BitmapFactory.decodeByteArray(original, 0, original.size, bounds) }
         require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Cannot decode ${photo.displayName}" }
         val orientation = profiler.time("exifRead") { readOrientationFromBytes(original) }
+        checkActive()
 
         // --- backup BEFORE touching the original -------------------------
         backupDir.mkdirs()
@@ -162,6 +205,9 @@ class Compressor(
         try {
             var best: Encoded? = null
             for (maxDim in CompressionMath.dimensionsFor(decodeTop, startDim)) {
+                // Encoding one photo can take seconds; stop at the next rung
+                // boundary when the user cancelled the batch.
+                checkActive()
                 val (w, h) = CompressionMath.downscale(bounds.outWidth, bounds.outHeight, maxDim)
                 val sample = CompressionMath.sampleSizeFor(bounds.outWidth, bounds.outHeight, maxDim)
                 val opts = BitmapFactory.Options().apply { inSampleSize = sample }
@@ -181,13 +227,15 @@ class Compressor(
                     val chosen = bestQualityUnder(scaled, targetBytes, floor, profiler)
                     scaled.recycle()
                     val written = writeThrough(photo, uri, chosen.bytesArray, original, backup, profiler)
+                    // From here on the original has been replaced: a later
+                    // cancellation must keep the backup.
                     wrote = true
                     val refreshStart = System.nanoTime()
                     val outcome = refreshRow(
                         photo,
                         CompressOutcome(
                             originalBytes = original.size.toLong(),
-                            newBytes = written,
+                            newBytes = written.bytes,
                             quality = chosen.quality,
                             width = width,
                             height = height,
@@ -195,11 +243,13 @@ class Compressor(
                         ),
                     )
                     profiler.record("refresh", System.nanoTime() - refreshStart)
+                    checkActive()
+                    restoreDateTaken(uri, photo, written.dateTakenMs)
                     if (!keepOriginal) backup.delete()
                     profiler.logTotal()
                     return outcome
                 }
-                if (best == null || floor.bytes < best!!.bytes) {
+                if (best == null || floor.bytes < best.bytes) {
                     best = Encoded(
                         bytes = floor.bytes,
                         quality = CompressionMath.QUALITY_FLOOR,
@@ -221,7 +271,7 @@ class Compressor(
                 photo,
                 CompressOutcome(
                     originalBytes = original.size.toLong(),
-                    newBytes = written,
+                    newBytes = written.bytes,
                     quality = fallback.quality,
                     width = fallback.width,
                     height = fallback.height,
@@ -229,6 +279,8 @@ class Compressor(
                 ),
             )
             profiler.record("refresh", System.nanoTime() - refreshStart)
+            checkActive()
+            restoreDateTaken(uri, photo, written.dateTakenMs)
             if (!keepOriginal) backup.delete()
             profiler.logTotal()
             return outcome
@@ -265,7 +317,7 @@ class Compressor(
      * assuming the quality floor already fits. WebP size grows with quality,
      * so a binary search needs ~4 encodes instead of the old linear ladder.
      */
-    private fun bestQualityUnder(
+    private suspend fun bestQualityUnder(
         bitmap: Bitmap,
         targetBytes: Long,
         floor: WebpBytes,
@@ -275,6 +327,7 @@ class Compressor(
         var high = CompressionMath.QUALITY_START
         var chosen = floor
         while (low < high) {
+            checkActive()
             val mid = ((low + high + 1) / 2 / CompressionMath.QUALITY_STEP) *
                 CompressionMath.QUALITY_STEP
             if (mid <= low) break
@@ -324,11 +377,15 @@ class Compressor(
         return rotated
     }
 
+    /** Final byte count written through MediaStore + the date it preserves. */
+    private data class Written(val bytes: Long, val dateTakenMs: Long)
+
     /**
      * Overwrite in place via MediaStore, carrying over the original's metadata
      * (EXIF/XMP/ICC) byte-for-byte; orientation is baked into the pixels now.
      * Returns the final file size — attached metadata makes it slightly larger
-     * than the encoded WebP, and MediaStore reports the file length.
+     * than the encoded WebP, and MediaStore reports the file length — plus the
+     * capture date the file was stamped with.
      */
     private fun writeThrough(
         photo: PhotoEntity,
@@ -337,9 +394,10 @@ class Compressor(
         original: ByteArray,
         backup: File,
         profiler: CompressionProfiler,
-    ): Long {
-        // Snapshot the dates BEFORE truncating the row: DATE_ADDED is the only
-        // copy we have, and MediaProvider may rewrite DATE_TAKEN on the write.
+    ): Written {
+        // Snapshot the dates BEFORE truncating the row: MediaProvider rewrites
+        // DATE_TAKEN on the write, and the pre-write value is the fallback when
+        // Room has no baseline yet.
         val datesBefore = profiler.time("readDates") { readMediaDates(uri) }
         val dateTaken = preservedDateTakenMs(
             photo.originalDateTakenMs,
@@ -358,27 +416,31 @@ class Compressor(
                 it.writeBytes(finalBytes)
             }
         }
-        // Non-JPEG sources cannot be extracted byte-for-byte; fall back to the
-        // tag-by-tag copy so at least the date/camera fields survive.
-        if (finalBytes === webpBytes) {
-            profiler.time("writeExif") { copyExif(original, temp) }
+        try {
+            // Non-JPEG sources cannot be extracted byte-for-byte; fall back to
+            // the tag-by-tag copy so at least the date/camera fields survive.
+            if (finalBytes === webpBytes) {
+                profiler.time("writeExif") { copyExif(original, temp) }
+            }
+            // MediaProvider ignores app writes to DATE_TAKEN/DATE_ADDED (see
+            // restoreDateTaken), so the file itself must carry a capture date
+            // the scanner can extract. Always rewrite the date tags in local
+            // time: copied EXIF may lack an offset (or carry another timezone),
+            // and a scanner that ignores OffsetTimeOriginal would otherwise
+            // recover the wrong instant. Screenshots have no EXIF at all, so
+            // this also creates the tags for them.
+            profiler.time("stampExif") { stampDateTakenExif(temp, dateTaken) }
+            val written = temp.length()
+            profiler.time("writeMediaStore") {
+                context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
+                    temp.inputStream().use { it.copyTo(out) }
+                } ?: error("Cannot open output stream for $uri")
+            }
+            check(backup.exists())
+            return Written(written, dateTaken)
+        } finally {
+            temp.delete()
         }
-        val written = temp.length()
-        profiler.time("writeMediaStore") {
-            context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
-                temp.inputStream().use { it.copyTo(out) }
-            } ?: error("Cannot open output stream for $uri")
-        }
-        // EXIF inside the file is not enough: MediaProvider indexes its own
-        // DATE_TAKEN/DATE_ADDED columns, and the overwrite left them at "now".
-        // Put the original capture/added dates back so the system gallery
-        // keeps the compressed photo next to its original instead of at the
-        // top as a freshly taken picture. Best-effort: a ROM that rejects the
-        // update must not fail an otherwise successful compression.
-        profiler.time("restoreDates") { restoreMediaDates(uri, dateTaken, datesBefore.dateAddedSec) }
-        temp.delete()
-        check(backup.exists())
-        return written
     }
 
     private fun readMediaDates(uri: Uri): MediaDates = runCatching {
@@ -402,98 +464,105 @@ class Compressor(
     }.getOrNull() ?: MediaDates(null, null)
 
     /**
-     * Put the original dates back on the MediaStore row after the overwrite.
+     * Restore DATE_TAKEN through the media scanner.
      *
-     * `DATE_TAKEN`/`DATE_ADDED` are indexed columns, and MediaProvider treats
-     * them as read-only on some versions: it accepts the update but silently
-     * keeps the write time, which is what made compressed photos jump to the
-     * top of the system gallery. Keep the two columns in separate updates (a
-     * rejected `DATE_ADDED` must not block `DATE_TAKEN`) and verify the result.
-     * If the values did not stick, retry through the documented `IS_PENDING`
-     * hop, which is the only way some providers allow non-mutable metadata to
-     * be updated.
+     * MediaProvider treats DATE_TAKEN/DATE_ADDED as indexed, read-only columns
+     * for apps: logcat shows `Ignoring mutation of datetaken from ...`, and a
+     * direct update (even through the IS_PENDING handshake) is a silent no-op.
+     * The provider only refreshes DATE_TAKEN when it re-scans the file, reading
+     * EXIF DateTimeOriginal (DATE_MODIFIED as fallback for files without EXIF).
+     * The compressed file therefore carries the preserved date (see
+     * [stampDateTakenExif]) and this forces the re-scan. DATE_ADDED is
+     * immutable and is never rewritten by an in-place overwrite, so it needs no
+     * restore.
+     *
+     * Suspending + bounded, so cancelling a batch is not stuck behind a scan
+     * that never calls back. Best-effort: a scan that does not finish, or a ROM
+     * that refuses it, only logs. The Room row keeps the correct date either
+     * way.
      */
-    private fun restoreMediaDates(uri: Uri, dateTakenMs: Long, dateAddedSec: Long?) {
-        val takenOk = runCatching {
-            context.contentResolver.update(
-                uri,
-                ContentValues().apply { put(MediaStore.MediaColumns.DATE_TAKEN, dateTakenMs) },
-                null,
-                null,
-            ) > 0
-        }.onFailure {
-            Log.w(TAG, "Could not restore DATE_TAKEN for $uri", it)
-        }.getOrDefault(false)
-        val addedOk = if (dateAddedSec == null) {
-            true
-        } else {
-            runCatching {
-                context.contentResolver.update(
-                    uri,
-                    ContentValues().apply { put(MediaStore.MediaColumns.DATE_ADDED, dateAddedSec) },
-                    null,
-                    null,
-                ) > 0
-            }.onFailure {
-                Log.w(TAG, "Could not restore DATE_ADDED for $uri", it)
-            }.getOrDefault(false)
-        }
-
-        // An update returning >0 does not prove the indexed columns changed:
-        // some providers ignore these columns until the row goes through the
-        // pending handshake. Re-read and use the hop only when needed.
-        val after = readMediaDates(uri)
-        if (takenOk && addedOk &&
-            mediaDatesRestored(dateTakenMs, after.dateTakenMs, dateAddedSec, after.dateAddedSec)
-        ) {
+    private suspend fun restoreDateTaken(uri: Uri, photo: PhotoEntity, dateTakenMs: Long) {
+        val path = mediaFilePath(photo, uri)
+        if (path == null) {
+            Log.w(TAG, "Could not resolve a file path for $uri; DATE_TAKEN may drift")
             return
         }
+        val scanned = withTimeoutOrNull(SCAN_TIMEOUT_MS) { scanFile(path) } ?: false
 
-        restoreDatesThroughPendingHop(uri, dateTakenMs, dateAddedSec)
+        val after = readMediaDates(uri)
+        if (mediaDatesRestored(dateTakenMs, after.dateTakenMs, null, after.dateAddedSec)) {
+            Log.d(TAG, "DATE_TAKEN restored to $dateTakenMs for $path")
+            return
+        }
+        Log.w(
+            TAG,
+            "DATE_TAKEN is ${after.dateTakenMs} after the scan, wanted $dateTakenMs " +
+                "for $path (scanned=$scanned)",
+        )
+    }
+
+    /** Ask MediaScanner to re-read [path]; completes when the scan callback fires. */
+    private suspend fun scanFile(path: String): Boolean = suspendCancellableCoroutine { cont ->
+        try {
+            MediaScannerConnection.scanFile(
+                context,
+                arrayOf(path),
+                arrayOf(MIME_WEBP),
+            ) { _, _ ->
+                if (cont.isActive) cont.resume(true)
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Could not start a media scan for $path", t)
+            if (cont.isActive) cont.resume(false)
+        }
+    }
+
+    /** Filesystem path for an item URI, for the media scanner. */
+    private fun mediaFilePath(photo: PhotoEntity, uri: Uri): String? {
+        runCatching {
+            context.contentResolver.query(
+                uri,
+                arrayOf(MediaStore.MediaColumns.DATA),
+                null,
+                null,
+                null,
+            )?.use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) return c.getString(0)
+            }
+        }
+        // DATA is deprecated and may be hidden for files we do not own; the
+        // indexed relative path and display name point at the same file.
+        if (photo.relativePath.isBlank() || photo.displayName.isBlank()) return null
+        val relative = photo.relativePath.trim('/')
+        return if (relative.isEmpty()) {
+            File(Environment.getExternalStorageDirectory(), photo.displayName).absolutePath
+        } else {
+            File(Environment.getExternalStorageDirectory(), "$relative/${photo.displayName}")
+                .absolutePath
+        }
     }
 
     /**
-     * MediaProvider may refuse to apply indexed metadata to a visible row; the
-     * supported workaround is to mark it pending, then clear pending in the
-     * same update that carries the metadata. `finally` always clears the flag
-     * so a failure cannot leave the photo hidden from other gallery apps.
+     * Rewrite the file's capture date tags to the preserved instant.
+     *
+     * The metadata copier keeps the original EXIF byte-for-byte, but the date
+     * string there may be in another timezone or lack an offset. A scanner that
+     * ignores `OffsetTimeOriginal` (the common case) parses the raw string in
+     * device-local time, which would move the photo by the timezone difference.
+     * Stamping local wall-clock time plus the matching offset round-trips
+     * correctly whether or not the offset is honoured, and also creates the
+     * tags for screenshots that have no EXIF at all.
      */
-    private fun restoreDatesThroughPendingHop(uri: Uri, dateTakenMs: Long, dateAddedSec: Long?) {
-        val resolver = context.contentResolver
-        val pending = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 1) }
-        val entered = runCatching { resolver.update(uri, pending, null, null) > 0 }
-            .onFailure { Log.w(TAG, "Could not mark $uri pending for date restore", it) }
-            .getOrDefault(false)
-        if (!entered) return
-        try {
-            val ready = ContentValues().apply {
-                put(MediaStore.MediaColumns.IS_PENDING, 0)
-                put(MediaStore.MediaColumns.DATE_TAKEN, dateTakenMs)
-            }
-            runCatching { resolver.update(uri, ready, null, null) }
-                .onFailure { Log.w(TAG, "Could not restore DATE_TAKEN for $uri", it) }
-            // A second update keeps DATE_ADDED from blocking DATE_TAKEN if the
-            // provider still rejects the added timestamp.
-            if (dateAddedSec != null) {
-                runCatching {
-                    resolver.update(
-                        uri,
-                        ContentValues().apply { put(MediaStore.MediaColumns.DATE_ADDED, dateAddedSec) },
-                        null,
-                        null,
-                    )
-                }.onFailure { Log.w(TAG, "Could not restore DATE_ADDED for $uri", it) }
-            }
-        } finally {
-            runCatching {
-                resolver.update(
-                    uri,
-                    ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },
-                    null,
-                    null,
-                )
-            }
-        }
+    private fun stampDateTakenExif(file: File, dateTakenMs: Long) {
+        runCatching {
+            val exif = ExifInterface(file.absolutePath)
+            val stamp = exifDateLocal(dateTakenMs)
+            exif.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, stamp.dateTime)
+            exif.setAttribute(ExifInterface.TAG_DATETIME, stamp.dateTime)
+            exif.setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, stamp.offset)
+            exif.setAttribute(ExifInterface.TAG_OFFSET_TIME, stamp.offset)
+            exif.saveAttributes()
+        }.onFailure { Log.w(TAG, "Could not stamp the capture date into ${file.name}", it) }
     }
 
     /** Copy the date-relevant EXIF tags; orientation stays normal. */
@@ -537,13 +606,25 @@ class Compressor(
         context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: error("Cannot read $uri")
 
+    /** Cooperative cancellation between the heavy, non-suspending stages. */
+    private suspend fun checkActive() = currentCoroutineContext().ensureActive()
+
     companion object {
         private const val TAG = "Compressor"
+
+        /** Compressed bytes are always WebP; the scanner needs the right mime. */
+        private const val MIME_WEBP = "image/webp"
+
+        /** Upper bound for the media scanner callback during a batch. */
+        private const val SCAN_TIMEOUT_MS = 2_000L
 
         private val PRESERVED_TAGS = arrayOf(
             ExifInterface.TAG_DATETIME_ORIGINAL,
             ExifInterface.TAG_DATETIME,
             ExifInterface.TAG_DATETIME_DIGITIZED,
+            ExifInterface.TAG_OFFSET_TIME_ORIGINAL,
+            ExifInterface.TAG_OFFSET_TIME,
+            ExifInterface.TAG_OFFSET_TIME_DIGITIZED,
             ExifInterface.TAG_MAKE,
             ExifInterface.TAG_MODEL,
             ExifInterface.TAG_GPS_LATITUDE,

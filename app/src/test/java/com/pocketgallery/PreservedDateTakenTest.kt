@@ -1,11 +1,13 @@
 package com.pocketgallery
 
+import com.pocketgallery.data.compress.exifDateLocal
 import com.pocketgallery.data.compress.mediaDatesRestored
 import com.pocketgallery.data.compress.preservedDateTakenMs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.TimeZone
 
 /** MediaStore's DATE_TAKEN must stay on the original capture date after a rewrite. */
 class PreservedDateTakenTest {
@@ -39,7 +41,7 @@ class PreservedDateTakenTest {
     }
 
     @Test
-    fun `restore is only accepted when the provider kept both dates`() {
+    fun `scan verification only accepts when the provider kept the capture date`() {
         assertTrue(
             mediaDatesRestored(
                 requestedTakenMs = 1_700_000_000_000,
@@ -48,8 +50,7 @@ class PreservedDateTakenTest {
                 currentAddedSec = 1_600_000_000,
             ),
         )
-        // A successful update() that leaves the write time behind must fall
-        // through to the pending-row retry.
+        // A scan that leaves the write time behind must be reported as a miss.
         assertFalse(
             mediaDatesRestored(
                 requestedTakenMs = 1_700_000_000_000,
@@ -75,5 +76,37 @@ class PreservedDateTakenTest {
                 currentAddedSec = 1_900_000_000,
             ),
         )
+    }
+
+    @Test
+    fun `scan verification tolerates sub-second truncation`() {
+        // EXIF has second precision: the scanner rounds the stamp down.
+        assertTrue(
+            mediaDatesRestored(
+                requestedTakenMs = 1_700_000_000_987,
+                currentTakenMs = 1_700_000_000_000,
+                requestedAddedSec = null,
+                currentAddedSec = null,
+            ),
+        )
+    }
+
+    @Test
+    fun `EXIF capture dates are stamped in device-local time with an offset`() {
+        // 2023-11-14T22:13:20Z is 2023-11-15 06:13:20 in Shanghai. Local time
+        // plus the matching offset survives scanners that ignore the offset.
+        val shanghai = TimeZone.getTimeZone("Asia/Shanghai")
+        val stamp = exifDateLocal(1_700_000_000_000, shanghai)
+        assertEquals("2023:11:15 06:13:20", stamp.dateTime)
+        assertEquals("+08:00", stamp.offset)
+    }
+
+    @Test
+    fun `EXIF offset follows daylight saving and negative zones`() {
+        val newYork = TimeZone.getTimeZone("America/New_York")
+        // 2023-11-14 is EST (UTC-5).
+        val stamp = exifDateLocal(1_700_000_000_000, newYork)
+        assertEquals("2023:11:14 17:13:20", stamp.dateTime)
+        assertEquals("-05:00", stamp.offset)
     }
 }

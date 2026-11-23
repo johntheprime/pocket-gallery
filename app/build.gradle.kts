@@ -17,9 +17,9 @@ android {
         minSdk = 31
         targetSdk = 34
         // versionName: semantic versioning (MAJOR.MINOR.PATCH). Bump when you ship user-facing changes.
-        versionName = "0.15.3"
+        versionName = "0.15.5"
         // versionCode: must increase for every release APK that should upgrade in-place (same signing key).
-        versionCode = 55
+        versionCode = 57
         buildConfigField("boolean", "ENABLE_COMPRESS_PROFILING", "false")
 
         buildConfigField(

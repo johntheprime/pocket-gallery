@@ -164,3 +164,14 @@ installed. Checked boxes await your on-device check.**
       `archived` (or `pg-archived`) system album and unarchive restores the
       photo. Check this box after verification, then commit this round.
 - [x] Version bumped to 0.14.1 / 51 (patch bump for the viewer crash-safety fix).
+
+## Round 15 — parallel OCR workers (0.15.2 / 54)
+
+- [ ] FV-22 Verify on-device that a 10k+ photo OCR scan is roughly 4x faster,
+      progress stays accurate, cancellation still stops promptly, and no crash
+      occurs. Check this box after verification, then commit this round.
+- [ ] FV-23 Verify archiving moves photos into the system `archived` (or
+      `pg-archived`) album and unarchive restores the original folder. Check
+      this box after verification.
+- [x] Version bumped to 0.15.2 / 54 (patch bump for the second CursorWindow
+      path and the MediaStore item-URI archive fix).

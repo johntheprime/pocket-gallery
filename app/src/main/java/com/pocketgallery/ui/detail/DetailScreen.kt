@@ -323,12 +323,20 @@ fun DetailScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
+            // Text-tab overlay + search-hit rectangles. Search hits are drawn
+            // even when the text panel is closed, so opening a result shows
+            // where the matched text sits on the photo. The overlay lives
+            // inside ViewerPage so it receives the same zoom/pan transform as
+            // the image (a static overlay drifted away from the photo when the
+            // user zoomed in).
+            val showSearchHits = highlightQuery != null && matchedLines.isNotEmpty()
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
                 key = { photos.getOrNull(it)?.id ?: it.toLong() },
             ) { page ->
                 val photo = photos.getOrNull(page) ?: return@HorizontalPager
+                val isCurrent = page == pagerState.currentPage
                 ViewerPage(
                     photo = photo,
                     // A plain tap on the photo dismisses the OCR text and info
@@ -341,27 +349,19 @@ fun DetailScreen(
                     },
                     // Pull down from the photo (at 1×) to go back to the list.
                     onPullBack = leaveViewer,
-                )
-            }
-
-            // Text-tab overlay + search-hit rectangles. Search hits are drawn
-            // even when the text panel is closed, so opening a result shows
-            // where the matched text sits on the photo.
-            val current = photos.getOrNull(pagerState.currentPage)
-            val showSearchHits = highlightQuery != null && matchedLines.isNotEmpty()
-            if ((showTextTab || showSearchHits) && current != null && !current.isVideo) {
-                LineOverlay(
-                    photo = current,
-                    lines = lines,
-                    selected = selectedLine,
-                    matches = matchedLines,
-                    showAll = showTextTab,
-                    modifier = Modifier.fillMaxSize(),
+                    showOverlay = isCurrent &&
+                        (showTextTab || showSearchHits) &&
+                        !photo.isVideo,
+                    overlayLines = lines,
+                    overlaySelected = selectedLine,
+                    overlayMatches = matchedLines,
+                    overlayShowAll = showTextTab,
                 )
             }
 
             // Info stays at the bottom; the OCR text panel stacks above it so
             // the two never overlap.
+            val current = photos.getOrNull(pagerState.currentPage)
             Column(
                 Modifier
                     .align(Alignment.BottomCenter)
@@ -389,6 +389,11 @@ private fun ViewerPage(
     photo: PhotoEntity,
     onTap: () -> Unit,
     onPullBack: () -> Unit = {},
+    showOverlay: Boolean = false,
+    overlayLines: List<OcrLineEntity> = emptyList(),
+    overlaySelected: Int? = null,
+    overlayMatches: Set<Int> = emptySet(),
+    overlayShowAll: Boolean = false,
 ) {
     var scale by remember(photo.id) { mutableFloatStateOf(ViewerZoom.MIN) }
     var offset by remember(photo.id) { mutableStateOf(Offset.Zero) }
@@ -464,20 +469,35 @@ private fun ViewerPage(
                 )
             },
     ) {
+        val viewerTransform: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
+            scaleX = scale
+            scaleY = scale
+            translationX = offset.x
+            translationY = offset.y + pull * ViewerDismiss.OFFSET_FACTOR
+            alpha = 1f - ViewerDismiss.progress(pull, thresholdPx) * 0.35f
+        }
         AsyncImage(
             model = builder.build(),
             contentDescription = photo.displayName,
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                    translationX = offset.x
-                    translationY = offset.y + pull * ViewerDismiss.OFFSET_FACTOR
-                    alpha = 1f - ViewerDismiss.progress(pull, thresholdPx) * 0.35f
-                },
+                .graphicsLayer(viewerTransform),
         )
+        // OCR boxes / search hits share the image's transform, so they stay on
+        // the matched text while pinch-zoom or panning.
+        if (showOverlay) {
+            LineOverlay(
+                photo = photo,
+                lines = overlayLines,
+                selected = overlaySelected,
+                matches = overlayMatches,
+                showAll = overlayShowAll,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer(viewerTransform),
+            )
+        }
     }
 }
 

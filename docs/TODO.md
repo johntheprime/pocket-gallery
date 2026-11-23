@@ -205,3 +205,12 @@ installed. Checked boxes await your on-device check.**
 - [x] The media-scan wait is suspending and bounded (2 s), so cancelling a batch
       is no longer stuck behind a latch.
 - [x] Version bumped to 0.15.5 / 57 (patch bump for the scan-based date restore).
+
+## Round 18 — zoomed search-hit highlight (0.15.6 / 58)
+
+- [ ] FV-26 Verify on-device that search-hit/OCR highlight rectangles stay on
+      the matched text while pinch-zooming, panning and pulling the viewer down.
+      Check this box after verification.
+- [x] `LineOverlay` moved inside `ViewerPage` and shares the image's
+      `graphicsLayer` transform, so zoom/pan keeps the boxes aligned.
+- [x] Version bumped to 0.15.6 / 58 (patch bump for the drifting overlay).

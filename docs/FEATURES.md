@@ -268,10 +268,20 @@ being inferred from a probe that can succeed while `wt` still prompts.
 
 ## B25 — Photo delete removed entirely
 
-**Symptom / request.** Deleting a photo did not move it to the system trash —
-it was erased permanently. To guarantee the app can never cause permanent
-photo loss, the delete feature is removed from the gallery selection bar, the
-detail viewer, and rules.
+**Symptom / request.** Deleting a photo left it unrecoverable: it disappeared
+from PocketGallery and was not visible in the phone Gallery's trash. To
+guarantee the app can never cause permanent photo loss, the delete feature is
+removed from the gallery selection bar, the detail viewer, and rules.
+
+**Cause.** The app was correctly calling
+`MediaStore.createTrashRequest(..., true)`. On the MIUI/HyperOS test device,
+MediaProvider logged `Moving … to .trashed-…` and the row's `IS_TRASHED` became
+`1`, but MIUI Gallery's own **Deleted items** page still said “No items here”.
+PocketGallery's sync then dropped the row from its Room index because the normal
+MediaStore projection excludes trashed items. There was no app-side
+`File.delete()` or `createDeleteRequest()`; the photo was effectively lost
+because Android's trash is invisible to the OEM gallery and the app had no
+trash/restore UI of its own.
 
 **Fix.**
 - Removed the gallery selection-bar delete, the viewer delete button and the

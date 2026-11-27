@@ -612,6 +612,19 @@ downward drag.
 
 # Round 14 — 0.14.0 / code 50
 
+## B25 — "Move to trash" was effectively permanent loss on MIUI
+
+**Cause.** `MediaStore.createTrashRequest(..., true)` worked at the
+MediaProvider level (the file was renamed to `.trashed-…` and `IS_TRASHED=1`),
+but MIUI Gallery's **Deleted items** showed no items, and PocketGallery's sync
+removed the row from its own index because normal MediaStore queries exclude
+trashed rows. The photo was therefore invisible in both places, even though the
+app never called `File.delete()` or `createDeleteRequest()`.
+
+**Fix.** Removed every photo-delete entry point (selection bar, detail viewer,
+rules) so the app cannot cause irreversible loss. The full change is recorded
+in `docs/FEATURES.md` B25; archive is the recoverable replacement.
+
 ## B26 — Unfinished round-14 work could crash and silently fail
 
 **Symptom.** The in-progress delete removal and archive-album change removed

@@ -401,8 +401,8 @@ math is unit-tested in `ViewerDismissTest`.
 
 The estimate dialog has a "keep a backup of the originals" checkbox, off by
 default. Unchecked batches delete the pre-compression backup after a
-successful write; checked batches keep it (subject to the existing purge
-setting).
+successful write; checked batches keep it until the user explicitly discards
+it.
 
 ### F14 — Dense-grid scrolling
 
@@ -863,3 +863,33 @@ unchanged.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; on-device
 navigation check pending.
+
+---
+
+# Round 23 — 0.18.1 / code 63
+
+## B34 — Removed the 30-day automatic original-backup purge
+
+**Symptom.** Kept originals disappeared from `filesDir/originals/` without ever
+appearing in the phone's trash, so a user who had ticked "keep original" could
+not recover them, and the free-space gain was invisible in Android's storage
+breakdown.
+
+**Cause.** `BackupPurge.purge()` deleted backup files silently once their
+mtime crossed a 30-day threshold. It ran only after a manual rule run or the
+scheduled compression worker (`RulesViewModel`, `AutoCompressScheduler`), so
+the deletion was both surprising and inconsistent: a batch or viewer
+compression never purged at all, while a later rule run deleted old backups
+without any UI or confirmation. The file was removed directly with
+`File.delete()`, so the OS trash never saw it.
+
+**Fix.** Deleted `BackupPurge` and every caller; removed `backupPurgeDays` from
+`CompressionSettings`, `SettingsStore` and the Settings screen, and dropped the
+now-unused `SettingsStore` dependency from `RuleRunner`. Kept originals are no
+longer deleted automatically — they stay until the user explicitly discards
+them. This is a stopgap: the originals still live in app-private storage, so
+they remain invisible to the user until the planned originals album/restore
+work lands.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; on-device
+check pending.

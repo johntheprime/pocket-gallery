@@ -29,8 +29,6 @@ data class CompressionSettings(
     val targetKb: Int = 100,
     /** Quality floor — readability beats hitting the target (docs/CONTEXT.md §2). */
     val qualityFloor: Int = 40,
-    /** Days before backed-up originals are purged. */
-    val backupPurgeDays: Int = 30,
 )
 
 /** Background automation (round 10): auto OCR + scheduled rule-based compression. */
@@ -50,7 +48,6 @@ class SettingsStore(private val context: Context) {
         val INDEX_MAX_ID = longPreferencesKey("index_max_id")
         val INDEX_MAX_MODIFIED = longPreferencesKey("index_max_modified_sec")
         val COMPRESS_TARGET_KB = intPreferencesKey("compress_target_kb")
-        val COMPRESS_PURGE_DAYS = intPreferencesKey("backup_purge_days")
         val PENDING_OCR_TOTAL = longPreferencesKey("pending_ocr_scan_total")
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
         val AUTO_OCR = booleanPreferencesKey("auto_ocr")
@@ -89,16 +86,11 @@ class SettingsStore(private val context: Context) {
         context.dataStore.data.map { prefs ->
             CompressionSettings(
                 targetKb = prefs[Keys.COMPRESS_TARGET_KB] ?: 100,
-                backupPurgeDays = prefs[Keys.COMPRESS_PURGE_DAYS] ?: 30,
             )
         }
 
     suspend fun setCompressionTargetKb(kb: Int) {
         context.dataStore.edit { it[Keys.COMPRESS_TARGET_KB] = kb.coerceAtLeast(20) }
-    }
-
-    suspend fun setBackupPurgeDays(days: Int) {
-        context.dataStore.edit { it[Keys.COMPRESS_PURGE_DAYS] = days.coerceIn(1, 365) }
     }
 
     /**

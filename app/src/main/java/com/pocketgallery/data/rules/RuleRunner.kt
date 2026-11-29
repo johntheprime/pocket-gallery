@@ -1,16 +1,13 @@
 package com.pocketgallery.data.rules
 
 import android.content.Context
-import com.pocketgallery.data.compress.BackupPurge
 import com.pocketgallery.data.compress.Compressor
 import com.pocketgallery.data.db.dao.OcrLineDao
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.db.entity.RuleEntity
 import com.pocketgallery.data.ocr.OcrPipeline
-import com.pocketgallery.data.settings.SettingsStore
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
@@ -39,7 +36,6 @@ class RuleRunner(
     private val ocrLineDao: OcrLineDao,
     private val ocrPipeline: OcrPipeline,
     private val compressor: Compressor,
-    private val settings: SettingsStore,
     private val albumOps: AlbumOps,
 ) {
     /** photoId → all album ids it belongs to (members + bucket album). */
@@ -147,12 +143,6 @@ class RuleRunner(
             onProgress(done, total)
         }
         ExecutionResult(done, ocrDone, compressed, archived, albumAdds, failed)
-    }
-
-    /** Backup originals older than the retention window. */
-    suspend fun purgeOldBackups(): Int = withContext(Dispatchers.IO) {
-        val days = settings.compression.first().backupPurgeDays
-        BackupPurge.purge(compressor.backupDir, BackupPurge.cutoffMs(System.currentTimeMillis(), days))
     }
 
     interface AlbumOps {

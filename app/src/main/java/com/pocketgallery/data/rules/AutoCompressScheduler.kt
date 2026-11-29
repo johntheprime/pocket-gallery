@@ -115,7 +115,6 @@ class AutoCompressWorker(
             globalTargetKb = targetKb,
             isCancelled = { isStopped },
         )
-        Container.ruleRunner.purgeOldBackups()
         return Result.success()
     }
 }

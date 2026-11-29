@@ -120,10 +120,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.settings.setCompressionTargetKb(kb) }
     }
 
-    fun setBackupPurgeDays(days: Int) {
-        viewModelScope.launch { repo.settings.setBackupPurgeDays(days) }
-    }
-
     fun setAutoOcr(enabled: Boolean) {
         viewModelScope.launch { repo.settings.setAutoOcr(enabled) }
     }

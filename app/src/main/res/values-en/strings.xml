@@ -184,8 +184,6 @@
     <string name="settings_blocklist_empty">No blocked folders</string>
     <string name="settings_compress_title">Compression target</string>
     <string name="settings_compress_summary">%1$d KB (quality floor 40 keeps text readable)</string>
-    <string name="settings_purge_title">Original backup retention</string>
-    <string name="settings_purge_summary">Originals backed up before compression are purged after %1$d days</string>
     <string name="settings_about">About</string>
     <string name="settings_about_body">PocketGallery %1$s (versionCode %2$d)\nFully offline photo manager: index, OCR, compression, rules.</string>
     <string name="settings_about_author">Author: %1$s</string>

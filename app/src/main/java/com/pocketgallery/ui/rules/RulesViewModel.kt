@@ -191,7 +191,6 @@ class RulesViewModel(app: Application) : AndroidViewModel(app) {
                         phase.value = Phase.Running(done, total)
                     },
                 )
-                runCatching { runner.purgeOldBackups() }
                 phase.value = Phase.Done(result)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e

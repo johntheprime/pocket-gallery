@@ -254,3 +254,14 @@ installed. Checked boxes await your on-device check.**
 - [x] `Compressor` checks for cancellation between every heavy stage and the
       media scan is suspending/bounded, so cancel is responsive.
 - [x] Version bumped to 0.18.0 / 62 (feature → minor bump).
+
+## Round 23 — automatic backup purge removed (0.18.1 / 63)
+
+- [ ] FV-28 Install the build and verify on-device that compression no longer
+      silently deletes kept originals after 30 days, and that the Settings
+      screen no longer offers a retention slider. Check this box after
+      verification, then commit this round.
+- [x] Removed `BackupPurge`, its rule/scheduled callers, the
+      `backupPurgeDays` setting and its four-locale strings. Kept originals now
+      stay until the user explicitly discards them (`docs/FIXES.md` B34).
+- [x] Version bumped to 0.18.1 / 63 (fix → patch bump).

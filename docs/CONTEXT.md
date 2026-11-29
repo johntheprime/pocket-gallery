@@ -51,7 +51,7 @@ runtime; the manifest declares no network permission at all.
 | Watermark filter | **Aggressive**: drop date/time patterns, short lines, low-confidence lines, corner-band text unless enough other lines exist |
 | OCR storage | Per-line text + bounding box + confidence in Room; `engine_version` on rows; detail "text tab" with tap-to-highlight overlay |
 | Compression | WebP output; quality ladder + downscale; target **100 KB global default, per-rule override**; **floor at quality 40** (readability beats the size target); EXIF orientation/date preserved |
-| Compress backups | Original copied to app-private dir before in-place overwrite; auto-purge after N days (configurable) |
+| Compress backups | Original copied to app-private dir before in-place overwrite; no automatic purge — kept until the user explicitly discards it |
 | Rules | Builder UI (condition/action pickers); conditions: size / date (month, year, range) / style tag / album / folder; actions: OCR / compress (per-rule KB) / move to album / archive |
 | Rule matching | **Cumulative** — all matching rules apply in display order; a photo can be OCR'd by rule A and compressed by rule B |
 | Rule execution | **Manual "run now"** per rule or all; optional scheduling explicitly not wanted for now |
@@ -119,7 +119,7 @@ Full write-up: `companion device-experiment notes`
 - `Compressor`: decode → EXIF-fix → downscale (max-dimension ladder) → WebP
   quality ladder 95→40 floor → stop at ≤ target else keep q40 result →
   backup original to `filesDir/originals/` → overwrite in place via
-  MediaStore `ContentResolver` write → schedule backup purge.
+  MediaStore `ContentResolver` write.
 - `RuleEngine`: ordered rule list, cumulative matching, dry-run evaluator that
   produces the change-set for preview before execution.
 - Background work: WorkManager for scans/compress batches (resumable,
@@ -130,7 +130,7 @@ Full write-up: `companion device-experiment notes`
 
 - **Dry-run preview before destructive rule runs** (the one safety feature that
   was non-negotiable).
-- Original-backup-before-compress with configurable purge window.
+- Original-backup-before-compress, retained until explicitly discarded.
 - `engine_version` on OCR rows so old indexes can be lazily re-OCRed when an
   engine or filter improves.
 - Style tags (`HEAVY_TEXT`, `WATERMARK_ONLY`, `PLAIN_PHOTO`, `SCREENSHOT-ish`)

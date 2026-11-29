@@ -270,28 +270,6 @@ fun SettingsScreen(
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
 
-            Text(
-                stringResource(R.string.settings_purge_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-            Text(
-                stringResource(R.string.settings_purge_summary, state.compression.backupPurgeDays),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-            var purgeDays by remember(state.compression.backupPurgeDays) {
-                mutableFloatStateOf(state.compression.backupPurgeDays.toFloat())
-            }
-            Slider(
-                value = purgeDays,
-                onValueChange = { purgeDays = it },
-                onValueChangeFinished = { vm.setBackupPurgeDays(purgeDays.toInt()) },
-                valueRange = 1f..90f,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-
             Divider(Modifier.padding(vertical = 12.dp))
 
             // --- background automation (round 10) -------------------------

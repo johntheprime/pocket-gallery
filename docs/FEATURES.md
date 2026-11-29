@@ -247,8 +247,8 @@ Best-effort: a ROM that refuses the scan does not fail the compression.
 `preservedDateTakenMs(...)`, `mediaDatesRestored(...)` and `exifDateLocal(...)`
 are framework-free and unit-tested (`PreservedDateTakenTest`). The single-photo
 viewer requests the same write consent as the batch path. Both entry points share
-`Compressor`, so the retention applies to batch, rules/scheduled compression and
-the detail viewer alike.
+`Compressor`, so the keep-or-discard choice applies to batch, rules/scheduled
+compression and the detail viewer alike.
 
 ---
 

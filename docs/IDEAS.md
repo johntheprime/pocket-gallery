@@ -45,7 +45,7 @@ listed as “not applicable” unless an offline variant exists.
 11. **Video playback controls** — in-app player with play/pause/seek and
     mute; today videos open the system player.
 12. **Storage dashboard** — total indexed size, compressed savings, backup
-    folder size, purge action (the data already exists).
+    folder size, explicit discard action (the data already exists).
 13. **Per-photo tags/notes** — free-form text searchable through the same FTS
     index; useful for receipts/documents.
 14. **Gesture polish** — pager overscroll bounce at the first/last photo,

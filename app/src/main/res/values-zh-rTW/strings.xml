@@ -184,8 +184,6 @@
     <string name="settings_blocklist_empty">未屏蔽任何檔案夾</string>
     <string name="settings_compress_title">壓縮目標大小</string>
     <string name="settings_compress_summary">%1$d KB（品質下限 40 保證可讀性）</string>
-    <string name="settings_purge_title">原圖保留天數</string>
-    <string name="settings_purge_summary">壓縮前備份的原圖保留 %1$d 天後自動清除</string>
     <string name="settings_about">關於</string>
     <string name="settings_about_body">口袋圖庫 %1$s（versionCode %2$d）\n完全離線的本地照片管理器：索引、辨識、壓縮、規則。</string>
     <string name="settings_about_author">作者：%1$s</string>

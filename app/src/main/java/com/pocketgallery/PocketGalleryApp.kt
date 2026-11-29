@@ -62,7 +62,6 @@ object Container {
             db.ocrLineDao(),
             ocrPipeline,
             compressor,
-            settings,
             object : RuleRunner.AlbumOps {
                 override suspend fun membershipMap(): Map<Long, Set<Long>> =
                     repository.albumMembershipMap()

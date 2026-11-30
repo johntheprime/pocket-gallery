@@ -895,3 +895,46 @@ work lands.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; on-device
 check pending.
+
+---
+
+# Round 25 — 0.19.1 / code 65
+
+## B35 — Original copies showed the compression time as their photo date
+
+**Symptom.** After compression, the copy in `PocketGallery Originals` showed
+the time of the compression instead of the time the photo was taken. This made
+the new album look as if it contained newly created photos rather than the
+pre-compression originals.
+
+**Cause.** Two independent date paths drifted:
+1. `OriginalsAlbum.insert()` supplies `DATE_TAKEN` when the pending row is
+   created, but MediaProvider re-derives it when `IS_PENDING` is cleared. Camera
+   JPEGs have EXIF `DateTimeOriginal` and recover the right date; screenshots
+   and downloads without EXIF fall back to the publish time.
+2. On the next sync, `mergeIndexedPhoto()` treated the drifted MediaStore date
+   as a metadata change. Backup rows have no `compressedAtMs`, so
+   `preserveCompressionMetadata()` passed the fresh (wrong) date through into
+   Room, which is what the viewer's info panel displays.
+
+**Fix.** The published copy now carries normalised EXIF date tags (local
+wall-clock time plus offset, as already used for compressed photos) before it
+is inserted, so both the system gallery and the app recover the capture date.
+`preserveCompressionMetadata()` also covers original rows: their published
+date is kept across index passes without inventing compression metadata.
+`OriginalsRepository.repairDates()` runs once at startup and restores the
+capture date of originals published by 0.19.0 from the linked compressed
+photo's `originalDateTakenMs`. `IndexedPhotoMergeTest` pins the no-drift and
+real-change cases.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` and
+`./scripts/build-release.sh --no-copy` pass, and 0.19.1 / 65 was installed.
+Compressing today's screenshot
+`Screenshot_2026-11-30-11-03-24-243_com.eastmoney.android.berlin.jpg` produced
+original `pg-original-1001682268-1796011527049.jpg` with MediaStore
+`datetaken=1796007804000`, Room `dateTakenMs=1796007804000` and EXIF
+`DateTimeOriginal=2026:11:30 11:03:24` (+08:00) — the screenshot's capture
+time, not the 12:05:27 compression time recorded in `date_added`. Restore and
+Discard remained unaffected. Older 0.19.0 originals have their Room date
+repaired at startup; their existing MediaStore row keeps the old date until it
+is recreated (or the system gallery re-scans it).

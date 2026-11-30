@@ -12,6 +12,7 @@ import android.util.Log
 import androidx.exifinterface.media.ExifInterface
 import com.pocketgallery.data.db.dao.PhotoDao
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.media.MediaOverwrite
 import com.pocketgallery.data.media.MediaStoreRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -34,7 +35,10 @@ data class CompressOutcome(
     val quality: Int,
     val width: Int,
     val height: Int,
+    /** Display name of the published original, or empty when it was discarded. */
     val backupPath: String,
+    val backupId: Long? = null,
+    val backupSizeBytes: Long? = null,
 )
 
 /**
@@ -68,6 +72,11 @@ internal fun compressedEntity(
     compressedAtMs = nowMs,
     originalSizeBytes = original.originalSizeBytes ?: outcome.originalBytes,
     originalDateTakenMs = original.originalDateTakenMs ?: original.dateTakenMs,
+    // The visible original is a new MediaStore row; keep its link so the
+    // viewer can restore or discard it later.
+    originalBackupId = outcome.backupId ?: original.originalBackupId,
+    originalBackupSizeBytes = outcome.backupSizeBytes ?: original.originalBackupSizeBytes,
+    originalBackupName = outcome.backupPath.ifBlank { original.originalBackupName },
 )
 
 /** Date fields read from a MediaStore row before an in-place overwrite. */
@@ -138,17 +147,30 @@ internal fun mediaDatesRestored(
 class Compressor(
     private val context: Context,
     private val photoDao: PhotoDao,
+    private val originals: OriginalsRepository,
 ) {
     val backupDir: File get() = File(context.filesDir, "originals")
 
     suspend fun compress(
         photo: PhotoEntity,
         targetKb: Int,
-        /** Keep the pre-compression backup after a successful write. */
-        keepOriginal: Boolean = true,
+        /** Publish the original into the originals album instead of discarding it. */
+        retainOriginal: Boolean = true,
     ): CompressOutcome {
         require(!photo.isVideo) { "Videos are read-only and never compressed" }
         checkActive()
+        // Re-encoding an already-compressed photo would replace the pristine
+        // original with a lossy copy. Keep the first original instead.
+        if (photo.compressedAtMs != null) {
+            return CompressOutcome(
+                originalBytes = photo.originalSizeBytes ?: photo.sizeBytes,
+                newBytes = photo.sizeBytes,
+                quality = 100,
+                width = photo.width,
+                height = photo.height,
+                backupPath = photo.originalBackupName ?: "",
+            )
+        }
         val profiler = CompressionProfiler(photo.displayName)
         val uri = MediaStoreRow.itemUri(photo.isVideo, photo.id)
         val original = profiler.time("read") { readBytes(uri) }
@@ -178,11 +200,26 @@ class Compressor(
         val orientation = profiler.time("exifRead") { readOrientationFromBytes(original) }
         checkActive()
 
-        // --- backup BEFORE touching the original -------------------------
+        // --- temporary safety copy BEFORE touching the original ----------
+        // The retained original is published as a real MediaStore row; this
+        // private copy only covers the window between publishing and the
+        // in-place write, and is removed once the write finishes/fails.
         backupDir.mkdirs()
         val ext = photo.displayName.substringAfterLast('.', "bin")
         val backup = File(backupDir, "${photo.id}-${System.currentTimeMillis()}.$ext")
         profiler.time("backup") { backup.writeBytes(original) }
+        var published: PublishedOriginal? = null
+
+        /** Publish the original just before the write, so a failed encode leaves nothing behind. */
+        suspend fun publishOriginal(): PublishedOriginal? {
+            if (!retainOriginal) return null
+            published?.let { return it }
+            published = profiler.time("publishOriginal") {
+                originals.insertOriginal(photo, original)
+                    ?: error("Cannot publish the original into the originals album")
+            }
+            return published
+        }
 
         // --- ladders ------------------------------------------------------
         // Start where the target can plausibly be met: encoding a 16 MP photo
@@ -198,10 +235,11 @@ class Compressor(
             bounds.outHeight,
             targetBytes,
         )
-        // A write can fail after the backup was created (MediaStore permission
-        // denials, OOM). Only keep the backup once the original was replaced;
-        // otherwise failed attempts leave 10 MB orphan files behind.
-        var wrote = false
+        // Once the write starts the original has been replaced. The published
+        // album copy (if any) is the user's recoverable original, so it must
+        // survive a later failure or cancellation even though this temporary
+        // file does not.
+        var overwriteStarted = false
         try {
             var best: Encoded? = null
             for (maxDim in CompressionMath.dimensionsFor(decodeTop, startDim)) {
@@ -226,10 +264,9 @@ class Compressor(
                 if (floor.bytes <= targetBytes) {
                     val chosen = bestQualityUnder(scaled, targetBytes, floor, profiler)
                     scaled.recycle()
-                    val written = writeThrough(photo, uri, chosen.bytesArray, original, backup, profiler)
-                    // From here on the original has been replaced: a later
-                    // cancellation must keep the backup.
-                    wrote = true
+                    val originalCopy = publishOriginal()
+                    overwriteStarted = true
+                    val written = writeThrough(photo, uri, chosen.bytesArray, original, profiler)
                     val refreshStart = System.nanoTime()
                     val outcome = refreshRow(
                         photo,
@@ -239,13 +276,15 @@ class Compressor(
                             quality = chosen.quality,
                             width = width,
                             height = height,
-                            backupPath = backup.absolutePath,
+                            backupPath = originalCopy?.displayName ?: "",
+                            backupId = originalCopy?.id,
+                            backupSizeBytes = originalCopy?.sizeBytes,
                         ),
                     )
                     profiler.record("refresh", System.nanoTime() - refreshStart)
                     checkActive()
                     restoreDateTaken(uri, photo, written.dateTakenMs)
-                    if (!keepOriginal) backup.delete()
+                    backup.delete()
                     profiler.logTotal()
                     return outcome
                 }
@@ -264,8 +303,9 @@ class Compressor(
             // Nothing hit the target: write the smallest result actually
             // encoded (the old code re-encoded a fixed 384 px rung).
             val fallback = requireNotNull(best) { "No encodable result" }
-            val written = writeThrough(photo, uri, fallback.data, original, backup, profiler)
-            wrote = true
+            val originalCopy = publishOriginal()
+            overwriteStarted = true
+            val written = writeThrough(photo, uri, fallback.data, original, profiler)
             val refreshStart = System.nanoTime()
             val outcome = refreshRow(
                 photo,
@@ -275,18 +315,22 @@ class Compressor(
                     quality = fallback.quality,
                     width = fallback.width,
                     height = fallback.height,
-                    backupPath = backup.absolutePath,
+                    backupPath = originalCopy?.displayName ?: "",
+                    backupId = originalCopy?.id,
+                    backupSizeBytes = originalCopy?.sizeBytes,
                 ),
             )
             profiler.record("refresh", System.nanoTime() - refreshStart)
             checkActive()
             restoreDateTaken(uri, photo, written.dateTakenMs)
-            if (!keepOriginal) backup.delete()
+            backup.delete()
             profiler.logTotal()
             return outcome
         } catch (t: Throwable) {
-            // The original is still untouched when no write happened.
-            if (!wrote) backup.delete()
+            // No overwrite happened: discard an original we published and the
+            // temporary copy, so a failed attempt leaves no hidden storage.
+            if (!overwriteStarted) published?.let { originals.discard(it.id) }
+            backup.delete()
             profiler.logTotal()
             throw t
         }
@@ -392,7 +436,6 @@ class Compressor(
         uri: Uri,
         webpBytes: ByteArray,
         original: ByteArray,
-        backup: File,
         profiler: CompressionProfiler,
     ): Written {
         // Snapshot the dates BEFORE truncating the row: MediaProvider rewrites
@@ -435,11 +478,8 @@ class Compressor(
             checkActive()
             val written = temp.length()
             profiler.time("writeMediaStore") {
-                context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
-                    temp.inputStream().use { it.copyTo(out) }
-                } ?: error("Cannot open output stream for $uri")
+                MediaOverwrite.write(context, uri, temp.readBytes())
             }
-            check(backup.exists())
             return Written(written, dateTaken)
         } finally {
             temp.delete()

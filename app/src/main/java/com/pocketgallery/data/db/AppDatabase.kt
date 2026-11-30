@@ -53,16 +53,28 @@ object DbMigrations {
         }
     }
 
+    private val MIGRATION_6_7 = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE photos ADD COLUMN originalBackupId INTEGER")
+            db.execSQL("ALTER TABLE photos ADD COLUMN originalBackupSizeBytes INTEGER")
+            db.execSQL("ALTER TABLE photos ADD COLUMN originalBackupName TEXT")
+            db.execSQL("ALTER TABLE photos ADD COLUMN backupOfPhotoId INTEGER")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_photos_backupOfPhotoId ON photos(backupOfPhotoId)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_photos_originalBackupId ON photos(originalBackupId)")
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
         MIGRATION_3_4,
         MIGRATION_4_5,
         MIGRATION_5_6,
+        MIGRATION_6_7,
     )
 }
 
-/** Schema v6 (v6 = archive original path, so archived photos can move to and from a system album). */
+/** Schema v7 (v7 = links between compressed photos and their kept originals). */
 @Database(
     entities = [
         PhotoEntity::class,
@@ -73,7 +85,7 @@ object DbMigrations {
         SearchDocEntity::class,
         SearchIndexEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

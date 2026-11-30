@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import com.pocketgallery.data.media.ArchiveAlbum
+import com.pocketgallery.data.media.OriginalsAlbum
 
 private val Context.dataStore by preferencesDataStore(name = "pocketgallery_settings")
 
@@ -54,6 +55,7 @@ class SettingsStore(private val context: Context) {
         val AUTO_COMPRESS = booleanPreferencesKey("auto_compress")
         val AUTO_COMPRESS_DAYS = intPreferencesKey("auto_compress_interval_days")
         val ARCHIVE_ALBUM_NAME = stringPreferencesKey("archive_album_name")
+        val ORIGINALS_ALBUM_NAME = stringPreferencesKey("originals_album_name")
     }
 
     val blocklist: Flow<Set<String>> =
@@ -151,5 +153,18 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setArchiveAlbumName(name: String) {
         context.dataStore.edit { it[Keys.ARCHIVE_ALBUM_NAME] = name }
+    }
+
+    /** The originals-album directory name in use, resolved on first compress. */
+    val originalsAlbumName: Flow<String> =
+        context.dataStore.data.map { prefs ->
+            prefs[Keys.ORIGINALS_ALBUM_NAME] ?: OriginalsAlbum.DEFAULT_NAME
+        }
+
+    suspend fun originalsAlbumNamePersisted(): String? =
+        context.dataStore.data.first()[Keys.ORIGINALS_ALBUM_NAME]
+
+    suspend fun setOriginalsAlbumName(name: String) {
+        context.dataStore.edit { it[Keys.ORIGINALS_ALBUM_NAME] = name }
     }
 }

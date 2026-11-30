@@ -31,7 +31,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Compress
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.TextSnippet
@@ -137,6 +139,10 @@ fun DetailScreen(
     val snackbar = remember { SnackbarHostState() }
     var showInfo by remember { mutableStateOf(false) }
     var showTextTab by remember { mutableStateOf(false) }
+    // Original-copy actions are confirmed here; the ViewModel performs the
+    // MediaStore write/discard only after the user explicitly agrees.
+    var restoreTarget by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    var discardBackupId by remember { mutableStateOf<Long?>(null) }
 
     val photos = state.photos
     // Fully hide the top while the viewer is open (reported: the top was not
@@ -281,8 +287,18 @@ fun DetailScreen(
                             tint = Color.White,
                         )
                         // Compress the current photo in place; the icon becomes
-                        // a spinner while the encode runs.
-                        if (!current.isVideo) {
+                        // a spinner while the encode runs. Backup rows (and
+                        // already-compressed photos with a kept original) are
+                        // never re-encoded: that would destroy the original.
+                        val backupId = when {
+                            current.backupOfPhotoId != null -> current.id
+                            else -> current.originalBackupId
+                        }
+                        val targetId = when {
+                            current.backupOfPhotoId != null -> current.backupOfPhotoId
+                            else -> current.id
+                        }
+                        if (!current.isVideo && backupId == null) {
                             if (compressing) {
                                 Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                                     CircularProgressIndicator(
@@ -299,6 +315,20 @@ fun DetailScreen(
                                     tint = Color.White,
                                 )
                             }
+                        }
+                        if (backupId != null) {
+                            HintIconButton(
+                                icon = Icons.Default.Restore,
+                                hint = stringResource(R.string.detail_restore_original),
+                                onClick = { restoreTarget = backupId to targetId },
+                                tint = Color.White,
+                            )
+                            HintIconButton(
+                                icon = Icons.Default.DeleteForever,
+                                hint = stringResource(R.string.detail_discard_original),
+                                onClick = { discardBackupId = backupId },
+                                tint = Color.White,
+                            )
                         }
                         HintIconButton(
                             icon = Icons.Default.Info,
@@ -380,6 +410,51 @@ fun DetailScreen(
                     InfoPanel(current)
                 }
             }
+        }
+
+        restoreTarget?.let { (backupId, targetId) ->
+            AlertDialog(
+                onDismissRequest = { restoreTarget = null },
+                title = { Text(stringResource(R.string.detail_restore_original)) },
+                text = { Text(stringResource(R.string.detail_restore_confirm)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            restoreTarget = null
+                            vm.restoreOriginal(backupId, targetId)
+                        },
+                    ) {
+                        Text(stringResource(R.string.action_ok))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { restoreTarget = null }) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                },
+            )
+        }
+        discardBackupId?.let { backupId ->
+            AlertDialog(
+                onDismissRequest = { discardBackupId = null },
+                title = { Text(stringResource(R.string.detail_discard_original)) },
+                text = { Text(stringResource(R.string.detail_discard_confirm)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            discardBackupId = null
+                            vm.discardOriginal(backupId)
+                        },
+                    ) {
+                        Text(stringResource(R.string.action_ok))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { discardBackupId = null }) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                },
+            )
         }
     }
 }

@@ -83,7 +83,9 @@ class GalleryRepository(
     suspend fun search(query: String): List<PhotoEntity> {
         val match = com.pocketgallery.data.search.SearchQuery.match(query) ?: return emptyList()
         val ids = searchDao.photoIdsMatching(match)
-        return photos(ids).sortedByDescending { it.dateTakenMs }
+        return photos(ids)
+            .filter { it.backupOfPhotoId == null }
+            .sortedByDescending { it.dateTakenMs }
     }
 
     suspend fun photos(ids: List<Long>): List<PhotoEntity> {
@@ -98,6 +100,12 @@ class GalleryRepository(
 
     fun observeArchived(): Flow<List<PhotoEntity>> =
         photoDao.observeArchivedIds()
+            .distinctUntilChanged()
+            .map { photos(it) }
+
+    /** Original copies of compressed photos, shown only in the originals album. */
+    fun observeOriginalBackups(): Flow<List<PhotoEntity>> =
+        photoDao.observeBackupIds()
             .distinctUntilChanged()
             .map { photos(it) }
 

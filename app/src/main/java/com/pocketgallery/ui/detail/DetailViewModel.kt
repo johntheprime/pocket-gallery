@@ -123,6 +123,13 @@ class DetailViewModel(
     /** Archive/unarchive waiting for the write-consent result. */
     private var pendingArchive: Pair<Long, Boolean>? = null
 
+    /** In-place writes share one consent launcher: know which job to resume. */
+    private enum class PendingWriteOp { COMPRESS, RESTORE }
+    private var pendingWriteOp = PendingWriteOp.COMPRESS
+
+    /** Original copy id → compressed photo id, waiting for write consent. */
+    private var pendingRestore: Pair<Long, Long>? = null
+
     /** True while the current photo is being compressed in place. */
     private val compressState = MutableStateFlow(false)
     val compressing: StateFlow<Boolean> get() = compressState
@@ -196,7 +203,8 @@ class DetailViewModel(
 
     /**
      * Compress the photo currently on screen in place (round 10). Uses the
-     * global target and keeps a backup, mirroring the batch action.
+     * global target and keeps the original in the originals album, mirroring
+     * the batch default.
      *
      * Always ask for the batch write consent first, exactly like the gallery
      * selection path: a successful `rw` probe does not prove that MediaStore
@@ -213,6 +221,8 @@ class DetailViewModel(
             return
         }
         if (compressState.value) return
+        pendingWriteOp = PendingWriteOp.COMPRESS
+        pendingRestore = null
         viewModelScope.launch {
             try {
                 pendingWrite.value = Container.repository.prepareWrite(listOf(current.id))
@@ -244,8 +254,18 @@ class DetailViewModel(
             return
         }
         if (!granted) {
+            pendingRestore = null
+            pendingWriteOp = PendingWriteOp.COMPRESS
             message.value = R.string.selection_write_denied to emptyList()
             token.value += 1
+            return
+        }
+        val restore = pendingRestore
+        val op = pendingWriteOp
+        pendingRestore = null
+        pendingWriteOp = PendingWriteOp.COMPRESS
+        if (op == PendingWriteOp.RESTORE && restore != null) {
+            doRestore(restore.first, restore.second)
             return
         }
         val current = photos.value.getOrNull(index.value) ?: return
@@ -260,7 +280,7 @@ class DetailViewModel(
                 val targetKb = Container.settings.compression.first().targetKb
                 // Decode/encode is heavy; never run it on the main thread.
                 withContext(Dispatchers.Default) {
-                    Container.compressor.compress(photo, targetKb, keepOriginal = true)
+                    Container.compressor.compress(photo, targetKb, retainOriginal = true)
                 }
                 // Refresh the row so the info panel and grid reflect the new
                 // size/compressed flag without leaving the viewer.
@@ -276,6 +296,133 @@ class DetailViewModel(
                 fail(e)
             } finally {
                 compressState.value = false
+                token.value += 1
+            }
+        }
+    }
+
+    /**
+     * Restore a kept original over its compressed photo. Both ids are supplied
+     * by the viewer: it may be showing the original (backup → target) or the
+     * compressed photo (target → backup). Restoring still rewrites the target
+     * in place, so it uses the same write-consent flow as compression.
+     */
+    fun restoreOriginal(backupId: Long, targetId: Long) {
+        if (compressState.value) return
+        pendingWriteOp = PendingWriteOp.RESTORE
+        pendingRestore = backupId to targetId
+        viewModelScope.launch {
+            val target = Container.repository.photo(targetId)
+            if (target == null) {
+                pendingRestore = null
+                pendingWriteOp = PendingWriteOp.COMPRESS
+                return@launch
+            }
+            try {
+                pendingWrite.value = Container.repository.prepareWrite(listOf(targetId))
+            } catch (e: CancellationException) {
+                pendingRestore = null
+                pendingWriteOp = PendingWriteOp.COMPRESS
+                throw e
+            } catch (e: Exception) {
+                pendingRestore = null
+                pendingWriteOp = PendingWriteOp.COMPRESS
+                if (Container.compressor.canWrite(target)) {
+                    doRestore(backupId, targetId)
+                } else {
+                    message.value = R.string.selection_write_failed to listOf(e.message ?: "?")
+                    token.value += 1
+                }
+            }
+        }
+    }
+
+    private fun doRestore(backupId: Long, targetId: Long) {
+        if (compressState.value) return
+        compressState.value = true
+        viewModelScope.launch {
+            try {
+                val viewedBackup = photos.value.any { it.id == backupId }
+                val ok = withContext(Dispatchers.IO) {
+                    Container.originals.restore(backupId, targetId)
+                }
+                if (!ok) {
+                    message.value = R.string.detail_restore_failed to emptyList()
+                    token.value += 1
+                    return@launch
+                }
+                val refreshed = Container.repository.photo(targetId)
+                photos.value = photos.value.mapNotNull { photo ->
+                    when {
+                        photo.id == targetId -> refreshed ?: photo
+                        photo.id == backupId -> null
+                        else -> photo
+                    }
+                }
+                if (viewedBackup && refreshed != null) {
+                    val targetIndex = photos.value.indexOfFirst { it.id == targetId }
+                    if (targetIndex >= 0) {
+                        session.select(targetIndex)
+                        index.value = targetIndex
+                        jumpSeq += 1
+                        jump.value = PagerJump(jumpSeq, targetIndex)
+                    }
+                }
+                val safeIndex = index.value.coerceIn(0, (photos.value.size - 1).coerceAtLeast(0))
+                if (safeIndex != index.value) {
+                    session.select(safeIndex)
+                    index.value = safeIndex
+                }
+                message.value = R.string.detail_restore_done to emptyList()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                fail(e)
+            } finally {
+                compressState.value = false
+                token.value += 1
+            }
+        }
+    }
+
+    /** Discard only the app-created original; the compressed photo is untouched. */
+    fun discardOriginal(backupId: Long) {
+        val targetId = photos.value.firstNotNullOfOrNull { photo ->
+            when {
+                photo.id == backupId -> photo.backupOfPhotoId
+                photo.originalBackupId == backupId -> photo.id
+                else -> null
+            }
+        }
+        viewModelScope.launch {
+            try {
+                val ok = withContext(Dispatchers.IO) {
+                    Container.originals.discard(backupId)
+                }
+                if (!ok) {
+                    message.value = R.string.detail_discard_failed to emptyList()
+                    token.value += 1
+                    return@launch
+                }
+                val refreshed = targetId?.let { Container.repository.photo(it) }
+                photos.value = photos.value.mapNotNull { photo ->
+                    when {
+                        photo.id == backupId -> null
+                        targetId != null && photo.id == targetId -> refreshed ?: photo
+                        else -> photo
+                    }
+                }
+                val safeIndex = index.value.coerceIn(0, (photos.value.size - 1).coerceAtLeast(0))
+                if (safeIndex != index.value) {
+                    session.select(safeIndex)
+                    index.value = safeIndex
+                }
+                message.value = R.string.detail_discard_done to emptyList()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                fail(e)
+            } finally {
                 token.value += 1
             }
         }

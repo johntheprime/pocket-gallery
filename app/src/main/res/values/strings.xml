@@ -86,8 +86,10 @@
     <string name="compress_estimate_lines">将压缩 %1$d 张照片</string>
     <string name="compress_estimate_current">当前总大小：%1$s</string>
     <string name="compress_estimate_ceiling">目标：每张 ≤ %1$d KB，合计 ≤ %2$s</string>
-    <string name="compress_estimate_saving">预计最多节省：%1$s</string>
-    <string name="compress_keep_original">保留原图备份（默认不保留）</string>
+    <string name="compress_estimate_saving_immediate">立即节省：%1$s</string>
+    <string name="compress_estimate_saving_after_discard">删除原图副本后可节省：%1$s</string>
+    <string name="compress_remove_original">直接删除原图副本（不可恢复）</string>
+    <string name="compress_remove_original_note">默认保留原图到「PocketGallery Originals」相册；不勾选时手机空间不会立即释放。</string>
     <string name="compress_grant_hint">要跳过逐张确认，请允许访问照片位置信息，并一次性授予“修改和删除媒体”权限。</string>
     <string name="compress_select_first">请先选择要压缩的照片</string>
     <string name="detail_compressed_at">压缩日期</string>
@@ -200,6 +202,14 @@
     <string name="task_compress">压缩</string>
     <string name="action_compress">压缩</string>
     <string name="detail_compress_done">压缩完成</string>
+    <string name="detail_restore_original">恢复原图</string>
+    <string name="detail_discard_original">删除原图副本</string>
+    <string name="detail_restore_confirm">用原图覆盖当前照片？压缩版本将被替换，原图副本会移除。</string>
+    <string name="detail_discard_confirm">永久删除原图副本？压缩后的照片不会受影响。</string>
+    <string name="detail_restore_done">原图已恢复</string>
+    <string name="detail_restore_failed">恢复原图失败</string>
+    <string name="detail_discard_done">原图副本已删除</string>
+    <string name="detail_discard_failed">删除原图副本失败</string>
     <string name="selection_compress_cancelled">已取消压缩</string>
     <string name="cond_ocr_text">文字数量</string>
     <string name="cond_ocr_lines">≥ %1$d 行</string>

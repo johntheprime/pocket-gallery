@@ -22,6 +22,8 @@ import com.pocketgallery.data.model.StyleTag
         Index("dateModifiedMs"),
         Index("ocrStatus"),
         Index("archived"),
+        Index("backupOfPhotoId"),
+        Index("originalBackupId"),
     ],
 )
 data class PhotoEntity(
@@ -55,4 +57,12 @@ data class PhotoEntity(
     val originalDateTakenMs: Long? = null,
     /** Folder the photo lived in before being archived into the system album, so unarchive can move it back. */
     val originalRelativePath: String? = null,
+    /** MediaStore id of the original copy kept in the originals album, null = none. */
+    val originalBackupId: Long? = null,
+    /** Size of the kept original copy. */
+    val originalBackupSizeBytes: Long? = null,
+    /** Display name of the kept original copy. */
+    val originalBackupName: String? = null,
+    /** Set on an original-copy row: the compressed photo it belongs to. */
+    val backupOfPhotoId: Long? = null,
 )

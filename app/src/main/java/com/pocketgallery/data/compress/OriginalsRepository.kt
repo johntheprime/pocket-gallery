@@ -1,0 +1,257 @@
+package com.pocketgallery.data.compress
+
+import android.content.Context
+import android.net.Uri
+import android.os.Environment
+import android.provider.MediaStore
+import com.pocketgallery.data.db.dao.AlbumDao
+import com.pocketgallery.data.db.dao.PhotoDao
+import com.pocketgallery.data.db.entity.AlbumEntity
+import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.media.MediaOverwrite
+import com.pocketgallery.data.media.AlbumNames
+import com.pocketgallery.data.media.ArchiveAlbum
+import com.pocketgallery.data.media.MediaStoreRow
+import com.pocketgallery.data.media.OriginalsAlbum
+import com.pocketgallery.data.model.OcrStatus
+import com.pocketgallery.data.model.StyleTag
+import com.pocketgallery.data.settings.SettingsStore
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/** A published original copy in the system album. */
+data class PublishedOriginal(
+    val id: Long,
+    val displayName: String,
+    val sizeBytes: Long,
+)
+
+/**
+ * Merge the fresh MediaStore row after a restore with the state we own. The
+ * compressed row's OCR/style/archive flags survive; the backup link is cleared
+ * because the original now *is* the photo.
+ */
+internal fun restoredEntity(
+    compressed: PhotoEntity,
+    backup: PhotoEntity,
+    fresh: PhotoEntity,
+    writtenBytes: Long,
+): PhotoEntity = fresh.copy(
+    sizeBytes = writtenBytes,
+    width = backup.width,
+    height = backup.height,
+    mime = backup.mime,
+    dateTakenMs = compressed.originalDateTakenMs ?: compressed.dateTakenMs,
+    dateModifiedMs = fresh.dateModifiedMs,
+    styleTag = compressed.styleTag,
+    ocrStatus = compressed.ocrStatus,
+    archived = compressed.archived,
+    originalRelativePath = compressed.originalRelativePath,
+    compressedAtMs = null,
+    originalSizeBytes = null,
+    originalDateTakenMs = null,
+    originalBackupId = null,
+    originalBackupSizeBytes = null,
+    originalBackupName = null,
+)
+
+/**
+ * Owns the original copies of compressed photos. They live as ordinary
+ * MediaStore images in a dedicated system album, so the user can see and
+ * restore/discard them; the app never deletes a photo it did not create.
+ */
+class OriginalsRepository(
+    private val context: Context,
+    private val photoDao: PhotoDao,
+    private val albumDao: AlbumDao,
+    private val settings: SettingsStore,
+) {
+
+    fun observeBackups(): Flow<List<PhotoEntity>> =
+        photoDao.observeBackupIds()
+            .distinctUntilChanged()
+            .map { ids ->
+                val result = ArrayList<PhotoEntity>(ids.size)
+                for (chunk in ids.chunked(900)) result.addAll(photoDao.byIds(chunk))
+                result
+            }
+
+    suspend fun backups(): List<PhotoEntity> = withContext(Dispatchers.IO) {
+        val ids = photoDao.observeBackupIds().first()
+        val result = ArrayList<PhotoEntity>(ids.size)
+        for (chunk in ids.chunked(900)) result.addAll(photoDao.byIds(chunk))
+        result
+    }
+
+    suspend fun totalBackupBytes(): Long = backups().sumOf { it.sizeBytes }
+
+    /** Resolve (and remember) the originals album name, never clobbering a system album. */
+    suspend fun albumName(): String = withContext(Dispatchers.IO) {
+        settings.originalsAlbumNamePersisted()?.takeIf { it.isNotBlank() }?.let { return@withContext it }
+        val existing = ArchiveAlbum.systemBuckets(context.contentResolver) +
+            photoDao.distinctBuckets().map { it.bucketName }
+        val name = OriginalsAlbum.resolveName(existing)
+        settings.setOriginalsAlbumName(name)
+        name
+    }
+
+    /**
+     * Publish [bytes] as the original of [photo] and return its display name.
+     * Called *before* the in-place overwrite, so a failed write still leaves a
+     * visible original the user can restore.
+     */
+    suspend fun insertOriginal(photo: PhotoEntity, bytes: ByteArray): PublishedOriginal? =
+        withContext(Dispatchers.IO) {
+            val album = albumName()
+            val ext = photo.displayName.substringAfterLast('.', "jpg")
+            val name = OriginalsAlbum.displayName(photo.id, System.currentTimeMillis(), ext)
+            var insertedId: Long? = null
+            try {
+                val id = OriginalsAlbum.insert(
+                    resolver = context.contentResolver,
+                    albumName = album,
+                    displayName = name,
+                    mime = photo.mime,
+                    dateTakenMs = photo.originalDateTakenMs ?: photo.dateTakenMs,
+                    dateModifiedMs = photo.dateModifiedMs,
+                    bytes = bytes,
+                ) ?: return@withContext null
+                insertedId = id
+                ensureAlbumRow(id, album)
+                photoDao.upsertAll(
+                    listOf(
+                        PhotoEntity(
+                            id = id,
+                            bucketId = OriginalsAlbum.bucketIdOf(context.contentResolver, id) ?: "",
+                            bucketName = album,
+                            relativePath = OriginalsAlbum.directory(album),
+                            displayName = name,
+                            mime = photo.mime,
+                            isVideo = false,
+                            width = photo.width,
+                            height = photo.height,
+                            sizeBytes = bytes.size.toLong(),
+                            dateTakenMs = photo.originalDateTakenMs ?: photo.dateTakenMs,
+                            dateModifiedMs = photo.dateModifiedMs,
+                            styleTag = StyleTag.UNKNOWN.name,
+                            ocrStatus = OcrStatus.NOT_RUN.name,
+                            backupOfPhotoId = photo.id,
+                        ),
+                    ),
+                )
+                // Link both rows before the overwrite. If the in-place write
+                // or row refresh fails, the original is still restorable.
+                photoDao.setOriginalBackup(photo.id, id, bytes.size.toLong(), name)
+                PublishedOriginal(id, name, bytes.size.toLong())
+            } catch (e: CancellationException) {
+                insertedId?.let {
+                    OriginalsAlbum.delete(context.contentResolver, it)
+                    photoDao.deleteByIds(listOf(it))
+                }
+                photoDao.clearOriginalBackup(listOf(photo.id))
+                throw e
+            } catch (t: Exception) {
+                // A half-published original is worse than no original at all.
+                insertedId?.let {
+                    OriginalsAlbum.delete(context.contentResolver, it)
+                    photoDao.deleteByIds(listOf(it))
+                }
+                photoDao.clearOriginalBackup(listOf(photo.id))
+                null
+            }
+        }
+
+    private suspend fun ensureAlbumRow(photoId: Long, albumName: String) {
+        val bucketId = OriginalsAlbum.bucketIdOf(context.contentResolver, photoId) ?: return
+        if (albumDao.systemByBucket(bucketId) != null) return
+        val taken = albumDao.all().map { it.name }.toSet()
+        albumDao.insert(
+            AlbumEntity(
+                name = AlbumNames.uniqueFor(albumName, bucketId, taken),
+                isSystem = true,
+                bucketId = bucketId,
+                createdAtMs = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    /** Permanently remove an original copy we created. Never touches the compressed photo. */
+    suspend fun discard(backupId: Long): Boolean = withContext(Dispatchers.IO) {
+        val backup = photoDao.byId(backupId) ?: return@withContext false
+        val targetId = backup.backupOfPhotoId ?: return@withContext false
+        // A row the user already removed from the system gallery is already
+        // disposed of; only refuse when the MediaStore row still exists.
+        if (!OriginalsAlbum.delete(context.contentResolver, backupId) &&
+            queryFresh(backupId) != null
+        ) return@withContext false
+        photoDao.deleteByIds(listOf(backupId))
+        photoDao.clearOriginalBackup(listOf(targetId))
+        true
+    }
+
+    suspend fun discardAll(): Int = withContext(Dispatchers.IO) {
+        var removed = 0
+        for (backup in backups()) if (discard(backup.id)) removed++
+        removed
+    }
+
+    /** Replace the compressed photo with its kept original and remove the copy. */
+    suspend fun restore(backupId: Long, targetId: Long): Boolean = withContext(Dispatchers.IO) {
+        val backup = photoDao.byId(backupId) ?: return@withContext false
+        val compressed = photoDao.byId(targetId) ?: return@withContext false
+        if (backup.backupOfPhotoId != targetId || compressed.originalBackupId != backupId) {
+            return@withContext false
+        }
+        val uri = MediaStoreRow.itemUri(isVideo = false, id = backupId)
+        val bytes = readBytes(uri)
+        val targetUri = MediaStoreRow.itemUri(isVideo = false, id = targetId)
+        // After this point the original is being written; keep the copy until
+        // the row is verified, even if the caller cancels.
+        MediaOverwrite.write(context, targetUri, bytes)
+        val path = mediaFilePath(compressed, targetUri)
+        if (path != null) {
+            android.media.MediaScannerConnection.scanFile(context, arrayOf(path), arrayOf(backup.mime)) { _, _ -> }
+        }
+        val fresh = queryFresh(targetId) ?: return@withContext false
+        if (!OriginalsAlbum.delete(context.contentResolver, backupId) &&
+            queryFresh(backupId) != null
+        ) return@withContext false
+        val merged = restoredEntity(compressed, backup, fresh, bytes.size.toLong())
+        photoDao.upsertAll(listOf(merged))
+        photoDao.deleteByIds(listOf(backupId))
+        true
+    }
+
+    private fun readBytes(uri: Uri): ByteArray =
+        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: error("Cannot read original $uri")
+
+    private fun queryFresh(id: Long): PhotoEntity? = context.contentResolver.query(
+        MediaStoreRow.filesCollection(),
+        MediaStoreRow.PROJECTION,
+        "_id=?",
+        arrayOf(id.toString()),
+        null,
+    )?.use { c -> if (c.moveToFirst()) MediaStoreRow.Row.fromCursor(c)?.toEntity() else null }
+
+    private fun mediaFilePath(photo: PhotoEntity, uri: Uri): String? {
+        runCatching {
+            context.contentResolver.query(
+                uri,
+                arrayOf(MediaStore.MediaColumns.DATA),
+                null, null, null,
+            )?.use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) return c.getString(0)
+            }
+        }
+        val relative = photo.relativePath.trim('/')
+        if (relative.isEmpty() || photo.displayName.isBlank()) return null
+        return File(Environment.getExternalStorageDirectory(), "$relative/${photo.displayName}").absolutePath
+    }
+}

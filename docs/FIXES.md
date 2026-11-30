@@ -402,7 +402,9 @@ math is unit-tested in `ViewerDismissTest`.
 The estimate dialog has a "keep a backup of the originals" checkbox, off by
 default. Unchecked batches delete the pre-compression backup after a
 successful write; checked batches keep it until the user explicitly discards
-it.
+it. **Superseded by F36** (round 24): originals are now kept by default in a
+visible system album, and the opt-in checkbox removes the original copy
+directly.
 
 ### F14 — Dense-grid scrolling
 

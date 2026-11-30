@@ -119,7 +119,8 @@ Full write-up: `companion device-experiment notes`
 - `Compressor`: decode → EXIF-fix → downscale (max-dimension ladder) → WebP
   quality ladder 95→40 floor → stop at ≤ target else keep q40 result →
   publish the original into the `PocketGallery Originals` MediaStore album
-  (unless the user opted to remove it directly) → overwrite in place via
+  with normalised EXIF capture date tags (unless the user opted to remove it
+  directly) → overwrite in place via
   MediaStore `ContentResolver`, keeping the compressed row's `_ID`, folder,
   dates, OCR and albums. The app-private copy is only a short-lived staging
   file.

@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
+import android.util.Log
+import androidx.exifinterface.media.ExifInterface
 import com.pocketgallery.data.db.dao.AlbumDao
 import com.pocketgallery.data.db.dao.PhotoDao
 import com.pocketgallery.data.db.entity.AlbumEntity
@@ -111,6 +113,13 @@ class OriginalsRepository(
             val album = albumName()
             val ext = photo.displayName.substringAfterLast('.', "jpg")
             val name = OriginalsAlbum.displayName(photo.id, System.currentTimeMillis(), ext)
+            val takenMs = photo.originalDateTakenMs ?: photo.dateTakenMs
+            // MediaProvider re-derives DATE_TAKEN when the pending row is
+            // published: camera JPEGs carry EXIF so they keep the capture date,
+            // but screenshots and downloads without EXIF fall back to the
+            // publish time. Stamp the date into the copy so the system album
+            // shows the real capture date too.
+            val publishedBytes = withCaptureDate(bytes, takenMs, ext)
             var insertedId: Long? = null
             try {
                 val id = OriginalsAlbum.insert(
@@ -118,9 +127,9 @@ class OriginalsRepository(
                     albumName = album,
                     displayName = name,
                     mime = photo.mime,
-                    dateTakenMs = photo.originalDateTakenMs ?: photo.dateTakenMs,
+                    dateTakenMs = takenMs,
                     dateModifiedMs = photo.dateModifiedMs,
-                    bytes = bytes,
+                    bytes = publishedBytes,
                 ) ?: return@withContext null
                 insertedId = id
                 ensureAlbumRow(id, album)
@@ -136,8 +145,8 @@ class OriginalsRepository(
                             isVideo = false,
                             width = photo.width,
                             height = photo.height,
-                            sizeBytes = bytes.size.toLong(),
-                            dateTakenMs = photo.originalDateTakenMs ?: photo.dateTakenMs,
+                            sizeBytes = publishedBytes.size.toLong(),
+                            dateTakenMs = takenMs,
                             dateModifiedMs = photo.dateModifiedMs,
                             styleTag = StyleTag.UNKNOWN.name,
                             ocrStatus = OcrStatus.NOT_RUN.name,
@@ -147,8 +156,8 @@ class OriginalsRepository(
                 )
                 // Link both rows before the overwrite. If the in-place write
                 // or row refresh fails, the original is still restorable.
-                photoDao.setOriginalBackup(photo.id, id, bytes.size.toLong(), name)
-                PublishedOriginal(id, name, bytes.size.toLong())
+                photoDao.setOriginalBackup(photo.id, id, publishedBytes.size.toLong(), name)
+                PublishedOriginal(id, name, publishedBytes.size.toLong())
             } catch (e: CancellationException) {
                 insertedId?.let {
                     OriginalsAlbum.delete(context.contentResolver, it)
@@ -166,6 +175,53 @@ class OriginalsRepository(
                 null
             }
         }
+
+    /**
+     * Add a capture date to the published copy. Pixels are untouched; only the
+     * EXIF date tags are normalised, so a scanner that ignores DATE_TAKEN
+     * writes still recovers the instant the photo was actually taken.
+     */
+    private fun withCaptureDate(bytes: ByteArray, dateTakenMs: Long, extension: String): ByteArray {
+        val ext = extension.trim().trim('.').ifEmpty { "jpg" }
+        val temp = File.createTempFile("pg-original-date", ".$ext", context.cacheDir)
+        return try {
+            temp.writeBytes(bytes)
+            runCatching {
+                val exif = ExifInterface(temp.absolutePath)
+                val stamp = exifDateLocal(dateTakenMs)
+                exif.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, stamp.dateTime)
+                exif.setAttribute(ExifInterface.TAG_DATETIME, stamp.dateTime)
+                exif.setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, stamp.offset)
+                exif.setAttribute(ExifInterface.TAG_OFFSET_TIME, stamp.offset)
+                exif.saveAttributes()
+            }.onFailure { Log.w(TAG, "Could not stamp the capture date on the original copy", it) }
+            temp.readBytes()
+        } finally {
+            temp.delete()
+        }
+    }
+
+    /**
+     * Correct originals published by earlier builds: their room rows picked up
+     * MediaStore's publish-time DATE_TAKEN on the first sync. The compressed
+     * photo still holds the true baseline, so it is authoritative here.
+     */
+    suspend fun repairDates(): Int = withContext(Dispatchers.IO) {
+        val backs = backups()
+        if (backs.isEmpty()) return@withContext 0
+        val targetIds = backs.mapNotNull { it.backupOfPhotoId }.distinct()
+        val targets = HashMap<Long, PhotoEntity>(targetIds.size)
+        for (chunk in targetIds.chunked(900)) {
+            for (target in photoDao.byIds(chunk)) targets[target.id] = target
+        }
+        val fixes = backs.mapNotNull { backup ->
+            val target = targets[backup.backupOfPhotoId] ?: return@mapNotNull null
+            val correct = target.originalDateTakenMs ?: target.dateTakenMs
+            if (backup.dateTakenMs == correct) null else backup.copy(dateTakenMs = correct)
+        }
+        if (fixes.isNotEmpty()) photoDao.upsertAll(fixes)
+        fixes.size
+    }
 
     private suspend fun ensureAlbumRow(photoId: Long, albumName: String) {
         val bucketId = OriginalsAlbum.bucketIdOf(context.contentResolver, photoId) ?: return
@@ -253,5 +309,9 @@ class OriginalsRepository(
         val relative = photo.relativePath.trim('/')
         if (relative.isEmpty() || photo.displayName.isBlank()) return null
         return File(Environment.getExternalStorageDirectory(), "$relative/${photo.displayName}").absolutePath
+    }
+
+    private companion object {
+        const val TAG = "OriginalsRepository"
     }
 }

@@ -26,15 +26,19 @@ data class SyncResult(
  * Compressed photos must not inherit MediaStore's rewritten DATE_TAKEN: an
  * in-place overwrite makes MediaProvider report the write time as the capture
  * date. Keep the pre-compression value (and its baseline) so the grid keeps
- * grouping the photo under the day it was actually taken. Uncompressed rows
- * pass through unchanged.
+ * grouping the photo under the day it was actually taken. Original rows in the
+ * originals album keep the date they were published with for the same reason.
+ * Uncompressed rows pass through unchanged.
  */
 internal fun preserveCompressionMetadata(old: PhotoEntity, fresh: PhotoEntity): PhotoEntity {
-    if (old.compressedAtMs == null) return fresh
+    val isBackup = old.backupOfPhotoId != null
+    if (old.compressedAtMs == null && !isBackup) return fresh
     val originalDate = old.originalDateTakenMs ?: old.dateTakenMs
     return fresh.copy(
         dateTakenMs = originalDate,
-        originalDateTakenMs = originalDate,
+        // A backup is not a compressed photo: it has no compression baseline
+        // of its own, only the capture date we published it with.
+        originalDateTakenMs = if (isBackup) old.originalDateTakenMs else originalDate,
         compressedAtMs = old.compressedAtMs,
         originalSizeBytes = old.originalSizeBytes,
     )

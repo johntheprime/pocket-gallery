@@ -68,6 +68,33 @@ class IndexedPhotoMergeTest {
     }
 
     @Test
+    fun `original album row keeps the capture date when MediaStore drifts`() {
+        val old = photo().copy(
+            id = 99,
+            compressedAtMs = null,
+            originalSizeBytes = null,
+            originalDateTakenMs = null,
+            originalBackupId = null,
+            originalBackupSizeBytes = null,
+            originalBackupName = null,
+            backupOfPhotoId = 7,
+            relativePath = "Pictures/PocketGallery_Originals/",
+            dateTakenMs = 1_700_000_000_000,
+        )
+        val drifted = old.copy(dateTakenMs = 1_900_000_000_000) // publish time
+
+        // Date drift alone must not rewrite the row (or group it under the
+        // compression day), and it must not invent compression metadata.
+        assertNull(mergeIndexedPhoto(old, drifted))
+        val merged = mergeIndexedPhoto(old, drifted.copy(displayName = "pg-original-7-new.jpg"))
+        assertNotNull(merged)
+        assertEquals(old.dateTakenMs, merged!!.dateTakenMs)
+        assertNull(merged.compressedAtMs)
+        assertNull(merged.originalDateTakenMs)
+        assertEquals(old.backupOfPhotoId, merged.backupOfPhotoId)
+    }
+
+    @Test
     fun `real metadata change is persisted with user state intact`() {
         val old = photo()
         val merged = mergeIndexedPhoto(old, old.copy(displayName = "IMG_0007_NEW.webp"))

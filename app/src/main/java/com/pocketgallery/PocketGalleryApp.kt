@@ -94,6 +94,10 @@ class PocketGalleryApp : Application() {
         // Re-apply the periodic compression schedule on every launch: it
         // survives process death but the interval may have changed.
         appScope.launch { AutoCompressScheduler.apply(this@PocketGalleryApp) }
+        // Originals published before 0.19.1 picked up MediaStore's publish
+        // time as their date on the first sync; restore the capture date from
+        // the linked compressed photo. Room-only, no media permission needed.
+        appScope.launch { Container.originals.repairDates() }
         // Indexing is triggered by the UI (phase 2 sync button), never on
         // startup without the user's media permission granted.
     }

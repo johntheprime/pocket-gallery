@@ -268,17 +268,12 @@ installed. Checked boxes await your on-device check.**
 
 ## Round 24 — visible originals album + restore (0.19.0 / 64)
 
-- [ ] FV-29 Install the build and verify on-device that compression creates a
+- [x] FV-29 Install the build and verify on-device that compression creates a
       visible `PocketGallery Originals` system album by default, that the
       opt-in "remove original directly" tick leaves no original copy, and that
       Restore/Discard from the viewer work without touching other photos.
-      Partially verified on 0.19.0: album, opt-in removal, Restore and Discard
-      all work. Open defect — the original copy shows the compression time as
-      its photo date instead of the capture date (FV-30) — keeps this unchecked.
-- [ ] FV-30 Preserve the capture date on originals published into the originals
-      album: MediaProvider rewrites DATE_TAKEN when the pending row is
-      published, so restore the original capture date after publishing and
-      verify on-device.
+      Album, opt-in removal, Restore and Discard were verified on 0.19.0; the
+      capture-date defect was verified fixed on 0.19.1 (FV-30).
 - [x] Published pre-compression originals as indexed MediaStore images in a
       dedicated system album, linked from the compressed rows (DB v7).
 - [x] Changed the batch estimate to keep originals by default, with an explicit
@@ -286,3 +281,18 @@ installed. Checked boxes await your on-device check.**
 - [x] Added confirmed restore/discard actions in the viewer; hid Compress for
       original rows and made re-compression of a compressed photo a no-op.
 - [x] Version bumped to 0.19.0 / 64 (feature → minor bump).
+
+## Round 25 — original copy capture date (0.19.1 / 65)
+
+- [x] FV-30 Install the build and verify on-device that an original published
+      into `PocketGallery Originals` shows the photo's capture date (not the
+      compression time), including a screenshot with no EXIF date. Verified on
+      `Screenshot_2026-11-30-11-03-24-243_com.eastmoney.android.berlin.jpg`:
+      MediaStore `datetaken`, Room `dateTakenMs` and the file's EXIF
+      `DateTimeOriginal` all read 11:03:24, while `date_added` remains the
+      12:05:27 compression time. Checks done, this round committed.
+- [x] Stamped the capture date into the published original so MediaProvider
+      cannot replace it with the publish time when the pending row is shown.
+- [x] Preserved that date in the indexer and repaired originals published by
+      0.19.0 from the linked compressed photo's baseline (`IndexedPhotoMergeTest`).
+- [x] Version bumped to 0.19.1 / 65 (fix → patch bump).

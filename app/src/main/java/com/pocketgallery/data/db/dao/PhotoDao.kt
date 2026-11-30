@@ -12,8 +12,18 @@ interface PhotoDao {
      * Grid source: non-archived ids, newest first. Full rows are reloaded in
      * chunks by the repository — a 10k-row `SELECT *` overflows CursorWindow.
      */
-    @Query("SELECT id FROM photos WHERE archived = 0 ORDER BY dateTakenMs DESC, id DESC")
+    @Query(
+        "SELECT id FROM photos WHERE archived = 0 AND backupOfPhotoId IS NULL " +
+            "ORDER BY dateTakenMs DESC, id DESC",
+    )
     fun observeGalleryIds(): Flow<List<Long>>
+
+    /** Original copies of compressed photos, for the dedicated album screen. */
+    @Query("SELECT id FROM photos WHERE backupOfPhotoId IS NOT NULL ORDER BY dateTakenMs DESC")
+    fun observeBackupIds(): Flow<List<Long>>
+
+    @Query("SELECT * FROM photos WHERE originalBackupId = :backupId LIMIT 1")
+    suspend fun byOriginalBackupId(backupId: Long): PhotoEntity?
 
     @Query("SELECT id FROM photos WHERE archived = 1 ORDER BY dateModifiedMs DESC")
     fun observeArchivedIds(): Flow<List<Long>>
@@ -45,19 +55,41 @@ interface PhotoDao {
      * full-entity batch reads are paged by id and reloaded in 900-row chunks.
      */
     @Query(
-        "SELECT id FROM photos WHERE NOT isVideo AND ocrStatus IN ('NOT_RUN', 'FAILED') " +
+        "SELECT id FROM photos WHERE NOT isVideo AND backupOfPhotoId IS NULL " +
+            "AND ocrStatus IN ('NOT_RUN', 'FAILED') " +
             "ORDER BY dateModifiedMs DESC, id DESC LIMIT :limit OFFSET :offset",
     )
     suspend fun pendingOcrIds(limit: Int, offset: Int): List<Long>
 
-    @Query("SELECT COUNT(*) FROM photos WHERE NOT isVideo AND ocrStatus IN ('NOT_RUN', 'FAILED')")
+    @Query(
+        "SELECT COUNT(*) FROM photos WHERE NOT isVideo AND backupOfPhotoId IS NULL " +
+            "AND ocrStatus IN ('NOT_RUN', 'FAILED')",
+    )
     suspend fun pendingOcrCount(): Int
 
     @Query(
-        "SELECT id FROM photos WHERE NOT isVideo ORDER BY dateModifiedMs DESC, id DESC " +
-            "LIMIT :limit OFFSET :offset",
+        "SELECT id FROM photos WHERE NOT isVideo AND backupOfPhotoId IS NULL " +
+            "ORDER BY dateModifiedMs DESC, id DESC LIMIT :limit OFFSET :offset",
     )
     suspend fun allImageIds(limit: Int, offset: Int): List<Long>
+
+    @Query(
+        "UPDATE photos SET originalBackupId = :backupId, " +
+            "originalBackupSizeBytes = :sizeBytes, originalBackupName = :name " +
+            "WHERE id = :photoId",
+    )
+    suspend fun setOriginalBackup(
+        photoId: Long,
+        backupId: Long,
+        sizeBytes: Long,
+        name: String,
+    )
+
+    @Query(
+        "UPDATE photos SET originalBackupId = NULL, originalBackupSizeBytes = NULL, " +
+            "originalBackupName = NULL WHERE id IN (:photoIds)",
+    )
+    suspend fun clearOriginalBackup(photoIds: List<Long>)
 
     @Query(
         "SELECT id FROM photos WHERE bucketId = :bucketId ORDER BY dateModifiedMs DESC, id DESC " +
@@ -75,13 +107,16 @@ interface PhotoDao {
     @Query("SELECT id FROM photos WHERE ocrStatus = 'RUNNING'")
     suspend fun runningOcrIds(): List<Long>
 
-    @Query("SELECT COUNT(*) FROM photos WHERE NOT isVideo AND ocrStatus IN ('NOT_RUN', 'FAILED')")
+    @Query(
+        "SELECT COUNT(*) FROM photos WHERE NOT isVideo AND backupOfPhotoId IS NULL " +
+            "AND ocrStatus IN ('NOT_RUN', 'FAILED')",
+    )
     fun observePendingOcrCount(): Flow<Int>
 
     @Query("SELECT COUNT(*) FROM photos WHERE archived = 1")
     fun observeArchivedCount(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM photos")
+    @Query("SELECT COUNT(*) FROM photos WHERE backupOfPhotoId IS NULL")
     fun observeTotalCount(): Flow<Int>
 
     @Query("SELECT bucketId, COUNT(*) AS count FROM photos GROUP BY bucketId")

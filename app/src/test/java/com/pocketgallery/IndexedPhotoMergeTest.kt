@@ -30,6 +30,9 @@ class IndexedPhotoMergeTest {
         originalSizeBytes = 8_000_000,
         originalDateTakenMs = 1_700_000_000_000,
         originalRelativePath = "DCIM/Camera/",
+        originalBackupId = 99,
+        originalBackupSizeBytes = 8_000_000,
+        originalBackupName = "pg-original-7-1700000000000.jpg",
     )
 
     @Test
@@ -75,6 +78,8 @@ class IndexedPhotoMergeTest {
         assertEquals(old.ocrStatus, merged.ocrStatus)
         assertEquals(old.archived, merged.archived)
         assertEquals(old.originalRelativePath, merged.originalRelativePath)
+        assertEquals(old.originalBackupId, merged.originalBackupId)
+        assertEquals(old.originalBackupName, merged.originalBackupName)
         assertEquals(old.dateTakenMs, merged.dateTakenMs)
     }
 

@@ -6,6 +6,11 @@ import com.pocketgallery.data.db.entity.PhotoEntity
  * Worst-case space estimate for a batch compression: every image is targeted
  * at [targetKb], so the ceiling is count × target. Compression stops at the
  * first rung meeting the target and may keep more detail (larger file).
+ *
+ * Keeping an original in the originals album does not free space immediately:
+ * the bytes merely move to a visible album. [expectedSavingBytes] is the gain
+ * *after* the user discards those copies; [immediateSavingBytes] is zero while
+ * they are kept.
  */
 data class CompressEstimate(
     val count: Int,
@@ -14,6 +19,9 @@ data class CompressEstimate(
 ) {
     val targetCeilingBytes: Long get() = count.toLong() * targetKb.coerceAtLeast(20) * 1024L
     val expectedSavingBytes: Long get() = (currentBytes - targetCeilingBytes).coerceAtLeast(0)
+
+    fun immediateSavingBytes(discardOriginal: Boolean): Long =
+        if (discardOriginal) expectedSavingBytes else 0L
 }
 
 object CompressEstimator {

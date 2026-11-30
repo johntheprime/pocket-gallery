@@ -154,7 +154,7 @@ fun GalleryScreen(
     val compressEstimate by vm.compressEstimate.collectAsState()
     val compressProgress by vm.compressProgress.collectAsState()
     val ocrProgress by vm.ocrProgress.collectAsState()
-    val keepOriginal by vm.keepOriginalOnCompress.collectAsState()
+    val discardOriginal by vm.discardOriginalOnCompress.collectAsState()
     val needsWriteGrant by vm.needsWriteGrant.collectAsState()
     val pinch = remember { GridPinch() }
     val gridState = rememberLazyGridState()
@@ -735,10 +735,18 @@ fun GalleryScreen(
                     )
                     Text(
                         stringResource(
-                            R.string.compress_estimate_saving,
-                            formatBytes(estimate.expectedSavingBytes),
+                            R.string.compress_estimate_saving_immediate,
+                            formatBytes(estimate.immediateSavingBytes(discardOriginal)),
                         ),
                         color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        stringResource(
+                            R.string.compress_estimate_saving_after_discard,
+                            formatBytes(estimate.expectedSavingBytes),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(8.dp))
                     Row(
@@ -746,14 +754,19 @@ fun GalleryScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Checkbox(
-                            checked = keepOriginal,
-                            onCheckedChange = vm::setKeepOriginal,
+                            checked = discardOriginal,
+                            onCheckedChange = vm::setDiscardOriginal,
                         )
                         Text(
-                            stringResource(R.string.compress_keep_original),
+                            stringResource(R.string.compress_remove_original),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
+                    Text(
+                        stringResource(R.string.compress_remove_original_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     if (needsWriteGrant) {
                         Spacer(Modifier.height(4.dp))
                         Text(

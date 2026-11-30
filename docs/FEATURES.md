@@ -404,3 +404,36 @@ started. The photos are independent.
 - The top-bar progress chip's cancel button is unchanged, but it now takes
   effect promptly.
 
+
+
+# Round 24 — 0.19.0 / code 64
+
+## F36 — Visible originals album with restore
+
+**Request.** Compression did not seem to free space, and the kept originals
+were invisible in app-private storage. Originals should be kept by default in a
+real system album, removable only by an explicit choice, and restorable.
+
+**Change.**
+- Before an in-place overwrite, `OriginalsRepository` publishes the
+  pre-compression bytes as a new MediaStore image in `PocketGallery Originals`
+  (falling back to `pg-originals` if that bucket name is taken). The compressed
+  photo keeps its own `_ID`, folder, dates, OCR and albums; only a short-lived
+  staging copy remains in `filesDir/originals`.
+- The estimate checkbox is now **"remove the original copy directly"**, off by
+  default. The estimate shows space saved immediately (zero while originals are
+  kept) and space saved after those copies are discarded. Rules/scheduled
+  compression keep originals by default.
+- Both sides are linked in Room (schema v7). Original rows never appear in the
+  main gallery, OCR queues or search results; they appear in the system album
+  and can be opened in the viewer.
+- The viewer hides Compress for original/compressed-with-original rows and
+  offers confirmed **Restore original** and **Discard original copy** actions.
+  Restore overwrites the compressed row in place, preserves its user/OCR state,
+  clears the compression flags and removes the original copy; discard deletes
+  only the app-created original, never the compressed photo.
+- Re-compressing an already-compressed photo is a no-op, so the pristine original
+  cannot be replaced by a second lossy encode.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; on-device
+check pending.

@@ -30,7 +30,9 @@ class CompressedEntityTest {
         quality = 40,
         width = 1739,
         height = 1306,
-        backupPath = "/tmp/backup.jpg",
+        backupPath = "pg-original-42-1700000000000.jpg",
+        backupId = 99L,
+        backupSizeBytes = 11_656_288,
     )
 
     @Test
@@ -48,6 +50,9 @@ class CompressedEntityTest {
         assertEquals(1_700_000_500_000L, merged.dateModifiedMs)
         assertEquals(1_700_000_500_123L, merged.compressedAtMs)
         assertEquals(11_656_288L, merged.originalSizeBytes)
+        assertEquals(99L, merged.originalBackupId)
+        assertEquals(11_656_288L, merged.originalBackupSizeBytes)
+        assertEquals("pg-original-42-1700000000000.jpg", merged.originalBackupName)
     }
 
     @Test

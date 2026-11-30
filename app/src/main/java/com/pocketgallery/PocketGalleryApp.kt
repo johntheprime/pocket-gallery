@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import com.pocketgallery.data.GalleryRepository
 import com.pocketgallery.data.compress.Compressor
+import com.pocketgallery.data.compress.OriginalsRepository
 import com.pocketgallery.data.db.AppDatabase
 import com.pocketgallery.data.db.DbMigrations
 import com.pocketgallery.data.ocr.MlKitOcrEngine
@@ -54,7 +55,11 @@ object Container {
         )
     }
 
-    val compressor: Compressor by lazy { Compressor(appContext, db.photoDao()) }
+    val originals: OriginalsRepository by lazy {
+        OriginalsRepository(appContext, db.photoDao(), db.albumDao(), settings)
+    }
+
+    val compressor: Compressor by lazy { Compressor(appContext, db.photoDao(), originals) }
 
     val ruleRunner: RuleRunner by lazy {
         RuleRunner(

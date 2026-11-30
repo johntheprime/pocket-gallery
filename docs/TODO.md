@@ -257,11 +257,32 @@ installed. Checked boxes await your on-device check.**
 
 ## Round 23 — automatic backup purge removed (0.18.1 / 63)
 
-- [ ] FV-28 Install the build and verify on-device that compression no longer
+- [x] FV-28 Install the build and verify on-device that compression no longer
       silently deletes kept originals after 30 days, and that the Settings
-      screen no longer offers a retention slider. Check this box after
-      verification, then commit this round.
+      screen no longer offers a retention slider. Verified on 0.19.0; the fix
+      itself shipped in 0.18.1 / 63.
 - [x] Removed `BackupPurge`, its rule/scheduled callers, the
       `backupPurgeDays` setting and its four-locale strings. Kept originals now
       stay until the user explicitly discards them (`docs/FIXES.md` B34).
 - [x] Version bumped to 0.18.1 / 63 (fix → patch bump).
+
+## Round 24 — visible originals album + restore (0.19.0 / 64)
+
+- [ ] FV-29 Install the build and verify on-device that compression creates a
+      visible `PocketGallery Originals` system album by default, that the
+      opt-in "remove original directly" tick leaves no original copy, and that
+      Restore/Discard from the viewer work without touching other photos.
+      Partially verified on 0.19.0: album, opt-in removal, Restore and Discard
+      all work. Open defect — the original copy shows the compression time as
+      its photo date instead of the capture date (FV-30) — keeps this unchecked.
+- [ ] FV-30 Preserve the capture date on originals published into the originals
+      album: MediaProvider rewrites DATE_TAKEN when the pending row is
+      published, so restore the original capture date after publishing and
+      verify on-device.
+- [x] Published pre-compression originals as indexed MediaStore images in a
+      dedicated system album, linked from the compressed rows (DB v7).
+- [x] Changed the batch estimate to keep originals by default, with an explicit
+      "remove original directly" tick and immediate/post-discard saving figures.
+- [x] Added confirmed restore/discard actions in the viewer; hid Compress for
+      original rows and made re-compression of a compressed photo a no-op.
+- [x] Version bumped to 0.19.0 / 64 (feature → minor bump).

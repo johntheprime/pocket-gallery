@@ -85,9 +85,13 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     val compressProgress: StateFlow<CompressProgress?> = compressProgressState
     private var compressJob: Job? = null
 
-    /** "Keep original" checkbox in the estimate dialog; off by default. */
-    private val keepOriginal = MutableStateFlow(false)
-    val keepOriginalOnCompress: StateFlow<Boolean> = keepOriginal
+    /**
+     * "Remove the original directly" checkbox in the estimate dialog. Off by
+     * default: the original is kept in the visible originals album. Ticking it
+     * discards only the pre-compression copy, never the compressed photo.
+     */
+    private val discardOriginal = MutableStateFlow(false)
+    val discardOriginalOnCompress: StateFlow<Boolean> = discardOriginal
 
     /**
      * Whether the compress estimate dialog should offer the one-time
@@ -98,8 +102,8 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     private val needsWriteGrantState = MutableStateFlow(false)
     val needsWriteGrant: StateFlow<Boolean> = needsWriteGrantState
 
-    fun setKeepOriginal(keep: Boolean) {
-        keepOriginal.value = keep
+    fun setDiscardOriginal(discard: Boolean) {
+        discardOriginal.value = discard
     }
 
     /** Custom albums for the add-to-album chooser (system = buckets, implicit). */
@@ -381,8 +385,8 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     fun compressSelection() {
         val ids = selection.value.toList()
         if (ids.isEmpty()) return
-        // Each batch starts with the option unselected, as requested.
-        keepOriginal.value = false
+        // Each batch starts with originals kept; discarding is opt-in.
+        discardOriginal.value = false
         viewModelScope.launch {
             val targetKb = repo.settings.compression.first().targetKb
             val photos = repo.photos(ids)
@@ -500,7 +504,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     private fun startCompression(ids: List<Long>) {
         selection.value = emptySet()
         selectionOnly.value = false
-        val keep = keepOriginal.value
+        val retain = !discardOriginal.value
         compressJob = viewModelScope.launch {
             val ok = AtomicInteger(0)
             val failed = AtomicInteger(0)
@@ -528,7 +532,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                     },
                 ) { _, photo ->
                     try {
-                        Container.compressor.compress(photo, targetKb, keepOriginal = keep)
+                        Container.compressor.compress(photo, targetKb, retainOriginal = retain)
                         ok.incrementAndGet()
                     } catch (e: CancellationException) {
                         throw e

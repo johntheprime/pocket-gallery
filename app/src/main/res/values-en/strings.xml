@@ -86,8 +86,10 @@
     <string name="compress_estimate_lines">Compress %1$d photos</string>
     <string name="compress_estimate_current">Current total: %1$s</string>
     <string name="compress_estimate_ceiling">Target: ≤ %1$d KB each, ≤ %2$s total</string>
-    <string name="compress_estimate_saving">Expected saving up to: %1$s</string>
-    <string name="compress_keep_original">Keep a backup of the originals (off by default)</string>
+    <string name="compress_estimate_saving_immediate">Saved immediately: %1$s</string>
+    <string name="compress_estimate_saving_after_discard">Saved after discarding the original copy: %1$s</string>
+    <string name="compress_remove_original">Remove the original copy directly (not recoverable)</string>
+    <string name="compress_remove_original_note">Originals are kept in the “PocketGallery Originals” album by default; leaving this unticked does not free space immediately.</string>
     <string name="compress_grant_hint">To skip the per-photo confirmation, allow photo location access and grant “Modify and delete media” once.</string>
     <string name="compress_select_first">Select photos to compress first</string>
     <string name="detail_compressed_at">Compressed on</string>
@@ -200,6 +202,14 @@
     <string name="task_compress">Compress</string>
     <string name="action_compress">Compress</string>
     <string name="detail_compress_done">Compression complete</string>
+    <string name="detail_restore_original">Restore original</string>
+    <string name="detail_discard_original">Discard original copy</string>
+    <string name="detail_restore_confirm">Replace this photo with its original? The compressed version is overwritten and the original copy is removed.</string>
+    <string name="detail_discard_confirm">Permanently discard the original copy? The compressed photo is not affected.</string>
+    <string name="detail_restore_done">Original restored</string>
+    <string name="detail_restore_failed">Could not restore the original</string>
+    <string name="detail_discard_done">Original copy discarded</string>
+    <string name="detail_discard_failed">Could not discard the original copy</string>
     <string name="selection_compress_cancelled">Compression cancelled</string>
     <string name="cond_ocr_text">Text amount</string>
     <string name="cond_ocr_lines">≥ %1$d lines</string>

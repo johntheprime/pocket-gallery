@@ -12,6 +12,7 @@ import com.pocketgallery.data.search.SearchDocWriter
 import com.pocketgallery.data.settings.IndexState
 import com.pocketgallery.data.settings.SettingsStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 data class SyncResult(
@@ -87,14 +88,24 @@ internal fun mergeIndexedPhoto(old: PhotoEntity, fresh: PhotoEntity): PhotoEntit
     val effectiveFresh = normalizedFresh(old, fresh)
     val merged = when {
         old.fileChanged(effectiveFresh) ->
-            preserveCompressionMetadata(old, effectiveFresh)
-                .copy(archived = old.archived, originalRelativePath = old.originalRelativePath)
+            preserveCompressionMetadata(old, effectiveFresh).copy(
+                archived = old.archived,
+                originalRelativePath = old.originalRelativePath,
+                originalBackupId = old.originalBackupId,
+                originalBackupSizeBytes = old.originalBackupSizeBytes,
+                originalBackupName = old.originalBackupName,
+                backupOfPhotoId = old.backupOfPhotoId,
+            )
         old.metadataChanged(effectiveFresh) ->
             preserveCompressionMetadata(old, effectiveFresh).copy(
                 styleTag = old.styleTag,
                 ocrStatus = old.ocrStatus,
                 archived = old.archived,
                 originalRelativePath = old.originalRelativePath,
+                originalBackupId = old.originalBackupId,
+                originalBackupSizeBytes = old.originalBackupSizeBytes,
+                originalBackupName = old.originalBackupName,
+                backupOfPhotoId = old.backupOfPhotoId,
             )
         else -> return null
     }
@@ -123,6 +134,7 @@ class MediaStoreIndexer(
 
     suspend fun sync(): SyncResult = withContext(Dispatchers.IO) {
         val blocklist = settings.blocklistOnce()
+        val originalsDir = OriginalsAlbum.directory(settings.originalsAlbumName.first())
         val state = settings.indexStateOnce()
 
         val store = MediaStoreRow.filesCollection()
@@ -170,9 +182,18 @@ class MediaStoreIndexer(
         for (row in incoming) {
             val old = existing[row.id]
             if (old == null) {
-                val fresh = row.toEntity()
+                val fresh = row.toEntity().let { entity ->
+                    // A sync can race the insert of a published original; link
+                    // it from its display name so it never enters the gallery.
+                    if (row.relativePath.equals(originalsDir, ignoreCase = true)) {
+                        entity.copy(backupOfPhotoId = OriginalsAlbum.linkedPhotoId(row.displayName))
+                    } else {
+                        entity
+                    }
+                }
                 changed.add(fresh)
-                staleIds.add(row.id)
+                // Original copies never carry OCR text to invalidate.
+                if (fresh.backupOfPhotoId == null) staleIds.add(row.id)
                 continue
             }
             val fresh = normalizedFresh(old, normalizedArchiveMove(old, row.toEntity()))
@@ -196,7 +217,7 @@ class MediaStoreIndexer(
         }
         if (changed.isNotEmpty()) {
             photoDao.upsertAll(changed)
-            docWriter.reindexGalleryDocs(changed)
+            docWriter.reindexGalleryDocs(changed.filter { it.backupOfPhotoId == null })
         }
 
         // --- deletion pass: cheap full _ID projection --------------------

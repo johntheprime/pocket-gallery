@@ -437,3 +437,14 @@ real system album, removable only by an explicit choice, and restorable.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; on-device
 check pending.
+
+## F37 — Configurable viewer button order
+
+The viewer's bottom bar is no longer hardcoded in source order. Settings →
+**Viewer button order** lists the five slots (adjacent photos, text, compress /
+original actions, archive, photo info) with up/down controls; the order is
+persisted in DataStore and applies to every photo viewer. Unknown or duplicate
+stored ids are ignored and missing actions are appended, so older preferences
+stay valid. The default order puts **Photo info last** (adjacent → text →
+compress → archive → info); buttons that do not apply to the current photo are
+still skipped, so the visible sequence can be shorter.

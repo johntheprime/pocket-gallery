@@ -56,6 +56,7 @@ class SettingsStore(private val context: Context) {
         val AUTO_COMPRESS_DAYS = intPreferencesKey("auto_compress_interval_days")
         val ARCHIVE_ALBUM_NAME = stringPreferencesKey("archive_album_name")
         val ORIGINALS_ALBUM_NAME = stringPreferencesKey("originals_album_name")
+        val VIEWER_ACTION_ORDER = stringPreferencesKey("viewer_action_order")
     }
 
     val blocklist: Flow<Set<String>> =
@@ -166,5 +167,16 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setOriginalsAlbumName(name: String) {
         context.dataStore.edit { it[Keys.ORIGINALS_ALBUM_NAME] = name }
+    }
+
+    /** Order of the viewer's bottom buttons; unknown/duplicate ids are ignored. */
+    val viewerActionOrder: Flow<List<ViewerAction>> =
+        context.dataStore.data.map { prefs ->
+            ViewerAction.sanitize(prefs[Keys.VIEWER_ACTION_ORDER]?.split(',') ?: emptyList())
+        }
+
+    suspend fun setViewerActionOrder(order: List<ViewerAction>) {
+        val ids = ViewerAction.sanitize(order.map { it.id }).joinToString(",") { it.id }
+        context.dataStore.edit { it[Keys.VIEWER_ACTION_ORDER] = ids }
     }
 }

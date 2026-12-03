@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
@@ -65,6 +67,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketgallery.R
 import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.data.settings.AppLanguage
+import com.pocketgallery.data.settings.ViewerAction
 import com.pocketgallery.ui.common.ManageMediaPolicy
 import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.theme.DockBottomClearance
@@ -326,6 +329,55 @@ fun SettingsScreen(
                 leadingContent = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
                 modifier = Modifier.clickable { vm.runAutoCompressNow() },
             )
+
+            Divider(Modifier.padding(vertical = 12.dp))
+
+            // --- viewer bottom-bar order ----------------------------------
+            Text(
+                stringResource(R.string.settings_viewer_actions_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            Text(
+                stringResource(R.string.settings_viewer_actions_summary),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            state.viewerActionOrder.forEachIndexed { index, action ->
+                val label = when (action) {
+                    ViewerAction.NEIGHBORS -> stringResource(R.string.action_view_adjacent)
+                    ViewerAction.TEXT -> stringResource(R.string.text_tab)
+                    ViewerAction.PROCESS -> stringResource(R.string.settings_viewer_action_process)
+                    ViewerAction.ARCHIVE -> stringResource(R.string.action_archive)
+                    ViewerAction.INFO -> stringResource(R.string.detail_info)
+                }
+                ListItem(
+                    headlineContent = { Text(label) },
+                    trailingContent = {
+                        Row {
+                            IconButton(
+                                onClick = { vm.moveViewerAction(action, towardEnd = false) },
+                                enabled = index > 0,
+                            ) {
+                                Icon(
+                                    Icons.Default.ArrowUpward,
+                                    stringResource(R.string.settings_viewer_action_up),
+                                )
+                            }
+                            IconButton(
+                                onClick = { vm.moveViewerAction(action, towardEnd = true) },
+                                enabled = index < state.viewerActionOrder.lastIndex,
+                            ) {
+                                Icon(
+                                    Icons.Default.ArrowDownward,
+                                    stringResource(R.string.settings_viewer_action_down),
+                                )
+                            }
+                        }
+                    },
+                )
+            }
 
             Divider(Modifier.padding(vertical = 12.dp))
 

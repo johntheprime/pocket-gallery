@@ -226,6 +226,13 @@
     <string name="settings_auto_compress_run_now">立即執行一次</string>
     <string name="settings_auto_compress_run_now_hint">手動執行一次壓縮規則（僅壓縮動作）</string>
 
+    <!-- Viewer bottom-bar order -->
+    <string name="settings_viewer_actions_title">瀏覽頁按鈕順序</string>
+    <string name="settings_viewer_actions_summary">調整照片瀏覽頁底部按鈕的排列順序</string>
+    <string name="settings_viewer_action_process">壓縮 / 原圖操作</string>
+    <string name="settings_viewer_action_up">上移</string>
+    <string name="settings_viewer_action_down">下移</string>
+
     <!-- Language -->
     <string name="settings_language">語言</string>
     <string name="settings_language_restart">切換後應用程式會重新啟動</string>

@@ -226,6 +226,13 @@
     <string name="settings_auto_compress_run_now">Run once now</string>
     <string name="settings_auto_compress_run_now_hint">Runs the compression rules once, manually (compress actions only)</string>
 
+    <!-- Viewer bottom-bar order -->
+    <string name="settings_viewer_actions_title">Viewer button order</string>
+    <string name="settings_viewer_actions_summary">Reorder the buttons at the bottom of the photo viewer</string>
+    <string name="settings_viewer_action_process">Compress / original actions</string>
+    <string name="settings_viewer_action_up">Move up</string>
+    <string name="settings_viewer_action_down">Move down</string>
+
     <!-- Language -->
     <string name="settings_language">Language</string>
     <string name="settings_language_restart">The app restarts after switching.</string>

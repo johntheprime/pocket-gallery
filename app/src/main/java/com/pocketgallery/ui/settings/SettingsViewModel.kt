@@ -11,6 +11,7 @@ import com.pocketgallery.data.settings.AppLanguage
 import com.pocketgallery.data.settings.AutomationSettings
 import com.pocketgallery.data.settings.CompressionSettings
 import com.pocketgallery.data.settings.LanguageStore
+import com.pocketgallery.data.settings.ViewerAction
 import com.pocketgallery.data.rules.AutoCompressScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,6 +32,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val blocklistError: Boolean = false,
         val compression: CompressionSettings = CompressionSettings(),
         val automation: AutomationSettings = AutomationSettings(),
+        val viewerActionOrder: List<ViewerAction> = ViewerAction.DEFAULT_ORDER,
         val manageMediaGranted: Boolean = false,
         val languageTag: String = "",
         val appVersion: String = BuildConfig.VERSION_NAME,
@@ -59,8 +61,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             manageMediaGranted,
             language,
             repo.settings.automation,
-        ) { granted, tag, automation ->
-            Toggles(granted, tag, automation)
+            repo.settings.viewerActionOrder,
+        ) { granted, tag, automation, order ->
+            Toggles(granted, tag, automation, order)
         },
     ) { blocklist, text, err, compression, toggles ->
         UiState(
@@ -69,6 +72,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             blocklistError = err,
             compression = compression,
             automation = toggles.automation,
+            viewerActionOrder = toggles.viewerActionOrder,
             manageMediaGranted = toggles.manageMediaGranted,
             languageTag = toggles.languageTag,
         )
@@ -78,6 +82,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val manageMediaGranted: Boolean,
         val languageTag: String,
         val automation: AutomationSettings,
+        val viewerActionOrder: List<ViewerAction>,
     )
 
     data class SyncUi(
@@ -118,6 +123,18 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setCompressionTargetKb(kb: Int) {
         viewModelScope.launch { repo.settings.setCompressionTargetKb(kb) }
+    }
+
+    /** Move one viewer action one slot up or down and persist the new order. */
+    fun moveViewerAction(action: ViewerAction, towardEnd: Boolean) {
+        viewModelScope.launch {
+            val order = ViewerAction.move(
+                repo.settings.viewerActionOrder.first(),
+                action,
+                towardEnd,
+            )
+            repo.settings.setViewerActionOrder(order)
+        }
     }
 
     fun setAutoOcr(enabled: Boolean) {

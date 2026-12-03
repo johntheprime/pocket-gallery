@@ -10,6 +10,7 @@ import com.pocketgallery.data.GalleryRepository.ArchiveResult
 import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.ocr.OcrHighlight
+import com.pocketgallery.data.settings.ViewerAction
 import com.pocketgallery.ui.common.ArchiveFeedback
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -66,6 +67,14 @@ class DetailViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
     val state: StateFlow<UiState> get() = stateFlow
+
+    /** User-configured order of the bottom bar buttons. */
+    val viewerActionOrder: StateFlow<List<ViewerAction>> =
+        Container.settings.viewerActionOrder.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            ViewerAction.DEFAULT_ORDER,
+        )
 
     /** OCR lines of the currently viewed photo (phase 3 text tab). */
     @OptIn(ExperimentalCoroutinesApi::class)

@@ -99,6 +99,7 @@ import coil.request.ImageRequest
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.settings.ViewerAction
 import com.pocketgallery.ui.common.HintIconButton
 import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.gallery.photoUri
@@ -135,6 +136,7 @@ fun DetailScreen(
     val jumpRequest by vm.jumpRequest.collectAsState()
     val writeRequest by vm.writeRequest.collectAsState()
     val compressing by vm.compressing.collectAsState()
+    val actionOrder by vm.viewerActionOrder.collectAsState()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var showInfo by remember { mutableStateOf(false) }
@@ -252,99 +254,134 @@ fun DetailScreen(
         bottomBar = {
             val current = photos.getOrNull(pagerState.currentPage)
             if (current != null) {
+                // Backup rows (and already-compressed photos with a kept
+                // original) are never re-encoded: that would destroy the
+                // original. They get restore/discard instead of compress.
+                val backupId = when {
+                    current.backupOfPhotoId != null -> current.id
+                    else -> current.originalBackupId
+                }
+                val targetId = when {
+                    current.backupOfPhotoId != null -> current.backupOfPhotoId
+                    else -> current.id
+                }
                 Surface(color = Color.Black.copy(alpha = 0.6f)) {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // Search results only: temporarily wander into the
-                        // surrounding gallery; back returns to the search hit.
-                        if (highlightQuery != null) {
-                            HintIconButton(
-                                icon = if (neighborsMode) Icons.Default.LinkOff else Icons.Default.Link,
-                                hint = stringResource(
-                                    if (neighborsMode) {
-                                        R.string.action_back_to_result
-                                    } else {
-                                        R.string.action_view_adjacent
-                                    },
-                                ),
-                                onClick = {
-                                    if (neighborsMode) vm.exitNeighbors() else vm.enterNeighbors()
-                                },
-                                tint = if (neighborsMode) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    Color.White
-                                },
-                            )
-                        }
-                        HintIconButton(
-                            icon = Icons.Default.TextSnippet,
-                            hint = stringResource(R.string.text_tab),
-                            onClick = { showTextTab = !showTextTab },
-                            tint = Color.White,
-                        )
-                        // Compress the current photo in place; the icon becomes
-                        // a spinner while the encode runs. Backup rows (and
-                        // already-compressed photos with a kept original) are
-                        // never re-encoded: that would destroy the original.
-                        val backupId = when {
-                            current.backupOfPhotoId != null -> current.id
-                            else -> current.originalBackupId
-                        }
-                        val targetId = when {
-                            current.backupOfPhotoId != null -> current.backupOfPhotoId
-                            else -> current.id
-                        }
-                        if (!current.isVideo && backupId == null) {
-                            if (compressing) {
-                                Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
-                                        strokeWidth = 2.dp,
-                                        color = Color.White,
-                                    )
+                        // Slots are rendered in the order configured in
+                        // Settings; a slot with no applicable action is skipped.
+                        for (action in actionOrder) {
+                            when (action) {
+                                ViewerAction.NEIGHBORS -> {
+                                    // Search results only: temporarily wander
+                                    // into the surrounding gallery; back
+                                    // returns to the search hit.
+                                    if (highlightQuery != null) {
+                                        HintIconButton(
+                                            icon = if (neighborsMode) {
+                                                Icons.Default.LinkOff
+                                            } else {
+                                                Icons.Default.Link
+                                            },
+                                            hint = stringResource(
+                                                if (neighborsMode) {
+                                                    R.string.action_back_to_result
+                                                } else {
+                                                    R.string.action_view_adjacent
+                                                },
+                                            ),
+                                            onClick = {
+                                                if (neighborsMode) {
+                                                    vm.exitNeighbors()
+                                                } else {
+                                                    vm.enterNeighbors()
+                                                }
+                                            },
+                                            tint = if (neighborsMode) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                Color.White
+                                            },
+                                        )
+                                    }
                                 }
-                            } else {
-                                HintIconButton(
-                                    icon = Icons.Default.Compress,
-                                    hint = stringResource(R.string.action_compress),
-                                    onClick = vm::compressCurrent,
+
+                                ViewerAction.TEXT -> HintIconButton(
+                                    icon = Icons.Default.TextSnippet,
+                                    hint = stringResource(R.string.text_tab),
+                                    onClick = { showTextTab = !showTextTab },
+                                    tint = Color.White,
+                                )
+
+                                ViewerAction.PROCESS -> {
+                                    if (!current.isVideo && backupId == null) {
+                                        if (compressing) {
+                                            Box(
+                                                Modifier.size(44.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(20.dp),
+                                                    strokeWidth = 2.dp,
+                                                    color = Color.White,
+                                                )
+                                            }
+                                        } else {
+                                            HintIconButton(
+                                                icon = Icons.Default.Compress,
+                                                hint = stringResource(R.string.action_compress),
+                                                onClick = vm::compressCurrent,
+                                                tint = Color.White,
+                                            )
+                                        }
+                                    }
+                                    if (backupId != null) {
+                                        HintIconButton(
+                                            icon = Icons.Default.Restore,
+                                            hint = stringResource(R.string.detail_restore_original),
+                                            onClick = { restoreTarget = backupId to targetId },
+                                            tint = Color.White,
+                                        )
+                                        HintIconButton(
+                                            icon = Icons.Default.DeleteForever,
+                                            hint = stringResource(R.string.detail_discard_original),
+                                            onClick = { discardBackupId = backupId },
+                                            tint = Color.White,
+                                        )
+                                    }
+                                }
+
+                                ViewerAction.ARCHIVE -> {
+                                    if (!archiveToggleDisabled) {
+                                        HintIconButton(
+                                            icon = if (current.archived) {
+                                                Icons.Default.Unarchive
+                                            } else {
+                                                Icons.Default.Archive
+                                            },
+                                            hint = stringResource(
+                                                if (current.archived) {
+                                                    R.string.action_unarchive
+                                                } else {
+                                                    R.string.action_archive
+                                                },
+                                            ),
+                                            onClick = { vm.setArchived(current.id, !current.archived) },
+                                            tint = Color.White,
+                                        )
+                                    }
+                                }
+
+                                ViewerAction.INFO -> HintIconButton(
+                                    icon = Icons.Default.Info,
+                                    hint = stringResource(R.string.detail_info),
+                                    onClick = { showInfo = !showInfo },
                                     tint = Color.White,
                                 )
                             }
-                        }
-                        if (backupId != null) {
-                            HintIconButton(
-                                icon = Icons.Default.Restore,
-                                hint = stringResource(R.string.detail_restore_original),
-                                onClick = { restoreTarget = backupId to targetId },
-                                tint = Color.White,
-                            )
-                            HintIconButton(
-                                icon = Icons.Default.DeleteForever,
-                                hint = stringResource(R.string.detail_discard_original),
-                                onClick = { discardBackupId = backupId },
-                                tint = Color.White,
-                            )
-                        }
-                        HintIconButton(
-                            icon = Icons.Default.Info,
-                            hint = stringResource(R.string.detail_info),
-                            onClick = { showInfo = !showInfo },
-                            tint = Color.White,
-                        )
-                        if (!archiveToggleDisabled) {
-                            HintIconButton(
-                                icon = if (current.archived) Icons.Default.Unarchive else Icons.Default.Archive,
-                                hint = stringResource(
-                                    if (current.archived) R.string.action_unarchive else R.string.action_archive,
-                                ),
-                                onClick = { vm.setArchived(current.id, !current.archived) },
-                                tint = Color.White,
-                            )
                         }
                     }
                 }

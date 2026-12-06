@@ -121,6 +121,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
     // ML Kit Task.await() for the OCR engine (phase 3).
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
+
+    // ONNX Runtime for offline CLIP embedding (semantic/NL image search). No network.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
     // EXIF orientation for OCR box normalization + compression (phases 3–4).
     implementation("androidx.exifinterface:exifinterface:1.3.7")
     // Manual OCR / compress batches: resumable WorkManager jobs (phases 3–4).

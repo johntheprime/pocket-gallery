@@ -5,6 +5,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.pocketgallery.data.db.dao.AlbumDao
+import com.pocketgallery.data.db.dao.EmbeddingDao
 import com.pocketgallery.data.db.dao.OcrLineDao
 import com.pocketgallery.data.db.dao.PhotoDao
 import com.pocketgallery.data.db.dao.RuleDao
@@ -12,6 +13,7 @@ import com.pocketgallery.data.db.dao.SearchDao
 import com.pocketgallery.data.db.entity.AlbumEntity
 import com.pocketgallery.data.db.entity.AlbumMemberEntity
 import com.pocketgallery.data.db.entity.OcrLineEntity
+import com.pocketgallery.data.db.entity.PhotoEmbeddingEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.db.entity.RuleEntity
 import com.pocketgallery.data.db.entity.SearchDocEntity
@@ -64,6 +66,26 @@ object DbMigrations {
         }
     }
 
+    private val MIGRATION_7_8 = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS photo_embeddings (
+                    photoId INTEGER NOT NULL PRIMARY KEY,
+                    vector BLOB NOT NULL,
+                    dim INTEGER NOT NULL,
+                    modelVersion TEXT NOT NULL,
+                    indexedAtMs INTEGER NOT NULL,
+                    FOREIGN KEY(photoId) REFERENCES photos(id) ON DELETE CASCADE
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_photo_embeddings_modelVersion ON photo_embeddings(modelVersion)",
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
@@ -71,10 +93,11 @@ object DbMigrations {
         MIGRATION_4_5,
         MIGRATION_5_6,
         MIGRATION_6_7,
+        MIGRATION_7_8,
     )
 }
 
-/** Schema v7 (v7 = links between compressed photos and their kept originals). */
+/** Schema v8 (v8 = photo_embeddings for semantic/NL image search). */
 @Database(
     entities = [
         PhotoEntity::class,
@@ -84,8 +107,9 @@ object DbMigrations {
         RuleEntity::class,
         SearchDocEntity::class,
         SearchIndexEntity::class,
+        PhotoEmbeddingEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -94,4 +118,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun ocrLineDao(): OcrLineDao
     abstract fun ruleDao(): RuleDao
     abstract fun searchDao(): SearchDao
+    abstract fun embeddingDao(): EmbeddingDao
 }

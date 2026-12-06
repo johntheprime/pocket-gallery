@@ -7,6 +7,9 @@ import com.pocketgallery.data.compress.Compressor
 import com.pocketgallery.data.compress.OriginalsRepository
 import com.pocketgallery.data.db.AppDatabase
 import com.pocketgallery.data.db.DbMigrations
+import com.pocketgallery.data.embedding.EmbeddingEngine
+import com.pocketgallery.data.embedding.EmbeddingPipeline
+import com.pocketgallery.data.embedding.OnnxEmbeddingEngine
 import com.pocketgallery.data.ocr.MlKitOcrEngine
 import com.pocketgallery.data.ocr.OcrEngine
 import com.pocketgallery.data.ocr.OcrPipeline
@@ -52,6 +55,19 @@ object Container {
             db.ocrLineDao(),
             SearchDocWriter(db.photoDao(), db.albumDao(), db.searchDao()),
             engineFactory = { MlKitOcrEngine(appContext) },
+        )
+    }
+
+    /** Offline CLIP embedding engine (semantic similar + natural-language search). */
+    val embeddingEngine: EmbeddingEngine by lazy { OnnxEmbeddingEngine(appContext) }
+
+    val embeddingPipeline: EmbeddingPipeline by lazy {
+        EmbeddingPipeline(
+            appContext,
+            embeddingEngine,
+            db.photoDao(),
+            db.embeddingDao(),
+            engineFactory = { OnnxEmbeddingEngine(appContext) },
         )
     }
 

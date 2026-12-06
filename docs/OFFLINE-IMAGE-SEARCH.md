@@ -381,7 +381,7 @@ needed.
 
 ## 8. Data model & migration (concrete)
 
-Room `AppDatabase` is currently **version 6**. This feature adds:
+Room `AppDatabase` is currently **version 7** (v8 adds embeddings). This feature adds:
 
 1. `photo_embeddings` table.
 2. A per-photo status so indexing is incremental/resumable. Options:
@@ -391,10 +391,10 @@ Room `AppDatabase` is currently **version 6**. This feature adds:
 
    **Recommend the second**: `stalePhotoIds(modelVersion)` in `EmbeddingDao`
    gives incremental + model-upgrade rescan for free, and avoids touching the
-   heavily-used `photos` table. Only a new table + migration `6 → 7`:
+   heavily-used `photos` table. Only a new table + migration `7 → 8`:
 
 ```kotlin
-private val MIGRATION_6_7 = object : Migration(6, 7) {
+private val MIGRATION_7_8 = object : Migration(7, 8) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(
             """
@@ -470,7 +470,7 @@ per `AGENTS.md`. Version bump at the *feature* boundary, not per phase.
 | Phase | Scope | Ships | Version |
 | --- | --- | --- | --- |
 | P0 | Pure logic + tests: `VectorMath` (cosine/dot/topK, L2 norm), `ImagePreprocessor` (resize/crop/normalize) — framework-free, unit-tested | no UI | — |
-| P1 | Model pipeline: ONNX Runtime dep + bundled MobileCLIP-S0 **full dual-encoder** + `EmbeddingEngine` (image+text) + `photo_embeddings` schema v7 + `EmbeddingIndexWorker` (auto, cancellable) | hidden/internal | — |
+| P1 | Model pipeline: ONNX Runtime dep + bundled MobileCLIP-S0 **full dual-encoder** + `EmbeddingEngine` (image+text) + `photo_embeddings` schema v8 + `EmbeddingIndexWorker` (auto, cancellable) | hidden/internal | — |
 | P2 | Similar-pictures: `similarPhotos()` + "find similar" in the viewer | feature | minor bump |
 | P3 | Natural-language search: `embedText` query path + hybrid ranking fused into existing Search (one box, FTS fallback) | feature | minor bump |
 | P4 | Model-upgrade lazy re-encode (`modelVersion`) + NNAPI flag + on-device perf/threshold tuning | polish | patch/minor as appropriate |

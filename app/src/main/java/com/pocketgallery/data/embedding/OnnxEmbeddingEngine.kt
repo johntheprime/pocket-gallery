@@ -1,0 +1,217 @@
+package com.pocketgallery.data.embedding
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.nio.FloatBuffer
+import java.nio.LongBuffer
+
+/**
+ * MobileCLIP-S0 ONNX Runtime engine (image + text). Fully offline.
+ *
+ * Model assets (bundled):
+ * - models/mobileclip_s0_image.onnx
+ * - models/mobileclip_s0_text.onnx
+ * - models/bpe_vocab.json
+ * - models/bpe_merges.txt
+ *
+ * If assets are missing, [isAvailable] returns false and embed calls throw.
+ */
+class OnnxEmbeddingEngine(
+    private val appContext: Context,
+    override val modelVersion: String = MODEL_VERSION,
+) : EmbeddingEngine {
+
+    override val dim: Int = 512
+
+    private val env: OrtEnvironment? = try {
+        OrtEnvironment.getEnvironment()
+    } catch (_: Throwable) {
+        null
+    }
+
+    @Volatile
+    private var imageSession: OrtSession? = null
+    @Volatile
+    private var textSession: OrtSession? = null
+    @Volatile
+    private var tokenizer: ClipTokenizer? = null
+
+    private val imageLock = Any()
+    private val textLock = Any()
+
+    override fun isAvailable(): Boolean = hasAsset(IMAGE_MODEL) && hasAsset(TEXT_MODEL)
+
+    private fun hasAsset(name: String): Boolean = try {
+        appContext.assets.open(name).close()
+        true
+    } catch (_: Throwable) {
+        false
+    }
+
+    private fun ensureImageSession(): OrtSession {
+        imageSession?.let { return it }
+        synchronized(imageLock) {
+            imageSession?.let { return it }
+            val e = env ?: error("ONNX Runtime unavailable")
+            val bytes = appContext.assets.open(IMAGE_MODEL).use { it.readBytes() }
+            val session = e.createSession(bytes, OrtSession.SessionOptions())
+            imageSession = session
+            return session
+        }
+    }
+
+    private fun ensureTextSession(): OrtSession {
+        textSession?.let { return it }
+        synchronized(textLock) {
+            textSession?.let { return it }
+            val e = env ?: error("ONNX Runtime unavailable")
+            val bytes = appContext.assets.open(TEXT_MODEL).use { it.readBytes() }
+            val session = e.createSession(bytes, OrtSession.SessionOptions())
+            textSession = session
+            return session
+        }
+    }
+
+    private fun ensureTokenizer(): ClipTokenizer {
+        tokenizer?.let { return it }
+        synchronized(textLock) {
+            tokenizer?.let { return it }
+            val t = ClipTokenizer.fromAssets(appContext)
+            tokenizer = t
+            return t
+        }
+    }
+
+    override suspend fun embedImage(context: Context, uri: Uri): EmbeddingResult =
+        withContext(Dispatchers.Default) {
+            val pixels = decodeAndPreprocess(context, uri)
+            embedImagePreprocessed(pixels, ImagePreprocessor.INPUT_SIZE)
+        }
+
+    override suspend fun embedImagePreprocessed(rgbNchw: FloatArray, size: Int): EmbeddingResult =
+        withContext(Dispatchers.Default) {
+            val session = ensureImageSession()
+            val e = env ?: error("ONNX Runtime unavailable")
+            val inputName = session.inputNames.first()
+            val shape = longArrayOf(1, 3, size.toLong(), size.toLong())
+            OnnxTensor.createTensor(e, FloatBuffer.wrap(rgbNchw), shape).use { tensor ->
+                session.run(mapOf(inputName to tensor)).use { result ->
+                    val vector = extractVector(result[0].value)
+                    EmbeddingResult(VectorMath.normalize(vector), vector.size, modelVersion)
+                }
+            }
+        }
+
+    override suspend fun embedText(text: String): EmbeddingResult = withContext(Dispatchers.Default) {
+        val session = ensureTextSession()
+        val e = env ?: error("ONNX Runtime unavailable")
+        val tok = ensureTokenizer()
+        val ids = tok.encode(text)
+        val inputName = session.inputNames.first()
+        val shape = longArrayOf(1, ids.size.toLong())
+        val longs = LongArray(ids.size) { i -> ids[i].toLong() }
+        OnnxTensor.createTensor(e, LongBuffer.wrap(longs), shape).use { tensor ->
+            session.run(mapOf(inputName to tensor)).use { result ->
+                val vector = extractVector(result[0].value)
+                EmbeddingResult(VectorMath.normalize(vector), vector.size, modelVersion)
+            }
+        }
+    }
+
+    private fun extractVector(value: Any?): FloatArray {
+        return when (value) {
+            is FloatArray -> value
+            is Array<*> -> {
+                val first = value.firstOrNull()
+                when (first) {
+                    is FloatArray -> first
+                    is Array<*> -> (first.firstOrNull() as? FloatArray)
+                        ?: error("Unexpected ONNX output shape")
+                    else -> error("Unexpected ONNX output element: ${first?.javaClass}")
+                }
+            }
+            else -> error("Unexpected ONNX output type: ${value?.javaClass}")
+        }
+    }
+
+    private fun decodeAndPreprocess(context: Context, uri: Uri): FloatArray {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, bounds)
+        }
+        val srcW = bounds.outWidth
+        val srcH = bounds.outHeight
+        require(srcW > 0 && srcH > 0) { "Cannot decode image: $uri" }
+
+        val plan = ImagePreprocessor.plan(srcW, srcH)
+        val sample = sampleSizeFor(srcW, srcH, plan.scaledWidth, plan.scaledHeight)
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val decoded = context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, opts)
+        } ?: error("Cannot decode image: $uri")
+        try {
+            val scaled = if (decoded.width != plan.scaledWidth || decoded.height != plan.scaledHeight) {
+                Bitmap.createScaledBitmap(decoded, plan.scaledWidth, plan.scaledHeight, true)
+            } else {
+                decoded
+            }
+            try {
+                val pixels = IntArray(scaled.width * scaled.height)
+                scaled.getPixels(pixels, 0, scaled.width, 0, 0, scaled.width, scaled.height)
+                return ImagePreprocessor.normalizeArgb(
+                    pixels = pixels,
+                    width = scaled.width,
+                    height = scaled.height,
+                    cropX = plan.cropX,
+                    cropY = plan.cropY,
+                    cropSize = plan.cropSize,
+                )
+            } finally {
+                if (scaled !== decoded) scaled.recycle()
+            }
+        } finally {
+            decoded.recycle()
+        }
+    }
+
+    private fun sampleSizeFor(srcW: Int, srcH: Int, targetW: Int, targetH: Int): Int {
+        var sample = 1
+        while (srcW / (sample * 2) >= targetW && srcH / (sample * 2) >= targetH) {
+            sample *= 2
+        }
+        return sample.coerceAtLeast(1)
+    }
+
+    override fun newSession(): EmbeddingEngine {
+        // New instance with its own ONNX sessions (thread-safe per worker).
+        return OnnxEmbeddingEngine(appContext, modelVersion)
+    }
+
+    override fun close() {
+        synchronized(imageLock) {
+            try { imageSession?.close() } catch (_: Throwable) {}
+            imageSession = null
+        }
+        synchronized(textLock) {
+            try { textSession?.close() } catch (_: Throwable) {}
+            textSession = null
+            tokenizer = null
+        }
+    }
+
+    companion object {
+        const val MODEL_VERSION = "mobileclip-s0-256"
+        const val IMAGE_MODEL = "models/mobileclip_s0_image.onnx"
+        const val TEXT_MODEL = "models/mobileclip_s0_text.onnx"
+    }
+}

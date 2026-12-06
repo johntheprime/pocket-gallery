@@ -1,0 +1,40 @@
+package com.pocketgallery.data.embedding
+
+import android.content.Context
+import android.net.Uri
+
+/** Result of an image embedding. [vector] is L2-normalized. */
+data class EmbeddingResult(
+    val vector: FloatArray,
+    val dim: Int,
+    val modelVersion: String,
+)
+
+/**
+ * Offline image/text embedding engine (MobileCLIP).
+ *
+ * Implementations must be safe to close; [newSession] returns an independent
+ * engine instance for parallel workers (native ONNX sessions are not thread-safe).
+ */
+interface EmbeddingEngine {
+    /** e.g. "mobileclip-s0-int8-256" — stored per row for lazy re-encode on upgrade. */
+    val modelVersion: String
+    val dim: Int
+
+    /** True when the bundled model assets are present and usable. */
+    fun isAvailable(): Boolean
+
+    /** Embed a preprocessed NCHW RGB float buffer (1x3xHxW) of size 3*size*size. */
+    suspend fun embedImagePreprocessed(rgbNchw: FloatArray, size: Int): EmbeddingResult
+
+    /** Embed an image from a content Uri (decode + preprocess + encode). */
+    suspend fun embedImage(context: Context, uri: Uri): EmbeddingResult
+
+    /** Embed a natural-language query. */
+    suspend fun embedText(text: String): EmbeddingResult
+
+    /** Independent session for a parallel worker. Default: shared (single-thread use only). */
+    fun newSession(): EmbeddingEngine = this
+
+    fun close() = Unit
+}

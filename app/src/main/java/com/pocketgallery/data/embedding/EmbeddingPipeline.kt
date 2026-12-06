@@ -1,0 +1,119 @@
+package com.pocketgallery.data.embedding
+
+import android.app.ActivityManager
+import android.content.Context
+import android.net.Uri
+import com.pocketgallery.data.db.PagedIds
+import com.pocketgallery.data.db.dao.EmbeddingDao
+import com.pocketgallery.data.db.dao.PhotoDao
+import com.pocketgallery.data.db.entity.PhotoEmbeddingEntity
+import com.pocketgallery.data.ocr.ParallelBatch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicInteger
+
+data class EmbedSummary(
+    val processed: Int,
+    val embedded: Int,
+    val failed: Int,
+    val skipped: Int = 0,
+)
+
+/**
+ * Offline embedding indexer (CLIP). Indexes photos missing a current-model
+ * embedding. Resumable by construction (rows are upserted per photo).
+ */
+class EmbeddingPipeline(
+    private val context: Context,
+    private val engine: EmbeddingEngine,
+    private val photoDao: PhotoDao,
+    private val embeddingDao: EmbeddingDao,
+    /** Creates one isolated engine session per batch worker. */
+    private val engineFactory: () -> EmbeddingEngine = { engine },
+) {
+    val modelVersion: String = engine.modelVersion
+
+    suspend fun pendingCount(): Int = embeddingDao.pendingCount(modelVersion)
+
+    fun isAvailable(): Boolean = engine.isAvailable()
+
+    suspend fun scanAll(
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+        isCancelled: () -> Boolean = { false },
+    ): EmbedSummary {
+        if (!isAvailable()) return EmbedSummary(0, 0, 0)
+        val pendingIds = PagedIds.load { limit, offset ->
+            embeddingDao.pendingPhotoIds(modelVersion, limit, offset)
+        }
+        if (pendingIds.isEmpty()) return EmbedSummary(0, 0, 0)
+
+        val workers = workerCount()
+        val sessions = List(workers) {
+            runCatching { engineFactory() }.getOrNull()
+                ?: runCatching { engine.newSession() }.getOrNull()
+                ?: engine
+        }
+        val embedded = AtomicInteger(0)
+        val failed = AtomicInteger(0)
+        try {
+            val done = ParallelBatch.forEach(
+                items = pendingIds,
+                workers = workers,
+                isCancelled = isCancelled,
+                onProgress = onProgress,
+            ) { worker, photoId ->
+                val ok = try {
+                    embedPhoto(photoId, sessions[worker])
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
+                }
+                if (ok) embedded.incrementAndGet() else failed.incrementAndGet()
+            }
+            return EmbedSummary(done, embedded.get(), failed.get())
+        } finally {
+            sessions.forEach { session -> runCatching { session.close() } }
+        }
+    }
+
+    suspend fun embedPhoto(photoId: Long): Boolean = embedPhoto(photoId, engine)
+
+    private suspend fun embedPhoto(photoId: Long, session: EmbeddingEngine): Boolean =
+        withContext(Dispatchers.IO) {
+            val photo = photoDao.byId(photoId) ?: return@withContext false
+            if (photo.isVideo || photo.backupOfPhotoId != null) return@withContext false
+            val result = session.embedImage(context, uri(photo.id))
+            embeddingDao.upsertAll(
+                listOf(
+                    PhotoEmbeddingEntity(
+                        photoId = photoId,
+                        vector = VectorMath.encodeFloat16(result.vector),
+                        dim = result.dim,
+                        modelVersion = result.modelVersion,
+                        indexedAtMs = System.currentTimeMillis(),
+                    ),
+                ),
+            )
+            true
+        }
+
+    private fun uri(photoId: Long): Uri =
+        android.content.ContentUris.withAppendedId(
+            android.provider.MediaStore.Files.getContentUri(
+                android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY,
+            ),
+            photoId,
+        )
+
+    /**
+     * Embedding is CPU/NNAPI-bound and memory-heavier than OCR; keep modest
+     * parallelism, especially on low-RAM devices.
+     */
+    private fun workerCount(): Int {
+        val lowRam =
+            (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
+        return if (lowRam) 1 else Runtime.getRuntime().availableProcessors().coerceIn(1, 2)
+    }
+}

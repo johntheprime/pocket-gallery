@@ -1,12 +1,12 @@
 # Offline image search — implementation design
 
-**Status: draft for review — no code written yet.**
+**Status: draft for review — no code written yet. Decisions confirmed (2026-12-07).**
 
 Goal: add two offline search features to PocketGallery, reusing the app's
 existing OCR/FTS infrastructure and conventions:
 
 1. **Similar pictures search** — given a photo, find visually similar photos
-   (near-duplicates and/or same-scene-different-framing).
+   (same-scene / semantically similar).
 2. **Natural-language picture search** — type "dog on a beach", "IKEA receipt",
    "screenshot of an error dialog" and get matching photos.
 
@@ -14,6 +14,19 @@ Both must work with **no `INTERNET` permission** and no cloud calls: models and
 indexes are bundled in the APK or generated on-device (the same constraint that
 drove the bundled ML Kit OCR engine — see `docs/CONTEXT.md` §2 and the manifest
 comment in `app/src/main/AndroidManifest.xml`).
+
+## Confirmed decisions
+
+1. **Model size / packaging:** full dual-encoder (MobileCLIP-S0 image + text),
+   bundled in the APK. Accept ~50–90 MB APK growth (arm64-only split can reduce).
+2. **Search UX:** always-fused — one search box, no mode toggle; semantic
+   (embedding) ranking is fused with existing OCR/filename/album FTS ranking.
+3. **Indexing trigger:** automatic (after indexing / as a background job),
+   cancellable/resumable with a progress chip (mirrors automatic OCR pattern),
+   with an opt-in setting.
+4. **Scope:** CLIP embeddings only (semantic similarity + natural-language
+   search). dHash near-duplicate detection is deferred (not in scope).
+5. **Duplicates / cleanup:** no auto-delete; any future cleanup UI is read-only.
 
 Research that predates this design is in `docs/IDEAS.md` ("Offline semantic
 photo search — research"). This document turns that research into a concrete,
@@ -44,17 +57,14 @@ entry points, not two independent features.
 There is also a much cheaper, model-free technique that overlaps with
 "similar pictures": **perceptual hashing** (dHash/aHash). It detects
 *near-duplicates / re-encoded copies* but not *semantic* similarity (a dog
-photo and a different dog photo are far apart under dHash). This design keeps
-both, because dHash is nearly free and the app already tracks it as a deferred
-idea (`PLAN.md` §"Deferred": *"dHash dedup (technique proven in
-a local desktop screenshot pipeline)"*).
+photo and a different dog photo are far apart under dHash).
 
-**Recommendation — layered:**
+**Decision (scope):** CLIP embeddings only for this feature. dHash
+near-duplicate detection remains deferred (see `PLAN.md` §"Deferred": *"dHash
+dedup (technique proven in a local desktop screenshot pipeline)"*), not in scope here.
 
-- **dHash** → cheap exact/near-duplicate detection (find duplicates, "this file
-  was re-saved"), ~64-bit per photo, no model.
 - **CLIP image embeddings** → semantic similarity and natural-language search,
-  one shared index, one bundled model.
+  one shared index, one bundled full dual-encoder model (image + text).
 
 ---
 
@@ -259,9 +269,9 @@ A `CoroutineWorker` with a foreground notification ("正在建立图片索引…
 `setForeground`, `isStopped` cancellation. Identical shape to
 `OcrScanWorker`; new `UNIQUE_WORK = "embed-index"`, new notification channel.
 
-Indexing is **manual-only by default** (mirror OCR's locked decision) and also
-offered as an opt-in "index for visual search" toggle in Settings → Automation,
-so it never silently burns battery over 10k photos.
+Indexing is **automatic** (mirrors automatic OCR: starts after indexing / as a
+background job, cancellable via a top-bar progress chip, resumable). Expose an
+opt-in setting in Settings → Automation (default on) so the user can disable it.
 
 ---
 
@@ -313,7 +323,6 @@ photos** where the OCR words are the ground truth and CLIP is secondary.
   `enterNeighbors`/`exitNeighbors` list-swap pattern in `DetailViewModel`), or
   pushes a results list.
 - **From a photo's long-press / selection overflow** (optional, later).
-- **A "duplicates" finder in Settings → Cleanup** (dHash-based, see §6.3).
 
 ### 6.2 Embedding-based similarity
 
@@ -327,22 +336,12 @@ Given the current photo `p`:
 Threshold: show only results with cosine ≥ `0.8` (tunable) or "no similar
 photos found". Exact threshold tuning happens on-device.
 
-### 6.3 dHash near-duplicate detection (cheap, no model)
+### 6.3 dHash near-duplicate detection (deferred, out of scope)
 
-This is the "duplicates" feature that pairs with the compress/save-space story
-(already in `docs/IDEAS.md` item 4 and `PLAN.md` deferred list):
-
-- `dHash` on a small 9×8 grayscale decode → 64-bit fingerprint; Hamming
-  distance ≤ `N` (e.g. 5) = near-duplicate.
-- Storage: one `Long` per photo (`photo_hashes` table or a column on
-  `PhotoEntity`).
-- Query: brute-force Hamming over 10k `Long`s is microseconds.
-- UX: "Find duplicates" groups photos by capture-time + resolution, flags
-  clusters for review (never auto-delete — the app has no delete, see
-  `docs/FEATURES.md` B25).
-
-This is fully independent of the embedding model and can ship first with zero
-APK growth, de-risking the whole effort.
+dHash (64-bit perceptual hash, Hamming distance) is a cheap near-duplicate
+technique, but **out of scope for this feature** per confirmed decision (CLIP
+embeddings only). Kept here as a deferred note: if added later, it would be a
+read-only "duplicates" finder (never auto-delete, per `docs/FEATURES.md` B25).
 
 ---
 
@@ -350,37 +349,33 @@ APK growth, de-risking the whole effort.
 
 ### 7.1 Query flow
 
-In `SearchViewModel`, add a **mode** alongside the existing FTS text search:
+In `SearchViewModel`, extend the existing search (one box, no mode toggle):
 
-1. User types a phrase and toggles "按语义搜索 / Search by meaning" (or it's
-   always on, see §7.2).
-2. `Container.embeddingEngine.embedText(phrase)` → text vector.
-3. `topK` over the image matrix → photo ids.
-4. Fuse with FTS (§5.2), re-sort, emit results.
+1. User types a query (debounced, as today).
+2. Run existing FTS (`SearchDao` / `BigramTokenizer`) for text hits.
+3. `Container.embeddingEngine.embedText(query)` → text vector; `topK` over the
+   image matrix → semantic hits.
+4. Fuse with §5.2 (`α * cosine + β * ftsScore`), re-sort, emit results.
 
 Text encoding is one forward pass (~few–tens of ms), fast enough to run on every
-debounced query. Keep the text-encoder session warm.
+debounced query. Keep the text-encoder session warm. If the embedding index is
+not ready / model unavailable, fall back to FTS-only results (current behavior).
 
-### 7.2 UX decision (needs user confirmation)
+### 7.2 UX (confirmed: always fused)
 
-Two options:
-
-- **(a) A toggle** "meaning / text" in the Search screen — keeps exact FTS and
-  semantic search clearly separated; lowest surprise.
-- **(b) Always fused** — one box, hybrid ranking; simplest UX but exact-word
-  hits and semantic hits mix in one list, which can confuse.
-
-**Recommend (a)**: a segmented control "文字 / 语义" (Text / Meaning) in the
-Search top bar. Text mode = today's FTS. Meaning mode = §7.1 + §5.2 hybrid.
-Results reuse the existing grid + viewer + search-hit highlight (a semantic hit
-has no OCR line to highlight, so the amber-box overlay simply shows nothing in
-meaning mode — the viewer already treats `highlightQuery` as optional).
+One search box, no "text/meaning" toggle. Exact-word hits and semantic hits are
+mixed in one ranked list by the hybrid score (§5.2). Results reuse the existing
+grid + viewer. A semantic hit may have no OCR line to highlight, so the
+amber-box overlay simply shows nothing when there is no OCR-line match (the
+viewer already treats `highlightQuery` as optional).
 
 ### 7.3 Indexing prerequisite
 
-Meaning mode needs embeddings to exist. If the user searches before indexing:
-show a progress chip + "建立索引" (Build index) button, exactly like the OCR
-auto-scan chip, backed by `EmbeddingIndexWorker`.
+Semantic results need embeddings to exist. Indexing is automatic (see §4.4) and
+shows a cancellable progress chip (mirrors OCR). Before indexing completes,
+search still works via FTS-only fallback; once embeddings exist, fused ranking
+applies automatically. A manual "build index" action can also be exposed if
+needed.
 
 ---
 
@@ -388,7 +383,7 @@ auto-scan chip, backed by `EmbeddingIndexWorker`.
 
 Room `AppDatabase` is currently **version 6**. This feature adds:
 
-1. `photo_embeddings` table (and optionally `photo_hashes`).
+1. `photo_embeddings` table.
 2. A per-photo status so indexing is incremental/resumable. Options:
    - a new `embedStatus` column on `photos` (mirrors `ocrStatus`), **or**
    - infer status from the presence/absence of a `photo_embeddings` row + a
@@ -418,10 +413,8 @@ private val MIGRATION_6_7 = object : Migration(6, 7) {
 }
 ```
 
-`photo_hashes` (dHash) can be a second table in the same migration, or a
-`dHash` `Long?` column on `photos` (v7). Prefer a separate table to keep the
-`photos` upsert path untouched (concurrent OCR/compression state must not be
-reverted — see `docs/FEATURES.md` F31).
+(`photo_hashes`/dHash is deferred/out of scope per confirmed decisions; not part
+of this migration.)
 
 ### 8.1 Dependency wiring (`Container`)
 
@@ -461,7 +454,7 @@ release minification keeps its native libs (add keep rules to
 | Indexing time | ~15–40 ms/photo on NNAPI/XNNPACK, slower pure CPU | 10k photos ≈ 4–11 min on a mid-range phone; cancellable, resumable |
 | Query (NL) | text encode ~tens of ms + topK ~few ms | runs per debounced keystroke |
 | Query (similar) | topK ~few ms if query photo already indexed | on-the-fly image encode if missing |
-| dHash | 64-bit/photo + microseconds/query | negligible |
+| dHash (deferred) | 64-bit/photo + microseconds/query | not in scope |
 
 Mitigations for indexing cost: incremental by `modelVersion`, `ParallelBatch`
 worker pool, charging-constrained `WorkManager`, cancellable progress chip —
@@ -476,18 +469,17 @@ per `AGENTS.md`. Version bump at the *feature* boundary, not per phase.
 
 | Phase | Scope | Ships | Version |
 | --- | --- | --- | --- |
-| P0 | dHash table + `VectorMath`/`dHash` pure code + unit tests; `findDuplicates()` in repository behind no UI yet | no UI | patch? (internal only) |
-| P1 | "Find duplicates" UI (Settings → Cleanup, read-only clusters) | feature | 0.19.0 / 63 |
-| P2 | Model pipeline: ONNX Runtime dep + bundled MobileCLIP-S0 + `ImagePreprocessor` + `EmbeddingEngine` (image only) + `photo_embeddings` schema v7 + `EmbeddingIndexWorker` | hidden behind flag | — |
-| P3 | Similar-pictures: `similarPhotos()` + "find similar" in the viewer | feature | 0.20.0 / 64 |
-| P4 | Text tower: bundle text encoder + tokenizer, `embedText`, hybrid ranking, Search "meaning" mode | feature | 0.21.0 / 65 |
-| P5 | Model-upgrade lazy re-encode + NNAPI flag + on-device perf tuning | polish | — |
+| P0 | Pure logic + tests: `VectorMath` (cosine/dot/topK, L2 norm), `ImagePreprocessor` (resize/crop/normalize) — framework-free, unit-tested | no UI | — |
+| P1 | Model pipeline: ONNX Runtime dep + bundled MobileCLIP-S0 **full dual-encoder** + `EmbeddingEngine` (image+text) + `photo_embeddings` schema v7 + `EmbeddingIndexWorker` (auto, cancellable) | hidden/internal | — |
+| P2 | Similar-pictures: `similarPhotos()` + "find similar" in the viewer | feature | minor bump |
+| P3 | Natural-language search: `embedText` query path + hybrid ranking fused into existing Search (one box, FTS fallback) | feature | minor bump |
+| P4 | Model-upgrade lazy re-encode (`modelVersion`) + NNAPI flag + on-device perf/threshold tuning | polish | patch/minor as appropriate |
 
-Order matters: P0/P1 de-risk with zero model risk; P2 is the risky middle; P3
-proves the embedding pipeline end-to-end before P4 adds the cross-modal text
-tower. Each phase can be cut guilt-free (the "attempt, cut if stuck" rule from
+Order matters: P1 is the risky middle (ONNX/model packaging); P2 proves the
+embedding pipeline end-to-end before P3 relies on the cross-modal text tower.
+Each phase can be cut guilt-free (the "attempt, cut if stuck" rule from
 `CONTEXT.md` applies to the ONNX wrapper exactly as it did to the Paddle root
-engine).
+engine). dHash duplicates is deferred (out of scope).
 
 ---
 
@@ -505,21 +497,18 @@ engine).
 
 ---
 
-## 12. Decisions to confirm with the user before building
+## 12. Decisions (confirmed 2026-12-07)
 
-Following the project's up-front-grilling convention, these need explicit
-answers (not re-asked later):
-
-1. **Model size trade-off**: accept ~50–90 MB APK growth for MobileCLIP-S0
-   full dual-encoder, or start image-encoder-only (~smaller) and add text later?
-2. **Search UX**: segmented "文字 / 语义" toggle (recommended) vs always-fused
-   results?
-3. **Indexing trigger**: manual-only + opt-in Settings toggle (recommended,
-   mirrors OCR) vs automatic after indexing?
-4. **Similar-pictures scope**: semantic similarity (CLIP) + near-duplicate
-   (dHash) both in scope, or near-duplicate dHash first?
-5. **Duplicates finder**: read-only clusters only (never delete, consistent
-   with the removed-delete decision)?
+1. **Model size trade-off:** full dual-encoder (MobileCLIP-S0 image + text),
+   bundled. Accept ~50–90 MB APK growth (arm64-only split can reduce). ✅
+2. **Search UX:** always-fused (one search box, hybrid semantic + FTS ranking;
+   no "文字/语义" toggle). ✅
+3. **Indexing trigger:** automatic (background, after indexing), cancellable/
+   resumable with progress chip; opt-in setting (default on), mirroring auto
+   OCR. ✅
+4. **Scope:** CLIP embeddings only (semantic similar + natural-language search).
+   dHash near-duplicate detection deferred/out of scope. ✅
+5. **Duplicates / delete:** no auto-delete; any cleanup UI read-only. ✅
 
 ---
 

@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -287,6 +288,7 @@ fun GalleryScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val snackbar = remember { SnackbarHostState() }
     var showAlbumDialog by remember { mutableStateOf(false) }
+    var showEmbedDialog by remember { mutableStateOf(false) }
     // Media-management settings have no result callback, so re-probe on return.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -418,6 +420,7 @@ fun GalleryScreen(
                             onCancel = vm::cancelEmbedding,
                             text = stringResource(R.string.task_embed_pending, progress.pending),
                             indeterminate = true,
+                            onClick = { showEmbedDialog = true },
                         )
                     }
                     compressProgress?.let { progress ->
@@ -698,6 +701,38 @@ fun GalleryScreen(
         )
     }
 
+    if (showEmbedDialog) {
+        val pending = embedProgress?.pending
+        AlertDialog(
+            onDismissRequest = { showEmbedDialog = false },
+            title = { Text(stringResource(R.string.task_embed)) },
+            text = {
+                Text(
+                    if (pending != null) {
+                        stringResource(R.string.task_embed_pending, pending)
+                    } else {
+                        stringResource(R.string.task_embed_done)
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showEmbedDialog = false }) {
+                    Text(stringResource(R.string.action_ok))
+                }
+            },
+            dismissButton = {
+                if (pending != null) {
+                    TextButton(onClick = {
+                        vm.cancelEmbedding()
+                        showEmbedDialog = false
+                    }) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                }
+            },
+        )
+    }
+
     pendingPlans?.let { plans ->
         AlertDialog(
             onDismissRequest = vm::cancelSelectionRules,
@@ -941,15 +976,18 @@ private fun TaskChip(
     onCancel: () -> Unit,
     text: String? = null,
     indeterminate: Boolean = false,
+    onClick: (() -> Unit)? = null,
 ) {
     Surface(
         shape = RoundedCornerShape(50),
         color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.padding(horizontal = 4.dp),
+        modifier = Modifier.padding(horizontal = 4.dp).then(
+            if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
+        ),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 8.dp, end = 0.dp),
+            modifier = Modifier.padding(start = 8.dp, end = if (onClick != null) 8.dp else 0.dp),
         ) {
             if (indeterminate) {
                 CircularProgressIndicator(
@@ -968,13 +1006,15 @@ private fun TaskChip(
                 text ?: "$label $done/$total",
                 style = MaterialTheme.typography.labelSmall,
             )
-            HintIconButton(
-                icon = Icons.Default.Close,
-                hint = stringResource(R.string.action_cancel),
-                onClick = onCancel,
-                buttonSize = 28.dp,
-                iconSize = 16.dp,
-            )
+            if (onClick == null) {
+                HintIconButton(
+                    icon = Icons.Default.Close,
+                    hint = stringResource(R.string.action_cancel),
+                    onClick = onCancel,
+                    buttonSize = 28.dp,
+                    iconSize = 16.dp,
+                )
+            }
         }
     }
 }

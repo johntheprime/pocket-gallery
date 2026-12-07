@@ -938,3 +938,21 @@ time, not the 12:05:27 compression time recorded in `date_added`. Restore and
 Discard remained unaffected. Older 0.19.0 originals have their Room date
 repaired at startup; their existing MediaStore row keeps the old date until it
 is recreated (or the system gallery re-scans it).
+
+---
+
+## 2026-12-07 — 0.21.2 release crash on launch (ONNX Runtime R8)
+
+**Symptom.** 0.21.1 (release) crashed on app open.
+
+**Cause.** `OnnxEmbeddingEngine` uses ONNX Runtime, which calls back into Java
+classes via JNI by name (e.g. `ai.onnxruntime.TensorInfo`). R8 stripped those
+classes from the release build, causing `ClassNotFoundException:
+ai.onnxruntime.TensorInfo` during embedding/session init.
+
+**Fix.** `proguard-rules.pro` keeps `ai.onnxruntime.**`. The auto
+embedding-index trigger is also wrapped in `runCatching` so an embedding/index
+failure cannot crash startup.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; release
+`0.21.2` / `69` built and installed.

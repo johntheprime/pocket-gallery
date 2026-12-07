@@ -167,9 +167,11 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     private fun maybeStartAutoEmbedIndex() {
         if (autoEmbedCancelled) return
         viewModelScope.launch {
-            val automation = repo.settings.automation.first()
-            if (automation.autoEmbedIndex && Container.embeddingPipeline.isAvailable() && Container.embeddingPipeline.pendingCount() > 0) {
-                EmbeddingIndexWorker.enqueue(getApplication())
+            runCatching {
+                val automation = repo.settings.automation.first()
+                if (automation.autoEmbedIndex && Container.embeddingPipeline.isAvailable() && Container.embeddingPipeline.pendingCount() > 0) {
+                    EmbeddingIndexWorker.enqueue(getApplication())
+                }
             }
         }
     }

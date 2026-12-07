@@ -2,6 +2,9 @@
 -keep class com.google.mlkit.** { *; }
 -keep class com.google.android.gms.internal.mlkit_vision_text.** { *; }
 
+# ONNX Runtime uses JNI to call back into Java classes by name (e.g. TensorInfo).
+-keep class ai.onnxruntime.** { *; }
+
 # Rule payloads are persisted as Gson JSON in Room columns. Renaming fields or
 # removing enum constants makes existing rules undecodable — and an empty
 # decode matches everything (dangerous with DELETE actions). Keep the models,

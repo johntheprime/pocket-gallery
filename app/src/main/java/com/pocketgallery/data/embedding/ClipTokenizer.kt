@@ -109,7 +109,36 @@ class ClipTokenizer(
             context: Context,
             vocabAsset: String = "models/bpe_vocab.json",
             mergesAsset: String = "models/bpe_merges.txt",
+            tokenizerJsonAsset: String = "models/tokenizer.json",
         ): ClipTokenizer {
+            // Prefer HuggingFace tokenizer.json (Xenova MobileCLIP export).
+            return runCatching { fromTokenizerJson(context, tokenizerJsonAsset) }.getOrElse {
+                fromVocabAndMerges(context, vocabAsset, mergesAsset)
+            }
+        }
+
+        private fun fromTokenizerJson(context: Context, asset: String): ClipTokenizer {
+            val json = context.assets.open(asset).bufferedReader().use(BufferedReader::readText)
+            val root = JSONObject(json)
+            val model = root.getJSONObject("model")
+            val vocabObj = model.getJSONObject("vocab")
+            val vocab = HashMap<String, Int>(vocabObj.length())
+            val keys = vocabObj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                vocab[key] = vocabObj.getInt(key)
+            }
+            val mergesArr = model.getJSONArray("merges")
+            val merges = ArrayList<Pair<String, String>>(mergesArr.length())
+            for (i in 0 until mergesArr.length()) {
+                val line = mergesArr.getString(i).trim()
+                val parts = line.split(" ")
+                if (parts.size == 2) merges.add(parts[0] to parts[1])
+            }
+            return ClipTokenizer(vocab, merges)
+        }
+
+        private fun fromVocabAndMerges(context: Context, vocabAsset: String, mergesAsset: String): ClipTokenizer {
             val vocabJson = context.assets.open(vocabAsset).bufferedReader().use(BufferedReader::readText)
             val obj = JSONObject(vocabJson)
             val vocab = HashMap<String, Int>(obj.length())

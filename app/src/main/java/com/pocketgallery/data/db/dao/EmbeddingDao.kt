@@ -69,4 +69,7 @@ interface EmbeddingDao {
         """,
     )
     fun observePendingCount(modelVersion: String): Flow<Int>
+
+    @Query("DELETE FROM photo_embeddings WHERE photoId NOT IN (SELECT id FROM photos)")
+    suspend fun deleteStalePhotoEmbeddings()
 }

@@ -159,8 +159,11 @@ class GalleryRepository(
         val engine = embeddingEngine ?: return emptyList()
         if (!engine.isAvailable()) return emptyList()
         val sourceRow = embeddingDao.byPhoto(photoId)
+        android.util.Log.d("SimilarSearch", "source photoId=$photoId hasRow=${sourceRow != null}")
         val sourceVec = if (sourceRow != null) {
-            VectorMath.normalize(VectorMath.decodeFloat16(sourceRow.vector))
+            val v = VectorMath.normalize(VectorMath.decodeFloat16(sourceRow.vector))
+            android.util.Log.d("SimilarSearch", "source cached dim=${v.size} head=${v.take(4)}")
+            v
         } else {
             val photo = photoDao.byId(photoId) ?: return emptyList()
             val result = runCatching {
@@ -206,6 +209,7 @@ class GalleryRepository(
             k = limit,
             minScore = SIMILAR_MIN_SCORE,
         )
+        android.util.Log.d("SimilarSearch", "candidates=${allIds.size} top=${top.take(5).map { it.id to it.score }}")
         return photos(top.map { it.id }).filter { it.backupOfPhotoId == null && !it.isVideo }
     }
 

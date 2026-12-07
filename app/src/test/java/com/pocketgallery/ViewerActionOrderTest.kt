@@ -11,6 +11,7 @@ class ViewerActionOrderTest {
         assertEquals(
             listOf(
                 ViewerAction.NEIGHBORS,
+                ViewerAction.SIMILAR,
                 ViewerAction.TEXT,
                 ViewerAction.PROCESS,
                 ViewerAction.ARCHIVE,
@@ -23,7 +24,14 @@ class ViewerActionOrderTest {
     @Test
     fun `saved order drops unknown and duplicate ids and appends missing actions`() {
         assertEquals(
-            listOf(ViewerAction.INFO, ViewerAction.TEXT, ViewerAction.PROCESS, ViewerAction.NEIGHBORS, ViewerAction.ARCHIVE),
+            listOf(
+                ViewerAction.INFO,
+                ViewerAction.TEXT,
+                ViewerAction.PROCESS,
+                ViewerAction.NEIGHBORS,
+                ViewerAction.SIMILAR,
+                ViewerAction.ARCHIVE,
+            ),
             ViewerAction.sanitize(listOf("info", "nope", "text", "info", "process")),
         )
         assertEquals(ViewerAction.DEFAULT_ORDER, ViewerAction.sanitize(emptyList()))
@@ -33,7 +41,7 @@ class ViewerActionOrderTest {
     fun `move swaps neighbouring slots and stops at the edges`() {
         val moved = ViewerAction.move(ViewerAction.DEFAULT_ORDER, ViewerAction.ARCHIVE, towardEnd = true)
         assertEquals(ViewerAction.ARCHIVE, moved.last())
-        assertEquals(ViewerAction.INFO, moved[3])
+        assertEquals(ViewerAction.INFO, moved[4])
 
         assertEquals(moved, ViewerAction.move(moved, ViewerAction.ARCHIVE, towardEnd = true))
         assertEquals(

@@ -55,13 +55,19 @@ class OnnxEmbeddingEngine(
         false
     }
 
+    private fun sessionOptions(): OrtSession.SessionOptions =
+        OrtSession.SessionOptions().apply {
+            try { setIntraOpNumThreads(2) } catch (_: Throwable) {}
+            try { setInterOpNumThreads(1) } catch (_: Throwable) {}
+        }
+
     private fun ensureImageSession(): OrtSession {
         imageSession?.let { return it }
         synchronized(imageLock) {
             imageSession?.let { return it }
             val e = env ?: error("ONNX Runtime unavailable")
             val bytes = appContext.assets.open(IMAGE_MODEL).use { it.readBytes() }
-            val session = e.createSession(bytes, OrtSession.SessionOptions())
+            val session = e.createSession(bytes, sessionOptions())
             imageSession = session
             return session
         }
@@ -73,7 +79,7 @@ class OnnxEmbeddingEngine(
             textSession?.let { return it }
             val e = env ?: error("ONNX Runtime unavailable")
             val bytes = appContext.assets.open(TEXT_MODEL).use { it.readBytes() }
-            val session = e.createSession(bytes, OrtSession.SessionOptions())
+            val session = e.createSession(bytes, sessionOptions())
             textSession = session
             return session
         }

@@ -43,6 +43,7 @@ class EmbeddingPipeline(
         isCancelled: () -> Boolean = { false },
     ): EmbedSummary {
         if (!isAvailable()) return EmbedSummary(0, 0, 0)
+        runCatching { embeddingDao.deleteStalePhotoEmbeddings() }
         val pendingIds = PagedIds.load { limit, offset ->
             embeddingDao.pendingPhotoIds(modelVersion, limit, offset)
         }
@@ -108,12 +109,8 @@ class EmbeddingPipeline(
         )
 
     /**
-     * Embedding is CPU/NNAPI-bound and memory-heavier than OCR; keep modest
-     * parallelism, especially on low-RAM devices.
+     * Sequential on purpose: keeps CPU available for UI/search and avoids
+     * multiple ONNX sessions in memory. Indexing is resumable/partial.
      */
-    private fun workerCount(): Int {
-        val lowRam =
-            (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
-        return if (lowRam) 1 else Runtime.getRuntime().availableProcessors().coerceIn(1, 2)
-    }
+    private fun workerCount(): Int = 1
 }

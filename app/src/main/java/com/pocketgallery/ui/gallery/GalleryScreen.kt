@@ -154,6 +154,7 @@ fun GalleryScreen(
     val compressEstimate by vm.compressEstimate.collectAsState()
     val compressProgress by vm.compressProgress.collectAsState()
     val ocrProgress by vm.ocrProgress.collectAsState()
+    val embedProgress by vm.embedProgress.collectAsState()
     val discardOriginal by vm.discardOriginalOnCompress.collectAsState()
     val needsWriteGrant by vm.needsWriteGrant.collectAsState()
     val pinch = remember { GridPinch() }
@@ -407,6 +408,16 @@ fun GalleryScreen(
                             done = progress.done,
                             total = progress.total,
                             onCancel = vm::cancelOcr,
+                        )
+                    }
+                    embedProgress?.let { progress ->
+                        TaskChip(
+                            label = stringResource(R.string.task_embed),
+                            done = 0,
+                            total = progress.pending.coerceAtLeast(1),
+                            onCancel = vm::cancelEmbedding,
+                            text = stringResource(R.string.task_embed_pending, progress.pending),
+                            indeterminate = true,
                         )
                     }
                     compressProgress?.let { progress ->
@@ -928,6 +939,8 @@ private fun TaskChip(
     done: Int,
     total: Int,
     onCancel: () -> Unit,
+    text: String? = null,
+    indeterminate: Boolean = false,
 ) {
     Surface(
         shape = RoundedCornerShape(50),
@@ -938,14 +951,21 @@ private fun TaskChip(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(start = 8.dp, end = 0.dp),
         ) {
-            CircularProgressIndicator(
-                progress = if (total > 0) done.toFloat() / total else 0f,
-                modifier = Modifier.size(14.dp),
-                strokeWidth = 2.dp,
-            )
+            if (indeterminate) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(14.dp),
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                CircularProgressIndicator(
+                    progress = if (total > 0) done.toFloat() / total else 0f,
+                    modifier = Modifier.size(14.dp),
+                    strokeWidth = 2.dp,
+                )
+            }
             Spacer(Modifier.width(4.dp))
             Text(
-                "$label $done/$total",
+                text ?: "$label $done/$total",
                 style = MaterialTheme.typography.labelSmall,
             )
             HintIconButton(

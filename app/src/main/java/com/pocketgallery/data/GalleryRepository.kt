@@ -9,6 +9,7 @@ import com.pocketgallery.data.db.entity.AlbumEntity
 import com.pocketgallery.data.db.entity.AlbumMemberEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.embedding.EmbeddingEngine
+import com.pocketgallery.data.embedding.OnnxEmbeddingEngine
 import com.pocketgallery.data.embedding.VectorMath
 import com.pocketgallery.data.media.ArchiveAlbum
 import com.pocketgallery.data.media.Blocklist
@@ -241,6 +242,9 @@ class GalleryRepository(
     suspend fun pendingOcrCount(): Int = photoDao.pendingOcrCount()
 
     fun observePendingOcrCount(): Flow<Int> = photoDao.observePendingOcrCount()
+
+    fun observePendingEmbeddingCount(): Flow<Int> =
+        embeddingDao.observePendingCount(OnnxEmbeddingEngine.MODEL_VERSION)
 
     fun observeCounts(): Flow<Pair<Int, Int>> =
         kotlinx.coroutines.flow.combine(

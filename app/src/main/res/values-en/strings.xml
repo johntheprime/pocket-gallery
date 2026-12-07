@@ -249,4 +249,6 @@
     <string name="detail_similar_title">Similar photos</string>
     <string name="settings_auto_embed_title">Automatic image embedding index</string>
     <string name="settings_auto_embed_summary">Builds semantic vectors after indexing for similar-photo and description search; cancellable anytime</string>
+    <string name="task_embed">Semantic index</string>
+    <string name="task_embed_pending">Semantic index %1$d left</string>
 </resources>

@@ -249,4 +249,6 @@
     <string name="detail_similar_title">相似图片</string>
     <string name="settings_auto_embed_title">自动建立图片语义索引</string>
     <string name="settings_auto_embed_summary">索引完成后自动为图片生成语义向量，用于相似图片和描述搜索；可随时取消</string>
+    <string name="task_embed">语义索引</string>
+    <string name="task_embed_pending">语义索引 剩余 %1$d</string>
 </resources>

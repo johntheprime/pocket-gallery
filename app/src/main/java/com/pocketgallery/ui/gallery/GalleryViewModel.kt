@@ -127,6 +127,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     private val workManager = WorkManager.getInstance(app)
 
     data class OcrProgress(val done: Int, val total: Int)
+    data class EmbedProgress(val pending: Int)
 
     /** Non-null while the automatic OCR batch is running. */
     val ocrProgress: StateFlow<OcrProgress?> = combine(
@@ -143,6 +144,17 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             null
         }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Non-null while semantic embedding indexing is running. */
+    val embedProgress: StateFlow<EmbedProgress?> = combine(
+        repo.observePendingEmbeddingCount(),
+        workManager.getWorkInfosForUniqueWorkFlow(EmbeddingIndexWorker.UNIQUE_WORK),
+    ) { pending, infos ->
+        val active = infos.any {
+            it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED
+        }
+        if (active) EmbedProgress(pending = pending) else null
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Auto OCR starts after indexing; cancelling it does not restart this session. */
@@ -181,6 +193,12 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         autoOcrCancelled = true
         workManager.cancelUniqueWork(OcrScanWorker.UNIQUE_WORK)
         viewModelScope.launch { repo.settings.setPendingOcrScanTotal(0) }
+    }
+
+    /** Top-bar cancel for the automatic embedding index. */
+    fun cancelEmbedding() {
+        autoEmbedCancelled = true
+        workManager.cancelUniqueWork(EmbeddingIndexWorker.UNIQUE_WORK)
     }
 
     /** One "zoom out" step: 3 → 4 → 8 → 16 → 3. */

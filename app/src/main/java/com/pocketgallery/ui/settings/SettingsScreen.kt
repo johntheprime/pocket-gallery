@@ -292,6 +292,16 @@ fun SettingsScreen(
                 },
             )
             ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_auto_embed_title)) },
+                supportingContent = { Text(stringResource(R.string.settings_auto_embed_summary)) },
+                trailingContent = {
+                    androidx.compose.material3.Switch(
+                        checked = state.automation.autoEmbedIndex,
+                        onCheckedChange = vm::setAutoEmbedIndex,
+                    )
+                },
+            )
+            ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_auto_compress_title)) },
                 supportingContent = { Text(stringResource(R.string.settings_auto_compress_summary)) },
                 trailingContent = {
@@ -347,6 +357,7 @@ fun SettingsScreen(
             state.viewerActionOrder.forEachIndexed { index, action ->
                 val label = when (action) {
                     ViewerAction.NEIGHBORS -> stringResource(R.string.action_view_adjacent)
+                    ViewerAction.SIMILAR -> stringResource(R.string.detail_find_similar)
                     ViewerAction.TEXT -> stringResource(R.string.text_tab)
                     ViewerAction.PROCESS -> stringResource(R.string.settings_viewer_action_process)
                     ViewerAction.ARCHIVE -> stringResource(R.string.action_archive)

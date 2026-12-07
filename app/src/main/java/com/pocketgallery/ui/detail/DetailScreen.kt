@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Link
@@ -133,6 +134,7 @@ fun DetailScreen(
     val selectedLine by vm.selectedLineIndex.collectAsState()
     val matchedLines by vm.matchedLines.collectAsState()
     val neighborsMode by vm.neighborsMode.collectAsState()
+    val similarMode by vm.similarMode.collectAsState()
     val jumpRequest by vm.jumpRequest.collectAsState()
     val writeRequest by vm.writeRequest.collectAsState()
     val compressing by vm.compressing.collectAsState()
@@ -180,10 +182,10 @@ fun DetailScreen(
         snapshotFlow { pagerState.currentPage }.collect { vm.setIndex(it) }
     }
 
-    // Back from neighbour browsing returns to the search hit; the next back
-    // leaves the viewer and lands on the preserved search results.
+    // Back from neighbour/similar browsing returns to the previous list;
+    // the next back leaves the viewer.
     val leaveViewer: () -> Unit = {
-        if (neighborsMode) vm.exitNeighbors() else onBack()
+        if (neighborsMode || similarMode) vm.exitNeighbors() else onBack()
     }
     BackHandler {
         leaveViewer()
@@ -301,6 +303,30 @@ fun DetailScreen(
                                                 }
                                             },
                                             tint = if (neighborsMode) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                Color.White
+                                            },
+                                        )
+                                    }
+                                }
+
+                                ViewerAction.SIMILAR -> {
+                                    val currentPhoto = photos.getOrNull(pagerState.currentPage)
+                                    if (currentPhoto != null && !currentPhoto.isVideo) {
+                                        HintIconButton(
+                                            icon = Icons.Default.ImageSearch,
+                                            hint = stringResource(
+                                                if (similarMode) {
+                                                    R.string.action_back_to_result
+                                                } else {
+                                                    R.string.detail_find_similar
+                                                },
+                                            ),
+                                            onClick = {
+                                                if (similarMode) vm.exitNeighbors() else vm.findSimilar()
+                                            },
+                                            tint = if (similarMode) {
                                                 MaterialTheme.colorScheme.primary
                                             } else {
                                                 Color.White

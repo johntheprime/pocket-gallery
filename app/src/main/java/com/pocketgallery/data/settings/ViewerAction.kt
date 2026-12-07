@@ -7,6 +7,7 @@ package com.pocketgallery.data.settings
  */
 enum class ViewerAction(val id: String) {
     NEIGHBORS("neighbors"),
+    SIMILAR("similar"),
     TEXT("text"),
     /** Compress, or restore/discard when an original copy exists. */
     PROCESS("process"),
@@ -15,7 +16,7 @@ enum class ViewerAction(val id: String) {
 
     companion object {
         /** Photo info is last: it is read-only and used less than the actions. */
-        val DEFAULT_ORDER = listOf(NEIGHBORS, TEXT, PROCESS, ARCHIVE, INFO)
+        val DEFAULT_ORDER = listOf(NEIGHBORS, SIMILAR, TEXT, PROCESS, ARCHIVE, INFO)
 
         /**
          * Accept known ids in the saved order once each, append any missing

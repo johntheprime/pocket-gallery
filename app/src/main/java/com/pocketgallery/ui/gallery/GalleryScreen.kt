@@ -212,6 +212,7 @@ fun GalleryScreen(
         vm.setShowArchived(false)
         fastScrollHintItem = -1
         scope.launch { gridState.animateScrollToItem(0) }
+        vm.sync()
     }
 
     // One-shot: remember which tick was already handled. Without this, every

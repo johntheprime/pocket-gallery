@@ -99,6 +99,10 @@ class DetailViewModel(
     private val neighbors = MutableStateFlow(false)
     val neighborsMode: StateFlow<Boolean> get() = neighbors
 
+    /** True while browsing CLIP-similar photos for the current image. */
+    private val similar = MutableStateFlow(false)
+    val similarMode: StateFlow<Boolean> get() = similar
+
     /**
      * One-shot pager jump request. Both the initial start page and the
      * search ↔ neighbours list swap use it. The fields are named so callers
@@ -173,6 +177,7 @@ class DetailViewModel(
             if (target < 0) return@launch
             originalPhotos = photos.value
             originalIndex = index.value
+            similar.value = false
             neighbors.value = true
             photos.value = all
             index.value = target
@@ -182,16 +187,40 @@ class DetailViewModel(
         }
     }
 
-    /** Leave neighbour browsing and restore the search hit + list. */
+    /** Leave neighbour/similar browsing and restore the original list. */
     fun exitNeighbors() {
-        if (!neighbors.value) return
+        if (!neighbors.value && !similar.value) return
         neighbors.value = false
+        similar.value = false
         val back = originalIndex.coerceIn(0, (originalPhotos.size - 1).coerceAtLeast(0))
         photos.value = originalPhotos
         index.value = back
         selectedLine.value = null
         jumpSeq += 1
         jump.value = PagerJump(jumpSeq, back)
+    }
+
+    /** Find semantically similar photos (CLIP embedding). */
+    fun findSimilar() {
+        if (similar.value) return
+        val current = photos.value.getOrNull(index.value) ?: return
+        viewModelScope.launch {
+            val results = Container.repository.similarPhotos(current.id)
+            if (results.isEmpty()) {
+                message.value = R.string.detail_no_similar to emptyList()
+                token.value += 1
+                return@launch
+            }
+            originalPhotos = photos.value
+            originalIndex = index.value
+            neighbors.value = false
+            similar.value = true
+            photos.value = results
+            index.value = 0
+            selectedLine.value = null
+            jumpSeq += 1
+            jump.value = PagerJump(jumpSeq, 0)
+        }
     }
 
     fun toggleSelectedLine(lineIndex: Int) {

@@ -244,4 +244,9 @@
     <string name="notif_embed_title">正在建立图片索引…</string>
     <string name="notif_embed_done">图片索引完成</string>
     <string name="embed_done_summary">已索引 %1$d · 失败 %2$d</string>
+    <string name="detail_find_similar">找相似图片</string>
+    <string name="detail_no_similar">没有找到相似图片</string>
+    <string name="detail_similar_title">相似图片</string>
+    <string name="settings_auto_embed_title">自动建立图片语义索引</string>
+    <string name="settings_auto_embed_summary">索引完成后自动为图片生成语义向量，用于相似图片和描述搜索；可随时取消</string>
 </resources>

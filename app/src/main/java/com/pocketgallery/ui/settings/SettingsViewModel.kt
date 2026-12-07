@@ -141,6 +141,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.settings.setAutoOcr(enabled) }
     }
 
+    fun setAutoEmbedIndex(enabled: Boolean) {
+        viewModelScope.launch { repo.settings.setAutoEmbedIndex(enabled) }
+    }
+
     fun setAutoCompress(enabled: Boolean) {
         viewModelScope.launch {
             repo.settings.setAutoCompress(enabled)

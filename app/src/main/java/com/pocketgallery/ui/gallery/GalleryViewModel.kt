@@ -19,6 +19,7 @@ import com.pocketgallery.data.ocr.ParallelBatch
 import com.pocketgallery.data.rules.PlannedChange
 import com.pocketgallery.data.rules.WriteScope
 import com.pocketgallery.data.settings.GridDensity
+import com.pocketgallery.embedding.EmbeddingIndexWorker
 import com.pocketgallery.ocr.OcrScanWorker
 import com.pocketgallery.ui.common.ArchiveFeedback
 import com.pocketgallery.ui.common.ManageMediaPolicy
@@ -146,9 +147,11 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Auto OCR starts after indexing; cancelling it does not restart this session. */
     private var autoOcrCancelled = false
+    private var autoEmbedCancelled = false
 
     init {
         maybeStartAutoOcr()
+        maybeStartAutoEmbedIndex()
     }
 
     private fun maybeStartAutoOcr() {
@@ -157,6 +160,16 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
             val automation = repo.settings.automation.first()
             if (automation.autoOcr && repo.pendingOcrCount() > 0) {
                 OcrScanWorker.enqueue(getApplication())
+            }
+        }
+    }
+
+    private fun maybeStartAutoEmbedIndex() {
+        if (autoEmbedCancelled) return
+        viewModelScope.launch {
+            val automation = repo.settings.automation.first()
+            if (automation.autoEmbedIndex && Container.embeddingPipeline.isAvailable() && Container.embeddingPipeline.pendingCount() > 0) {
+                EmbeddingIndexWorker.enqueue(getApplication())
             }
         }
     }
@@ -273,6 +286,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 token.value += 1
                 maybeStartAutoOcr()
+                maybeStartAutoEmbedIndex()
             } catch (e: Exception) {
                 message.value = R.string.sync_failed to listOf(e.message ?: "?")
                 token.value += 1

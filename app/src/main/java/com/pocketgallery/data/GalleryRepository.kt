@@ -8,6 +8,8 @@ import com.pocketgallery.data.db.PagedIds
 import com.pocketgallery.data.db.entity.AlbumEntity
 import com.pocketgallery.data.db.entity.AlbumMemberEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.embedding.EmbeddingEngine
+import com.pocketgallery.data.embedding.VectorMath
 import com.pocketgallery.data.media.ArchiveAlbum
 import com.pocketgallery.data.media.Blocklist
 import com.pocketgallery.data.media.MediaStoreIndexer
@@ -33,11 +35,13 @@ class GalleryRepository(
     private val context: Context,
     private val db: AppDatabase,
     val settings: SettingsStore,
+    private val embeddingEngine: EmbeddingEngine? = null,
 ) {
     private val photoDao = db.photoDao()
     private val albumDao = db.albumDao()
     private val ruleDao = db.ruleDao()
     private val searchDao = db.searchDao()
+    private val embeddingDao = db.embeddingDao()
     private val docWriter = SearchDocWriter(photoDao, albumDao, searchDao)
 
     private val indexer by lazy {
@@ -87,6 +91,130 @@ class GalleryRepository(
             .filter { it.backupOfPhotoId == null }
             .sortedByDescending { it.dateTakenMs }
     }
+
+    /**
+     * Fused search (decision: one box): semantic (CLIP text->image) + FTS.
+     * Falls back to FTS-only when the embedding engine/index is unavailable.
+     */
+    suspend fun searchFused(query: String): List<PhotoEntity> {
+        val fts = search(query)
+        val engine = embeddingEngine ?: return fts
+        if (!engine.isAvailable()) return fts
+        val semantic = semanticPhotoIds(query, engine) ?: return fts
+        if (semantic.isEmpty()) return fts
+
+        val ftsIds = fts.map { it.id }.toSet()
+        val scoreById = HashMap<Long, Float>(ftsIds.size + semantic.size)
+        // FTS base score: preserve relative strength by rank.
+        fts.forEachIndexed { index, photo ->
+            val rankScore = 1f - (index.toFloat() / (fts.size.coerceAtLeast(1)).toFloat()) * 0.2f
+            scoreById[photo.id] = FTS_WEIGHT * rankScore
+        }
+        for (hit in semantic) {
+            val prev = scoreById[hit.id] ?: 0f
+            scoreById[hit.id] = prev + SEMANTIC_WEIGHT * hit.score
+        }
+
+        val mergedIds = scoreById.entries
+            .sortedWith(compareByDescending<Map.Entry<Long, Float>> { it.value }.thenByDescending { it.key })
+            .map { it.key }
+        val byId = photos(mergedIds)
+            .filter { it.backupOfPhotoId == null }
+            .associateBy { it.id }
+        // Apply score order, but keep only existing non-backup photos.
+        return mergedIds.mapNotNull { byId[it] }
+    }
+
+    private suspend fun semanticPhotoIds(query: String, engine: EmbeddingEngine): List<VectorMath.ScoredId>? =
+        withContext(Dispatchers.IO) {
+            val text = runCatching { engine.embedText(query) }.getOrNull() ?: return@withContext null
+            val queryVec = VectorMath.normalize(text.vector)
+            val allIds = ArrayList<Long>(1024)
+            val allVectors = ArrayList<FloatArray>(1024)
+            var offset = 0
+            while (true) {
+                val page = embeddingDao.page(PagedIds.PAGE_SIZE, offset)
+                if (page.isEmpty()) break
+                for (row in page) {
+                    if (row.modelVersion != text.modelVersion || row.dim != queryVec.size) continue
+                    allIds.add(row.photoId)
+                    allVectors.add(VectorMath.normalize(VectorMath.decodeFloat16(row.vector)))
+                }
+                offset += page.size
+                if (page.size < PagedIds.PAGE_SIZE) break
+            }
+            if (allIds.isEmpty()) return@withContext emptyList()
+            VectorMath.topK(
+                query = queryVec,
+                ids = allIds.toLongArray(),
+                vectors = allVectors.toTypedArray(),
+                k = SEMANTIC_TOP_K,
+                minScore = SEMANTIC_MIN_SCORE,
+            )
+        }
+
+    /** Find photos visually similar to [photoId] (CLIP image embedding). */
+    suspend fun similarPhotos(photoId: Long, limit: Int = 20): List<PhotoEntity> {
+        val engine = embeddingEngine ?: return emptyList()
+        if (!engine.isAvailable()) return emptyList()
+        val sourceRow = embeddingDao.byPhoto(photoId)
+        val sourceVec = if (sourceRow != null) {
+            VectorMath.normalize(VectorMath.decodeFloat16(sourceRow.vector))
+        } else {
+            val photo = photoDao.byId(photoId) ?: return emptyList()
+            val result = runCatching {
+                engine.embedImage(context, contentUri(photo))
+            }.getOrNull() ?: return emptyList()
+            val normalized = VectorMath.normalize(result.vector)
+            // Cache for next time.
+            runCatching {
+                embeddingDao.upsertAll(
+                    listOf(
+                        com.pocketgallery.data.db.entity.PhotoEmbeddingEntity(
+                            photoId = photoId,
+                            vector = VectorMath.encodeFloat16(normalized),
+                            dim = result.dim,
+                            modelVersion = result.modelVersion,
+                            indexedAtMs = System.currentTimeMillis(),
+                        ),
+                    ),
+                )
+            }
+            normalized
+        }
+        val allIds = ArrayList<Long>(1024)
+        val allVectors = ArrayList<FloatArray>(1024)
+        var offset = 0
+        while (true) {
+            val page = embeddingDao.page(PagedIds.PAGE_SIZE, offset)
+            if (page.isEmpty()) break
+            for (row in page) {
+                if (row.photoId == photoId) continue
+                if (row.dim != sourceVec.size) continue
+                allIds.add(row.photoId)
+                allVectors.add(VectorMath.normalize(VectorMath.decodeFloat16(row.vector)))
+            }
+            offset += page.size
+            if (page.size < PagedIds.PAGE_SIZE) break
+        }
+        if (allIds.isEmpty()) return emptyList()
+        val top = VectorMath.topK(
+            query = sourceVec,
+            ids = allIds.toLongArray(),
+            vectors = allVectors.toTypedArray(),
+            k = limit,
+            minScore = SIMILAR_MIN_SCORE,
+        )
+        return photos(top.map { it.id }).filter { it.backupOfPhotoId == null && !it.isVideo }
+    }
+
+    private fun contentUri(photo: PhotoEntity): android.net.Uri =
+        android.content.ContentUris.withAppendedId(
+            android.provider.MediaStore.Files.getContentUri(
+                android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY,
+            ),
+            photo.id,
+        )
 
     suspend fun photos(ids: List<Long>): List<PhotoEntity> {
         if (ids.isEmpty()) return emptyList()
@@ -224,6 +352,11 @@ class GalleryRepository(
 
     private companion object {
         const val DB_CHUNK = 900
+        const val SEMANTIC_TOP_K = 60
+        const val SEMANTIC_MIN_SCORE = 0.20f
+        const val SIMILAR_MIN_SCORE = 0.75f
+        const val SEMANTIC_WEIGHT = 0.7f
+        const val FTS_WEIGHT = 0.3f
     }
 
     /**

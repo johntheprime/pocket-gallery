@@ -42,7 +42,9 @@ object Container {
 
     val settings: SettingsStore by lazy { SettingsStore(appContext) }
 
-    val repository: GalleryRepository by lazy { GalleryRepository(appContext, db, settings) }
+    val repository: GalleryRepository by lazy {
+        GalleryRepository(appContext, db, settings, embeddingEngine)
+    }
 
     /** OCR engine #1 (bundled ML Kit Chinese); phase 5 may add engines. */
     val ocrEngine: OcrEngine by lazy { MlKitOcrEngine(appContext) }

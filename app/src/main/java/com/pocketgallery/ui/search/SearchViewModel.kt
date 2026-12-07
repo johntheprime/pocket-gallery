@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 
-/** Debounced FTS search over OCR text, filenames and album names. */
+/** Debounced search: fused semantic (CLIP) + OCR/filename/album FTS. */
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class SearchViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -23,7 +23,7 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
     val queryText: StateFlow<String> = query
 
     val results: StateFlow<List<PhotoEntity>> = SearchResults.flow(query) { q ->
-            repo.search(q)
+            repo.searchFused(q)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

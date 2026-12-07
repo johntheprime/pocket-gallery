@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.Log
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
@@ -109,7 +110,9 @@ class OnnxEmbeddingEngine(
             val shape = longArrayOf(1, 3, size.toLong(), size.toLong())
             OnnxTensor.createTensor(e, FloatBuffer.wrap(rgbNchw), shape).use { tensor ->
                 session.run(mapOf(inputName to tensor)).use { result ->
-                    val vector = extractVector(result[0].value)
+                    val raw = result[0].value
+                    val vector = extractVector(raw)
+                    Log.d(TAG, "image embed dim=${vector.size} norm=${VectorMath.l2Norm(vector)} head=${vector.take(4)}")
                     EmbeddingResult(VectorMath.normalize(vector), vector.size, modelVersion)
                 }
             }
@@ -125,7 +128,9 @@ class OnnxEmbeddingEngine(
         val longs = LongArray(ids.size) { i -> ids[i].toLong() }
         OnnxTensor.createTensor(e, LongBuffer.wrap(longs), shape).use { tensor ->
             session.run(mapOf(inputName to tensor)).use { result ->
-                val vector = extractVector(result[0].value)
+                val raw = result[0].value
+                val vector = extractVector(raw)
+                Log.d(TAG, "text embed dim=${vector.size} norm=${VectorMath.l2Norm(vector)} head=${vector.take(4)}")
                 EmbeddingResult(VectorMath.normalize(vector), vector.size, modelVersion)
             }
         }
@@ -216,6 +221,7 @@ class OnnxEmbeddingEngine(
     }
 
     companion object {
+        private const val TAG = "OnnxEmbeddingEngine"
         const val MODEL_VERSION = "mobileclip-s0-256-v2"
         const val IMAGE_MODEL = "models/vision_model_quantized.onnx"
         const val TEXT_MODEL = "models/text_model_quantized.onnx"

@@ -47,7 +47,9 @@ class OnnxEmbeddingEngine(
     private val imageLock = Any()
     private val textLock = Any()
 
-    override fun isAvailable(): Boolean = hasAsset(IMAGE_MODEL) && hasAsset(TEXT_MODEL)
+    private fun resolveImageModel(): String? = IMAGE_MODEL_CANDIDATES.firstOrNull { hasAsset(it) }
+
+    override fun isAvailable(): Boolean = resolveImageModel() != null && hasAsset(TEXT_MODEL)
 
     private fun hasAsset(name: String): Boolean = try {
         appContext.assets.open(name).close()
@@ -67,7 +69,9 @@ class OnnxEmbeddingEngine(
         synchronized(imageLock) {
             imageSession?.let { return it }
             val e = env ?: error("ONNX Runtime unavailable")
-            val bytes = appContext.assets.open(IMAGE_MODEL).use { it.readBytes() }
+            val model = resolveImageModel() ?: error("No image embedding model asset found")
+            val bytes = appContext.assets.open(model).use { it.readBytes() }
+            Log.d(TAG, "loading image model $model")
             val session = e.createSession(bytes, sessionOptions())
             imageSession = session
             return session
@@ -112,7 +116,9 @@ class OnnxEmbeddingEngine(
                 session.run(mapOf(inputName to tensor)).use { result ->
                     val raw = result[0].value
                     val vector = extractVector(raw)
-                    Log.d(TAG, "image embed dim=${vector.size} norm=${VectorMath.l2Norm(vector)} head=${vector.take(4)}")
+                    val norm = VectorMath.l2Norm(vector)
+                    Log.d(TAG, "image embed dim=${vector.size} norm=$norm head=${vector.take(4)}")
+                    require(norm.isFinite() && norm > 0f) { "Invalid image embedding (norm=$norm)" }
                     EmbeddingResult(VectorMath.normalize(vector), vector.size, modelVersion)
                 }
             }
@@ -130,7 +136,9 @@ class OnnxEmbeddingEngine(
             session.run(mapOf(inputName to tensor)).use { result ->
                 val raw = result[0].value
                 val vector = extractVector(raw)
-                Log.d(TAG, "text embed dim=${vector.size} norm=${VectorMath.l2Norm(vector)} head=${vector.take(4)}")
+                val norm = VectorMath.l2Norm(vector)
+                Log.d(TAG, "text embed dim=${vector.size} norm=$norm head=${vector.take(4)}")
+                require(norm.isFinite() && norm > 0f) { "Invalid text embedding (norm=$norm)" }
                 EmbeddingResult(VectorMath.normalize(vector), vector.size, modelVersion)
             }
         }
@@ -222,8 +230,13 @@ class OnnxEmbeddingEngine(
 
     companion object {
         private const val TAG = "OnnxEmbeddingEngine"
-        const val MODEL_VERSION = "mobileclip-s0-256-v2"
-        const val IMAGE_MODEL = "models/vision_model_quantized.onnx"
+        const val MODEL_VERSION = "mobileclip-s0-256-v3"
+        val IMAGE_MODEL_CANDIDATES = listOf(
+            "models/vision_model_fp16.onnx",
+            "models/vision_model.onnx",
+            "models/vision_model_int8.onnx",
+            "models/vision_model_uint8.onnx",
+        )
         const val TEXT_MODEL = "models/text_model_quantized.onnx"
     }
 }

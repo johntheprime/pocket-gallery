@@ -156,6 +156,18 @@ fun GalleryScreen(
     val compressProgress by vm.compressProgress.collectAsState()
     val ocrProgress by vm.ocrProgress.collectAsState()
     val embedProgress by vm.embedProgress.collectAsState()
+    var embedEtaStart by remember { mutableStateOf<Pair<Long, Int>?>(null) }
+    LaunchedEffect(embedProgress?.pending) {
+        val pending = embedProgress?.pending
+        if (pending == null) {
+            embedEtaStart = null
+        } else {
+            val start = embedEtaStart
+            if (start == null || pending > start.second) {
+                embedEtaStart = android.os.SystemClock.elapsedRealtime() to pending
+            }
+        }
+    }
     val discardOriginal by vm.discardOriginalOnCompress.collectAsState()
     val needsWriteGrant by vm.needsWriteGrant.collectAsState()
     val pinch = remember { GridPinch() }
@@ -704,17 +716,32 @@ fun GalleryScreen(
 
     if (showEmbedDialog) {
         val pending = embedProgress?.pending
+        val eta = embedEtaStart
+        val etaText = if (pending != null && eta != null) {
+            val done = (eta.second - pending).coerceAtLeast(0)
+            val elapsed = android.os.SystemClock.elapsedRealtime() - eta.first
+            if (done >= 2 && elapsed >= 5_000L) {
+                val remainingMs = (elapsed.toDouble() / done.toDouble() * pending.toDouble()).toLong()
+                formatEta(remainingMs)
+            } else null
+        } else null
         AlertDialog(
             onDismissRequest = { showEmbedDialog = false },
             title = { Text(stringResource(R.string.task_embed)) },
             text = {
-                Text(
-                    if (pending != null) {
-                        stringResource(R.string.task_embed_pending, pending)
-                    } else {
-                        stringResource(R.string.task_embed_done)
+                Column {
+                    Text(
+                        if (pending != null) {
+                            stringResource(R.string.task_embed_pending, pending)
+                        } else {
+                            stringResource(R.string.task_embed_done)
+                        }
+                    )
+                    if (etaText != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(stringResource(R.string.task_embed_eta, etaText))
                     }
-                )
+                }
             },
             confirmButton = {
                 TextButton(onClick = { showEmbedDialog = false }) {
@@ -966,6 +993,13 @@ private fun SelectionBar(
             }
         }
     }
+}
+
+private fun formatEta(ms: Long): String {
+    val totalMinutes = (ms / 60_000L).coerceAtLeast(1)
+    val hours = totalMinutes / 60
+    val minutes = totalMinutes % 60
+    return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
 }
 
 /** Small progress pill with a cancel button for automatic OCR / compression. */

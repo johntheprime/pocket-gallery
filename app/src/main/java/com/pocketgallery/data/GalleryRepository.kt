@@ -209,8 +209,10 @@ class GalleryRepository(
             k = limit,
             minScore = SIMILAR_MIN_SCORE,
         )
-        android.util.Log.d("SimilarSearch", "candidates=${allIds.size} top=${top.take(5).map { it.id to it.score }}")
-        return photos(top.map { it.id }).filter { it.backupOfPhotoId == null && !it.isVideo }
+        val best = top.firstOrNull()?.score ?: 0f
+        val filtered = top.filter { it.score >= SIMILAR_MIN_SCORE && it.score >= best * SIMILAR_RELATIVE_MIN }
+        android.util.Log.d("SimilarSearch", "candidates=${allIds.size} top=${top.take(5).map { it.id to it.score }} kept=${filtered.size}")
+        return photos(filtered.map { it.id }).filter { it.backupOfPhotoId == null && !it.isVideo }
     }
 
     private fun contentUri(photo: PhotoEntity): android.net.Uri =
@@ -362,7 +364,8 @@ class GalleryRepository(
         const val DB_CHUNK = 900
         const val SEMANTIC_TOP_K = 60
         const val SEMANTIC_MIN_SCORE = 0.20f
-        const val SIMILAR_MIN_SCORE = 0.75f
+        const val SIMILAR_MIN_SCORE = 0.82f
+        const val SIMILAR_RELATIVE_MIN = 0.90f
         const val SEMANTIC_WEIGHT = 0.7f
         const val FTS_WEIGHT = 0.3f
     }

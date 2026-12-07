@@ -211,7 +211,7 @@ class OnnxEmbeddingEngine(
 
     companion object {
         const val MODEL_VERSION = "mobileclip-s0-256"
-        const val IMAGE_MODEL = "models/mobileclip_s0_image.onnx"
-        const val TEXT_MODEL = "models/mobileclip_s0_text.onnx"
+        const val IMAGE_MODEL = "models/vision_model_quantized.onnx"
+        const val TEXT_MODEL = "models/text_model_quantized.onnx"
     }
 }

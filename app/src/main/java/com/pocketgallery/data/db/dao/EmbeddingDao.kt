@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.pocketgallery.data.db.entity.PhotoEmbeddingEntity
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface EmbeddingDao {
@@ -55,4 +56,17 @@ interface EmbeddingDao {
         """,
     )
     suspend fun pendingCount(modelVersion: String): Int
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM photos p
+        WHERE p.backupOfPhotoId IS NULL
+          AND p.isVideo = 0
+          AND NOT EXISTS (
+              SELECT 1 FROM photo_embeddings e
+              WHERE e.photoId = p.id AND e.modelVersion = :modelVersion
+          )
+        """,
+    )
+    fun observePendingCount(modelVersion: String): Flow<Int>
 }

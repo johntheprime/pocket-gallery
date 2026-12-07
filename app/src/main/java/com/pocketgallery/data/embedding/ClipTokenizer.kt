@@ -5,67 +5,80 @@ import org.json.JSONObject
 import java.io.BufferedReader
 
 /**
- * Minimal CLIP BPE tokenizer for MobileCLIP text encoder.
+ * CLIP byte-level BPE tokenizer compatible with Xenova/mobileclip_s0 tokenizer.json.
  *
- * Loads `bpe_vocab.json` and `bpe_merges.txt` from assets. Produces token ids
- * padded/truncated to [contextLength] (77), with SOT/EOT tokens.
- *
- * This is a compact implementation intended for short search queries.
+ * Implements: NFC-ish lowercase + whitespace collapse normalizer, GPT-2 regex
+ * pre-tokenizer, byte-level encoding, BPE merges, and CLIP start/end tokens.
  */
-class ClipTokenizer(
+class ClipTokenizer internal constructor(
     private val vocab: Map<String, Int>,
-    private val merges: List<Pair<String, String>>,
-    private val contextLength: Int = 77,
+    private val bpeRanks: Map<Pair<String, String>, Int>,
 ) {
-    private val bpeRanks: Map<Pair<String, String>, Int> =
-        merges.mapIndexed { index, pair -> pair to index }.toMap()
+    private val bosId: Int = vocab["<|startoftext|>"] ?: 49406
+    private val eosId: Int = vocab["<|endoftext|>"] ?: 49407
+    private val unkId: Int = vocab["<|endoftext|>"] ?: eosId
     private val byteEncoder: Map<Int, Char> = bytesToUnicode()
-    private val byteDecoder: Map<Char, Int> = byteEncoder.entries.associate { (k, v) -> v to k }
-    private val cache = HashMap<String, String>()
+    private val cache = HashMap<String, List<String>>()
 
-    private val sot: Int = vocab["<|startoftext|>"] ?: 49406
-    private val eot: Int = vocab["<|endoftext|>"] ?: 49407
-
-    fun encode(text: String): IntArray {
-        val tokens = ArrayList<Int>(contextLength)
-        tokens.add(sot)
-        val cleaned = basicClean(text.lowercase())
-        for (token in cleaned.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }) {
-            // Map UTF-8 bytes through CLIP byte encoder before BPE.
-            val encoded = token.toByteArray(Charsets.UTF_8).map { b ->
-                byteEncoder[b.toInt() and 0xFF] ?: '?'
-            }.joinToString("")
-            val bpeTokens = bpe(encoded)
-            for (bpeToken in bpeTokens.split(" ")) {
-                val id = vocab[bpeToken] ?: continue
-                if (tokens.size < contextLength - 1) tokens.add(id)
+    fun encode(text: String, maxLength: Int = 77): LongArray {
+        val tokens = ArrayList<Int>(maxLength)
+        tokens.add(bosId)
+        val normalized = normalize(text)
+        for (piece in preTokenize(normalized)) {
+            val encoded = byteEncode(piece)
+            for (bpeToken in bpe(encoded)) {
+                val id = vocab[bpeToken] ?: unkId
+                if (tokens.size >= maxLength - 1) break
+                tokens.add(id)
             }
+            if (tokens.size >= maxLength - 1) break
         }
-        tokens.add(eot)
-        val out = IntArray(contextLength)
-        for (i in 0 until minOf(tokens.size, contextLength)) out[i] = tokens[i]
-        // Remaining positions stay 0 (padding), which matches CLIP.
+        tokens.add(eosId)
+        val out = LongArray(maxLength)
+        for (i in 0 until minOf(tokens.size, maxLength)) out[i] = tokens[i].toLong()
         return out
     }
 
-    private fun basicClean(text: String): String {
-        // Keep letters/numbers/basic punctuation/spaces; collapse whitespace.
-        val sb = StringBuilder(text.length)
-        for (c in text) {
-            val keep = c.isLetterOrDigit() || c.isWhitespace() || c in ".,!?'-_/:%()[]"
-            sb.append(if (keep) c else ' ')
-        }
-        return sb.toString().replace(Regex("\\s+"), " ").trim()
+    private fun normalize(text: String): String {
+        // tokenizer.json: NFC, collapse whitespace, lowercase
+        val nfc = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFC)
+        return WS_RE.replace(nfc.lowercase(), " ").trim()
     }
 
-    private fun bpe(token: String): String {
+    private fun preTokenize(text: String): List<String> {
+        if (text.isEmpty()) return emptyList()
+        val out = ArrayList<String>()
+        val m = PATTERN.matcher(text)
+        while (m.find()) out.add(m.group())
+        return out
+    }
+
+    private fun byteEncode(token: String): String {
+        val sb = StringBuilder(token.length)
+        for (b in token.toByteArray(Charsets.UTF_8)) {
+            val key = b.toInt() and 0xFF
+            sb.append(byteEncoder[key] ?: '?')
+        }
+        return sb.toString()
+    }
+
+    private fun bpe(token: String): List<String> {
         cache[token]?.let { return it }
-        val word = token.map { it.toString() }.toMutableList()
-        if (word.isEmpty()) return ""
-        word[word.lastIndex] = word.last() + "</w>"
+        if (token.isEmpty()) return emptyList()
+        var word = token.map { it.toString() }.toMutableList()
+        if (word.isEmpty()) return emptyList()
         var pairs = getPairs(word)
         while (pairs.isNotEmpty()) {
-            val bigram = pairs.minByOrNull { bpeRanks[it] ?: Int.MAX_VALUE } ?: break
+            var best: Pair<String, String>? = null
+            var bestRank = Int.MAX_VALUE
+            for (pair in pairs) {
+                val rank = bpeRanks[pair] ?: Int.MAX_VALUE
+                if (rank < bestRank) {
+                    bestRank = rank
+                    best = pair
+                }
+            }
+            val bigram = best ?: break
             if (!bpeRanks.containsKey(bigram)) break
             val (first, second) = bigram
             val newWord = ArrayList<String>(word.size)
@@ -73,31 +86,29 @@ class ClipTokenizer(
             while (i < word.size) {
                 var j = i
                 while (j < word.size && word[j] != first) j++
-                if (j >= word.size) {
-                    newWord.addAll(word.subList(i, word.size))
-                    break
-                }
                 if (j > i) newWord.addAll(word.subList(i, j))
-                if (j < word.size - 1 && word[j] == first && word[j + 1] == second) {
+                if (j < word.size && j < word.size - 1 && word[j] == first && word[j + 1] == second) {
                     newWord.add(first + second)
                     i = j + 2
-                } else {
+                } else if (j < word.size) {
                     newWord.add(word[j])
                     i = j + 1
+                } else {
+                    i = j
                 }
             }
-            word.clear()
-            word.addAll(newWord)
+            word = newWord
             if (word.size == 1) break
             pairs = getPairs(word)
         }
-        val result = word.joinToString(" ")
+        val result = word.toList()
         cache[token] = result
         return result
     }
 
     private fun getPairs(word: List<String>): Set<Pair<String, String>> {
-        val pairs = LinkedHashSet<Pair<String, String>>()
+        if (word.size < 2) return emptySet()
+        val pairs = LinkedHashSet<Pair<String, String>>(word.size - 1)
         for (i in 0 until word.size - 1) {
             pairs.add(word[i] to word[i + 1])
         }
@@ -105,13 +116,19 @@ class ClipTokenizer(
     }
 
     companion object {
+        private val WS_RE = Regex("\\s+")
+        // CLIP/GPT-2 pre-tokenizer regex (Java version).
+        private val PATTERN = java.util.regex.Pattern.compile(
+            "'s|'t|'re|'ve|'m|'ll|'d|[\\p{L}]+|[\\p{N}]|[^\\s\\p{L}\\p{N}]+",
+            java.util.regex.Pattern.CASE_INSENSITIVE
+        )
+
         fun fromAssets(
             context: Context,
             vocabAsset: String = "models/bpe_vocab.json",
             mergesAsset: String = "models/bpe_merges.txt",
             tokenizerJsonAsset: String = "models/tokenizer.json",
         ): ClipTokenizer {
-            // Prefer HuggingFace tokenizer.json (Xenova MobileCLIP export).
             return runCatching { fromTokenizerJson(context, tokenizerJsonAsset) }.getOrElse {
                 fromVocabAndMerges(context, vocabAsset, mergesAsset)
             }
@@ -129,13 +146,13 @@ class ClipTokenizer(
                 vocab[key] = vocabObj.getInt(key)
             }
             val mergesArr = model.getJSONArray("merges")
-            val merges = ArrayList<Pair<String, String>>(mergesArr.length())
+            val ranks = HashMap<Pair<String, String>, Int>(mergesArr.length())
             for (i in 0 until mergesArr.length()) {
-                val line = mergesArr.getString(i).trim()
+                val line = mergesArr.getString(i)
                 val parts = line.split(" ")
-                if (parts.size == 2) merges.add(parts[0] to parts[1])
+                if (parts.size == 2) ranks[parts[0] to parts[1]] = i
             }
-            return ClipTokenizer(vocab, merges)
+            return ClipTokenizer(vocab, ranks)
         }
 
         private fun fromVocabAndMerges(context: Context, vocabAsset: String, mergesAsset: String): ClipTokenizer {
@@ -147,22 +164,29 @@ class ClipTokenizer(
                 val key = keys.next()
                 vocab[key] = obj.getInt(key)
             }
-            val merges = ArrayList<Pair<String, String>>()
+            val ranks = HashMap<Pair<String, String>, Int>()
+            var rank = 0
             context.assets.open(mergesAsset).bufferedReader().useLines { lines ->
-                lines.forEachIndexed { index, line ->
-                    if (index == 0 && line.startsWith("#")) return@forEachIndexed
+                lines.forEach { line ->
+                    if (line.startsWith("#")) return@forEach
                     val parts = line.trim().split(" ")
-                    if (parts.size == 2) merges.add(parts[0] to parts[1])
+                    if (parts.size == 2) {
+                        ranks[parts[0] to parts[1]] = rank++
+                    }
                 }
             }
-            return ClipTokenizer(vocab, merges)
+            return ClipTokenizer(vocab, ranks)
         }
 
+        /**
+         * GPT-2 byte-to-unicode mapping. Maps each byte (0-255) to a printable
+         * unicode char so BPE can operate on unicode strings.
+         */
         private fun bytesToUnicode(): Map<Int, Char> {
             val bs = ArrayList<Int>()
-            for (b in '!'.code..'~'.code) bs.add(b)
-            for (b in '¡'.code..'¬'.code) bs.add(b)
-            for (b in '®'.code..'ÿ'.code) bs.add(b)
+            for (c in '!'.code..'~'.code) bs.add(c)
+            for (c in '¡'.code..'¬'.code) bs.add(c)
+            for (c in '®'.code..'ÿ'.code) bs.add(c)
             val cs = ArrayList(bs)
             var n = 0
             for (b in 0..255) {
@@ -172,7 +196,11 @@ class ClipTokenizer(
                     n++
                 }
             }
-            return bs.indices.associate { i -> bs[i] to cs[i].toChar() }
+            val out = HashMap<Int, Char>(256)
+            for (i in bs.indices) {
+                out[bs[i]] = cs[i].toChar()
+            }
+            return out
         }
     }
 }

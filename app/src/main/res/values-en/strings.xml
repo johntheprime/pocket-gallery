@@ -252,4 +252,5 @@
     <string name="task_embed">Semantic index</string>
     <string name="task_embed_pending">Semantic index %1$d left</string>
     <string name="task_embed_done">Semantic index is complete</string>
+    <string name="task_embed_eta">Estimated remaining: %1$s</string>
 </resources>

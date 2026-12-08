@@ -19,6 +19,10 @@ interface EmbeddingDao {
     @Query("SELECT * FROM photo_embeddings ORDER BY photoId LIMIT :limit OFFSET :offset")
     suspend fun page(limit: Int, offset: Int): List<PhotoEmbeddingEntity>
 
+    /** Paged bulk read for a specific model version. */
+    @Query("SELECT * FROM photo_embeddings WHERE modelVersion = :modelVersion ORDER BY photoId LIMIT :limit OFFSET :offset")
+    suspend fun pageByModel(modelVersion: String, limit: Int, offset: Int): List<PhotoEmbeddingEntity>
+
     @Query("SELECT COUNT(*) FROM photo_embeddings WHERE modelVersion = :modelVersion")
     suspend fun countForModel(modelVersion: String): Int
 

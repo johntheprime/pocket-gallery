@@ -134,10 +134,10 @@ class GalleryRepository(
             val allVectors = ArrayList<FloatArray>(1024)
             var offset = 0
             while (true) {
-                val page = embeddingDao.page(PagedIds.PAGE_SIZE, offset)
+                val page = embeddingDao.pageByModel(engine.modelVersion, PagedIds.PAGE_SIZE, offset)
                 if (page.isEmpty()) break
                 for (row in page) {
-                    if (row.modelVersion != text.modelVersion || row.dim != queryVec.size) continue
+                    if (row.dim != queryVec.size) continue
                     allIds.add(row.photoId)
                     allVectors.add(VectorMath.normalize(VectorMath.decodeFloat16(row.vector)))
                 }
@@ -158,7 +158,7 @@ class GalleryRepository(
     suspend fun similarPhotos(photoId: Long, limit: Int = 20): List<PhotoEntity> {
         val engine = embeddingEngine ?: return emptyList()
         if (!engine.isAvailable()) return emptyList()
-        val sourceRow = embeddingDao.byPhoto(photoId)
+        val sourceRow = embeddingDao.byPhoto(photoId)?.takeIf { it.modelVersion == engine.modelVersion }
         android.util.Log.d("SimilarSearch", "source photoId=$photoId hasRow=${sourceRow != null}")
         val sourceVec = if (sourceRow != null) {
             val v = VectorMath.normalize(VectorMath.decodeFloat16(sourceRow.vector))
@@ -190,7 +190,7 @@ class GalleryRepository(
         val allVectors = ArrayList<FloatArray>(1024)
         var offset = 0
         while (true) {
-            val page = embeddingDao.page(PagedIds.PAGE_SIZE, offset)
+            val page = embeddingDao.pageByModel(engine.modelVersion, PagedIds.PAGE_SIZE, offset)
             if (page.isEmpty()) break
             for (row in page) {
                 if (row.photoId == photoId) continue

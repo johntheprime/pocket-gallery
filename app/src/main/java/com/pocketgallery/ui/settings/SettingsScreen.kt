@@ -301,6 +301,12 @@ fun SettingsScreen(
                     )
                 },
             )
+            androidx.compose.material3.TextButton(
+                onClick = vm::rebuildEmbeddingIndex,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            ) {
+                Text(stringResource(R.string.settings_rebuild_embed_index))
+            }
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_auto_compress_title)) },
                 supportingContent = { Text(stringResource(R.string.settings_auto_compress_summary)) },

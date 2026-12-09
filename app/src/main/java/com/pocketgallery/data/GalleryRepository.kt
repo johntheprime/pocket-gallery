@@ -252,6 +252,10 @@ class GalleryRepository(
     fun observePendingEmbeddingCount(): Flow<Int> =
         embeddingDao.observePendingCount(OnnxEmbeddingEngine.MODEL_VERSION)
 
+    suspend fun clearEmbeddingIndex() {
+        embeddingDao.clearAll()
+    }
+
     fun observeCounts(): Flow<Pair<Int, Int>> =
         kotlinx.coroutines.flow.combine(
             photoDao.observeTotalCount(),

@@ -68,7 +68,8 @@ class EmbeddingPipeline(
                     embedPhoto(photoId, sessions[worker])
                 } catch (e: CancellationException) {
                     throw e
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    android.util.Log.w("EmbeddingPipeline", "embed failed photoId=$photoId: ${e.message}", e)
                     false
                 }
                 if (ok) embedded.incrementAndGet() else failed.incrementAndGet()

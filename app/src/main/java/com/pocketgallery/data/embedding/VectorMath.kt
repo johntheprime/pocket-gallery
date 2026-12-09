@@ -78,7 +78,7 @@ object VectorMath {
         val best = ArrayList<ScoredId>(minOf(k, ids.size))
         for (i in ids.indices) {
             val score = dot(query, vectors[i])
-            if (score < minScore) continue
+            if (!score.isFinite() || score < minScore) continue
             insertTopK(best, ScoredId(ids[i], score), k)
         }
         return best

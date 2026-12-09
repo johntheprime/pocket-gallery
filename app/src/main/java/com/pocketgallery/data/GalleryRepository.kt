@@ -376,7 +376,7 @@ class GalleryRepository(
     companion object {
         const val DB_CHUNK = 900
         const val SEMANTIC_TOP_K = 60
-        const val SEMANTIC_MIN_SCORE = 0.20f
+        const val SEMANTIC_MIN_SCORE = 0.16f
         const val SIMILAR_MIN_SCORE = 0.78f
         const val SIMILAR_RELATIVE_MIN = 0.88f
         const val SEMANTIC_WEIGHT = 0.7f

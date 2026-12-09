@@ -119,7 +119,13 @@ class OnnxEmbeddingEngine(
                     val vector = extractVector(raw)
                     val norm = VectorMath.l2Norm(vector)
                     Log.d(TAG, "image embed dim=${vector.size} norm=$norm head=${vector.take(4)}")
-                    require(norm.isFinite() && norm > 0f) { "Invalid image embedding (norm=$norm)" }
+                    // The vision graph ends in a projection head that yields a
+                    // unit-norm embedding. Anything far from 1 means the input
+                    // contract is broken (e.g. double normalization), so never
+                    // store those vectors.
+                    require(norm.isFinite() && norm in 0.5f..2.0f) {
+                        "Invalid image embedding (norm=$norm)"
+                    }
                     EmbeddingResult(VectorMath.normalize(vector), vector.size, modelVersion)
                 }
             }
@@ -231,7 +237,7 @@ class OnnxEmbeddingEngine(
 
     companion object {
         private const val TAG = "OnnxEmbeddingEngine"
-        const val MODEL_VERSION = "mobileclip-s0-256-v4"
+        const val MODEL_VERSION = "mobileclip-s0-256-v5"
         val IMAGE_MODEL_CANDIDATES = listOf(
             "models/vision_model_fp16.onnx",
             "models/vision_model.onnx",

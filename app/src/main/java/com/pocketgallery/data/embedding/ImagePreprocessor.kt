@@ -3,17 +3,21 @@ package com.pocketgallery.data.embedding
 /**
  * Pure preprocessing math for MobileCLIP-S0 image input.
  *
- * Model input: 256x256 RGB, normalized with CLIP mean/std, NCHW float32.
+ * Model input: 256x256 RGB, NCHW float32, raw 0..1 channel values. The bundled
+ * ONNX vision graph contains its own CLIP mean/std normalization + projection,
+ * so applying mean/std here as well would double-normalize and destroy the
+ * embedding (verified: double normalization collapses similarity to ~0.9 for
+ * unrelated photos).
  * The Android Bitmap decode/scale happens in the pipeline; this class owns the
- * size math and pixel normalization so it stays framework-free and testable.
+ * size math and pixel conversion so it stays framework-free and testable.
  */
 object ImagePreprocessor {
 
     const val INPUT_SIZE = 256
 
-    // OpenAI CLIP / MobileCLIP normalization constants (RGB).
-    val MEAN = floatArrayOf(0.48145466f, 0.4578275f, 0.40821073f)
-    val STD = floatArrayOf(0.26862954f, 0.26130258f, 0.27577711f)
+    // No extra normalization: the ONNX graph already bakes in CLIP mean/std.
+    val MEAN = floatArrayOf(0f, 0f, 0f)
+    val STD = floatArrayOf(1f, 1f, 1f)
 
     data class ResizePlan(
         val srcWidth: Int,

@@ -68,6 +68,30 @@ class ImagePreprocessorTest {
     }
 
     @Test
+    fun `default preprocessing feeds raw rgb without extra normalization`() {
+        val pixels = intArrayOf(
+            0xFFFF0000.toInt(),
+            0xFF00FF00.toInt(),
+            0xFF0000FF.toInt(),
+            0xFF808080.toInt(),
+        )
+        val out = ImagePreprocessor.normalizeArgb(
+            pixels = pixels,
+            width = 2,
+            height = 2,
+            cropX = 0,
+            cropY = 0,
+            cropSize = 2,
+        )
+        // Pure channel values, no mean/std shift.
+        assertEquals(1f, out[0], 1e-6f)
+        assertEquals(0f, out[1], 1e-6f)
+        assertEquals(128f / 255f, out[3], 1e-6f)
+        assertEquals(1f, out[5], 1e-6f)
+        assertEquals(1f, out[10], 1e-6f)
+    }
+
+    @Test
     fun `normalizeArgb applies mean and std`() {
         val pixel = intArrayOf(0xFF7F7F7F.toInt()) // 127/255 ~= 0.498
         val out = ImagePreprocessor.normalizeArgb(

@@ -218,7 +218,17 @@ class GalleryRepository(
         )
         val best = top.firstOrNull { it.score.isFinite() }?.score ?: 0f
         val filtered = top.filter { it.score.isFinite() && it.score >= minScore && it.score >= best * relativeMin }
-        android.util.Log.d("SimilarSearch", "candidates=${allIds.size} top=${top.take(5).map { it.id to it.score }} kept=${filtered.size} minScore=$minScore")
+        val preview = VectorMath.topK(
+            query = sourceVec,
+            ids = allIds.toLongArray(),
+            vectors = allVectors.toTypedArray(),
+            k = 8,
+        )
+        android.util.Log.d(
+            "SimilarSearch",
+            "candidates=${allIds.size} top8=${preview.map { it.id to it.score }} " +
+                "kept=${filtered.size} minScore=$minScore",
+        )
         val items = photos(filtered.map { it.id }).filter { it.backupOfPhotoId == null && !it.isVideo }
         val scoreById = filtered.associate { it.id to it.score }
         return items.mapNotNull { photo -> scoreById[photo.id]?.let { SimilarPhoto(photo, it) } }

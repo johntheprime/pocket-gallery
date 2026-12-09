@@ -86,6 +86,7 @@ class EmbeddingPipeline(
         withContext(Dispatchers.IO) {
             val photo = photoDao.byId(photoId) ?: return@withContext false
             if (photo.isVideo || photo.backupOfPhotoId != null) return@withContext false
+            android.util.Log.d("EmbeddingPipeline", "embedding photoId=$photoId")
             val result = session.embedImage(context, uri(photo.id))
             embeddingDao.upsertAll(
                 listOf(

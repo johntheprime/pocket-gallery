@@ -254,4 +254,6 @@
     <string name="task_embed_done">Semantic index is complete</string>
     <string name="task_embed_eta">Estimated remaining: %1$s</string>
     <string name="settings_rebuild_embed_index">Rebuild semantic index</string>
+    <string name="similar_score_label">Visual similarity: %1$d%% (threshold %2$d%%)</string>
+    <string name="similar_threshold_hint">Similarity uses offline CLIP image-embedding cosine score. Raise threshold for fewer but closer matches; lower to show more.</string>
 </resources>

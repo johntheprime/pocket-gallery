@@ -51,6 +51,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.Slider
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -135,6 +136,8 @@ fun DetailScreen(
     val matchedLines by vm.matchedLines.collectAsState()
     val neighborsMode by vm.neighborsMode.collectAsState()
     val similarMode by vm.similarMode.collectAsState()
+    val similarScores by vm.similarScores.collectAsState()
+    val similarThreshold by vm.similarThreshold.collectAsState()
     val jumpRequest by vm.jumpRequest.collectAsState()
     val writeRequest by vm.writeRequest.collectAsState()
     val compressing by vm.compressing.collectAsState()
@@ -266,6 +269,35 @@ fun DetailScreen(
                 val targetId = when {
                     current.backupOfPhotoId != null -> current.backupOfPhotoId
                     else -> current.id
+                }
+                if (similarMode) {
+                    val score = similarScores[current.id]
+                    var sliderValue by remember(similarMode) { mutableFloatStateOf(similarThreshold) }
+                    LaunchedEffect(similarThreshold) { sliderValue = similarThreshold }
+                    Surface(color = Color.Black.copy(alpha = 0.75f)) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                            Text(
+                                text = stringResource(
+                                    R.string.similar_score_label,
+                                    ((score ?: 0f) * 100).toInt(),
+                                    (sliderValue * 100).toInt(),
+                                ),
+                                color = Color.White,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Slider(
+                                value = sliderValue,
+                                onValueChange = { sliderValue = it },
+                                onValueChangeFinished = { vm.updateSimilarThreshold(sliderValue) },
+                                valueRange = 0.50f..0.99f,
+                            )
+                            Text(
+                                text = stringResource(R.string.similar_threshold_hint),
+                                color = Color.White.copy(alpha = 0.7f),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                    }
                 }
                 Surface(color = Color.Black.copy(alpha = 0.6f)) {
                     Row(

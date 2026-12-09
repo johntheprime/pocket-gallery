@@ -57,6 +57,8 @@ object VectorMath {
 
     data class ScoredId(val id: Long, val score: Float)
 
+    data class ScoredPhoto(val photoId: Long, val score: Float)
+
     /**
      * Top-[k] ids by dot-product score against [query]. [query] and all vectors
      * must be the same dimension; when vectors are pre-normalized this equals

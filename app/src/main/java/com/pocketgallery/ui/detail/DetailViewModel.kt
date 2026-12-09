@@ -103,6 +103,13 @@ class DetailViewModel(
     private val similar = MutableStateFlow(false)
     val similarMode: StateFlow<Boolean> get() = similar
 
+    private val similarScoresState = MutableStateFlow<Map<Long, Float>>(emptyMap())
+    val similarScores: StateFlow<Map<Long, Float>> get() = similarScoresState
+
+    private val similarThresholdState = MutableStateFlow(com.pocketgallery.data.GalleryRepository.SIMILAR_MIN_SCORE)
+    val similarThreshold: StateFlow<Float> get() = similarThresholdState
+    private var similarJob: kotlinx.coroutines.Job? = null
+
     /**
      * One-shot pager jump request. Both the initial start page and the
      * search ↔ neighbours list swap use it. The fields are named so callers
@@ -192,6 +199,7 @@ class DetailViewModel(
         if (!neighbors.value && !similar.value) return
         neighbors.value = false
         similar.value = false
+        similarScoresState.value = emptyMap()
         val back = originalIndex.coerceIn(0, (originalPhotos.size - 1).coerceAtLeast(0))
         photos.value = originalPhotos
         index.value = back
@@ -205,7 +213,8 @@ class DetailViewModel(
         if (similar.value) return
         val current = photos.value.getOrNull(index.value) ?: return
         viewModelScope.launch {
-            val results = Container.repository.similarPhotos(current.id)
+            val minScore = similarThresholdState.value
+            val results = Container.repository.similarPhotos(current.id, minScore = minScore)
             if (results.isEmpty()) {
                 message.value = R.string.detail_no_similar to emptyList()
                 token.value += 1
@@ -215,11 +224,38 @@ class DetailViewModel(
             originalIndex = index.value
             neighbors.value = false
             similar.value = true
-            photos.value = results
+            similarScoresState.value = results.associate { it.photo.id to it.score }
+            photos.value = results.map { it.photo }
             index.value = 0
             selectedLine.value = null
             jumpSeq += 1
             jump.value = PagerJump(jumpSeq, 0)
+        }
+    }
+
+    fun updateSimilarThreshold(minScore: Float) {
+        val clamped = minScore.coerceIn(0.50f, 0.99f)
+        similarThresholdState.value = clamped
+        if (!similar.value) return
+        val source = originalPhotos.getOrNull(originalIndex) ?: photos.value.getOrNull(index.value) ?: return
+        similarJob?.cancel()
+        similarJob = viewModelScope.launch {
+            val results = Container.repository.similarPhotos(source.id, minScore = clamped)
+            if (results.isEmpty()) {
+                similarScoresState.value = emptyMap()
+                photos.value = emptyList()
+                index.value = 0
+                message.value = R.string.detail_no_similar to emptyList()
+                token.value += 1
+                return@launch
+            }
+            similarScoresState.value = results.associate { it.photo.id to it.score }
+            photos.value = results.map { it.photo }
+            val safe = index.value.coerceIn(0, results.lastIndex)
+            index.value = safe
+            selectedLine.value = null
+            jumpSeq += 1
+            jump.value = PagerJump(jumpSeq, safe)
         }
     }
 

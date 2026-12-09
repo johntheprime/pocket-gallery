@@ -254,4 +254,6 @@
     <string name="task_embed_done">语义索引已完成</string>
     <string name="task_embed_eta">预计剩余：%1$s</string>
     <string name="settings_rebuild_embed_index">重建语义索引</string>
+    <string name="similar_score_label">视觉相似度：%1$d%%（阈值 %2$d%%）</string>
+    <string name="similar_threshold_hint">相似度基于离线图片语义向量（CLIP）余弦分数。提高阈值可减少不相关结果，降低可显示更多结果。</string>
 </resources>

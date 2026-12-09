@@ -293,8 +293,8 @@ fun DetailScreen(
                             )
                             Text(
                                 text = stringResource(R.string.similar_threshold_hint),
-                                color = Color.White.copy(alpha = 0.7f),
-                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.85f),
+                                style = MaterialTheme.typography.bodySmall,
                             )
                         }
                     }

@@ -33,6 +33,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val compression: CompressionSettings = CompressionSettings(),
         val automation: AutomationSettings = AutomationSettings(),
         val viewerActionOrder: List<ViewerAction> = ViewerAction.DEFAULT_ORDER,
+        val similarMinScorePercent: Int = 78,
         val manageMediaGranted: Boolean = false,
         val languageTag: String = "",
         val appVersion: String = BuildConfig.VERSION_NAME,
@@ -62,8 +63,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             language,
             repo.settings.automation,
             repo.settings.viewerActionOrder,
-        ) { granted, tag, automation, order ->
-            Toggles(granted, tag, automation, order)
+            repo.settings.similarMinScorePercent,
+        ) { granted, tag, automation, order, similarMinScorePercent ->
+            Toggles(granted, tag, automation, order, similarMinScorePercent)
         },
     ) { blocklist, text, err, compression, toggles ->
         UiState(
@@ -73,6 +75,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             compression = compression,
             automation = toggles.automation,
             viewerActionOrder = toggles.viewerActionOrder,
+            similarMinScorePercent = toggles.similarMinScorePercent,
             manageMediaGranted = toggles.manageMediaGranted,
             languageTag = toggles.languageTag,
         )
@@ -83,6 +86,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val languageTag: String,
         val automation: AutomationSettings,
         val viewerActionOrder: List<ViewerAction>,
+        val similarMinScorePercent: Int,
     )
 
     data class SyncUi(
@@ -150,6 +154,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             repo.clearEmbeddingIndex()
             com.pocketgallery.embedding.EmbeddingIndexWorker.enqueue(getApplication())
         }
+    }
+
+    fun setSimilarMinScorePercent(percent: Int) {
+        viewModelScope.launch { repo.settings.setSimilarMinScorePercent(percent) }
     }
 
     fun setAutoCompress(enabled: Boolean) {

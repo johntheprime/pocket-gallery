@@ -307,6 +307,28 @@ fun SettingsScreen(
             ) {
                 Text(stringResource(R.string.settings_rebuild_embed_index))
             }
+            Text(
+                text = stringResource(R.string.settings_similar_threshold_title),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            Text(
+                text = stringResource(R.string.settings_similar_threshold_summary, state.similarMinScorePercent),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            var similarThreshold by remember(state.similarMinScorePercent) {
+                mutableFloatStateOf(state.similarMinScorePercent.toFloat())
+            }
+            Slider(
+                value = similarThreshold,
+                onValueChange = { similarThreshold = it },
+                onValueChangeFinished = { vm.setSimilarMinScorePercent(similarThreshold.toInt()) },
+                valueRange = 50f..99f,
+                steps = 48,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_auto_compress_title)) },
                 supportingContent = { Text(stringResource(R.string.settings_auto_compress_summary)) },

@@ -60,6 +60,7 @@ class SettingsStore(private val context: Context) {
         val ARCHIVE_ALBUM_NAME = stringPreferencesKey("archive_album_name")
         val ORIGINALS_ALBUM_NAME = stringPreferencesKey("originals_album_name")
         val VIEWER_ACTION_ORDER = stringPreferencesKey("viewer_action_order")
+        val SIMILAR_MIN_SCORE_PERCENT = intPreferencesKey("similar_min_score_percent")
     }
 
     val blocklist: Flow<Set<String>> =
@@ -149,6 +150,16 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setAutoCompressIntervalDays(days: Int) {
         context.dataStore.edit { it[Keys.AUTO_COMPRESS_DAYS] = days.coerceIn(1, 30) }
+    }
+
+    /** Default minimum similarity score (%) for "Find similar" results. */
+    val similarMinScorePercent: Flow<Int> =
+        context.dataStore.data.map { prefs ->
+            (prefs[Keys.SIMILAR_MIN_SCORE_PERCENT] ?: 78).coerceIn(50, 99)
+        }
+
+    suspend fun setSimilarMinScorePercent(percent: Int) {
+        context.dataStore.edit { it[Keys.SIMILAR_MIN_SCORE_PERCENT] = percent.coerceIn(50, 99) }
     }
 
     /** The archive album directory name in use ("archived" or "pg-archived"). */

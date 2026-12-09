@@ -62,6 +62,7 @@ class OnnxEmbeddingEngine(
         OrtSession.SessionOptions().apply {
             try { setIntraOpNumThreads(2) } catch (_: Throwable) {}
             try { setInterOpNumThreads(1) } catch (_: Throwable) {}
+            try { setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT) } catch (_: Throwable) {}
         }
 
     private fun ensureImageSession(): OrtSession {
@@ -230,7 +231,7 @@ class OnnxEmbeddingEngine(
 
     companion object {
         private const val TAG = "OnnxEmbeddingEngine"
-        const val MODEL_VERSION = "mobileclip-s0-256-v3"
+        const val MODEL_VERSION = "mobileclip-s0-256-v4"
         val IMAGE_MODEL_CANDIDATES = listOf(
             "models/vision_model_fp16.onnx",
             "models/vision_model.onnx",

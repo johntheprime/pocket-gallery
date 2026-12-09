@@ -145,6 +145,13 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.settings.setAutoEmbedIndex(enabled) }
     }
 
+    fun rebuildEmbeddingIndex() {
+        viewModelScope.launch {
+            repo.clearEmbeddingIndex()
+            com.pocketgallery.embedding.EmbeddingIndexWorker.enqueue(getApplication())
+        }
+    }
+
     fun setAutoCompress(enabled: Boolean) {
         viewModelScope.launch {
             repo.settings.setAutoCompress(enabled)

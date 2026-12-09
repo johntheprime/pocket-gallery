@@ -253,4 +253,5 @@
     <string name="task_embed_pending">语义索引 剩余 %1$d</string>
     <string name="task_embed_done">语义索引已完成</string>
     <string name="task_embed_eta">预计剩余：%1$s</string>
+    <string name="settings_rebuild_embed_index">重建语义索引</string>
 </resources>

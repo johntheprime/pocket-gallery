@@ -76,4 +76,7 @@ interface EmbeddingDao {
 
     @Query("DELETE FROM photo_embeddings WHERE photoId NOT IN (SELECT id FROM photos)")
     suspend fun deleteStalePhotoEmbeddings()
+
+    @Query("DELETE FROM photo_embeddings")
+    suspend fun clearAll()
 }

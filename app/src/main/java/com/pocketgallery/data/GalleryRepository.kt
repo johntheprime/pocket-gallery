@@ -154,8 +154,15 @@ class GalleryRepository(
             )
         }
 
+    data class SimilarPhoto(val photo: PhotoEntity, val score: Float)
+
     /** Find photos visually similar to [photoId] (CLIP image embedding). */
-    suspend fun similarPhotos(photoId: Long, limit: Int = 20): List<PhotoEntity> {
+    suspend fun similarPhotos(
+        photoId: Long,
+        limit: Int = 20,
+        minScore: Float = SIMILAR_MIN_SCORE,
+        relativeMin: Float = SIMILAR_RELATIVE_MIN,
+    ): List<SimilarPhoto> {
         val engine = embeddingEngine ?: return emptyList()
         if (!engine.isAvailable()) return emptyList()
         val sourceRow = embeddingDao.byPhoto(photoId)?.takeIf { it.modelVersion == engine.modelVersion }
@@ -207,12 +214,14 @@ class GalleryRepository(
             ids = allIds.toLongArray(),
             vectors = allVectors.toTypedArray(),
             k = limit,
-            minScore = SIMILAR_MIN_SCORE,
+            minScore = minScore,
         )
         val best = top.firstOrNull { it.score.isFinite() }?.score ?: 0f
-        val filtered = top.filter { it.score.isFinite() && it.score >= SIMILAR_MIN_SCORE && it.score >= best * SIMILAR_RELATIVE_MIN }
-        android.util.Log.d("SimilarSearch", "candidates=${allIds.size} top=${top.take(5).map { it.id to it.score }} kept=${filtered.size}")
-        return photos(filtered.map { it.id }).filter { it.backupOfPhotoId == null && !it.isVideo }
+        val filtered = top.filter { it.score.isFinite() && it.score >= minScore && it.score >= best * relativeMin }
+        android.util.Log.d("SimilarSearch", "candidates=${allIds.size} top=${top.take(5).map { it.id to it.score }} kept=${filtered.size} minScore=$minScore")
+        val items = photos(filtered.map { it.id }).filter { it.backupOfPhotoId == null && !it.isVideo }
+        val scoreById = filtered.associate { it.id to it.score }
+        return items.mapNotNull { photo -> scoreById[photo.id]?.let { SimilarPhoto(photo, it) } }
     }
 
     private fun contentUri(photo: PhotoEntity): android.net.Uri =
@@ -364,7 +373,7 @@ class GalleryRepository(
         return name
     }
 
-    private companion object {
+    companion object {
         const val DB_CHUNK = 900
         const val SEMANTIC_TOP_K = 60
         const val SEMANTIC_MIN_SCORE = 0.20f

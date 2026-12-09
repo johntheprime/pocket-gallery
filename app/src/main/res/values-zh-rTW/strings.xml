@@ -254,4 +254,6 @@
     <string name="task_embed_done">語意索引已完成</string>
     <string name="task_embed_eta">預計剩餘：%1$s</string>
     <string name="settings_rebuild_embed_index">重建語意索引</string>
+    <string name="similar_score_label">視覺相似度：%1$d%%（閾值 %2$d%%）</string>
+    <string name="similar_threshold_hint">相似度基於離線圖片語意向量（CLIP）餘弦分數。提高閾值可減少不相關結果，降低可顯示更多結果。</string>
 </resources>

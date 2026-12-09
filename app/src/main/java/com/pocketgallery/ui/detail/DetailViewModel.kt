@@ -160,6 +160,9 @@ class DetailViewModel(
             photos.value = loaded
             index.value = session.startIndex.coerceIn(0, (loaded.size - 1).coerceAtLeast(0))
         }
+        viewModelScope.launch {
+            similarThresholdState.value = Container.repository.settings.similarMinScorePercent.first() / 100f
+        }
     }
 
     fun setIndex(i: Int) {

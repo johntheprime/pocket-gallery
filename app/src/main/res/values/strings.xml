@@ -255,5 +255,7 @@
     <string name="task_embed_eta">预计剩余：%1$s</string>
     <string name="settings_rebuild_embed_index">重建语义索引</string>
     <string name="similar_score_label">视觉相似度：%1$d%%（阈值 %2$d%%）</string>
-    <string name="similar_threshold_hint">相似度基于离线图片语义向量（CLIP）余弦分数。提高阈值可减少不相关结果，降低可显示更多结果。</string>
+    <string name="similar_threshold_hint">原因：基于离线图片语义向量（CLIP）余弦相似度匹配。提高阈值可减少不相关结果，降低可显示更多结果。</string>
+    <string name="settings_similar_threshold_title">相似照片默认阈值</string>
+    <string name="settings_similar_threshold_summary">“找相似”默认最低视觉相似度（%1$d%%）。越高结果越少但更接近；也可在相似结果页临时调整。</string>
 </resources>

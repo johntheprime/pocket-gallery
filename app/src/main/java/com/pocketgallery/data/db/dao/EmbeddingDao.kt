@@ -42,7 +42,7 @@ interface EmbeddingDao {
               SELECT 1 FROM photo_embeddings e
               WHERE e.photoId = p.id AND e.modelVersion = :modelVersion
           )
-        ORDER BY p.id
+        ORDER BY p.id DESC
         LIMIT :limit OFFSET :offset
         """,
     )

@@ -44,6 +44,12 @@ class EmbeddingPipeline(
     ): EmbedSummary {
         if (!isAvailable()) return EmbedSummary(0, 0, 0)
         runCatching { embeddingDao.deleteStalePhotoEmbeddings() }
+        // Rows written by an earlier build can hold degenerate vectors that the
+        // pending query would never repair; drop them so they are recomputed.
+        val purged = runCatching { purgeDegenerateRows() }.getOrDefault(0)
+        if (purged > 0) {
+            android.util.Log.d(TAG, "purged $purged degenerate embeddings")
+        }
         val pendingIds = PagedIds.load { limit, offset ->
             embeddingDao.pendingPhotoIds(modelVersion, limit, offset)
         }
@@ -69,7 +75,7 @@ class EmbeddingPipeline(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    android.util.Log.w("EmbeddingPipeline", "embed failed photoId=$photoId: ${e.message}", e)
+                    android.util.Log.w(TAG, "embed failed photoId=$photoId: ${e.message}", e)
                     false
                 }
                 if (ok) embedded.incrementAndGet() else failed.incrementAndGet()
@@ -82,12 +88,36 @@ class EmbeddingPipeline(
 
     suspend fun embedPhoto(photoId: Long): Boolean = embedPhoto(photoId, engine)
 
+    /**
+     * Removes stored embeddings that fail [VectorMath.isUsableImageEmbedding].
+     * Paged so the read stays under the CursorWindow limit.
+     */
+    private suspend fun purgeDegenerateRows(): Int {
+        val bad = ArrayList<Long>()
+        var offset = 0
+        while (true) {
+            val page = embeddingDao.page(EMBEDDING_PURGE_PAGE, offset)
+            if (page.isEmpty()) break
+            for (row in page) {
+                val vector = VectorMath.decodeFloat16(row.vector)
+                if (!VectorMath.isUsableImageEmbedding(vector)) bad.add(row.photoId)
+            }
+            offset += page.size
+            if (page.size < EMBEDDING_PURGE_PAGE) break
+        }
+        for (id in bad) runCatching { embeddingDao.deleteByPhoto(id) }
+        return bad.size
+    }
+
     private suspend fun embedPhoto(photoId: Long, session: EmbeddingEngine): Boolean =
         withContext(Dispatchers.IO) {
             val photo = photoDao.byId(photoId) ?: return@withContext false
             if (photo.isVideo || photo.backupOfPhotoId != null) return@withContext false
-            android.util.Log.d("EmbeddingPipeline", "embedding photoId=$photoId")
             val result = session.embedImage(context, uri(photo.id))
+            if (!VectorMath.isUsableImageEmbedding(result.vector)) {
+                android.util.Log.w(TAG, "rejecting degenerate embedding photoId=$photoId")
+                return@withContext false
+            }
             embeddingDao.upsertAll(
                 listOf(
                     PhotoEmbeddingEntity(
@@ -115,4 +145,9 @@ class EmbeddingPipeline(
      * multiple ONNX sessions in memory. Indexing is resumable/partial.
      */
     private fun workerCount(): Int = 1
+
+    private companion object {
+        const val TAG = "EmbeddingPipeline"
+        const val EMBEDDING_PURGE_PAGE = 500
+    }
 }

@@ -138,8 +138,10 @@ class GalleryRepository(
                 if (page.isEmpty()) break
                 for (row in page) {
                     if (row.dim != queryVec.size) continue
+                    val vector = VectorMath.decodeFloat16(row.vector)
+                    if (!VectorMath.isUsableImageEmbedding(vector)) continue
                     allIds.add(row.photoId)
-                    allVectors.add(VectorMath.normalize(VectorMath.decodeFloat16(row.vector)))
+                    allVectors.add(VectorMath.normalize(vector))
                 }
                 offset += page.size
                 if (page.size < PagedIds.PAGE_SIZE) break
@@ -165,19 +167,21 @@ class GalleryRepository(
     ): List<SimilarPhoto> {
         val engine = embeddingEngine ?: return emptyList()
         if (!engine.isAvailable()) return emptyList()
-        val sourceRow = embeddingDao.byPhoto(photoId)?.takeIf { it.modelVersion == engine.modelVersion }
-        android.util.Log.d("SimilarSearch", "source photoId=$photoId hasRow=${sourceRow != null}")
-        val sourceVec = if (sourceRow != null) {
-            val v = VectorMath.normalize(VectorMath.decodeFloat16(sourceRow.vector))
-            android.util.Log.d("SimilarSearch", "source cached dim=${v.size} head=${v.take(4)}")
-            v
+        val cachedVec = embeddingDao.byPhoto(photoId)
+            ?.takeIf { it.modelVersion == engine.modelVersion && it.dim == engine.dim }
+            ?.let { row ->
+                VectorMath.decodeFloat16(row.vector).takeIf { VectorMath.isUsableImageEmbedding(it) }
+            }
+        val sourceVec = if (cachedVec != null) {
+            VectorMath.normalize(cachedVec)
         } else {
+            // Missing or degenerate row (a numeric blow-up can leave a one-hot
+            // vector that matches only other broken rows): recompute and cache.
             val photo = photoDao.byId(photoId) ?: return emptyList()
             val result = runCatching {
                 engine.embedImage(context, contentUri(photo))
             }.getOrNull() ?: return emptyList()
             val normalized = VectorMath.normalize(result.vector)
-            // Cache for next time.
             runCatching {
                 embeddingDao.upsertAll(
                     listOf(
@@ -202,8 +206,10 @@ class GalleryRepository(
             for (row in page) {
                 if (row.photoId == photoId) continue
                 if (row.dim != sourceVec.size) continue
+                val vector = VectorMath.decodeFloat16(row.vector)
+                if (!VectorMath.isUsableImageEmbedding(vector)) continue
                 allIds.add(row.photoId)
-                allVectors.add(VectorMath.normalize(VectorMath.decodeFloat16(row.vector)))
+                allVectors.add(VectorMath.normalize(vector))
             }
             offset += page.size
             if (page.size < PagedIds.PAGE_SIZE) break
@@ -218,15 +224,10 @@ class GalleryRepository(
         )
         val best = top.firstOrNull { it.score.isFinite() }?.score ?: 0f
         val filtered = top.filter { it.score.isFinite() && it.score >= minScore && it.score >= best * relativeMin }
-        val preview = VectorMath.topK(
-            query = sourceVec,
-            ids = allIds.toLongArray(),
-            vectors = allVectors.toTypedArray(),
-            k = 8,
-        )
         android.util.Log.d(
             "SimilarSearch",
-            "candidates=${allIds.size} top8=${preview.map { it.id to it.score }} " +
+            "source=$photoId cached=${cachedVec != null} candidates=${allIds.size} " +
+                "top=${top.take(6).map { it.id to it.score }} " +
                 "kept=${filtered.size} minScore=$minScore",
         )
         val items = photos(filtered.map { it.id }).filter { it.backupOfPhotoId == null && !it.isVideo }

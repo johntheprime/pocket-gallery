@@ -55,6 +55,68 @@ object VectorMath {
         return dot / (sqrt(normA) * sqrt(normB))
     }
 
+    /**
+     * True when [v] plausibly is a real CLIP embedding instead of a numeric
+     * artifact: finite, non-zero, no single component dominating, and enough
+     * components carrying signal.
+     *
+     * A single blown-up component (observed 48128 next to otherwise healthy
+     * ~0.04 values) normalizes to a "one-hot" (max 1.0, everything else ~1e-6)
+     * that matches every other broken vector at cosine ~1.0 and nothing else —
+     * so broken rows cluster together and real matches disappear. The check is
+     * scale-invariant so it also catches the artifact before normalization.
+     */
+    fun isSaneEmbedding(v: FloatArray): Boolean {
+        if (v.size < MIN_SPREAD_SIZE) return false
+        var sumSq = 0.0
+        var maxAbs = 0f
+        for (x in v) {
+            if (!x.isFinite()) return false
+            val a = if (x < 0f) -x else x
+            if (a > maxAbs) maxAbs = a
+            sumSq += a.toDouble() * a
+        }
+        if (maxAbs <= 0f) return false
+        val norm = sqrt(sumSq)
+        if (norm <= 0.0) return false
+        if (maxAbs / norm > MAX_DOMINANCE) return false
+        val cut = maxAbs * SPREAD_CUT_RATIO
+        var spread = 0
+        for (x in v) {
+            val a = if (x < 0f) -x else x
+            if (a >= cut) spread++
+        }
+        return spread >= minSpread(v.size)
+    }
+
+    /**
+     * [isSaneEmbedding] plus the magnitude range the bundled vision model emits.
+     * The vision graph ends in a plain projection (no normalization), and real
+     * photos land at norm ~0.7-1.2; storage or preprocessing bugs land far
+     * outside that range (e.g. a double-normalized input at ~1e6).
+     */
+    fun isUsableImageEmbedding(v: FloatArray): Boolean {
+        if (!isSaneEmbedding(v)) return false
+        val norm = l2Norm(v)
+        return norm.isFinite() && norm in MIN_IMAGE_NORM..MAX_IMAGE_NORM
+    }
+
+    private fun minSpread(size: Int): Int = (size / SPREAD_DIVISOR).coerceAtLeast(4)
+
+    private const val MIN_SPREAD_SIZE = 32
+
+    /** No component may carry more than this fraction of the L2 norm. */
+    private const val MAX_DOMINANCE = 0.8f
+
+    /** A component counts toward "spread" when its magnitude is >= this * max. */
+    private const val SPREAD_CUT_RATIO = 0.02f
+
+    /** At least 1/16 of the dimensions must carry signal. */
+    private const val SPREAD_DIVISOR = 16
+
+    private const val MIN_IMAGE_NORM = 0.5f
+    private const val MAX_IMAGE_NORM = 2.0f
+
     data class ScoredId(val id: Long, val score: Float)
 
     data class ScoredPhoto(val photoId: Long, val score: Float)
@@ -138,10 +200,14 @@ object VectorMath {
         }
         if (abs > 0x477fefff) return sign or 0x7c00 // overflow -> Inf
         if (abs < 0x38800000) {
-            // subnormal or zero
+            // Subnormal half (|value| < 2^-14). The float32 significand is a
+            // 24-bit integer scaled by 2^(exp-150); a half subnormal is
+            // h * 2^-24, so h = significand shr (126 - exp). Using any other
+            // constant (e.g. 113) shifts the result into the exponent field and
+            // turns a tiny component into a huge bogus one (0.00001 -> 48128).
             if (abs < 0x33000001) return sign // too small -> signed zero
             val mant = (abs and 0x7fffff) or 0x800000
-            val shift = 113 - (abs ushr 23)
+            val shift = 126 - (abs ushr 23)
             val halfMant = mant ushr shift
             val round = (mant ushr (shift - 1)) and 1
             val lost = mant and ((1 shl (shift - 1)) - 1)

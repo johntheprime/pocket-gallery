@@ -50,6 +50,11 @@ class EmbeddingIndexWorker(
             notificationManager().cancel(NOTIFICATION_ID)
             return Result.success()
         }
+        android.util.Log.d(
+            "EmbeddingIndexWorker",
+            "scan done processed=${summary.processed} embedded=${summary.embedded} " +
+                "failed=${summary.failed} skipped=${summary.skipped}",
+        )
         notificationManager().notify(NOTIFICATION_ID, doneNotification(summary))
         return Result.success(
             workDataOf(

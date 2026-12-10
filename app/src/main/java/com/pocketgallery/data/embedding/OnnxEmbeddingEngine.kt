@@ -109,27 +109,36 @@ class OnnxEmbeddingEngine(
 
     override suspend fun embedImagePreprocessed(rgbNchw: FloatArray, size: Int): EmbeddingResult =
         withContext(Dispatchers.Default) {
-            val session = ensureImageSession()
-            val e = env ?: error("ONNX Runtime unavailable")
-            val inputName = session.inputNames.first()
-            val shape = longArrayOf(1, 3, size.toLong(), size.toLong())
-            OnnxTensor.createTensor(e, FloatBuffer.wrap(rgbNchw), shape).use { tensor ->
-                session.run(mapOf(inputName to tensor)).use { result ->
-                    val raw = result[0].value
-                    val vector = extractVector(raw)
-                    val norm = VectorMath.l2Norm(vector)
-                    Log.d(TAG, "image embed dim=${vector.size} norm=$norm head=${vector.take(4)}")
-                    // The vision graph ends in a projection head that yields a
-                    // unit-norm embedding. Anything far from 1 means the input
-                    // contract is broken (e.g. double normalization), so never
-                    // store those vectors.
-                    require(norm.isFinite() && norm in 0.5f..2.0f) {
-                        "Invalid image embedding (norm=$norm)"
-                    }
-                    EmbeddingResult(VectorMath.normalize(vector), vector.size, modelVersion)
+            var lastError: Throwable? = null
+            repeat(MAX_IMAGE_ATTEMPTS) { attempt ->
+                val outcome = runCatching { runImageOnce(rgbNchw, size) }
+                outcome.getOrNull()?.let { return@withContext it }
+                lastError = outcome.exceptionOrNull()
+                Log.w(TAG, "image embed attempt ${attempt + 1} rejected: ${lastError?.message}")
+            }
+            throw lastError ?: IllegalStateException("Image embedding failed")
+        }
+
+    private fun runImageOnce(rgbNchw: FloatArray, size: Int): EmbeddingResult {
+        val session = ensureImageSession()
+        val e = env ?: error("ONNX Runtime unavailable")
+        val inputName = session.inputNames.first()
+        val shape = longArrayOf(1, 3, size.toLong(), size.toLong())
+        OnnxTensor.createTensor(e, FloatBuffer.wrap(rgbNchw), shape).use { tensor ->
+            session.run(mapOf(inputName to tensor)).use { result ->
+                val raw = result[0].value
+                val vector = extractVector(raw)
+                val norm = VectorMath.l2Norm(vector)
+                // Reject vectors that are out of the expected magnitude range or
+                // degenerate (a single blown-up component): storing them would
+                // poison the index with vectors that match only each other.
+                require(VectorMath.isUsableImageEmbedding(vector)) {
+                    "Invalid image embedding (norm=$norm max=${vector.maxOfOrNull { kotlin.math.abs(it) }})"
                 }
+                return EmbeddingResult(VectorMath.normalize(vector), vector.size, modelVersion)
             }
         }
+    }
 
     override suspend fun embedText(text: String): EmbeddingResult = withContext(Dispatchers.Default) {
         val session = ensureTextSession()
@@ -143,10 +152,10 @@ class OnnxEmbeddingEngine(
             session.run(mapOf(inputName to tensor)).use { result ->
                 val raw = result[0].value
                 val vector = extractVector(raw)
-                val norm = VectorMath.l2Norm(vector)
-                Log.d(TAG, "text embed dim=${vector.size} norm=$norm head=${vector.take(4)}")
-                require(norm.isFinite() && norm > 0f) { "Invalid text embedding (norm=$norm)" }
-                EmbeddingResult(VectorMath.normalize(vector), vector.size, modelVersion)
+                // Text embeddings are not unit length (norm ~10); only the
+                // shape/dominance checks apply.
+                require(VectorMath.isSaneEmbedding(vector)) { "Invalid text embedding" }
+                return@withContext EmbeddingResult(VectorMath.normalize(vector), vector.size, modelVersion)
             }
         }
     }
@@ -237,7 +246,12 @@ class OnnxEmbeddingEngine(
 
     companion object {
         private const val TAG = "OnnxEmbeddingEngine"
-        const val MODEL_VERSION = "mobileclip-s0-256-v5"
+        // v6: rows written before the float16 encoder fix can hold one bogus
+        // component (tiny values were encoded 2^13 too large), so re-index.
+        const val MODEL_VERSION = "mobileclip-s0-256-v6"
+
+        /** Guard against a rare degenerate numeric result: recompute once. */
+        private const val MAX_IMAGE_ATTEMPTS = 2
         val IMAGE_MODEL_CANDIDATES = listOf(
             "models/vision_model_fp16.onnx",
             "models/vision_model.onnx",

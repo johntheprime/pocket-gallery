@@ -3,6 +3,7 @@ package com.pocketgallery
 import com.pocketgallery.data.embedding.VectorMath
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -124,5 +125,45 @@ class VectorMathTest {
         // Quantization error should be tiny for a unit vector.
         val cosine = VectorMath.cosine(v, decoded)
         assertTrue("cosine=$cosine", cosine > 0.999f)
+    }
+
+    @Test
+    fun `isSaneEmbedding accepts a healthy clip-like vector`() {
+        val v = VectorMath.normalize(FloatArray(512) { ((it * 37) % 101 - 50) / 50f })
+        assertTrue(VectorMath.isSaneEmbedding(v))
+        assertTrue(VectorMath.isUsableImageEmbedding(v))
+    }
+
+    @Test
+    fun `isSaneEmbedding rejects a single blown-up component`() {
+        // Reproduces the on-device artifact: healthy values plus one huge spike.
+        val v = VectorMath.normalize(FloatArray(512) { ((it * 37) % 101 - 50) / 50f })
+        v[159] = 48128f
+        assertFalse(VectorMath.isSaneEmbedding(v))
+        assertFalse(VectorMath.isUsableImageEmbedding(VectorMath.normalize(v)))
+    }
+
+    @Test
+    fun `isSaneEmbedding rejects one-hot vectors`() {
+        val oneHot = FloatArray(512)
+        oneHot[159] = 1f
+        assertFalse(VectorMath.isSaneEmbedding(oneHot))
+    }
+
+    @Test
+    fun `isSaneEmbedding rejects zero nan and tiny vectors`() {
+        assertFalse(VectorMath.isSaneEmbedding(FloatArray(512)))
+        val nan = FloatArray(512) { 0.04f }
+        nan[7] = Float.NaN
+        assertFalse(VectorMath.isSaneEmbedding(nan))
+        assertFalse(VectorMath.isSaneEmbedding(FloatArray(4) { 0.5f }))
+    }
+
+    @Test
+    fun `isUsableImageEmbedding rejects double-normalized magnitude`() {
+        val v = FloatArray(512) { ((it * 37) % 101 - 50) / 50f }
+        val scaled = VectorMath.normalize(v).copyOf().also { arr -> for (i in arr.indices) arr[i] *= 1e6f }
+        assertTrue(VectorMath.isSaneEmbedding(scaled)) // scale-free check passes
+        assertFalse(VectorMath.isUsableImageEmbedding(scaled))
     }
 }

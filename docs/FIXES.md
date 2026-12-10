@@ -941,6 +941,47 @@ is recreated (or the system gallery re-scans it).
 
 ---
 
+## 2026-12-10 — Similar-photo results collapsed to unrelated photos (float16 encoder bug)
+
+**Symptom.** "Find similar" often matched unrelated photos at cosine ≈ 1.0 while
+the genuinely similar photos were missing (or only appeared after lowering the
+threshold). Text search results were similarly dominated by one or two random
+photos.
+
+**Cause.** `VectorMath.floatToFloat16Bits` (the compact on-disk storage codec)
+used the wrong shift constant (`113` instead of `126`) in the subnormal branch.
+Any component with magnitude below 2^-14 (≈6.1e-5) — a normal occurrence in a
+CLIP embedding, where many components are close to zero — was encoded about
+2^13 times too large, spilling the significant bits into the exponent field:
+`1.0e-5 → 48128`, `-1.04e-5 → -26.9`, and in extreme cases `inf`/`NaN`.
+Because the vector was normalized *before* encoding, the stored row looked like
+a healthy embedding with one absurd component; reading it back and normalizing
+produced a near one-hot vector that matched only other broken rows at ≈1.0.
+The ONNX vision model itself was always correct — only the storage round-trip
+was broken, which is why the same photo embedded fresh in the viewer looked
+fine while its stored row was poisoned.
+
+**Fix.** Use `126 - exp` when producing a subnormal half, which is the correct
+scaling (`h = significand >> (126 - exp)`), and mask the result to the 10-bit
+mantissa field. Added `Float16CodecTest` (reference bit patterns for subnormal
+values, tiny-value round-trip, random CLIP-like vector round-trip, unit norm
+after storage) so the encoder cannot regress silently.
+
+Rows written by the broken encoder cannot be repaired in place, so
+`MODEL_VERSION` is bumped to `mobileclip-s0-256-v6`, which makes the existing
+pending-row query recompute every embedding. As a second line of defence the
+indexer also drops stored vectors that fail `VectorMath.isUsableImageEmbedding`
+(finite, no dominant component, norm 0.5–2.0) at scan start and refuses to
+write invalid vectors, and the search path ignores unclean rows and recomputes
+the source photo instead of trusting a degenerate cached row.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; after
+re-indexing, stored rows have norm ≈1.0, and the five newest photos
+(221253/221255/221256/221258/221419) match each other above the default
+threshold.
+
+---
+
 ## 2026-12-07 — 0.21.2 release crash on launch (ONNX Runtime R8)
 
 **Symptom.** 0.21.1 (release) crashed on app open.

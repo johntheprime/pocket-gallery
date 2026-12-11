@@ -2,7 +2,9 @@ package com.pocketgallery
 
 import com.pocketgallery.data.search.SearchQuery
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SearchQueryTest {
@@ -24,5 +26,26 @@ class SearchQueryTest {
         assertEquals("中国 国银 银行", SearchQuery.match("中国银行"))
         // One character still matches via a unigram.
         assertEquals("猫", SearchQuery.match("猫"))
+    }
+
+    @Test
+    fun `unsupported semantic scripts are detected`() {
+        // Han, including a supplementary-plane character.
+        assertTrue(SearchQuery.hasUnsupportedSemanticScript("蓝色花纹布料"))
+        assertTrue(SearchQuery.hasUnsupportedSemanticScript("\uD840\uDC00"))
+        // Japanese kana and Hangul.
+        assertTrue(SearchQuery.hasUnsupportedSemanticScript("ひらがな"))
+        assertTrue(SearchQuery.hasUnsupportedSemanticScript("カタカナ"))
+        assertTrue(SearchQuery.hasUnsupportedSemanticScript("한국어"))
+        // A mostly-English query with one CJK word still degrades.
+        assertTrue(SearchQuery.hasUnsupportedSemanticScript("purple 花纹 fabric"))
+    }
+
+    @Test
+    fun `latin and emoji queries keep the semantic half`() {
+        assertFalse(SearchQuery.hasUnsupportedSemanticScript("purple patterned fabric"))
+        assertFalse(SearchQuery.hasUnsupportedSemanticScript("crème brûlée"))
+        assertFalse(SearchQuery.hasUnsupportedSemanticScript("📷 screenshot"))
+        assertFalse(SearchQuery.hasUnsupportedSemanticScript(""))
     }
 }

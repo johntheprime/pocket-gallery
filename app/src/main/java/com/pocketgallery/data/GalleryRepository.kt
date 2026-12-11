@@ -17,6 +17,7 @@ import com.pocketgallery.data.media.MediaStoreIndexer
 import com.pocketgallery.data.media.MediaStoreRow
 import com.pocketgallery.data.media.SyncResult
 import com.pocketgallery.data.search.SearchDocWriter
+import com.pocketgallery.data.search.SearchQuery
 import com.pocketgallery.data.settings.SettingsStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -86,7 +87,7 @@ class GalleryRepository(
 
     /** Full-text search over OCR text, filenames and album names. */
     suspend fun search(query: String): List<PhotoEntity> {
-        val match = com.pocketgallery.data.search.SearchQuery.match(query) ?: return emptyList()
+        val match = SearchQuery.match(query) ?: return emptyList()
         val ids = searchDao.photoIdsMatching(match)
         return photos(ids)
             .filter { it.backupOfPhotoId == null }
@@ -99,6 +100,10 @@ class GalleryRepository(
      */
     suspend fun searchFused(query: String): List<PhotoEntity> {
         val fts = search(query)
+        // The bundled CLIP tokenizer has no CJK vocabulary, so a Chinese or
+        // Japanese query maps to unrelated byte fragments and every such query
+        // lands at cosine ~0.9 with every photo. Keep those queries lexical.
+        if (SearchQuery.hasUnsupportedSemanticScript(query)) return fts
         val engine = embeddingEngine ?: return fts
         if (!engine.isAvailable()) return fts
         val semantic = semanticPhotoIds(query, engine) ?: return fts

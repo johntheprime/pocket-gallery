@@ -12,6 +12,9 @@ would bloat it, and both are subordinate to the decisions below:
 - [OFFLINE_VISUAL_SEARCH_EXPANSION.md](OFFLINE_VISUAL_SEARCH_EXPANSION.md) —
   the forward roadmap (text-query rendering, fusion/scoring details, region
   reranking, calibration and evaluation) for work beyond the shipped scope.
+- [SEMANTIC-SEARCH-CALIBRATION.md](SEMANTIC-SEARCH-CALIBRATION.md) — measured
+  score baselines, how to re-run them (`scripts/calibrate-similar.py`) and the
+  text-query evaluation checklist.
 
 ### As-built deltas (2026-12-11)
 

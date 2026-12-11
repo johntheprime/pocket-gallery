@@ -278,6 +278,13 @@ Do not use a universal cosine threshold such as `0.8` without evaluation. Initia
 
 ## 6. Evaluation dataset: test actual user language, not just "dog on beach"
 
+The reproducible baseline and threshold-data procedure live in
+[SEMANTIC-SEARCH-CALIBRATION.md](SEMANTIC-SEARCH-CALIBRATION.md); use that
+script's output instead of inventing numbers. Note that current builds answer
+Han/Kana/Hangul queries through FTS only (the bundled text tokenizer has no CJK
+vocabulary), so keep the Chinese rows below as a tracked gap, not as a
+pass/fail gate until a CJK-capable text encoder ships.
+
 Before declaring the feature complete, build a small manually labelled local test corpus. Start with 100–300 representative photos if available; a smaller 20–50 photo smoke test is useful during development but is not enough to establish search quality.
 
 For each query, label:

@@ -69,6 +69,7 @@ object Container {
             embeddingEngine,
             db.photoDao(),
             db.embeddingDao(),
+            settings,
             engineFactory = { OnnxEmbeddingEngine(appContext) },
         )
     }

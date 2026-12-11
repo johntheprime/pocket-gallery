@@ -31,6 +31,25 @@ class OnnxEmbeddingEngine(
 
     override val dim: Int = 512
 
+    /**
+     * Model files + recipe identity derived from the APK's zip entries (sizes
+     * only, no decompression). Empty when the image asset is absent.
+     */
+    override val fingerprint: String by lazy {
+        val vision = resolveImageModel() ?: return@lazy ""
+        EmbeddingFingerprint.compute(
+            visionModelBytes = assetLength(vision),
+            textModelBytes = assetLength(TEXT_MODEL),
+            tokenizerBytes = assetLength(TOKENIZER),
+        )
+    }
+
+    private fun assetLength(asset: String): Long = runCatching {
+        java.util.zip.ZipFile(appContext.packageCodePath).use { zip ->
+            zip.getEntry("assets/$asset")?.size ?: 0L
+        }
+    }.getOrDefault(0L)
+
     private val env: OrtEnvironment? = try {
         OrtEnvironment.getEnvironment()
     } catch (_: Throwable) {
@@ -95,7 +114,7 @@ class OnnxEmbeddingEngine(
         tokenizer?.let { return it }
         synchronized(textLock) {
             tokenizer?.let { return it }
-            val t = ClipTokenizer.fromAssets(appContext)
+            val t = ClipTokenizer.fromAssets(appContext, tokenizerJsonAsset = TOKENIZER)
             tokenizer = t
             return t
         }
@@ -259,5 +278,6 @@ class OnnxEmbeddingEngine(
             "models/vision_model_uint8.onnx",
         )
         const val TEXT_MODEL = "models/text_model_quantized.onnx"
+        const val TOKENIZER = "models/tokenizer.json"
     }
 }

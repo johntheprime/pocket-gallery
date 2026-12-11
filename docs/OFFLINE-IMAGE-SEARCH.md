@@ -32,6 +32,11 @@ this list over the illustrative snippets:
   the default threshold persists in Settings (percent, 50–99).
 - **Failure handling.** Photos that fail validation are logged and retried on
   the next scan; there is no persisted per-photo failure state yet (planned).
+- **Recipe fingerprint.** The index records a fingerprint derived from the
+  bundled model asset sizes, input contract and codec/recipe revisions
+  (`EmbeddingFingerprint`). A mismatch clears the rows automatically, so a
+  preprocessing fix no longer depends on someone remembering to bump
+  `MODEL_VERSION`; a missing label adopts the current index.
 
 Goal: add two offline search features to PocketGallery, reusing the app's
 existing OCR/FTS infrastructure and conventions:

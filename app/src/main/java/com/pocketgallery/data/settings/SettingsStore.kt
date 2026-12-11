@@ -61,6 +61,7 @@ class SettingsStore(private val context: Context) {
         val ORIGINALS_ALBUM_NAME = stringPreferencesKey("originals_album_name")
         val VIEWER_ACTION_ORDER = stringPreferencesKey("viewer_action_order")
         val SIMILAR_MIN_SCORE_PERCENT = intPreferencesKey("similar_min_score_percent")
+        val EMBEDDING_INDEX_FINGERPRINT = stringPreferencesKey("embedding_index_fingerprint")
     }
 
     val blocklist: Flow<Set<String>> =
@@ -160,6 +161,14 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setSimilarMinScorePercent(percent: Int) {
         context.dataStore.edit { it[Keys.SIMILAR_MIN_SCORE_PERCENT] = percent.coerceIn(50, 99) }
+    }
+
+    /** Recipe label the semantic index was built with (model version + fingerprint). */
+    suspend fun embeddingIndexFingerprintOnce(): String? =
+        context.dataStore.data.first()[Keys.EMBEDDING_INDEX_FINGERPRINT]
+
+    suspend fun setEmbeddingIndexFingerprint(fingerprint: String) {
+        context.dataStore.edit { it[Keys.EMBEDDING_INDEX_FINGERPRINT] = fingerprint }
     }
 
     /** The archive album directory name in use ("archived" or "pg-archived"). */

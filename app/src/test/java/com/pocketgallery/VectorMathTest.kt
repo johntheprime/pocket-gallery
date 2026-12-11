@@ -160,6 +160,20 @@ class VectorMathTest {
     }
 
     @Test
+    fun `isUsableImageEmbedding accepts bright and dark scene magnitudes`() {
+        // Measured on device with the bundled vision graph (no output norm):
+        // ordinary photos ~0.66-1.15, white UI screenshot 2.5035, all black
+        // 3.0124. Rejecting 2.5 made those screenshots permanently "pending",
+        // so every app launch restarted indexing.
+        val base = VectorMath.normalize(FloatArray(512) { ((it * 37) % 101 - 50) / 50f })
+        for (norm in floatArrayOf(0.66f, 1.15f, 2.5035f, 3.0124f)) {
+            val scaled = base.copyOf().also { arr -> for (i in arr.indices) arr[i] *= norm }
+            assertEquals(norm, VectorMath.l2Norm(scaled), 1e-3f)
+            assertTrue("norm=$norm", VectorMath.isUsableImageEmbedding(scaled))
+        }
+    }
+
+    @Test
     fun `isUsableImageEmbedding rejects double-normalized magnitude`() {
         val v = FloatArray(512) { ((it * 37) % 101 - 50) / 50f }
         val scaled = VectorMath.normalize(v).copyOf().also { arr -> for (i in arr.indices) arr[i] *= 1e6f }

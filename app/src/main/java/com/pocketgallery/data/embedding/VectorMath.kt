@@ -91,9 +91,12 @@ object VectorMath {
 
     /**
      * [isSaneEmbedding] plus the magnitude range the bundled vision model emits.
-     * The vision graph ends in a plain projection (no normalization), and real
-     * photos land at norm ~0.7-1.2; storage or preprocessing bugs land far
-     * outside that range (e.g. a double-normalized input at ~1e6).
+     * The vision graph ends in a plain projection (no normalization), so the raw
+     * norm depends on the scene: measured ~0.66-1.15 for ordinary photos, 2.50
+     * for an all-white 256x256 input (white UI screenshots land there) and 3.01
+     * for all black. Storage or preprocessing bugs land far outside that range
+     * (e.g. a double-normalized input at ~1e6), so the window only has to exclude
+     * artifacts, not model a narrow band.
      */
     fun isUsableImageEmbedding(v: FloatArray): Boolean {
         if (!isSaneEmbedding(v)) return false
@@ -114,8 +117,13 @@ object VectorMath {
     /** At least 1/16 of the dimensions must carry signal. */
     private const val SPREAD_DIVISOR = 16
 
-    private const val MIN_IMAGE_NORM = 0.5f
-    private const val MAX_IMAGE_NORM = 2.0f
+    /**
+     * Raw-norm window for image embeddings. Screenshots with white backgrounds
+     * are legitimate at ~2.5 (the graph does not normalize), so the ceiling must
+     * stay well clear of that; artifacts are orders of magnitude larger.
+     */
+    private const val MIN_IMAGE_NORM = 0.1f
+    private const val MAX_IMAGE_NORM = 10f
 
     data class ScoredId(val id: Long, val score: Float)
 

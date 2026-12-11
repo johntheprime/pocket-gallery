@@ -6,6 +6,7 @@ import android.net.Uri
 import com.pocketgallery.data.db.PagedIds
 import com.pocketgallery.data.db.dao.EmbeddingDao
 import com.pocketgallery.data.db.dao.PhotoDao
+import com.pocketgallery.data.db.entity.EmbeddingFailureEntity
 import com.pocketgallery.data.db.entity.PhotoEmbeddingEntity
 import com.pocketgallery.data.ocr.ParallelBatch
 import com.pocketgallery.data.settings.SettingsStore
@@ -40,7 +41,8 @@ class EmbeddingPipeline(
     val indexFingerprint: String =
         EmbeddingFingerprint.indexLabel(engine.modelVersion, engine.fingerprint)
 
-    suspend fun pendingCount(): Int = embeddingDao.pendingCount(modelVersion)
+    suspend fun pendingCount(): Int =
+        embeddingDao.pendingCount(modelVersion, EmbeddingRetry.MAX_ATTEMPTS)
 
     fun isAvailable(): Boolean = engine.isAvailable()
 
@@ -59,7 +61,10 @@ class EmbeddingPipeline(
             if (stored == null) runCatching { settings.setEmbeddingIndexFingerprint(current) }
             return false
         }
-        val cleared = runCatching { embeddingDao.clearAll() }.isSuccess
+        val cleared = runCatching {
+            embeddingDao.clearAll()
+            embeddingDao.clearAllFailures()
+        }.isSuccess
         android.util.Log.d(
             TAG,
             "embedding recipe changed ($stored -> $current), cleared=$cleared",
@@ -81,8 +86,15 @@ class EmbeddingPipeline(
         if (purged > 0) {
             android.util.Log.d(TAG, "purged $purged degenerate embeddings")
         }
+        val parked = runCatching { embeddingDao.failureCount() }.getOrDefault(0)
+        if (parked > 0) android.util.Log.d(TAG, "parked embedding failures=$parked")
         val pendingIds = PagedIds.load { limit, offset ->
-            embeddingDao.pendingPhotoIds(modelVersion, limit, offset)
+            embeddingDao.pendingPhotoIds(
+                modelVersion = modelVersion,
+                maxAttempts = EmbeddingRetry.MAX_ATTEMPTS,
+                limit = limit,
+                offset = offset,
+            )
         }
         if (pendingIds.isEmpty()) return EmbedSummary(0, 0, 0)
 
@@ -107,6 +119,7 @@ class EmbeddingPipeline(
                     throw e
                 } catch (e: Exception) {
                     android.util.Log.w(TAG, "embed failed photoId=$photoId: ${e.message}", e)
+                    recordFailure(photoId, e)
                     false
                 }
                 if (ok) embedded.incrementAndGet() else failed.incrementAndGet()
@@ -146,8 +159,8 @@ class EmbeddingPipeline(
             if (photo.isVideo || photo.backupOfPhotoId != null) return@withContext false
             val result = session.embedImage(context, uri(photo.id))
             if (!VectorMath.isUsableImageEmbedding(result.vector)) {
-                android.util.Log.w(TAG, "rejecting degenerate embedding photoId=$photoId")
-                return@withContext false
+                // Thrown (not returned) so scanAll records a persisted failure.
+                throw IllegalArgumentException("degenerate image embedding")
             }
             embeddingDao.upsertAll(
                 listOf(
@@ -160,8 +173,25 @@ class EmbeddingPipeline(
                     ),
                 ),
             )
+            // A later success clears the parked failure for this photo.
+            runCatching { embeddingDao.clearFailure(photoId) }
             true
         }
+
+    /** Persists the attempt so the photo is parked after repeated failures. */
+    private suspend fun recordFailure(photoId: Long, error: Exception) {
+        runCatching {
+            val attempts = (embeddingDao.failure(photoId)?.attempts ?: 0) + 1
+            embeddingDao.upsertFailure(
+                EmbeddingFailureEntity(
+                    photoId = photoId,
+                    message = error.message ?: error.javaClass.simpleName,
+                    attempts = attempts,
+                    lastAttemptMs = System.currentTimeMillis(),
+                ),
+            )
+        }
+    }
 
     private fun uri(photoId: Long): Uri =
         android.content.ContentUris.withAppendedId(

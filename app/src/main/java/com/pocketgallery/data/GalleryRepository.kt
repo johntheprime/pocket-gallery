@@ -9,6 +9,7 @@ import com.pocketgallery.data.db.entity.AlbumEntity
 import com.pocketgallery.data.db.entity.AlbumMemberEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.embedding.EmbeddingEngine
+import com.pocketgallery.data.embedding.EmbeddingRetry
 import com.pocketgallery.data.embedding.OnnxEmbeddingEngine
 import com.pocketgallery.data.embedding.VectorMath
 import com.pocketgallery.data.media.ArchiveAlbum
@@ -275,10 +276,15 @@ class GalleryRepository(
     fun observePendingOcrCount(): Flow<Int> = photoDao.observePendingOcrCount()
 
     fun observePendingEmbeddingCount(): Flow<Int> =
-        embeddingDao.observePendingCount(OnnxEmbeddingEngine.MODEL_VERSION)
+        embeddingDao.observePendingCount(
+            OnnxEmbeddingEngine.MODEL_VERSION,
+            EmbeddingRetry.MAX_ATTEMPTS,
+        )
 
+    /** Manual rebuild: drop rows and parked failures so every photo is retried. */
     suspend fun clearEmbeddingIndex() {
         embeddingDao.clearAll()
+        embeddingDao.clearAllFailures()
     }
 
     fun observeCounts(): Flow<Pair<Int, Int>> =

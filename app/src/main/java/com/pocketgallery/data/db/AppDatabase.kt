@@ -12,6 +12,7 @@ import com.pocketgallery.data.db.dao.RuleDao
 import com.pocketgallery.data.db.dao.SearchDao
 import com.pocketgallery.data.db.entity.AlbumEntity
 import com.pocketgallery.data.db.entity.AlbumMemberEntity
+import com.pocketgallery.data.db.entity.EmbeddingFailureEntity
 import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEmbeddingEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
@@ -86,6 +87,22 @@ object DbMigrations {
         }
     }
 
+    private val MIGRATION_8_9 = object : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS embedding_failures (
+                    photoId INTEGER NOT NULL PRIMARY KEY,
+                    message TEXT NOT NULL,
+                    attempts INTEGER NOT NULL,
+                    lastAttemptMs INTEGER NOT NULL,
+                    FOREIGN KEY(photoId) REFERENCES photos(id) ON DELETE CASCADE
+                )
+                """.trimIndent(),
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
@@ -94,10 +111,11 @@ object DbMigrations {
         MIGRATION_5_6,
         MIGRATION_6_7,
         MIGRATION_7_8,
+        MIGRATION_8_9,
     )
 }
 
-/** Schema v8 (v8 = photo_embeddings for semantic/NL image search). */
+/** Schema v9 (v8 = photo_embeddings, v9 = parked embedding failures). */
 @Database(
     entities = [
         PhotoEntity::class,
@@ -108,8 +126,9 @@ object DbMigrations {
         SearchDocEntity::class,
         SearchIndexEntity::class,
         PhotoEmbeddingEntity::class,
+        EmbeddingFailureEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

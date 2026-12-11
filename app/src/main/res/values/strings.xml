@@ -247,6 +247,13 @@
     <string name="detail_find_similar">找相似图片</string>
     <string name="detail_no_similar">没有找到相似图片</string>
     <string name="detail_similar_title">相似图片</string>
+    <string name="similar_results_count">共 %1$d 张，按置信度分组</string>
+    <string name="similar_results_grouped_hint">低于 %1$d%% 的分组已折叠，点击标题可展开</string>
+    <string name="similar_band_label">%1$d–%2$d%%</string>
+    <string name="similar_band_count">%1$d 张</string>
+    <string name="similar_band_show">展开</string>
+    <string name="similar_band_hide">收起</string>
+    <string name="similar_result_score">%1$d%%</string>
     <string name="settings_auto_embed_title">自动建立图片语义索引</string>
     <string name="settings_auto_embed_summary">索引完成后自动为图片生成语义向量，用于相似图片和描述搜索；可随时取消</string>
     <string name="task_embed">语义索引</string>

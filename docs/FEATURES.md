@@ -448,3 +448,36 @@ stored ids are ignored and missing actions are appended, so older preferences
 stay valid. The default order puts **Photo info last** (adjacent → text →
 compress → archive → info); buttons that do not apply to the current photo are
 still skipped, so the visible sequence can be shorter.
+
+## F38 — Grouped similar-photo results
+
+**Request.** "Find similar" opened one photo and left the rest to swiping, with
+no overview and no sense of how confident each match was. Results should look
+like text search (a grid) and be organised by confidence, closest first, with
+the low-confidence tail folded but available.
+
+**Change.**
+- `Find similar` now collects matches down to 50% cosine (`SIMILAR_EXPLORE_FLOOR`,
+  capped at `SIMILAR_EXPLORE_LIMIT = 200`) instead of filtering at the default
+  threshold, and opens a **grouped grid**: one grid, a section per 10% band
+  (`SimilarityBands`), each header showing the band and its count.
+- Bands entirely below the user's default threshold start **folded** (their
+  header stays visible with a Show control); a band that straddles the
+  threshold, e.g. 80–90% at an 83% default, stays open. Expanding or collapsing
+  a band is a per-session override.
+- Every cell carries its score (e.g. `91%`). Tapping a cell opens the existing
+  pager at that photo, with the score label and threshold slider; **back** from
+  the pager returns to the grid, back from the grid restores the photo the
+  search started from.
+- The grid keeps the system status bar and uses the configured grid density;
+  the pager stays immersive.
+- The pager's threshold slider now uses the same exploration window, so 50%
+  really means 50% instead of being cut by the old relative-to-best filter.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes;
+`SimilarityBandsTest` covers decile mapping (including 1.0), band ordering,
+non-finite/zero scores, the fold rule and threshold clamping. On device
+(0.26.0): a screenshot with no match above 83% now shows folded 70–80%,
+60–70% and 50–60% bands; a near-duplicate cluster shows 90–100% open with 25
+cells at 99%/93%/92%…, and tapping a cell opens 1/160 with
+"Visual similarity: 74% (threshold 83%)".

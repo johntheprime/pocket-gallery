@@ -97,6 +97,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.decode.VideoFrameDecoder
+import kotlin.math.roundToInt
 import coil.request.ImageRequest
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.OcrLineEntity
@@ -138,6 +139,9 @@ fun DetailScreen(
     val similarMode by vm.similarMode.collectAsState()
     val similarScores by vm.similarScores.collectAsState()
     val similarThreshold by vm.similarThreshold.collectAsState()
+    val similarGrid by vm.similarGrid.collectAsState()
+    val similarResults by vm.similarResults.collectAsState()
+    val gridColumns by vm.gridColumns.collectAsState()
     val jumpRequest by vm.jumpRequest.collectAsState()
     val writeRequest by vm.writeRequest.collectAsState()
     val compressing by vm.compressing.collectAsState()
@@ -152,19 +156,32 @@ fun DetailScreen(
     var discardBackupId by remember { mutableStateOf<Long?>(null) }
 
     val photos = state.photos
-    // Fully hide the top while the viewer is open (reported: the top was not
-    // completely hidden when checking search results) — the system status bar
-    // goes away and comes back when the viewer closes.
+    // The single-photo pager is immersive; the grouped similar grid is a list
+    // and keeps the system status bar (its own top bar uses the inset).
+    val immersive = !(similarMode && similarGrid)
     val view = LocalView.current
-    DisposableEffect(Unit) {
-        val window = (context as? android.app.Activity)?.window
-        val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
-        controller?.systemBarsBehavior =
-            androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        controller?.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
-        onDispose {
-            controller?.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+    val insetsController = remember(view) {
+        (context as? android.app.Activity)?.window?.let {
+            androidx.core.view.WindowCompat.getInsetsController(it, view)
         }
+    }
+    // Restore the bar only when the whole viewer goes away; the keyed effect
+    // below just tracks the current mode (grid = bars on, pager = immersive).
+    DisposableEffect(Unit) {
+        onDispose {
+            insetsController?.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+        }
+    }
+    DisposableEffect(immersive) {
+        insetsController?.systemBarsBehavior =
+            androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        val statusBars = androidx.core.view.WindowInsetsCompat.Type.statusBars()
+        if (immersive) {
+            insetsController?.hide(statusBars)
+        } else {
+            insetsController?.show(statusBars)
+        }
+        onDispose { }
     }
     // The id list is loaded asynchronously, so `initialPage` at first
     // composition is meaningless. Jump when the rows exist; the same one-shot
@@ -185,13 +202,28 @@ fun DetailScreen(
         snapshotFlow { pagerState.currentPage }.collect { vm.setIndex(it) }
     }
 
-    // Back from neighbour/similar browsing returns to the previous list;
-    // the next back leaves the viewer.
+    // Back from the similar pager returns to the grouped grid; back from the
+    // grid (or neighbour browsing) restores the previous list; then leave.
     val leaveViewer: () -> Unit = {
-        if (neighborsMode || similarMode) vm.exitNeighbors() else onBack()
+        when {
+            similarMode && !similarGrid -> vm.showSimilarGrid()
+            similarMode || neighborsMode -> vm.exitNeighbors()
+            else -> onBack()
+        }
     }
     BackHandler {
         leaveViewer()
+    }
+
+    if (similarMode && similarGrid) {
+        SimilarResultsScreen(
+            rows = similarResults,
+            thresholdPercent = (similarThreshold * 100).roundToInt(),
+            columns = gridColumns,
+            onOpen = vm::openSimilarResult,
+            onBack = { vm.exitNeighbors() },
+        )
+        return
     }
 
     val writeLauncher = rememberLauncherForActivityResult(
@@ -356,7 +388,7 @@ fun DetailScreen(
                                                 },
                                             ),
                                             onClick = {
-                                                if (similarMode) vm.exitNeighbors() else vm.findSimilar()
+                                                if (similarMode) vm.showSimilarGrid() else vm.findSimilar()
                                             },
                                             tint = if (similarMode) {
                                                 MaterialTheme.colorScheme.primary

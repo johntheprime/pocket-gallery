@@ -31,8 +31,12 @@ this list over the illustrative snippets:
   `VectorMath.isSaneEmbedding` (finite, non-dominant, spread) plus a raw-norm
   window of 0.1–10. `MODEL_VERSION` (`mobileclip-s0-256-v6`) is bumped whenever
   the codec, preprocessing or guards change, so old rows recompute.
-- **Similar mode UI.** Results show the score and an in-result threshold slider;
-  the default threshold persists in Settings (percent, 50–99).
+- **Similar mode UI.** "Find similar" opens a confidence-grouped grid (10%
+  bands, low bands folded at the default threshold and expandable), and tapping
+  a cell opens the pager with the score and an in-result threshold slider; the
+  default threshold persists in Settings (percent, 50–99). Matches are
+  collected down to 50% (`SIMILAR_EXPLORE_FLOOR`, max 200) so the folded bands
+  have something to show.
 - **Failure handling.** Photos that fail validation or decoding are recorded in
   `embedding_failures` (message, attempts, last attempt). They are retried while
   fewer than `EmbeddingRetry.MAX_ATTEMPTS` (3) consecutive attempts failed, or

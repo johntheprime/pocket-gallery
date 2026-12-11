@@ -941,6 +941,31 @@ is recreated (or the system gallery re-scans it).
 
 ---
 
+## 2026-12-11 — Chinese/Japanese/Korean text queries returned unrelated photos
+
+**Symptom.** Typing a Chinese description in search produced a list dominated by
+arbitrary photos, with the actually relevant ones buried or missing; the same
+query's English translation behaved sensibly.
+
+**Cause.** The bundled MobileCLIP text tokenizer is English-centric and
+byte-level: Chinese text splits into rare byte fragments (`è ĵ Ŀ …`), so every
+CJK query lands in nearly the same region of the embedding space. Measured on
+device: "蓝色花纹布料" vs "股票行情截图" cosine **0.916**, vs "一只狗" **0.898**,
+while the English equivalents scored 0.549/0.582. The semantic half therefore
+added a near-constant score to a large block of photos and overrode the FTS
+ranking.
+
+**Fix.** `SearchQuery.hasUnsupportedSemanticScript` detects Han (including
+supplementary planes), Hiragana, Katakana and Hangul; `searchFused` keeps those
+queries lexical (FTS-only) instead of fusing a meaningless vector. Mixed queries
+with any CJK also stay lexical. Added `SearchQueryTest` cases for the supported
+and unsupported ranges (Latin, accented text and emoji keep the semantic half).
+Version `0.25.13` / `96`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes.
+
+---
+
 ## 2026-12-11 — Semantic index restarted on every launch (raw-norm guard too tight)
 
 **Symptom.** Every time the app opened, the index chip came back and

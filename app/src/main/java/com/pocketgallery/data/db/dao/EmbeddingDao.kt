@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import com.pocketgallery.data.db.entity.EmbeddingFailureEntity
 import com.pocketgallery.data.db.entity.PhotoEmbeddingEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -32,7 +33,11 @@ interface EmbeddingDao {
     @Query("DELETE FROM photo_embeddings WHERE photoId = :photoId")
     suspend fun deleteByPhoto(photoId: Long)
 
-    /** Photo ids (non-backup, non-video) missing a current-version embedding. */
+    /**
+     * Photo ids (non-backup, non-video) missing a current-version embedding and
+     * not parked by [maxAttempts] consecutive failures. A photo is retried when
+     * it was modified after the failed attempt.
+     */
     @Query(
         """
         SELECT p.id FROM photos p
@@ -42,11 +47,22 @@ interface EmbeddingDao {
               SELECT 1 FROM photo_embeddings e
               WHERE e.photoId = p.id AND e.modelVersion = :modelVersion
           )
+          AND NOT EXISTS (
+              SELECT 1 FROM embedding_failures f
+              WHERE f.photoId = p.id
+                AND f.attempts >= :maxAttempts
+                AND f.lastAttemptMs >= p.dateModifiedMs
+          )
         ORDER BY p.id DESC
         LIMIT :limit OFFSET :offset
         """,
     )
-    suspend fun pendingPhotoIds(modelVersion: String, limit: Int, offset: Int): List<Long>
+    suspend fun pendingPhotoIds(
+        modelVersion: String,
+        maxAttempts: Int,
+        limit: Int,
+        offset: Int,
+    ): List<Long>
 
     @Query(
         """
@@ -57,9 +73,15 @@ interface EmbeddingDao {
               SELECT 1 FROM photo_embeddings e
               WHERE e.photoId = p.id AND e.modelVersion = :modelVersion
           )
+          AND NOT EXISTS (
+              SELECT 1 FROM embedding_failures f
+              WHERE f.photoId = p.id
+                AND f.attempts >= :maxAttempts
+                AND f.lastAttemptMs >= p.dateModifiedMs
+          )
         """,
     )
-    suspend fun pendingCount(modelVersion: String): Int
+    suspend fun pendingCount(modelVersion: String, maxAttempts: Int): Int
 
     @Query(
         """
@@ -70,13 +92,34 @@ interface EmbeddingDao {
               SELECT 1 FROM photo_embeddings e
               WHERE e.photoId = p.id AND e.modelVersion = :modelVersion
           )
+          AND NOT EXISTS (
+              SELECT 1 FROM embedding_failures f
+              WHERE f.photoId = p.id
+                AND f.attempts >= :maxAttempts
+                AND f.lastAttemptMs >= p.dateModifiedMs
+          )
         """,
     )
-    fun observePendingCount(modelVersion: String): Flow<Int>
+    fun observePendingCount(modelVersion: String, maxAttempts: Int): Flow<Int>
 
     @Query("DELETE FROM photo_embeddings WHERE photoId NOT IN (SELECT id FROM photos)")
     suspend fun deleteStalePhotoEmbeddings()
 
     @Query("DELETE FROM photo_embeddings")
     suspend fun clearAll()
+
+    @Query("SELECT * FROM embedding_failures WHERE photoId = :photoId LIMIT 1")
+    suspend fun failure(photoId: Long): EmbeddingFailureEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertFailure(failure: EmbeddingFailureEntity)
+
+    @Query("DELETE FROM embedding_failures WHERE photoId = :photoId")
+    suspend fun clearFailure(photoId: Long)
+
+    @Query("DELETE FROM embedding_failures")
+    suspend fun clearAllFailures()
+
+    @Query("SELECT COUNT(*) FROM embedding_failures")
+    suspend fun failureCount(): Int
 }

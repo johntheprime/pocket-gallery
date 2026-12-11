@@ -30,8 +30,12 @@ this list over the illustrative snippets:
   the codec, preprocessing or guards change, so old rows recompute.
 - **Similar mode UI.** Results show the score and an in-result threshold slider;
   the default threshold persists in Settings (percent, 50–99).
-- **Failure handling.** Photos that fail validation are logged and retried on
-  the next scan; there is no persisted per-photo failure state yet (planned).
+- **Failure handling.** Photos that fail validation or decoding are recorded in
+  `embedding_failures` (message, attempts, last attempt). They are retried while
+  fewer than `EmbeddingRetry.MAX_ATTEMPTS` (3) consecutive attempts failed, or
+  once the photo's bytes change; after that they are parked so a single
+  unreadable file cannot keep `pendingCount()` above zero. A successful embed,
+  a recipe change, or the manual rebuild clears the failure rows.
 - **Recipe fingerprint.** The index records a fingerprint derived from the
   bundled model asset sizes, input contract and codec/recipe revisions
   (`EmbeddingFingerprint`). A mismatch clears the rows automatically, so a

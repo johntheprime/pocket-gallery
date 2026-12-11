@@ -941,6 +941,29 @@ is recreated (or the system gallery re-scans it).
 
 ---
 
+## 2026-12-11 — A single unreadable photo restarted the semantic index forever
+
+**Problem.** The pending query was "photo has no embedding row", so any photo
+the pipeline could not embed (corrupt JPEG, unsupported codec, decode failure)
+stayed pending for good. `pendingCount() > 0` then re-enqueued a scan on every
+launch, re-ran the purge pass and retried the same file newest-first — the same
+symptom as the raw-norm guard bug, with a different trigger.
+
+**Fix.** New `embedding_failures` table (Room v9, `MIGRATION_8_9`, FK cascade
+on `photos`). A failed attempt is recorded with its message, consecutive attempt
+count and timestamp. The pending queries skip a photo once
+`EmbeddingRetry.MAX_ATTEMPTS` (3) attempts failed, unless the photo was modified
+after the last attempt (edited/re-compressed files get another chance). A
+successful embed deletes the row, and a recipe change or the manual rebuild
+clears them all. The scan log reports `parked embedding failures=N`.
+Version `0.25.15` / `98`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes;
+`EmbeddingRetryTest` pins retry-before-cap, parking at the cap, retry after an
+edit, and re-parking.
+
+---
+
 ## 2026-12-11 — Embedding index now invalidates itself when the recipe changes
 
 **Problem.** The semantic index was keyed only by the hand-written

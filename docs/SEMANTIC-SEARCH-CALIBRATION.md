@@ -38,6 +38,8 @@ Current constants (source of truth: `GalleryRepository.Companion`):
 | --- | --- | --- |
 | `SIMILAR_MIN_SCORE` | 0.78 | absolute cosine floor for a similar photo |
 | `SIMILAR_RELATIVE_MIN` | 0.88 | keep results within 88% of the best score |
+| `SIMILAR_EXPLORE_FLOOR` | 0.50 | lowest score the grouped similar grid collects |
+| `SIMILAR_EXPLORE_LIMIT` | 200 | max results collected for the grouped grid |
 | `SEMANTIC_MIN_SCORE` | 0.16 | text→image cosine floor before fusion |
 | `SEMANTIC_TOP_K` | 60 | semantic candidates considered per query |
 | `SEMANTIC_WEIGHT` / `FTS_WEIGHT` | 0.7 / 0.3 | fusion weights |
@@ -81,7 +83,10 @@ Interpretation:
   unrelated photos. The viewer's in-result slider and the Settings default let
   the user go lower (down to 50%) when they want recall.
 - The relative cut (`0.88`) matters for near-duplicate clusters: without it a
-  burst of 50 near-identical screenshots floods the result list.
+  burst of 50 near-identical screenshots floods the result list. The grouped
+  grid deliberately investigates a further tail (down to 0.50, 200 results) and
+  folds the bands below the user's threshold instead of hiding them, so the
+  user can inspect the tail without changing settings.
 
 Sanity examples (`--pairs`), all from the 2026-12 library:
 

@@ -401,6 +401,10 @@ class GalleryRepository(
         const val SEMANTIC_MIN_SCORE = 0.16f
         const val SIMILAR_MIN_SCORE = 0.78f
         const val SIMILAR_RELATIVE_MIN = 0.88f
+        /** Grouped "Find similar" grid: explore down to the viewer slider floor. */
+        const val SIMILAR_EXPLORE_FLOOR = 0.50f
+        /** Cap per grouped result set; bands below the default can be expanded. */
+        const val SIMILAR_EXPLORE_LIMIT = 200
         const val SEMANTIC_WEIGHT = 0.7f
         const val FTS_WEIGHT = 0.3f
     }

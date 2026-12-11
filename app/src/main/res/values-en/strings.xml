@@ -247,6 +247,13 @@
     <string name="detail_find_similar">Find similar</string>
     <string name="detail_no_similar">No similar photos found</string>
     <string name="detail_similar_title">Similar photos</string>
+    <string name="similar_results_count">%1$d photos grouped by confidence</string>
+    <string name="similar_results_grouped_hint">Bands below %1$d%% are folded — tap a header to expand</string>
+    <string name="similar_band_label">%1$d–%2$d%%</string>
+    <string name="similar_band_count">%1$d</string>
+    <string name="similar_band_show">Show</string>
+    <string name="similar_band_hide">Hide</string>
+    <string name="similar_result_score">%1$d%%</string>
     <string name="settings_auto_embed_title">Automatic image embedding index</string>
     <string name="settings_auto_embed_summary">Builds semantic vectors after indexing for similar-photo and description search; cancellable anytime</string>
     <string name="task_embed">Semantic index</string>

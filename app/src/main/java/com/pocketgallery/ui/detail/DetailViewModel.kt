@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pocketgallery.Container
 import com.pocketgallery.R
+import com.pocketgallery.data.GalleryRepository
 import com.pocketgallery.data.GalleryRepository.ArchiveResult
 import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
@@ -76,6 +77,14 @@ class DetailViewModel(
             ViewerAction.DEFAULT_ORDER,
         )
 
+    /** Grid density for the grouped similar-results screen. */
+    val gridColumns: StateFlow<Int> =
+        Container.settings.gridColumns.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            com.pocketgallery.data.settings.GridDensity.LEVELS.first(),
+        )
+
     /** OCR lines of the currently viewed photo (phase 3 text tab). */
     @OptIn(ExperimentalCoroutinesApi::class)
     val lines: StateFlow<List<OcrLineEntity>> = combine(photos, index) { list, idx ->
@@ -109,6 +118,17 @@ class DetailViewModel(
     private val similarThresholdState = MutableStateFlow(com.pocketgallery.data.GalleryRepository.SIMILAR_MIN_SCORE)
     val similarThreshold: StateFlow<Float> get() = similarThresholdState
     private var similarJob: kotlinx.coroutines.Job? = null
+
+    /** Every match down to the exploration floor; the grid groups these. */
+    private val similarRowsState = MutableStateFlow<List<com.pocketgallery.data.GalleryRepository.SimilarPhoto>>(emptyList())
+    val similarResults: StateFlow<List<com.pocketgallery.data.GalleryRepository.SimilarPhoto>> get() = similarRowsState
+
+    /**
+     * The grouped grid is shown while [similar] is true and the pager is closed.
+     * Tapping a grid cell opens the pager; back from the pager returns here.
+     */
+    private val similarGridState = MutableStateFlow(false)
+    val similarGrid: StateFlow<Boolean> get() = similarGridState
 
     /**
      * One-shot pager jump request. Both the initial start page and the
@@ -202,6 +222,8 @@ class DetailViewModel(
         if (!neighbors.value && !similar.value) return
         neighbors.value = false
         similar.value = false
+        similarGridState.value = false
+        similarRowsState.value = emptyList()
         similarScoresState.value = emptyMap()
         val back = originalIndex.coerceIn(0, (originalPhotos.size - 1).coerceAtLeast(0))
         photos.value = originalPhotos
@@ -211,13 +233,23 @@ class DetailViewModel(
         jump.value = PagerJump(jumpSeq, back)
     }
 
-    /** Find semantically similar photos (CLIP embedding). */
+    /**
+     * Find semantically similar photos (CLIP embedding) and show them as a
+     * confidence-grouped grid. Results are collected down to
+     * [GalleryRepository.SIMILAR_EXPLORE_FLOOR] so the grid can fold the bands
+     * below the user's default threshold instead of hiding them; the pager's
+     * slider still filters from there.
+     */
     fun findSimilar() {
         if (similar.value) return
         val current = photos.value.getOrNull(index.value) ?: return
         viewModelScope.launch {
-            val minScore = similarThresholdState.value
-            val results = Container.repository.similarPhotos(current.id, minScore = minScore)
+            val results = Container.repository.similarPhotos(
+                current.id,
+                limit = GalleryRepository.SIMILAR_EXPLORE_LIMIT,
+                minScore = GalleryRepository.SIMILAR_EXPLORE_FLOOR,
+                relativeMin = 0f,
+            )
             if (results.isEmpty()) {
                 message.value = R.string.detail_no_similar to emptyList()
                 token.value += 1
@@ -227,23 +259,50 @@ class DetailViewModel(
             originalIndex = index.value
             neighbors.value = false
             similar.value = true
+            similarGridState.value = true
+            similarRowsState.value = results
             similarScoresState.value = results.associate { it.photo.id to it.score }
-            photos.value = results.map { it.photo }
-            index.value = 0
             selectedLine.value = null
-            jumpSeq += 1
-            jump.value = PagerJump(jumpSeq, 0)
         }
+    }
+
+    /** Pager -> grouped grid (the grid is the results home for this source). */
+    fun showSimilarGrid() {
+        if (similar.value) similarGridState.value = true
+    }
+
+    /** Open one grouped result in the pager, keeping the score list for labels. */
+    fun openSimilarResult(photoId: Long) {
+        val rows = similarRowsState.value
+        val target = rows.indexOfFirst { it.photo.id == photoId }
+        if (target < 0) return
+        similarGridState.value = false
+        photos.value = rows.map { it.photo }
+        index.value = target
+        selectedLine.value = null
+        jumpSeq += 1
+        jump.value = PagerJump(jumpSeq, target)
     }
 
     fun updateSimilarThreshold(minScore: Float) {
         val clamped = minScore.coerceIn(0.50f, 0.99f)
         similarThresholdState.value = clamped
         if (!similar.value) return
+        // On the grouped grid the threshold only controls which bands are
+        // folded; it is applied next time a result is opened.
+        if (similarGridState.value) return
         val source = originalPhotos.getOrNull(originalIndex) ?: photos.value.getOrNull(index.value) ?: return
         similarJob?.cancel()
         similarJob = viewModelScope.launch {
-            val results = Container.repository.similarPhotos(source.id, minScore = clamped)
+            // Same exploration window as the grouped grid: the slider is a pure
+            // floor, so 50% really means 50% instead of being cut by the
+            // old relative-to-best filter.
+            val results = Container.repository.similarPhotos(
+                source.id,
+                limit = GalleryRepository.SIMILAR_EXPLORE_LIMIT,
+                minScore = clamped,
+                relativeMin = 0f,
+            )
             if (results.isEmpty()) {
                 similarScoresState.value = emptyMap()
                 photos.value = emptyList()

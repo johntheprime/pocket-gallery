@@ -1,6 +1,37 @@
 # Offline image search — implementation design
 
-**Status: draft for review — no code written yet. Decisions confirmed (2026-12-07).**
+**Status: implemented and shipping (as of `0.25.12`). Decisions confirmed
+2026-12-07; phases P0–P3 and the P4 model-version re-encode are built.**
+
+This document remains the design of record. Two supplements hold detail that
+would bloat it, and both are subordinate to the decisions below:
+
+- [OFFLINE_SIMILAR_PHOTO_IMPLEMENTATION_GUIDE.md](OFFLINE_SIMILAR_PHOTO_IMPLEMENTATION_GUIDE.md)
+  — model-contract gates, preprocessing/embedding verification checklists and
+  the debugging procedure used while shipping P1–P2.
+- [OFFLINE_VISUAL_SEARCH_EXPANSION.md](OFFLINE_VISUAL_SEARCH_EXPANSION.md) —
+  the forward roadmap (text-query rendering, fusion/scoring details, region
+  reranking, calibration and evaluation) for work beyond the shipped scope.
+
+### As-built deltas (2026-12-11)
+
+The code shipped with a few deliberate differences from the plan below; trust
+this list over the illustrative snippets:
+
+- **Single sequential worker.** `workerCount()` is 1: parallel ONNX sessions
+  were slower and memory-hungry on this device (~3 photos/s sequentially).
+  Pending photos are still processed newest-first.
+- **Vision contract.** The bundled graph takes raw `[0,1]` RGB, 256×256, NCHW
+  and has neither internal mean/std nor an output L2 normalization. Input is
+  normalized exactly once and the stored vector is normalized in Kotlin.
+- **Storage & guards.** Vectors are stored as fp16 (1 KB/photo) and checked by
+  `VectorMath.isSaneEmbedding` (finite, non-dominant, spread) plus a raw-norm
+  window of 0.1–10. `MODEL_VERSION` (`mobileclip-s0-256-v6`) is bumped whenever
+  the codec, preprocessing or guards change, so old rows recompute.
+- **Similar mode UI.** Results show the score and an in-result threshold slider;
+  the default threshold persists in Settings (percent, 50–99).
+- **Failure handling.** Photos that fail validation are logged and retried on
+  the next scan; there is no persisted per-photo failure state yet (planned).
 
 Goal: add two offline search features to PocketGallery, reusing the app's
 existing OCR/FTS infrastructure and conventions:
@@ -381,7 +412,7 @@ needed.
 
 ## 8. Data model & migration (concrete)
 
-Room `AppDatabase` is currently **version 7** (v8 adds embeddings). This feature adds:
+Room `AppDatabase` was **version 7** before this feature (v8 adds embeddings). This feature adds:
 
 1. `photo_embeddings` table.
 2. A per-photo status so indexing is incremental/resumable. Options:
@@ -467,13 +498,13 @@ all already proven by OCR and compression.
 Each phase ends green `./gradlew testDebugUnitTest assembleDebug` and a commit,
 per `AGENTS.md`. Version bump at the *feature* boundary, not per phase.
 
-| Phase | Scope | Ships | Version |
-| --- | --- | --- | --- |
-| P0 | Pure logic + tests: `VectorMath` (cosine/dot/topK, L2 norm), `ImagePreprocessor` (resize/crop/normalize) — framework-free, unit-tested | no UI | — |
-| P1 | Model pipeline: ONNX Runtime dep + bundled MobileCLIP-S0 **full dual-encoder** + `EmbeddingEngine` (image+text) + `photo_embeddings` schema v8 + `EmbeddingIndexWorker` (auto, cancellable) | hidden/internal | — |
-| P2 | Similar-pictures: `similarPhotos()` + "find similar" in the viewer | feature | minor bump |
-| P3 | Natural-language search: `embedText` query path + hybrid ranking fused into existing Search (one box, FTS fallback) | feature | minor bump |
-| P4 | Model-upgrade lazy re-encode (`modelVersion`) + NNAPI flag + on-device perf/threshold tuning | polish | patch/minor as appropriate |
+| Phase | Scope | Ships | Version | State |
+| --- | --- | --- | --- | --- |
+| P0 | Pure logic + tests: `VectorMath` (cosine/dot/topK, L2 norm), `ImagePreprocessor` (resize/crop/normalize) — framework-free, unit-tested | no UI | — | shipped |
+| P1 | Model pipeline: ONNX Runtime dep + bundled MobileCLIP-S0 **full dual-encoder** + `EmbeddingEngine` (image+text) + `photo_embeddings` schema v8 + `EmbeddingIndexWorker` (auto, cancellable) | hidden/internal | — | shipped |
+| P2 | Similar-pictures: `similarPhotos()` + "find similar" in the viewer | feature | minor bump | shipped |
+| P3 | Natural-language search: `embedText` query path + hybrid ranking fused into existing Search (one box, FTS fallback) | feature | minor bump | shipped |
+| P4 | Model-upgrade lazy re-encode (`modelVersion`) + NNAPI flag + on-device perf/threshold tuning | polish | patch/minor as appropriate | modelVersion + thresholds shipped; NNAPI not used (CPU is the stable path) |
 
 Order matters: P1 is the risky middle (ONNX/model packaging); P2 proves the
 embedding pipeline end-to-end before P3 relies on the cross-modal text tower.

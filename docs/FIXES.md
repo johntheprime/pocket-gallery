@@ -941,6 +941,37 @@ is recreated (or the system gallery re-scans it).
 
 ---
 
+## 2026-12-11 — Semantic index restarted on every launch (raw-norm guard too tight)
+
+**Symptom.** Every time the app opened, the index chip came back and
+"Find similar" re-indexing ran again — always over the most recently added
+photos, even though those photos had been indexed hours earlier.
+
+**Cause.** `VectorMath.isUsableImageEmbedding` bounded the *raw* vision output
+norm to `0.5–2.0`, assuming photos stay near 1.0. The bundled graph ends in a
+plain projection with no output normalization, so the raw norm depends on the
+scene: measured 0.66–1.15 for ordinary photos, **2.5035 for an all-white
+256×256 input** and 3.0124 for all black. Sixteen white-background screenshots
+(1080×2400) therefore produced legitimate embeddings of norm 2.34–2.50 that the
+guard rejected (`Invalid image embedding (norm=2.5034904 max=1.0280352)`). They
+never received a row, so `pendingCount()` could never reach 0 and
+`maybeStartAutoEmbedIndex` re-enqueued the scan on every launch, newest photos
+first, re-running the full purge pass each time. The guard — not the model — was
+wrong: a Python oracle replaying the app's exact plan/sample/crop math produced
+the same 2.5035 with healthy dominance (0.411) and spread (~379 of 512).
+
+**Fix.** Widen the window to `0.1–10` in `VectorMath`, which still rejects
+storage/preprocessing artifacts (double-normalized vectors land at ~1e6) while
+accepting bright and dark scenes. `VectorMathTest` pins 0.66, 1.15, 2.5035 and
+3.0124 as accepted and keeps the ×1e6 rejection. Version `0.25.12` / `95`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; after
+installing `0.25.12`, the 16 screenshots got rows (27,852 v6 rows, pending 0),
+the index chip disappeared, and a force-stop + relaunch produced zero new,
+rewritten or deleted embedding rows.
+
+---
+
 ## 2026-12-10 — Similar-photo results collapsed to unrelated photos (float16 encoder bug)
 
 **Symptom.** "Find similar" often matched unrelated photos at cosine ≈ 1.0 while
@@ -971,7 +1002,7 @@ Rows written by the broken encoder cannot be repaired in place, so
 `MODEL_VERSION` is bumped to `mobileclip-s0-256-v6`, which makes the existing
 pending-row query recompute every embedding. As a second line of defence the
 indexer also drops stored vectors that fail `VectorMath.isUsableImageEmbedding`
-(finite, no dominant component, norm 0.5–2.0) at scan start and refuses to
+(finite, no dominant component, inside the raw-norm window) at scan start and refuses to
 write invalid vectors, and the search path ignores unclean rows and recomputes
 the source photo instead of trusting a degenerate cached row.
 

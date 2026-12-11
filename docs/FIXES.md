@@ -941,6 +941,31 @@ is recreated (or the system gallery re-scans it).
 
 ---
 
+## 2026-12-11 — Embedding index now invalidates itself when the recipe changes
+
+**Problem.** The semantic index was keyed only by the hand-written
+`MODEL_VERSION` string. Both recent defects (double-normalized input, broken
+float16 codec) were fixed in code while the label stayed unchanged until someone
+noticed, so rows written by the buggy pipeline still looked valid and poisoned
+ranking. Relying on a string literal is exactly the failure mode that let those
+bugs survive.
+
+**Fix.** `EmbeddingFingerprint` derives a 16-hex-char identity from the bundled
+model asset sizes (read from the APK zip directory, no 45 MB hashing on start),
+the input size, the dimension, and explicit `RECIPE_VERSION`/`CODEC_VERSION`
+constants. The pipeline persists `modelVersion+fingerprint` in Settings; on
+mismatch it clears `photo_embeddings` and rebuilds, while a missing label (first
+start after this build) adopts the current index without re-indexing 27k photos.
+The check runs in `scanAll`, in `EmbeddingIndexWorker` before counting pending
+rows, and in the launch-time auto-index trigger. Version `0.25.14` / `97`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes;
+`EmbeddingFingerprintTest` pins determinism, sensitivity to each asset,
+adoption-when-missing, invalidation on change, and the guard that a blank
+fingerprint never wipes the index.
+
+---
+
 ## 2026-12-11 — Chinese/Japanese/Korean text queries returned unrelated photos
 
 **Symptom.** Typing a Chinese description in search produced a list dominated by

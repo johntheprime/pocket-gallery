@@ -181,6 +181,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             runCatching {
                 val automation = repo.settings.automation.first()
+                Container.embeddingPipeline.ensureIndexFingerprint()
                 if (automation.autoEmbedIndex && Container.embeddingPipeline.isAvailable() && Container.embeddingPipeline.pendingCount() > 0) {
                     EmbeddingIndexWorker.enqueue(getApplication())
                 }

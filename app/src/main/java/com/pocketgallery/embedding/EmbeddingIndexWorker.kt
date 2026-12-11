@@ -29,6 +29,9 @@ class EmbeddingIndexWorker(
     override suspend fun doWork(): Result {
         val pipeline = Container.embeddingPipeline
         if (!pipeline.isAvailable()) return Result.success()
+        // A recipe change invalidates the stored rows; check before the count so
+        // the rebuild is not skipped as "nothing pending".
+        runCatching { pipeline.ensureIndexFingerprint() }
         val total = pipeline.pendingCount()
         if (total == 0) return Result.success()
 

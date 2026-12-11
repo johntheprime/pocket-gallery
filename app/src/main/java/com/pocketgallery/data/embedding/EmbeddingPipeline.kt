@@ -8,6 +8,7 @@ import com.pocketgallery.data.db.dao.EmbeddingDao
 import com.pocketgallery.data.db.dao.PhotoDao
 import com.pocketgallery.data.db.entity.PhotoEmbeddingEntity
 import com.pocketgallery.data.ocr.ParallelBatch
+import com.pocketgallery.data.settings.SettingsStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -29,20 +30,50 @@ class EmbeddingPipeline(
     private val engine: EmbeddingEngine,
     private val photoDao: PhotoDao,
     private val embeddingDao: EmbeddingDao,
+    private val settings: SettingsStore,
     /** Creates one isolated engine session per batch worker. */
     private val engineFactory: () -> EmbeddingEngine = { engine },
 ) {
     val modelVersion: String = engine.modelVersion
 
+    /** Model version + recipe fingerprint the rows are built under. */
+    val indexFingerprint: String =
+        EmbeddingFingerprint.indexLabel(engine.modelVersion, engine.fingerprint)
+
     suspend fun pendingCount(): Int = embeddingDao.pendingCount(modelVersion)
 
     fun isAvailable(): Boolean = engine.isAvailable()
+
+    /**
+     * Drops the stored index when the model files or the preprocessing/codec
+     * recipe changed since it was built, so a fix cannot silently leave rows
+     * that still look valid but rank badly. Returns true when rows were
+     * cleared (a full rebuild is needed); a missing stored label adopts the
+     * current recipe without touching a healthy index.
+     */
+    suspend fun ensureIndexFingerprint(): Boolean {
+        if (engine.fingerprint.isBlank()) return false
+        val current = indexFingerprint
+        val stored = runCatching { settings.embeddingIndexFingerprintOnce() }.getOrNull()
+        if (!EmbeddingFingerprint.invalidatesIndex(stored, current)) {
+            if (stored == null) runCatching { settings.setEmbeddingIndexFingerprint(current) }
+            return false
+        }
+        val cleared = runCatching { embeddingDao.clearAll() }.isSuccess
+        android.util.Log.d(
+            TAG,
+            "embedding recipe changed ($stored -> $current), cleared=$cleared",
+        )
+        runCatching { settings.setEmbeddingIndexFingerprint(current) }
+        return cleared
+    }
 
     suspend fun scanAll(
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
         isCancelled: () -> Boolean = { false },
     ): EmbedSummary {
         if (!isAvailable()) return EmbedSummary(0, 0, 0)
+        ensureIndexFingerprint()
         runCatching { embeddingDao.deleteStalePhotoEmbeddings() }
         // Rows written by an earlier build can hold degenerate vectors that the
         // pending query would never repair; drop them so they are recomputed.

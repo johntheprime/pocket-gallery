@@ -21,6 +21,12 @@ interface EmbeddingEngine {
     val modelVersion: String
     val dim: Int
 
+    /**
+     * Derived identity of the model files + preprocessing/codec recipe. Empty
+     * when the implementation has nothing to fingerprint (assets missing).
+     */
+    val fingerprint: String get() = ""
+
     /** True when the bundled model assets are present and usable. */
     fun isAvailable(): Boolean
 

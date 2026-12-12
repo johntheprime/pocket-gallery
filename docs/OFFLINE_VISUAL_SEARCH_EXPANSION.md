@@ -238,6 +238,16 @@ Build separate test sets for:
 
 If Chinese retrieval quality is poor, document that as a model limitation. Options include a multilingual image-text model or a verified query-translation layer, but either option must remain offline and must be evaluated before adoption. Do not send queries to an online translation service.
 
+**As built (0.30.0).** The bundled text tower stays English-only. Han queries
+are bridged by `ChineseVisualLexicon`, a bundled Simplified/Traditional table of
+common photo concepts (people, animals, food, scenery, objects, screenshot/UI
+terms, colours) that produces an English prompt for the existing encoder;
+longest match wins, Latin words in a mixed query survive, and unrecognised
+Chinese returns no prompt so the query stays lexical. This is a vocabulary, not
+a translator — a multilingual image-text model is still the long-term fix if
+users need open-ended Chinese sentences, but it requires a full re-index and a
+much larger APK.
+
 ---
 
 ## 5. Ranking: keep semantic and lexical signals distinct

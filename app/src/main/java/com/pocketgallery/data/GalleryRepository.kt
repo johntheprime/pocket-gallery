@@ -108,13 +108,12 @@ class GalleryRepository(
     suspend fun searchFused(query: String): FusedSearchResults {
         val exact = search(query)
         val lexicalOnly = FusedSearchResults(exact = exact)
-        // The bundled CLIP tokenizer has no CJK vocabulary, so a Chinese or
-        // Japanese query maps to unrelated byte fragments and every such query
-        // lands at cosine ~0.9 with every photo. Keep those queries lexical.
-        if (SearchQuery.hasUnsupportedSemanticScript(query)) return lexicalOnly
+        // Han queries are mapped to English concepts before embedding; queries
+        // with no recognised concept (or kana/Hangul) stay lexical.
+        val semanticText = SearchQuery.semanticText(query) ?: return lexicalOnly
         val engine = embeddingEngine ?: return lexicalOnly
         if (!engine.isAvailable()) return lexicalOnly
-        val semantic = semanticPhotoIds(query, engine) ?: return lexicalOnly
+        val semantic = semanticPhotoIds(semanticText, engine) ?: return lexicalOnly
         if (semantic.isEmpty()) return lexicalOnly
 
         // Semantic hits are already score-descending; drop the photos the text

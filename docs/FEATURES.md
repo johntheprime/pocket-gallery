@@ -530,7 +530,10 @@ everything on exit, including when a search was abandoned after one look.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` passes;
 `SearchHistoryTest` covers newest-first order, dedupe (case/space), the
-five-entry cap, blank input, per-entry removal and encode/decode round-trip.
+five-entry cap, blank input, per-entry removal and encode/decode round-trip. On
+device (0.30.0): after running `猫`, the empty field lists it under "Recent
+searches" with a per-row ×; tapping × removes just that row and restores the
+hint.
 
 ## F41 — One-tap switch between text and semantic results
 
@@ -555,3 +558,34 @@ check: a query with both groups shows the two tabs, switching left/right
 changes the visible section in one tap, and opening a related cell still lands
 on its absolute page (e.g. 13/72); a text-only or semantic-only query shows one
 section without tabs.
+
+## F42 — Chinese semantic search (Simplified and Traditional)
+
+**Request.** Semantic search only understood English. Chinese queries degraded
+to OCR/filename matching because the bundled MobileCLIP text tokenizer has no
+CJK vocabulary — unrelated Chinese queries measured cosine 0.90–0.92, i.e.
+noise. Simplified and Traditional Chinese should both work.
+
+**Change.**
+- `SearchQuery.semanticText` now bridges Han queries through the offline
+  `ChineseVisualLexicon` before calling the CLIP text encoder. The table maps
+  common photo concepts to short English prompts: people/activities, animals,
+  food, scenery, objects, screenshots/documents/UI, and colours, with
+  Simplified and Traditional aliases on the same entry.
+- Matching is greedy longest-first (`圆框眼镜` → `round glasses`, not glasses),
+  several concepts combine into one prompt (`蓝色花纹布料` →
+  `blue pattern fabric`), and Latin words/digits in a mixed query are kept.
+- The lexical half still searches the original Chinese text, so OCR/filename
+  matches are unchanged. A query with no recognised concept (or kana/Hangul)
+  returns no prompt and stays FTS-only, as before.
+- No new model or asset is bundled, no re-index is needed, and nothing leaves
+  the device.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes;
+`ChineseVisualLexiconTest` covers Simplified/Traditional aliases, longest-match
+precedence, multi-concept phrases, mixed Latin/CJK input and unknown input;
+`SearchQueryTest` covers the translation gate. On device (0.30.0): `猫` returns
+62 results — 2 text matches plus 60 related-by-meaning hits — where it was
+lexical-only before, and the two-tab switcher shows both counts. Traditional
+aliases (`貓`, `圓框眼鏡`, `建築`) are covered by the unit tests; an unknown word
+such as `龙` remains text-only.

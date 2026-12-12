@@ -512,3 +512,22 @@ removal and empty inputs; `SearchResultsTest` covers the blank-query reset with
 the new generic result type. On device (0.27.0): `bankabc` shows
 "72 results · Text matches (12) · … Related by meaning (60)" and a related cell
 opens 13/72; `bankbankabc` (no text hit) shows only the related section.
+
+## F40 — Recent search history
+
+**Request.** Repeating a query meant retyping it; the search screen forgot
+everything on exit, including when a search was abandoned after one look.
+
+**Change.**
+- The last five queries the user actually ran are persisted in DataStore
+  (`SearchHistory`, newest first, case-insensitive duplicates collapsed,
+  re-running an old query moves it back to the top). A query is recorded on
+  IME **Search** and when a result is opened.
+- While the field is empty the search screen lists the recent queries: tapping
+  one runs it again, the per-row **×** forgets just that entry, and **Clear
+  all** empties the list. With no history the old hint is shown.
+- The history stays local to the device and is never sent anywhere.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes;
+`SearchHistoryTest` covers newest-first order, dedupe (case/space), the
+five-entry cap, blank input, per-entry removal and encode/decode round-trip.

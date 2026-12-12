@@ -44,6 +44,9 @@
     <string name="search_section_exact">Text matches (%1$d)</string>
     <string name="search_section_related">Related by meaning (%1$d)</string>
     <string name="search_section_related_hint">No text match — ranked by semantic similarity</string>
+    <string name="search_history">Recent searches</string>
+    <string name="search_history_clear_all">Clear all</string>
+    <string name="search_history_remove">Remove %1$s from recent searches</string>
     <string name="action_ocr_selected">OCR selected</string>
     <string name="action_compress_selected">Compress selected</string>
     <string name="action_apply_rules">Apply rules</string>

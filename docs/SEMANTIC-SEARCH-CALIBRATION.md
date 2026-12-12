@@ -26,11 +26,11 @@ looked like last time.
   cosine by ~1e-3 — irrelevant at the displayed 1% precision.
 - "Find similar" compares the source photo's embedding against every other
   photo's embedding (`VectorMath.topK`).
-- Text search fuses `SEMANTIC_WEIGHT * semantic + FTS_WEIGHT * fts`, where the
-  FTS component is rank-based (`1.0 … 0.8` across the result list). A photo that
-  matches only semantically therefore scores at most `SEMANTIC_WEIGHT`, which is
-  why `SEMANTIC_MIN_SCORE` is low (0.16) and the semantic candidates are capped
-  at `SEMANTIC_TOP_K`.
+- Text search returns two sections: photos whose OCR text / filename / album
+  matched (FTS, ordered by date like the original search) and photos that only
+  the semantic half ranked (ordered by raw text→image cosine). There is no
+  blended score any more, so `SEMANTIC_MIN_SCORE` is a plain cosine floor and
+  the candidates are capped at `SEMANTIC_TOP_K`.
 
 Current constants (source of truth: `GalleryRepository.Companion`):
 
@@ -42,7 +42,6 @@ Current constants (source of truth: `GalleryRepository.Companion`):
 | `SIMILAR_EXPLORE_LIMIT` | 200 | max results collected for the grouped grid |
 | `SEMANTIC_MIN_SCORE` | 0.16 | text→image cosine floor before fusion |
 | `SEMANTIC_TOP_K` | 60 | semantic candidates considered per query |
-| `SEMANTIC_WEIGHT` / `FTS_WEIGHT` | 0.7 / 0.3 | fusion weights |
 | default similar threshold | 78% | `SettingsStore.similarMinScorePercent`, 50–99 |
 
 ---
@@ -164,8 +163,10 @@ search path.
 
 ## 4. Text-query evaluation
 
-There is no automatic metric for the fused ranking (it depends on the user's
-OCR coverage and intent), so evaluate by hand with a small fixed query set:
+There is no automatic metric for the ranking (it depends on the user's OCR
+coverage and intent), so evaluate by hand with a small fixed query set. Record
+which section each hit lands in: an exact hit must never be pushed into the
+semantic-only section, and a semantic-only hit should keep its cosine order:
 
 | Query | What must appear | Notes |
 | --- | --- | --- |

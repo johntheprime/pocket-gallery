@@ -19,10 +19,12 @@ object SearchResults {
     fun <T> flow(
         query: Flow<String>,
         debounceMs: Long = 250,
-        search: suspend (String) -> List<T>,
-    ): Flow<List<T>> = query
+        /** Result shown for a blank query, typically an empty value. */
+        blank: () -> T,
+        search: suspend (String) -> T,
+    ): Flow<T> = query
         .debounce(debounceMs)
         .flatMapLatest { q ->
-            if (q.isBlank()) flowOf(emptyList()) else flow { emit(search(q)) }
+            if (q.isBlank()) flowOf(blank()) else flow { emit(search(q)) }
         }
 }

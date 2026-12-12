@@ -19,6 +19,7 @@ import com.pocketgallery.data.media.MediaStoreRow
 import com.pocketgallery.data.media.SyncResult
 import com.pocketgallery.data.search.SearchDocWriter
 import com.pocketgallery.data.search.SearchQuery
+import com.pocketgallery.data.search.SearchSections
 import com.pocketgallery.data.settings.SettingsStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -96,40 +97,47 @@ class GalleryRepository(
     }
 
     /**
-     * Fused search (decision: one box): semantic (CLIP text->image) + FTS.
-     * Falls back to FTS-only when the embedding engine/index is unavailable.
+     * Exact (FTS) and semantic-only (CLIP text->image) search results, kept
+     * apart so the UI can show what actually matched in the text. A photo that
+     * matched lexically stays in [FusedSearchResults.exact] even when its
+     * embedding also scores well.
+     *
+     * Falls back to FTS-only when the embedding engine/index is unavailable or
+     * the query uses a script the bundled tokenizer cannot encode.
      */
-    suspend fun searchFused(query: String): List<PhotoEntity> {
-        val fts = search(query)
+    suspend fun searchFused(query: String): FusedSearchResults {
+        val exact = search(query)
+        val lexicalOnly = FusedSearchResults(exact = exact)
         // The bundled CLIP tokenizer has no CJK vocabulary, so a Chinese or
         // Japanese query maps to unrelated byte fragments and every such query
         // lands at cosine ~0.9 with every photo. Keep those queries lexical.
-        if (SearchQuery.hasUnsupportedSemanticScript(query)) return fts
-        val engine = embeddingEngine ?: return fts
-        if (!engine.isAvailable()) return fts
-        val semantic = semanticPhotoIds(query, engine) ?: return fts
-        if (semantic.isEmpty()) return fts
+        if (SearchQuery.hasUnsupportedSemanticScript(query)) return lexicalOnly
+        val engine = embeddingEngine ?: return lexicalOnly
+        if (!engine.isAvailable()) return lexicalOnly
+        val semantic = semanticPhotoIds(query, engine) ?: return lexicalOnly
+        if (semantic.isEmpty()) return lexicalOnly
 
-        val ftsIds = fts.map { it.id }.toSet()
-        val scoreById = HashMap<Long, Float>(ftsIds.size + semantic.size)
-        // FTS base score: preserve relative strength by rank.
-        fts.forEachIndexed { index, photo ->
-            val rankScore = 1f - (index.toFloat() / (fts.size.coerceAtLeast(1)).toFloat()) * 0.2f
-            scoreById[photo.id] = FTS_WEIGHT * rankScore
-        }
-        for (hit in semantic) {
-            val prev = scoreById[hit.id] ?: 0f
-            scoreById[hit.id] = prev + SEMANTIC_WEIGHT * hit.score
-        }
+        // Semantic hits are already score-descending; drop the photos the text
+        // search found (they are listed above) and any duplicate ids.
+        val relatedIds = SearchSections.relatedIds(
+            exactIds = exact.mapTo(HashSet(exact.size)) { it.id },
+            semanticIds = semantic.map { it.id },
+        )
+        if (relatedIds.isEmpty()) return lexicalOnly
+        val related = photos(relatedIds).filter { it.backupOfPhotoId == null }
+        return FusedSearchResults(exact = exact, related = related)
+    }
 
-        val mergedIds = scoreById.entries
-            .sortedWith(compareByDescending<Map.Entry<Long, Float>> { it.value }.thenByDescending { it.key })
-            .map { it.key }
-        val byId = photos(mergedIds)
-            .filter { it.backupOfPhotoId == null }
-            .associateBy { it.id }
-        // Apply score order, but keep only existing non-backup photos.
-        return mergedIds.mapNotNull { byId[it] }
+    /**
+     * Two search result sets: photos whose text/filename/album matched, and
+     * photos that only the semantic half ranked. `all` is the viewer order.
+     */
+    data class FusedSearchResults(
+        val exact: List<PhotoEntity> = emptyList(),
+        val related: List<PhotoEntity> = emptyList(),
+    ) {
+        val all: List<PhotoEntity> get() = exact + related
+        val isEmpty: Boolean get() = exact.isEmpty() && related.isEmpty()
     }
 
     private suspend fun semanticPhotoIds(query: String, engine: EmbeddingEngine): List<VectorMath.ScoredId>? =
@@ -405,8 +413,6 @@ class GalleryRepository(
         const val SIMILAR_EXPLORE_FLOOR = 0.50f
         /** Cap per grouped result set; bands below the default can be expanded. */
         const val SIMILAR_EXPLORE_LIMIT = 200
-        const val SEMANTIC_WEIGHT = 0.7f
-        const val FTS_WEIGHT = 0.3f
     }
 
     /**

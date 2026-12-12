@@ -181,41 +181,106 @@ fun SearchScreen(
                 text = stringResource(R.string.search_hint),
                 modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
             )
-            results.isEmpty() -> Hint(
+            results.isEmpty -> Hint(
                 text = stringResource(R.string.search_no_results, query),
                 modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
             )
-            else -> LazyVerticalGrid(
-                columns = GridCells.Fixed(columns),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = padding.withDockClearance(),
-                verticalArrangement = Arrangement.spacedBy(0.dp),
-            ) {
-                item(
-                    key = "count",
-                    span = { GridItemSpan(maxLineSpan) },
-                ) {
-                    Text(
-                        stringResource(R.string.search_results, results.size),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 4.dp),
-                    )
+            else -> {
+                // One pager over the whole result set: exact matches first,
+                // semantic-only hits after them.
+                val all = results.all
+                val open: (Int) -> Unit = { index ->
+                    // Carry the query: the viewer highlights the matched OCR
+                    // lines (reverse lookup). Mark this as a viewer push so the
+                    // session survives the trip.
+                    openingViewer = true
+                    onOpenViewer(all.map { it.id }, index, query)
                 }
-                itemsIndexed(results, key = { _, photo -> photo.id }) { index, photo ->
-                    PhotoCell(
-                        photo = photo,
-                        selected = false,
-                        onClick = {
-                            // Carry the query: the viewer highlights the
-                            // matched OCR lines (reverse lookup). Mark this as
-                            // a viewer push so the session survives the trip.
-                            openingViewer = true
-                            onOpenViewer(results.map { it.id }, index, query)
-                        },
-                    )
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(columns),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = padding.withDockClearance(),
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                ) {
+                    item(
+                        key = "count",
+                        span = { GridItemSpan(maxLineSpan) },
+                    ) {
+                        Text(
+                            stringResource(R.string.search_results, all.size),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 4.dp),
+                        )
+                    }
+                    if (results.exact.isNotEmpty()) {
+                        item(key = "hdr-exact", span = { GridItemSpan(maxLineSpan) }) {
+                            SectionHeader(
+                                title = stringResource(
+                                    R.string.search_section_exact,
+                                    results.exact.size,
+                                ),
+                            )
+                        }
+                        itemsIndexed(
+                            results.exact,
+                            key = { _, photo -> "e-${photo.id}" },
+                        ) { index, photo ->
+                            PhotoCell(
+                                photo = photo,
+                                selected = false,
+                                onClick = { open(index) },
+                            )
+                        }
+                    }
+                    if (results.related.isNotEmpty()) {
+                        item(key = "hdr-related", span = { GridItemSpan(maxLineSpan) }) {
+                            SectionHeader(
+                                title = stringResource(
+                                    R.string.search_section_related,
+                                    results.related.size,
+                                ),
+                                hint = stringResource(R.string.search_section_related_hint),
+                            )
+                        }
+                        itemsIndexed(
+                            results.related,
+                            key = { _, photo -> "r-${photo.id}" },
+                        ) { index, photo ->
+                            PhotoCell(
+                                photo = photo,
+                                selected = false,
+                                // Offset by the exact section so the pager
+                                // opens on the tapped photo.
+                                onClick = { open(results.exact.size + index) },
+                            )
+                        }
+                    }
                 }
             }
+        }
+    }
+}
+
+/** Section divider for the exact-match and semantic-only result groups. */
+@Composable
+private fun SectionHeader(title: String, hint: String? = null) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 6.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        if (hint != null) {
+            Text(
+                text = hint,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

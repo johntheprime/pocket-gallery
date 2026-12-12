@@ -481,3 +481,34 @@ non-finite/zero scores, the fold rule and threshold clamping. On device
 60–70% and 50–60% bands; a near-duplicate cluster shows 90–100% open with 25
 cells at 99%/93%/92%…, and tapping a cell opens 1/160 with
 "Visual similarity: 74% (threshold 83%)".
+
+## F39 — Separate exact text matches from semantic-only search results
+
+**Request.** One search box mixes two very different signals: photos whose OCR
+text / filename / album actually contains the query, and photos the CLIP
+semantic half merely ranks as related. Blended into one list, the user cannot
+tell which is which, and the semantic tail can bury the exact hits.
+
+**Change.**
+- `GalleryRepository.searchFused` now returns `FusedSearchResults(exact,
+  related)` instead of one blended list. `exact` is the existing FTS result
+  (OCR text, filename, album name); `related` is the semantic top-K minus
+  anything already matched lexically (`SearchSections.relatedIds`, score order
+  preserved, no duplicates).
+- The search grid renders two sections in one scrolling grid: **Text matches
+  (N)** first, then **Related by meaning (N)** with the hint "No text match —
+  ranked by semantic similarity". A section with no hits is omitted, so a
+  lexical-only or semantic-only query still reads as one clean list.
+- The viewer still receives one list (`exact + related`) so swiping between
+  results keeps working; tapping a related cell opens its absolute position
+  (e.g. 13/72 with 12 exact matches).
+- The blended `SEMANTIC_WEIGHT`/`FTS_WEIGHT` score is gone: exact hits keep
+  their FTS (date) order, and the related section is ordered by raw cosine.
+  CJK queries and a missing embedding engine still degrade to FTS only.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes;
+`SearchSectionsTest` covers order preservation, exact-match exclusion, duplicate
+removal and empty inputs; `SearchResultsTest` covers the blank-query reset with
+the new generic result type. On device (0.27.0): `bankabc` shows
+"72 results · Text matches (12) · … Related by meaning (60)" and a related cell
+opens 13/72; `bankbankabc` (no text hit) shows only the related section.

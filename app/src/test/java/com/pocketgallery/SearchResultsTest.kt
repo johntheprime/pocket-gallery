@@ -18,7 +18,11 @@ class SearchResultsTest {
     fun `blank query clears results without touching the index`() = runTest {
         var searches = 0
         val query = MutableStateFlow("img")
-        val flow = SearchResults.flow(query, debounceMs = 100) {
+        val flow = SearchResults.flow(
+            query,
+            debounceMs = 100,
+            blank = { emptyList() },
+        ) {
             searches++
             listOf(1L, 2L)
         }
@@ -40,7 +44,11 @@ class SearchResultsTest {
     @Test
     fun `real queries are debounced and passed through`() = runTest {
         val query = MutableStateFlow("")
-        val flow = SearchResults.flow(query, debounceMs = 100) { q ->
+        val flow = SearchResults.flow(
+            query,
+            debounceMs = 100,
+            blank = { emptyList() },
+        ) { q ->
             listOf(q.length.toLong())
         }
         val collected = mutableListOf<List<Long>>()

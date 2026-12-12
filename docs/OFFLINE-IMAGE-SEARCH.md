@@ -43,6 +43,9 @@ this list over the illustrative snippets:
   once the photo's bytes change; after that they are parked so a single
   unreadable file cannot keep `pendingCount()` above zero. A successful embed,
   a recipe change, or the manual rebuild clears the failure rows.
+- **Search sections.** Text search keeps lexical hits (`exact`) apart from
+  semantic-only hits (`related`) and shows them as two sections; the blended
+  rank score (`SEMANTIC_WEIGHT`/`FTS_WEIGHT`) was removed.
 - **Recipe fingerprint.** The index records a fingerprint derived from the
   bundled model asset sizes, input contract and codec/recipe revisions
   (`EmbeddingFingerprint`). A mismatch clears the rows automatically, so a

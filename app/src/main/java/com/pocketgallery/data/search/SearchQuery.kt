@@ -9,13 +9,26 @@ object SearchQuery {
         BigramTokenizer.segmentForQuery(raw).trim().ifBlank { null }
 
     /**
+     * Text handed to the CLIP text tower, or null when the query cannot be
+     * meaningfully embedded. Latin queries pass through unchanged. CJK queries
+     * are mapped through [ChineseVisualLexicon] first (the bundled tokenizer is
+     * English-only); a query with no recognised concept returns null and the
+     * caller stays lexical-only.
+     */
+    fun semanticText(raw: String): String? {
+        if (raw.isBlank()) return null
+        if (!hasUnsupportedSemanticScript(raw)) return raw
+        return ChineseVisualLexicon.translate(raw)
+    }
+
+    /**
      * True when [raw] contains a script the bundled CLIP text tokenizer was not
      * trained on (Han, Hiragana, Katakana, Hangul). Its vocab is English-centric
      * and byte-level, so those queries degrade into rare byte fragments: on
      * device, "蓝色花纹布料" scored 0.916 against "股票行情截图" and 0.898 against
-     * "一只狗" while the English equivalents scored ~0.55-0.58. The text vector
-     * therefore carries no usable meaning and the semantic half only injects
-     * noise, so callers fall back to FTS-only for these queries.
+     * "一只狗" while the English equivalents scored ~0.55-0.58. Han queries are
+     * translated through [ChineseVisualLexicon] before embedding; untranslated
+     * scripts fall back to FTS-only.
      */
     fun hasUnsupportedSemanticScript(raw: String): Boolean {
         var i = 0

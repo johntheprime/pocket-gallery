@@ -173,7 +173,8 @@ semantic-only section, and a semantic-only hit should keep its cosine order:
 | `purple patterned fabric` | the fabric photos, ideally top 5 | measured 2026-12-10: all 5 in the top 9 |
 | `receipt` | screenshots/OCR hits first | FTS-dominated |
 | `dog` | dog photos | semantic-only, no OCR |
-| `股票行情截图` | stock screenshots through FTS only | CJK is lexical by design (§5) |
+| `股票行情截图` | stock screenshots first | translated to `stock market screenshot`; FTS still runs on the original |
+| a Chinese concept outside the lexicon, e.g. `龙` | FTS only | no translation → semantic half skipped |
 | a filename fragment | the photo | FTS exactness must survive fusion |
 
 For each query record: rank of the first relevant photo, how many of the first
@@ -192,10 +193,14 @@ Diagnostics already in the code:
 
 ## 5. Known limits (do not calibrate around them)
 
-- **CJK text queries are FTS-only.** The bundled tokenizer has no CJK
-  vocabulary; unrelated Chinese queries measured cosine 0.90–0.92. The semantic
-  half is skipped by `SearchQuery.hasUnsupportedSemanticScript` — a richer
-  text encoder is the only real fix (expansion doc §4.2).
+- **CJK text queries go through the visual lexicon.** The bundled tokenizer has
+  no CJK vocabulary; unrelated Chinese queries measured cosine 0.90–0.92.
+  `SearchQuery.semanticText` now maps Han queries through
+  `ChineseVisualLexicon` (Simplified and Traditional aliases, longest match
+  first) and embeds the English concepts. Unrecognised Han words and kana/Hangul
+  remain FTS-only. This bridges common concepts without re-indexing, but it is
+  not a general translator: grow the table when a real query is missing, or
+  move to a multilingual image-text encoder (expansion doc §4.2).
 - **Screenshots are OCR-first.** Center crops miss most of the UI; keep FTS
   weight meaningful for text-bearing photos.
 - **White-background screenshots legitimately score ~0.999 with each other.**

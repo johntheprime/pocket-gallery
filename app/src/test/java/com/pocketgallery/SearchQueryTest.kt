@@ -48,4 +48,22 @@ class SearchQueryTest {
         assertFalse(SearchQuery.hasUnsupportedSemanticScript("📷 screenshot"))
         assertFalse(SearchQuery.hasUnsupportedSemanticScript(""))
     }
+
+    @Test
+    fun `semantic text translates recognized chinese and passes latin through`() {
+        assertEquals("cat", SearchQuery.semanticText("猫"))
+        assertEquals("cat", SearchQuery.semanticText("貓"))
+        assertEquals("blue pattern fabric", SearchQuery.semanticText("蓝色花纹布料"))
+        assertEquals("purple patterned fabric", SearchQuery.semanticText("purple patterned fabric"))
+        assertEquals("purple pattern fabric", SearchQuery.semanticText("purple 花纹 fabric"))
+    }
+
+    @Test
+    fun `semantic text rejects untranslatable or unsupported scripts`() {
+        assertNull(SearchQuery.semanticText("龙"))
+        assertNull(SearchQuery.semanticText("ひらがな"))
+        assertNull(SearchQuery.semanticText("한국어"))
+        assertNull(SearchQuery.semanticText(""))
+        assertNull(SearchQuery.semanticText("   "))
+    }
 }

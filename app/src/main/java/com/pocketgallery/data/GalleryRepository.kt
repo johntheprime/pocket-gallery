@@ -123,19 +123,28 @@ class GalleryRepository(
             semanticIds = semantic.map { it.id },
         )
         if (relatedIds.isEmpty()) return lexicalOnly
-        val related = photos(relatedIds).filter { it.backupOfPhotoId == null }
+        // Room's IN query does not preserve order; rebuild in score order and
+        // keep each photo's cosine so the grid can show it.
+        val scoreById = semantic.associate { it.id to it.score }
+        val byId = photos(relatedIds).associateBy { it.id }
+        val related = relatedIds.mapNotNull { id ->
+            val photo = byId[id]?.takeIf { it.backupOfPhotoId == null } ?: return@mapNotNull null
+            SimilarPhoto(photo, scoreById[id] ?: 0f)
+        }
+        if (related.isEmpty()) return lexicalOnly
         return FusedSearchResults(exact = exact, related = related)
     }
 
     /**
      * Two search result sets: photos whose text/filename/album matched, and
-     * photos that only the semantic half ranked. `all` is the viewer order.
+     * photos that only the semantic half ranked (with their cosine scores).
+     * `all` is the viewer order.
      */
     data class FusedSearchResults(
         val exact: List<PhotoEntity> = emptyList(),
-        val related: List<PhotoEntity> = emptyList(),
+        val related: List<SimilarPhoto> = emptyList(),
     ) {
-        val all: List<PhotoEntity> get() = exact + related
+        val all: List<PhotoEntity> get() = exact + related.map { it.photo }
         val isEmpty: Boolean get() = exact.isEmpty() && related.isEmpty()
     }
 

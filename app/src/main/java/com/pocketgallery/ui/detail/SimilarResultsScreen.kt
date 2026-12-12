@@ -2,7 +2,6 @@ package com.pocketgallery.ui.detail
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,7 +13,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -24,7 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -114,31 +111,12 @@ fun SimilarResultsScreen(
                 }
                 if (expanded) {
                     items(band.entries, key = { it.item.photo.id }) { entry ->
-                        Box {
-                            PhotoCell(
-                                photo = entry.item.photo,
-                                selected = false,
-                                onClick = { onOpen(entry.item.photo.id) },
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.72f),
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(6.dp)
-                                    .clickable { onOpen(entry.item.photo.id) },
-                            ) {
-                                Text(
-                                    stringResource(
-                                        R.string.similar_result_score,
-                                        (entry.score * 100).roundToInt(),
-                                    ),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.inverseOnSurface,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
+                        PhotoCell(
+                            photo = entry.item.photo,
+                            selected = false,
+                            scorePercent = (entry.score * 100).roundToInt(),
+                            onClick = { onOpen(entry.item.photo.id) },
+                        )
                     }
                 }
             }

@@ -589,3 +589,26 @@ precedence, multi-concept phrases, mixed Latin/CJK input and unknown input;
 lexical-only before, and the two-tab switcher shows both counts. Traditional
 aliases (`貓`, `圓框眼鏡`, `建築`) are covered by the unit tests; an unknown word
 such as `龙` remains text-only.
+
+## F43 — Similarity score on each semantic search hit
+
+**Request.** The similar-photo grid shows how confident each match is, but
+semantic search results did not — every related photo looked equally likely.
+
+**Change.**
+- `FusedSearchResults.related` now carries `SimilarPhoto(photo, score)` instead
+  of bare photos, so the cosine survives from `searchFused` to the grid. The
+  score map is rebuilt in semantic order after the Room `IN` query (which does
+  not preserve argument order), and `all` still exposes the photos in viewer
+  order.
+- Related cells show the same bottom-right percentage pill as "Find similar"
+  (e.g. `83%`). The pill moved into the shared `PhotoCell` (`scorePercent`), so
+  both screens render it identically; a compressed-photo badge moves to the
+  top-right when a score is present.
+- Exact text matches do not show a semantic score (they matched lexically);
+  the pill appears only in the "Related by meaning" list.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; the shared
+`PhotoCell` change keeps the existing similar-grid badge rendering, and search
+results now bind each related row to its own score. On device (0.31.0): `猫`
+shows percentage pills on the related cells, matching the similar-photo grid.

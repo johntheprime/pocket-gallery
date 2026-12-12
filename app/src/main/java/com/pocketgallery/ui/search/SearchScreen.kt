@@ -59,6 +59,7 @@ import com.pocketgallery.R
 import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.gallery.PhotoCell
 import com.pocketgallery.ui.theme.withDockClearance
+import kotlin.math.roundToInt
 
 /**
  * Full-text search (OCR text + filenames + album names). Results keep FTS
@@ -262,11 +263,12 @@ fun SearchScreen(
                         }
                         itemsIndexed(
                             results.related,
-                            key = { _, photo -> "r-${photo.id}" },
-                        ) { index, photo ->
+                            key = { _, entry -> "r-${entry.photo.id}" },
+                        ) { index, entry ->
                             PhotoCell(
-                                photo = photo,
+                                photo = entry.photo,
                                 selected = false,
+                                scorePercent = (entry.score * 100).roundToInt(),
                                 // Offset by the exact section so the pager
                                 // opens on the tapped photo.
                                 onClick = { open(results.exact.size + index) },

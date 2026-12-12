@@ -42,6 +42,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -206,8 +207,14 @@ fun SearchScreen(
             )
             else -> {
                 // One pager over the whole result set: exact matches first,
-                // semantic-only hits after them.
+                // semantic-only hits after them. The two groups are folded into
+                // a single list with a one-tap switch, so a long semantic tail
+                // cannot bury the text matches (or the other way round).
                 val all = results.all
+                val hasExact = results.exact.isNotEmpty()
+                val hasRelated = results.related.isNotEmpty()
+                var showRelated by rememberSaveable(query) { mutableStateOf(!hasExact) }
+                val activeRelated = hasRelated && (showRelated || !hasExact)
                 val open: (Int) -> Unit = { index ->
                     // Carry the query: the viewer highlights the matched OCR
                     // lines (reverse lookup). Mark this as a viewer push so the
@@ -233,27 +240,17 @@ fun SearchScreen(
                             modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 4.dp),
                         )
                     }
-                    if (results.exact.isNotEmpty()) {
-                        item(key = "hdr-exact", span = { GridItemSpan(maxLineSpan) }) {
-                            SectionHeader(
-                                title = stringResource(
-                                    R.string.search_section_exact,
-                                    results.exact.size,
-                                ),
-                            )
-                        }
-                        itemsIndexed(
-                            results.exact,
-                            key = { _, photo -> "e-${photo.id}" },
-                        ) { index, photo ->
-                            PhotoCell(
-                                photo = photo,
-                                selected = false,
-                                onClick = { open(index) },
+                    if (hasExact && hasRelated) {
+                        item(key = "section-toggle", span = { GridItemSpan(maxLineSpan) }) {
+                            SectionToggle(
+                                exactCount = results.exact.size,
+                                relatedCount = results.related.size,
+                                showRelated = activeRelated,
+                                onChange = { showRelated = it },
                             )
                         }
                     }
-                    if (results.related.isNotEmpty()) {
+                    if (activeRelated) {
                         item(key = "hdr-related", span = { GridItemSpan(maxLineSpan) }) {
                             SectionHeader(
                                 title = stringResource(
@@ -273,6 +270,25 @@ fun SearchScreen(
                                 // Offset by the exact section so the pager
                                 // opens on the tapped photo.
                                 onClick = { open(results.exact.size + index) },
+                            )
+                        }
+                    } else {
+                        item(key = "hdr-exact", span = { GridItemSpan(maxLineSpan) }) {
+                            SectionHeader(
+                                title = stringResource(
+                                    R.string.search_section_exact,
+                                    results.exact.size,
+                                ),
+                            )
+                        }
+                        itemsIndexed(
+                            results.exact,
+                            key = { _, photo -> "e-${photo.id}" },
+                        ) { index, photo ->
+                            PhotoCell(
+                                photo = photo,
+                                selected = false,
+                                onClick = { open(index) },
                             )
                         }
                     }
@@ -345,6 +361,68 @@ private fun SearchHistoryList(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Two tabs in one row: text matches on the left, semantic hits on the right. */
+@Composable
+private fun SectionToggle(
+    exactCount: Int,
+    relatedCount: Int,
+    showRelated: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        SectionTab(
+            label = stringResource(R.string.search_section_exact, exactCount),
+            selected = !showRelated,
+            onClick = { onChange(false) },
+            modifier = Modifier.weight(1f),
+        )
+        SectionTab(
+            label = stringResource(R.string.search_section_related, relatedCount),
+            selected = showRelated,
+            onClick = { onChange(true) },
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun SectionTab(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant
+        },
+        modifier = modifier
+            .height(36.dp)
+            .clickable(onClick = onClick),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 1,
+            )
         }
     }
 }

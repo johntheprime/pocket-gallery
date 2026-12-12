@@ -531,3 +531,27 @@ everything on exit, including when a search was abandoned after one look.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` passes;
 `SearchHistoryTest` covers newest-first order, dedupe (case/space), the
 five-entry cap, blank input, per-entry removal and encode/decode round-trip.
+
+## F41 — One-tap switch between text and semantic results
+
+**Request.** Text matches and semantic results were stacked in one grid, so a
+large "Related by meaning" tail pushed the exact hits out of view and vice
+versa. The two groups should be reachable left/right, or fold into one view
+that switches with a single tap.
+
+**Change.**
+- When both groups have hits, the grid starts with two tabs in one row —
+  **Text matches (N)** on the left and **Related by meaning (N)** on the right.
+  Tapping a tab folds the other group away and shows the chosen one.
+- The default is the text group (it is the stronger signal); a semantic-only
+  query opens directly on the related group with no empty tab.
+- The score-ordered related list, its hint, the sectional headers and the
+  absolute viewer position (offset by the exact count) are unchanged. The
+  viewer still receives `exact + related`, so swiping across the boundary works.
+- The selected tab resets to the default for each new query.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes. On-device
+check: a query with both groups shows the two tabs, switching left/right
+changes the visible section in one tap, and opening a related cell still lands
+on its absolute page (e.g. 13/72); a text-only or semantic-only query shows one
+section without tabs.

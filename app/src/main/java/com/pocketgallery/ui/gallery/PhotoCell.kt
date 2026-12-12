@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -52,6 +53,8 @@ fun PhotoCell(
     modifier: Modifier = Modifier,
     /** Decode target for the thumbnail (cell width in px); 0 = unconstrained. */
     thumbSizePx: Int = 0,
+    /** Semantic similarity (0..100) to show as a corner badge, or null. */
+    scorePercent: Int? = null,
 ) {
     val borderColor = MaterialTheme.colorScheme.primary
     Box(
@@ -118,7 +121,9 @@ fun PhotoCell(
         if (photo.compressedAtMs != null && !photo.isVideo) {
             Box(
                 Modifier
-                    .align(Alignment.BottomEnd)
+                    // The similarity score owns the bottom-right corner when
+                    // present, so the compression mark moves up.
+                    .align(if (scorePercent != null) Alignment.TopEnd else Alignment.BottomEnd)
                     .padding(6.dp)
                     .background(
                         MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
@@ -131,6 +136,24 @@ fun PhotoCell(
                     contentDescription = stringResource(R.string.compressed_badge),
                     tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(13.dp),
+                )
+            }
+        }
+        if (scorePercent != null) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(6.dp)
+                    .background(
+                        MaterialTheme.colorScheme.scrim.copy(alpha = 0.72f),
+                        RoundedCornerShape(10.dp),
+                    )
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.similar_result_score, scorePercent),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.inverseOnSurface,
                 )
             }
         }

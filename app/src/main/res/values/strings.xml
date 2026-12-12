@@ -44,6 +44,9 @@
     <string name="search_section_exact">文字匹配（%1$d）</string>
     <string name="search_section_related">语义相关（%1$d）</string>
     <string name="search_section_related_hint">文字中没有匹配，按语义相似度排序</string>
+    <string name="search_history">最近搜索</string>
+    <string name="search_history_clear_all">全部清除</string>
+    <string name="search_history_remove">从最近搜索中移除 %1$s</string>
     <string name="action_ocr_selected">OCR 选中项</string>
     <string name="action_compress_selected">压缩选中项</string>
     <string name="action_apply_rules">应用规则</string>

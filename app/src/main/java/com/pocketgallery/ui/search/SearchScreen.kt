@@ -1,6 +1,7 @@
 package com.pocketgallery.ui.search
 
 import android.app.Application
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,10 +12,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -22,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -30,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -69,6 +74,7 @@ fun SearchScreen(
 ) {
     val query by vm.queryText.collectAsState()
     val results by vm.results.collectAsState()
+    val history by vm.history.collectAsState()
     val columns by vm.gridColumns.collectAsState()
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
@@ -149,7 +155,10 @@ fun SearchScreen(
                                     ),
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                                     keyboardActions = KeyboardActions(
-                                        onSearch = { keyboard?.hide() },
+                                        onSearch = {
+                                            keyboard?.hide()
+                                            vm.recordQuery()
+                                        },
                                     ),
                                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                     modifier = Modifier
@@ -177,10 +186,20 @@ fun SearchScreen(
         },
     ) { padding ->
         when {
-            query.isBlank() -> Hint(
-                text = stringResource(R.string.search_hint),
-                modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
-            )
+            query.isBlank() -> if (history.isEmpty()) {
+                Hint(
+                    text = stringResource(R.string.search_hint),
+                    modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+                )
+            } else {
+                SearchHistoryList(
+                    entries = history,
+                    onPick = vm::setQuery,
+                    onRemove = vm::removeHistoryQuery,
+                    onClearAll = vm::clearHistory,
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                )
+            }
             results.isEmpty -> Hint(
                 text = stringResource(R.string.search_no_results, query),
                 modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
@@ -194,6 +213,7 @@ fun SearchScreen(
                     // lines (reverse lookup). Mark this as a viewer push so the
                     // session survives the trip.
                     openingViewer = true
+                    vm.recordQuery()
                     onOpenViewer(all.map { it.id }, index, query)
                 }
                 LazyVerticalGrid(
@@ -256,6 +276,73 @@ fun SearchScreen(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+/** Recent queries shown while the field is empty: tap to run, × to forget. */
+@Composable
+private fun SearchHistoryList(
+    entries: List<String>,
+    onPick: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onClearAll: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(modifier) {
+        item(key = "history-header") {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 8.dp, top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.search_history),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onClearAll) {
+                    Text(stringResource(R.string.search_history_clear_all))
+                }
+            }
+        }
+        items(entries, key = { it }) { entry ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onPick(entry) }
+                    .padding(start = 20.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Default.History,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = entry,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 14.dp, end = 8.dp),
+                )
+                IconButton(
+                    onClick = { onRemove(entry) },
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Icon(
+                        Icons.Default.Close,
+                        stringResource(R.string.search_history_remove, entry),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
                 }
             }
         }

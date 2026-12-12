@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import com.pocketgallery.data.media.ArchiveAlbum
 import com.pocketgallery.data.media.OriginalsAlbum
+import com.pocketgallery.data.search.SearchHistory
 
 private val Context.dataStore by preferencesDataStore(name = "pocketgallery_settings")
 
@@ -62,6 +63,7 @@ class SettingsStore(private val context: Context) {
         val VIEWER_ACTION_ORDER = stringPreferencesKey("viewer_action_order")
         val SIMILAR_MIN_SCORE_PERCENT = intPreferencesKey("similar_min_score_percent")
         val EMBEDDING_INDEX_FINGERPRINT = stringPreferencesKey("embedding_index_fingerprint")
+        val SEARCH_HISTORY = stringPreferencesKey("search_history")
     }
 
     val blocklist: Flow<Set<String>> =
@@ -169,6 +171,37 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setEmbeddingIndexFingerprint(fingerprint: String) {
         context.dataStore.edit { it[Keys.EMBEDDING_INDEX_FINGERPRINT] = fingerprint }
+    }
+
+    /** Latest search queries, newest first; blank when none were run yet. */
+    val searchHistory: Flow<List<String>> =
+        context.dataStore.data.map { prefs ->
+            SearchHistory.decode(prefs[Keys.SEARCH_HISTORY])
+        }
+
+    /** Records a query the user actually ran (IME search or opening a hit). */
+    suspend fun addSearchQuery(query: String) {
+        context.dataStore.edit { prefs ->
+            val updated = SearchHistory.add(
+                SearchHistory.decode(prefs[Keys.SEARCH_HISTORY]),
+                query,
+            )
+            prefs[Keys.SEARCH_HISTORY] = SearchHistory.encode(updated)
+        }
+    }
+
+    suspend fun removeSearchQuery(query: String) {
+        context.dataStore.edit { prefs ->
+            val updated = SearchHistory.remove(
+                SearchHistory.decode(prefs[Keys.SEARCH_HISTORY]),
+                query,
+            )
+            prefs[Keys.SEARCH_HISTORY] = SearchHistory.encode(updated)
+        }
+    }
+
+    suspend fun clearSearchHistory() {
+        context.dataStore.edit { it[Keys.SEARCH_HISTORY] = "" }
     }
 
     /** The archive album directory name in use ("archived" or "pg-archived"). */

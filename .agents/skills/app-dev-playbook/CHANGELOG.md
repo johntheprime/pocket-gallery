@@ -1,0 +1,19 @@
+# Changelog
+
+Semantic versioning for this playbook:
+
+- **PATCH** — fixes, clarifications, accuracy corrections.
+- **MINOR** — new or changed workflow guidance or reference material (backward compatible).
+- **MAJOR** — incompatible process changes requiring project profiles/ledgers to adapt.
+
+Every edit to `SKILL.md` or any file in `references/` must bump `version` in
+`SKILL.md` frontmatter and add an entry here.
+
+## 0.1.0 — 2026-12-20
+
+- Initial versioned import of the App Development Playbook.
+- Made references project-agnostic: removed inherited project-specific test
+  paths/tag examples and repo-specific claims about ledger filenames, language,
+  and docs layout so each project's `AGENTS.md` maps exact files and commands.
+- Clarified that device install after feature/fix commits applies when a phone
+  is available and that release vs. debug signing choice follows `AGENTS.md`.

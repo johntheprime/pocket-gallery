@@ -941,6 +941,22 @@ is recreated (or the system gallery re-scans it).
 
 ---
 
+## 2026-12-20 — Adopted the versioned App Development Playbook skill
+
+**Change (no app version bump).** Added the project-agnostic playbook at
+`.agents/skills/app-dev-playbook/` with semantic versioning starting at
+`0.1.0` (`SKILL.md` frontmatter `version` + `CHANGELOG.md`), and wired it from
+`AGENTS.md` with this repo's ledger/filename mapping. Removed inherited
+project-specific examples from the skill references so the playbook points to
+`AGENTS.md` for exact files and commands. Also recorded the standing dev flow:
+when the phone is available, install the signed release after each app
+fix/feature commit for user testing. App version remains `0.31.1` / `106`.
+
+**Verified.** Docs/link check only (no app code change); `0.31.1` / `106`
+release already built and installed on the phone.
+
+---
+
 ## 2026-12-20 — Top-bar progress chips made the gallery jump while OCR/indexing ran
 
 **Symptom.** Entering the app with many photos to OCR and index made the

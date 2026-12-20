@@ -250,6 +250,7 @@
     <string name="settings_auto_embed_title">自動建立圖片語意索引</string>
     <string name="settings_auto_embed_summary">索引完成後自動為圖片產生語意向量，用於相似圖片與描述搜尋；可隨時取消</string>
     <string name="task_embed">語意索引</string>
+    <string name="task_embed_short">索引</string>
     <string name="task_embed_pending">語意索引 剩餘 %1$d</string>
     <string name="task_embed_done">語意索引已完成</string>
     <string name="task_embed_eta">預計剩餘：%1$s</string>

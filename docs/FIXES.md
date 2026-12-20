@@ -941,6 +941,30 @@ is recreated (or the system gallery re-scans it).
 
 ---
 
+## 2026-12-20 — Top-bar progress chips made the gallery jump while OCR/indexing ran
+
+**Symptom.** Entering the app with many photos to OCR and index made the
+right side of the top bar jump up and down constantly. With both automatic
+tasks active, the OCR chip and the wider semantic-index chip could not fit
+beside the filter chips and Search; the weighted spacer collapsed, the last
+chip was squeezed to a narrow column, and its label wrapped onto 2–3 lines.
+Every OCR count update changed the chip widths, so the wrapped line count (and
+therefore the top-bar height and the whole grid below it) bounced.
+
+**Fix.** The gallery top bar is now a fixed 48 dp row. Task chips live in a
+weighted right-aligned area that leaves Search anchored and never wraps their
+labels (`maxLines = 1`, `softWrap = false`). OCR/compression chips show a
+compact percentage with tabular digits in a fixed-width slot (full `done/total`
+remains in the content description), and the semantic-index chip uses the
+short "Index" label while tapping it still opens the detail/ETA dialog. The
+filter labels use the smaller label style so both chips and the progress area
+fit on narrow screens. `TaskProgressTest` pins the percentage calculation.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes. Version
+`0.31.1` / `106`.
+
+---
+
 ## 2026-12-11 — A single unreadable photo restarted the semantic index forever
 
 **Problem.** The pending query was "photo has no embedding row", so any photo

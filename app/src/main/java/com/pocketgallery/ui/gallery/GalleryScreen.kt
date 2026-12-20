@@ -99,6 +99,10 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -387,11 +391,14 @@ fun GalleryScreen(
             // Minimal one-row bar: filters on the left, actions on the right.
             // Opaque so scrolled grid content cannot show through.
             Surface(color = MaterialTheme.colorScheme.surface) {
+                // Fixed-height row: progress updates must not resize the top bar
+                // (which would shove the grid up and down while tasks run).
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(start = 10.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                        .height(48.dp)
+                        .padding(start = 10.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     FilterChip(
@@ -406,43 +413,73 @@ fun GalleryScreen(
                                 vm.setShowArchived(false)
                             }
                         },
-                        label = { Text(stringResource(R.string.filter_show_all)) },
+                        label = {
+                            Text(
+                                stringResource(R.string.filter_show_all),
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        },
                     )
                     Spacer(Modifier.width(6.dp))
                     FilterChip(
                         selected = state.showArchived,
                         onClick = { vm.setShowArchived(true) },
-                        label = { Text(stringResource(R.string.filter_show_archived)) },
+                        label = {
+                            Text(
+                                stringResource(R.string.filter_show_archived),
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        },
                     )
-                    Spacer(Modifier.weight(1f))
-                    // OCR and compression run automatically; the top bar only
-                    // shows cancellable progress chips (no extra scan button).
-                    ocrProgress?.let { progress ->
-                        TaskChip(
-                            label = stringResource(R.string.task_ocr),
-                            done = progress.done,
-                            total = progress.total,
-                            onCancel = vm::cancelOcr,
-                        )
-                    }
-                    embedProgress?.let { progress ->
-                        TaskChip(
-                            label = stringResource(R.string.task_embed),
-                            done = 0,
-                            total = progress.pending.coerceAtLeast(1),
-                            onCancel = vm::cancelEmbedding,
-                            text = stringResource(R.string.task_embed_pending, progress.pending),
-                            indeterminate = true,
-                            onClick = { showEmbedDialog = true },
-                        )
-                    }
-                    compressProgress?.let { progress ->
-                        TaskChip(
-                            label = stringResource(R.string.task_compress),
-                            done = progress.done,
-                            total = progress.total,
-                            onCancel = vm::cancelCompression,
-                        )
+                    // Weighted task area keeps Search anchored on the right and
+                    // gives the chips a single non-wrapping line.
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .padding(horizontal = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(
+                            4.dp,
+                            Alignment.End,
+                        ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        // OCR and compression run automatically; the top bar
+                        // shows compact cancellable progress chips (no extra
+                        // scan button).
+                        ocrProgress?.let { progress ->
+                            TaskChip(
+                                label = stringResource(R.string.task_ocr),
+                                percent = taskProgressPercent(progress.done, progress.total),
+                                onCancel = vm::cancelOcr,
+                                description = "${progress.done}/${progress.total}",
+                            )
+                        }
+                        embedProgress?.let { progress ->
+                            TaskChip(
+                                label = stringResource(R.string.task_embed_short),
+                                indeterminate = true,
+                                onClick = { showEmbedDialog = true },
+                                description = stringResource(
+                                    R.string.task_embed_pending,
+                                    progress.pending,
+                                ),
+                            )
+                        }
+                        compressProgress?.let { progress ->
+                            TaskChip(
+                                label = stringResource(R.string.task_compress),
+                                percent = taskProgressPercent(
+                                    progress.done,
+                                    progress.total,
+                                ),
+                                onCancel = vm::cancelCompression,
+                                description = "${progress.done}/${progress.total}",
+                            )
+                        }
                     }
                     HintIconButton(
                         icon = Icons.Default.Search,
@@ -1002,27 +1039,47 @@ private fun formatEta(ms: Long): String {
     return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
 }
 
-/** Small progress pill with a cancel button for automatic OCR / compression. */
+/** 0..100 progress for a compact task chip; safe for an unknown total. */
+internal fun taskProgressPercent(done: Int, total: Int): Int =
+    if (total <= 0) {
+        0
+    } else {
+        ((done.toLong() * 100L) / total.toLong()).coerceIn(0L, 100L).toInt()
+    }
+
+/**
+ * Small single-line progress pill. The percentage sits in a fixed-width slot
+ * so changing digits never resize the top bar, and the label never wraps.
+ */
 @Composable
 private fun TaskChip(
     label: String,
-    done: Int,
-    total: Int,
-    onCancel: () -> Unit,
-    text: String? = null,
+    onCancel: (() -> Unit)? = null,
+    percent: Int? = null,
     indeterminate: Boolean = false,
     onClick: (() -> Unit)? = null,
+    description: String? = null,
 ) {
+    val baseModifier = Modifier
+        .height(28.dp)
+        .then(
+            if (description != null) {
+                Modifier.semantics { contentDescription = description }
+            } else {
+                Modifier
+            },
+        )
+        .then(
+            if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
+        )
     Surface(
         shape = RoundedCornerShape(50),
         color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.padding(horizontal = 4.dp).then(
-            if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
-        ),
+        modifier = baseModifier,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 8.dp, end = if (onClick != null) 8.dp else 0.dp),
+            modifier = Modifier.padding(start = 4.dp, end = if (onClick != null) 6.dp else 0.dp),
         ) {
             if (indeterminate) {
                 CircularProgressIndicator(
@@ -1031,23 +1088,40 @@ private fun TaskChip(
                 )
             } else {
                 CircularProgressIndicator(
-                    progress = if (total > 0) done.toFloat() / total else 0f,
+                    progress = (percent ?: 0) / 100f,
                     modifier = Modifier.size(14.dp),
                     strokeWidth = 2.dp,
                 )
             }
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(3.dp))
             Text(
-                text ?: "$label $done/$total",
+                label,
                 style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
             )
-            if (onClick == null) {
+            if (percent != null) {
+                Spacer(Modifier.width(2.dp))
+                Text(
+                    "$percent%",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFeatureSettings = "tnum",
+                    ),
+                    modifier = Modifier.width(28.dp),
+                    textAlign = TextAlign.End,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip,
+                )
+            }
+            if (onClick == null && onCancel != null) {
                 HintIconButton(
                     icon = Icons.Default.Close,
                     hint = stringResource(R.string.action_cancel),
                     onClick = onCancel,
-                    buttonSize = 28.dp,
-                    iconSize = 16.dp,
+                    buttonSize = 26.dp,
+                    iconSize = 15.dp,
                 )
             }
         }

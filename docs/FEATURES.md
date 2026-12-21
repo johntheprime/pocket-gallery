@@ -670,4 +670,4 @@ all remaining unit tests pass, no `ui.albums` references remain in code, and
 the four locale files have identical key sets (modulo the pre-existing
 zh-rCN/zh-rTW omissions). On-device verification pending.
 
-**Commit.** `PENDING`
+**Commit.** `a14292c`

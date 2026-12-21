@@ -3,14 +3,21 @@ package com.pocketgallery.ui.search
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import com.pocketgallery.Container
 import com.pocketgallery.data.GalleryRepository.FusedSearchResults
 import com.pocketgallery.data.settings.GridDensity
+import com.pocketgallery.embedding.EmbeddingIndexWorker
+import com.pocketgallery.ocr.OcrScanWorker
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -19,6 +26,7 @@ import kotlinx.coroutines.launch
 class SearchViewModel(app: Application) : AndroidViewModel(app) {
 
     private val repo = Container.repository
+    private val workManager = WorkManager.getInstance(app)
     private val query = MutableStateFlow("")
 
     val queryText: StateFlow<String> = query
@@ -27,13 +35,34 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
     val history: StateFlow<List<String>> = repo.settings.searchHistory
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Exact (text/filename/album) hits and semantic-only hits, kept apart. */
+    /**
+     * Exact (text/filename/album) hits and semantic-only hits, kept apart.
+     * Index writes refresh the active query, so results appear and grow while
+     * sync, OCR or embedding indexing is still running.
+     */
     val results: StateFlow<FusedSearchResults> = SearchResults.flow(
-        query,
+        query = query,
+        indexChanges = repo.observeSearchIndexChanges(),
         blank = { FusedSearchResults() },
     ) { q ->
         repo.searchFused(q)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FusedSearchResults())
+
+    private fun workActive(uniqueWork: String): Flow<Boolean> =
+        workManager.getWorkInfosForUniqueWorkFlow(uniqueWork).map { infos ->
+            infos.any {
+                it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED
+            }
+        }
+
+    /** Which indexing jobs are active right now (drives the search notice). */
+    val indexing: StateFlow<SearchIndexing> = combine(
+        repo.syncing,
+        workActive(OcrScanWorker.UNIQUE_WORK),
+        workActive(EmbeddingIndexWorker.UNIQUE_WORK),
+    ) { syncing, ocr, embedding ->
+        SearchIndexing(syncing = syncing, ocr = ocr, embedding = embedding)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchIndexing())
 
     val gridColumns: StateFlow<Int> = repo.settings.gridColumns
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GridDensity.LEVELS.first())

@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.pocketgallery.data.db.dao.SearchDao.FtsRow
 import com.pocketgallery.data.db.entity.SearchDocEntity
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface SearchDao {
@@ -14,6 +15,14 @@ interface SearchDao {
 
     /** Projection POJO — avoids partial [SearchDocEntity] instantiation. */
     data class DocRef(val id: Long, val photoId: Long, val kind: String)
+
+    /**
+     * Invalidation signal for the text index: Room re-runs this tiny query
+     * whenever `search_doc` changes. The value is ignored; collectors only use
+     * the emission to refresh an active search while indexing is ongoing.
+     */
+    @Query("SELECT id FROM search_doc LIMIT 1")
+    fun observeSearchDocsChanged(): Flow<Long?>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDocs(docs: List<SearchDocEntity>)

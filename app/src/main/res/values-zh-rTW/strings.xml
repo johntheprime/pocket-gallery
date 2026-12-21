@@ -41,6 +41,8 @@
     <string name="search_hint">搜尋 OCR 文字、檔案名、相簿…</string>
     <string name="search_results">%1$d 個結果</string>
     <string name="search_no_results">沒有匹配 “%1$s” 的照片</string>
+    <string name="search_indexing_banner">正在建立索引，結果會自動更新</string>
+    <string name="search_indexing_hint">仍在建立索引，匹配結果會自動出現…</string>
     <string name="action_ocr_selected">OCR 選中項</string>
     <string name="action_compress_selected">壓縮選中項</string>
     <string name="action_apply_rules">應用規則</string>

@@ -1,0 +1,2255 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PocketGallery — UX prototype (revision 2)</title>
+<style>
+/* ============================== tokens ============================== */
+:root{
+  --bg:#F6FAF7; --surface:#FFFFFF; --surface-2:#ECF3EE; --surface-3:#E1EAE4; --surface-4:#D3DFD8;
+  --on-surface:#16201B; --on-surface-2:#54635B; --on-surface-3:#7E8D85;
+  --primary:#1B6B58; --on-primary:#FFFFFF; --primary-container:#B9F0DD; --on-primary-container:#00382C;
+  --primary-soft:#E5F5EF;
+  --secondary-container:#DCEAE2; --on-secondary-container:#152C22;
+  --outline:#C4D0C9; --outline-strong:#8DA097;
+  --error:#B3261E; --error-container:#FFDAD6; --on-error-container:#410002;
+  --warn-container:#FFF1CF; --on-warn-container:#5B4300;
+  --scrim:rgba(10,18,14,.38);
+  --shadow-1:0 1px 2px rgba(16,28,22,.05), 0 4px 16px rgba(16,28,22,.06);
+  --shadow-2:0 10px 36px rgba(16,28,22,.16);
+  --font:"Roboto","SF Pro Text",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+html[data-theme="dark"]{
+  --bg:#0D1411; --surface:#151E1A; --surface-2:#1C2823; --surface-3:#25332D; --surface-4:#2F4038;
+  --on-surface:#E4EFE9; --on-surface-2:#A9BCB2; --on-surface-3:#7F948A;
+  --primary:#7DD8BC; --on-primary:#00382C; --primary-container:#0E5645; --on-primary-container:#BDF4E2;
+  --primary-soft:#142C25;
+  --secondary-container:#243831; --on-secondary-container:#D9EFE6;
+  --outline:#374A42; --outline-strong:#5E756B;
+  --error:#FFB4AB; --error-container:#6B1B16; --on-error-container:#FFDAD6;
+  --warn-container:#3B2F0E; --on-warn-container:#FFE296;
+  --scrim:rgba(0,0,0,.52);
+  --shadow-1:0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.28);
+  --shadow-2:0 12px 40px rgba(0,0,0,.5);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:var(--font); color:#16201B; background:#E7ECE8;
+  background-image:radial-gradient(1100px 700px at 18% 8%,#DDEBE4 0%,transparent 60%),radial-gradient(900px 600px at 88% 92%,#E6E3F1 0%,transparent 55%);
+  min-height:100vh; overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+html[data-theme="dark"] body{background:#0A0F0D;background-image:radial-gradient(1100px 700px at 18% 8%,#12211C 0%,transparent 60%),radial-gradient(900px 600px at 88% 92%,#1A1826 0%,transparent 55%);color:#E4EFE9}
+button{font-family:inherit;color:inherit}
+.ic{display:block;flex:none}
+
+/* ============================== workspace ============================== */
+.workspace{min-height:100vh;display:flex;flex-direction:column;align-items:center}
+.toolbar{
+  width:100%;max-width:1180px;display:flex;align-items:center;justify-content:space-between;
+  gap:12px;padding:16px 22px 6px;
+}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand-mark{width:34px;height:34px;border-radius:11px;background:linear-gradient(145deg,#2A8C75,#154C3F);display:grid;place-items:center;color:#fff;box-shadow:0 4px 12px rgba(21,76,63,.28)}
+.brand-title{font-size:15px;font-weight:650;letter-spacing:-.1px;color:#16201B}
+.brand-sub{font-size:12px;color:#66776D;margin-top:1px}
+html[data-theme="dark"] .brand-title{color:#E4EFE9}
+html[data-theme="dark"] .brand-sub{color:#8CA197}
+.tools{display:flex;align-items:center;gap:8px}
+.tool-btn{
+  display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:999px;
+  border:1px solid rgba(22,32,27,.12);background:rgba(255,255,255,.72);color:#26332C;
+  font-size:13px;font-weight:550;cursor:pointer;backdrop-filter:blur(10px);transition:background .15s,transform .1s;
+}
+.tool-btn:hover{background:#fff}
+.tool-btn:active{transform:scale(.97)}
+html[data-theme="dark"] .tool-btn{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.12);color:#E4EFE9}
+.tool-btn .dot{width:7px;height:7px;border-radius:50%;background:var(--primary)}
+.tool-btn.primary{background:#1B6B58;color:#fff;border-color:transparent}
+.tool-btn.primary:hover{background:#165A4A}
+.stage{flex:1;display:flex;align-items:center;justify-content:center;width:100%;padding:8px 16px 22px;min-height:0}
+.phone-wrap{position:relative;flex:none}
+.phone{
+  width:390px;height:844px;border-radius:52px;background:#0B0F0D;padding:10px;position:relative;
+  box-shadow:0 40px 90px rgba(10,24,18,.34),0 0 0 1.5px rgba(255,255,255,.08) inset,0 0 0 1px rgba(0,0,0,.35);
+  transform-origin:center center;
+}
+.screen{width:100%;height:100%;border-radius:42px;overflow:hidden;position:relative;background:var(--bg);color:var(--on-surface);isolation:isolate}
+.phone-meta{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:11.5px;color:#72837A;letter-spacing:.2px;white-space:nowrap}
+html[data-theme="dark"] .phone-meta{color:#7D9288}
+
+/* ============================== phone chrome ============================== */
+.page{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
+.statusbar{
+  position:absolute;top:0;left:0;right:0;height:42px;z-index:60;display:flex;align-items:flex-end;
+  justify-content:space-between;padding:0 26px 5px;font-size:13px;font-weight:650;letter-spacing:.1px;
+  color:var(--on-surface);pointer-events:none;
+}
+.statusbar.light{color:#fff}
+.sb-icons{display:flex;align-items:center;gap:5px}
+.appbar{
+  display:flex;align-items:center;gap:2px;min-height:86px;padding:44px 10px 4px 20px;flex:none;
+  background:var(--bg);
+}
+.appbar h1{font-size:24px;font-weight:650;letter-spacing:-.35px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.appbar .spacer{flex:1}
+.appbar.sel{padding-left:10px;gap:4px}
+.sel-title{font-size:19px;font-weight:620;margin:0;letter-spacing:-.2px}
+.icon-btn{
+  width:44px;height:44px;border-radius:50%;border:0;background:transparent;display:grid;place-items:center;
+  color:var(--on-surface);cursor:pointer;transition:background .15s;flex:none;
+}
+.icon-btn:hover{background:var(--surface-2)}
+.icon-btn:active{background:var(--surface-3)}
+.icon-btn.soft{background:var(--surface-2)}
+.icon-btn.soft:hover{background:var(--surface-3)}
+.text-btn{
+  border:0;background:transparent;color:var(--primary);font-weight:620;font-size:14px;height:40px;
+  padding:0 14px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+}
+.text-btn:hover{background:var(--primary-soft)}
+.text-btn:disabled{color:var(--on-surface-3);cursor:default}
+.btn-primary{
+  border:0;height:52px;border-radius:18px;background:var(--primary);color:var(--on-primary);
+  font-size:15.5px;font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  cursor:pointer;padding:0 22px;width:100%;transition:filter .15s,transform .08s;letter-spacing:-.1px;
+}
+.btn-primary:hover{filter:brightness(1.06)}
+.btn-primary:active{transform:scale(.985)}
+.btn-tonal{
+  border:0;height:48px;border-radius:16px;background:var(--primary-container);color:var(--on-primary-container);
+  font-size:14.5px;font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  cursor:pointer;padding:0 16px;transition:filter .15s;
+}
+.btn-tonal:hover{filter:brightness(.97)}
+.btn-tonal.sm{height:40px;border-radius:14px;font-size:13.5px;padding:0 14px}
+.btn-tonal.grow{flex:1}
+.btn-tonal:disabled,.btn-soft:disabled,.icon-btn:disabled{opacity:.42;cursor:default;pointer-events:none}
+.btn-soft{
+  border:0;height:48px;border-radius:16px;background:var(--surface-2);color:var(--on-surface);
+  font-size:14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  cursor:pointer;padding:0 14px;
+}
+.btn-soft:hover{background:var(--surface-3)}
+.btn-danger{
+  border:0;height:48px;border-radius:16px;background:var(--error-container);color:var(--on-error-container);
+  font-size:14px;font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  cursor:pointer;padding:0 16px;width:100%;
+}
+.btn-outlined{
+  height:48px;border-radius:16px;border:1px solid var(--outline);background:transparent;color:var(--on-surface);
+  font-size:14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;padding:0 16px;
+}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior:contain}
+.scroll::-webkit-scrollbar{display:none}
+
+/* ============================== bottom navigation ============================== */
+.navbar{
+  flex:none;height:78px;padding:6px 10px 16px;display:flex;align-items:stretch;background:var(--surface);
+  border-top:1px solid var(--surface-3);z-index:20;
+}
+.nav-item{
+  flex:1;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  gap:2px;padding:6px 2px 0;cursor:pointer;color:var(--on-surface-2);border-radius:16px;min-width:0;
+}
+.nav-pill{width:60px;height:30px;border-radius:16px;display:grid;place-items:center;transition:background .18s}
+.nav-item span{font-size:11px;font-weight:550;letter-spacing:.1px;white-space:nowrap}
+.nav-item.active{color:var(--on-surface)}
+.nav-item.active .nav-pill{background:var(--primary-container);color:var(--on-primary-container)}
+.nav-item.active span{font-weight:650}
+.gesture-bar{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:112px;height:4px;border-radius:99px;background:var(--on-surface);opacity:.25;z-index:70;pointer-events:none}
+
+/* ============================== photos grid ============================== */
+.month-h{
+  padding:18px 14px 8px;font-size:15px;font-weight:650;letter-spacing:-.1px;color:var(--on-surface);
+  display:flex;align-items:baseline;justify-content:space-between;
+}
+.month-h small{font-size:11.5px;font-weight:500;color:var(--on-surface-3)}
+.month-h.first{padding-top:8px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:0 2px}
+.cell{
+  position:relative;border:0;padding:0;margin:0;aspect-ratio:1;border-radius:5px;overflow:hidden;
+  background:var(--surface-2);cursor:pointer;display:block;width:100%;
+}
+.cell img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .25s,filter .2s}
+.cell:hover img{filter:brightness(.94)}
+.cell.sel img{filter:brightness(.78) saturate(.92)}
+.cell.sel{outline:3px solid var(--primary);outline-offset:-3px}
+.sel-check{position:absolute;top:5px;right:5px;width:22px;height:22px;border-radius:50%;background:var(--primary);color:#fff;display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.badge-compress{
+  position:absolute;right:5px;bottom:5px;width:20px;height:20px;border-radius:50%;background:rgba(15,25,20,.62);
+  color:#fff;display:grid;place-items:center;backdrop-filter:blur(4px);
+}
+.badge-compress.top{top:5px;bottom:auto}
+.score-pill{
+  position:absolute;right:5px;bottom:5px;padding:2px 6px;border-radius:9px;background:rgba(12,20,16,.72);
+  color:#fff;font-size:10.5px;font-weight:650;letter-spacing:.1px;backdrop-filter:blur(4px);
+}
+.index-strip{
+  flex:none;display:flex;align-items:center;gap:10px;height:38px;padding:0 14px 0 16px;
+  background:var(--surface);border-top:1px solid var(--surface-2);border-bottom:1px solid var(--surface-2);
+  font-size:12.5px;color:var(--on-surface-2);cursor:pointer;
+}
+.index-strip b{color:var(--on-surface);font-weight:600}
+.index-strip .grow{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spinner{
+  width:15px;height:15px;border-radius:50%;border:2px solid var(--outline);border-top-color:var(--primary);
+  animation:spin .9s linear infinite;flex:none;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* selection bar */
+.selbar{
+  flex:none;display:flex;align-items:center;gap:8px;padding:10px 12px 26px;background:var(--surface);
+  border-top:1px solid var(--surface-3);position:relative;z-index:25;
+}
+.more-wrap{position:relative}
+.sel-menu{
+  position:absolute;right:0;bottom:54px;min-width:190px;background:var(--surface);border-radius:18px;
+  box-shadow:var(--shadow-2);padding:6px;z-index:40;border:1px solid var(--surface-3);
+}
+.sel-menu button{
+  width:100%;display:flex;align-items:center;gap:12px;height:46px;border:0;background:transparent;
+  border-radius:12px;padding:0 12px;font-size:14px;font-weight:520;color:var(--on-surface);cursor:pointer;text-align:left;
+}
+.sel-menu button:hover{background:var(--surface-2)}
+
+/* ============================== compress hub ============================== */
+.hub-pad{padding:0 14px 30px}
+.card{background:var(--surface);border-radius:24px;padding:20px;box-shadow:var(--shadow-1);margin-top:12px}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:1.1px;color:var(--primary);text-transform:uppercase;margin-bottom:8px}
+.hero-title{font-size:22px;font-weight:650;letter-spacing:-.3px;line-height:1.2;margin:0}
+.hero-sub{font-size:13px;color:var(--on-surface-2);margin:5px 0 0;line-height:1.45}
+.size-row{display:flex;align-items:stretch;gap:10px;margin-top:18px;background:var(--surface-2);border-radius:18px;padding:14px 16px}
+.size-col{flex:1;min-width:0}
+.size-col .lab{font-size:11px;font-weight:600;letter-spacing:.4px;color:var(--on-surface-2);text-transform:uppercase}
+.size-col .val{font-size:21px;font-weight:650;letter-spacing:-.3px;margin-top:3px;font-variant-numeric:tabular-nums}
+.size-col .val.accent{color:var(--primary)}
+.size-arrow{display:grid;place-items:center;color:var(--on-surface-3)}
+.target-line{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;font-size:12.5px;color:var(--on-surface-2)}
+.target-line button{border:0;background:transparent;color:var(--primary);font-weight:620;font-size:12.5px;cursor:pointer;padding:4px 6px;border-radius:8px;display:inline-flex;align-items:center;gap:2px}
+.target-line button:hover{background:var(--primary-soft)}
+.hub-cta{margin-top:12px;display:flex;flex-direction:column;gap:4px;align-items:center}
+.choose-btn{width:100%;height:44px}
+.keep-card .kt{display:flex;align-items:center;gap:12px}
+.keep-ic{width:42px;height:42px;border-radius:14px;background:var(--primary-soft);color:var(--primary);display:grid;place-items:center;flex:none}
+.keep-card h3{margin:0;font-size:15px;font-weight:650}
+.keep-card .sub{font-size:12.5px;color:var(--on-surface-2);margin-top:2px;font-variant-numeric:tabular-nums}
+.keep-card p{font-size:12.5px;line-height:1.5;color:var(--on-surface-2);margin:12px 0 0}
+.keep-card .steps{margin:12px 0 0;padding:10px 12px;border-radius:14px;background:var(--surface-2);font-size:12px;line-height:1.55;color:var(--on-surface-2)}
+.keep-card .btn-danger{margin-top:14px}
+.keep-card .mini-note{font-size:11.5px;color:var(--on-surface-3);margin-top:8px;text-align:center}
+.warn-ic{background:var(--error-container);color:var(--on-error-container)}
+.progress-card .ptop{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.progress-card .ptop h3{margin:0;font-size:16px;font-weight:650}
+.progress-card .pct{font-size:16px;font-weight:650;color:var(--primary);font-variant-numeric:tabular-nums}
+.pbar{height:8px;border-radius:99px;background:var(--surface-3);overflow:hidden;margin:14px 0 10px}
+.pbar>i{display:block;height:100%;border-radius:99px;background:var(--primary);width:0%;transition:width .12s linear}
+.pcur{font-size:12px;color:var(--on-surface-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.progress-card .btn-soft{margin-top:14px;width:100%}
+.done-card{display:flex;flex-direction:column;align-items:flex-start}
+.done-ic{width:44px;height:44px;border-radius:50%;background:var(--primary-container);color:var(--on-primary-container);display:grid;place-items:center;margin-bottom:12px}
+.done-card h3{margin:0;font-size:18px;font-weight:650;letter-spacing:-.2px}
+.done-card p{margin:6px 0 0;font-size:13px;line-height:1.5;color:var(--on-surface-2)}
+.done-actions{display:flex;gap:8px;margin-top:16px;width:100%}
+.done-actions .btn-tonal{flex:1}
+.all-caught{font-size:12.5px;color:var(--on-surface-3);text-align:center;margin:14px 0 0}
+
+/* ============================== search ============================== */
+.search-dock{flex:none;padding:6px 14px 10px;background:var(--bg)}
+.search-field{
+  display:flex;align-items:center;gap:8px;height:52px;border-radius:26px;background:var(--surface);
+  padding:0 6px 0 16px;box-shadow:0 0 0 1px var(--outline) inset,var(--shadow-1);transition:box-shadow .15s;
+}
+.search-field:focus-within{box-shadow:0 0 0 2px var(--primary) inset,var(--shadow-1)}
+.search-field .sf-ic{color:var(--on-surface-2);display:grid;place-items:center;flex:none}
+.search-field input{
+  flex:1;min-width:0;border:0;outline:0;background:transparent;font-family:inherit;font-size:15px;color:var(--on-surface);
+  height:100%;padding:0;
+}
+.search-field input::placeholder{color:var(--on-surface-3)}
+.sf-clear{width:38px;height:38px;border-radius:50%;border:0;background:var(--surface-2);color:var(--on-surface-2);display:grid;place-items:center;cursor:pointer;flex:none}
+.sf-clear:hover{background:var(--surface-3)}
+.search-body{padding:4px 0 26px}
+.search-head{padding:10px 18px 4px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.search-head h2{margin:0;font-size:15px;font-weight:650}
+.search-count{padding:6px 16px 4px;font-size:12.5px;color:var(--on-surface-2);font-variant-numeric:tabular-nums}
+.recent-row{
+  display:flex;align-items:center;gap:12px;padding:0 8px 0 18px;min-height:50px;cursor:pointer;color:var(--on-surface);
+}
+.recent-row:hover{background:var(--surface-2)}
+.recent-row .rq{flex:1;font-size:15px;padding:12px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recent-row .ric{color:var(--on-surface-3);display:grid;place-items:center}
+.recent-row .rm{width:40px;height:40px;border-radius:50%;border:0;background:transparent;color:var(--on-surface-3);display:grid;place-items:center;cursor:pointer}
+.recent-row .rm:hover{background:var(--surface-3);color:var(--on-surface)}
+.search-empty{padding:56px 32px;text-align:center;color:var(--on-surface-2)}
+.search-empty .eic{width:56px;height:56px;border-radius:18px;background:var(--surface-2);display:grid;place-items:center;margin:0 auto 14px;color:var(--on-surface-3)}
+.search-empty h3{margin:0 0 4px;font-size:16px;font-weight:620;color:var(--on-surface)}
+.search-empty p{margin:0;font-size:13px;line-height:1.5}
+.tabs-row{display:flex;gap:8px;padding:4px 14px 8px}
+.tab-seg{
+  flex:1;height:44px;border-radius:15px;border:0;background:var(--surface);color:var(--on-surface-2);
+  font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 0 1px var(--surface-3) inset;font-variant-numeric:tabular-nums;
+}
+.tab-seg.on{background:var(--primary-container);color:var(--on-primary-container);box-shadow:none;font-weight:650}
+.section-note{padding:2px 16px 8px;font-size:12px;color:var(--on-surface-3);line-height:1.4}
+
+/* ============================== viewer ============================== */
+.viewer-page{background:#101512}
+.viewer-bg{
+  position:absolute;inset:-40px;background-size:cover;background-position:center;
+  filter:blur(44px) saturate(1.25) brightness(.62);transform:scale(1.35);z-index:0;
+}
+.viewer-bg.fallback{filter:none;transform:none;background:#1B2520}
+.viewer-vignette{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.52) 0%,rgba(0,0,0,.12) 22%,rgba(0,0,0,0) 45%,rgba(0,0,0,0) 62%,rgba(0,0,0,.34) 82%,rgba(0,0,0,.66) 100%)}
+.viewer-top{
+  position:absolute;top:40px;left:0;right:0;height:56px;z-index:10;display:flex;align-items:center;
+  padding:0 8px;color:#fff;
+}
+.viewer-top .counter{flex:1;font-size:15px;font-weight:600;letter-spacing:.1px;display:flex;align-items:center;gap:8px;min-width:0}
+.viewer-top .icon-btn{color:#fff}
+.viewer-top .icon-btn:hover{background:rgba(255,255,255,.14)}
+.similar-chip{
+  font-size:11.5px;font-weight:650;padding:4px 9px;border-radius:99px;background:rgba(255,255,255,.19);
+  color:#fff;backdrop-filter:blur(10px);white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+.viewer-stage{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:0}
+.photo-frame{position:relative;width:100%;aspect-ratio:4/3;background:#0b0f0d;overflow:hidden}
+.photo-frame img{width:100%;height:100%;object-fit:cover;display:block;user-select:none;-webkit-user-drag:none}
+.ocr-box{position:absolute;border:1.6px solid rgba(125,216,188,.75);border-radius:5px;pointer-events:none;box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+.ocr-box.hit{border:2.2px solid #FFC857;background:rgba(255,200,87,.14)}
+.viewer-actions{
+  position:absolute;left:16px;right:16px;bottom:34px;z-index:12;display:flex;gap:4px;padding:6px;
+  border-radius:32px;background:rgba(16,24,20,.56);backdrop-filter:blur(22px) saturate(1.3);
+  box-shadow:0 8px 30px rgba(0,0,0,.35),0 0 0 1px rgba(255,255,255,.10) inset;
+}
+.va-btn{
+  flex:1;border:0;background:transparent;color:#fff;height:56px;border-radius:26px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;letter-spacing:.1px;cursor:pointer;min-width:0;
+  transition:background .15s;
+}
+.va-btn:hover{background:rgba(255,255,255,.12)}
+.va-btn.active{background:rgba(255,255,255,.20)}
+.va-btn:disabled{opacity:.45;cursor:default}
+.va-btn span{white-space:nowrap}
+.va-btn .va-spin{width:22px;height:22px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
+
+/* sheets */
+.sheet-scrim{position:absolute;inset:0;z-index:80;background:transparent;cursor:pointer}
+.sheet-scrim.dim{background:var(--scrim)}
+.sheet{
+  position:absolute;left:0;right:0;bottom:0;z-index:90;background:var(--surface);border-radius:28px 28px 0 0;
+  padding:8px 0 24px;box-shadow:0 -12px 40px rgba(0,0,0,.22);max-height:78%;display:flex;flex-direction:column;
+  animation:sheetIn .22s cubic-bezier(.2,.8,.2,1);color:var(--on-surface);
+}
+@keyframes sheetIn{from{transform:translateY(26px);opacity:.75}to{transform:translateY(0);opacity:1}}
+.sheet-handle{width:36px;height:4px;border-radius:99px;background:var(--outline);margin:2px auto 8px;flex:none}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 12px 8px 22px;flex:none}
+.sheet-head h3{margin:0;font-size:17px;font-weight:650;letter-spacing:-.15px}
+.sheet-body{overflow-y:auto;padding:0 22px 6px;scrollbar-width:none}
+.sheet-body::-webkit-scrollbar{display:none}
+.text-sheet{max-height:64%}
+.ocr-doc{
+  overflow-y:auto;padding:2px 22px 8px;scrollbar-width:none;
+  user-select:text;-webkit-user-select:text;cursor:text;
+}
+.ocr-doc::-webkit-scrollbar{display:none}
+.ocr-doc p{
+  margin:0 0 10px;font-size:16px;line-height:1.55;color:var(--on-surface);letter-spacing:.05px;
+  padding:5px 10px;border-radius:9px;background:var(--surface-2);
+}
+.ocr-doc p::selection{background:var(--primary-container);color:var(--on-primary-container)}
+.ocr-doc p:last-child{margin-bottom:0}
+.sheet-foot{font-size:11.5px;color:var(--on-surface-3);margin:4px 22px 0;padding-top:8px;border-top:1px solid var(--surface-2)}
+.empty-doc{padding:8px 22px 10px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
+.empty-doc .eic{width:52px;height:52px;border-radius:17px;background:var(--surface-2);color:var(--on-surface-3);display:grid;place-items:center;margin-top:6px}
+.empty-doc p{margin:2px 0 4px;font-size:14px;color:var(--on-surface-2)}
+.recognizing{display:flex;flex-direction:column;align-items:center;gap:12px;padding:26px 0 22px;color:var(--on-surface-2);font-size:13.5px}
+.recognizing .spinner{width:24px;height:24px;border-width:2.5px}
+.detail-list{padding:0 22px 4px}
+.detail-row{display:flex;justify-content:space-between;gap:18px;padding:11px 0;border-bottom:1px solid var(--surface-2);font-size:13.5px;line-height:1.4}
+.detail-row:last-child{border-bottom:0}
+.detail-row .dl{color:var(--on-surface-2);flex:none;min-width:98px}
+.detail-row .dv{color:var(--on-surface);text-align:right;word-break:break-word;font-variant-numeric:tabular-nums}
+.detail-row .dv.good{color:var(--primary);font-weight:600}
+.detail-section{font-size:11px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;color:var(--on-surface-3);padding:14px 22px 4px}
+
+/* dialogs */
+.scrim{position:absolute;inset:0;z-index:95;background:var(--scrim);animation:fadeIn .16s}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.dialog{
+  position:absolute;left:24px;right:24px;top:50%;transform:translateY(-50%);z-index:100;background:var(--surface);
+  border-radius:28px;padding:24px 24px 14px;box-shadow:var(--shadow-2);animation:popIn .18s cubic-bezier(.2,.8,.2,1);
+  color:var(--on-surface);max-height:78%;overflow-y:auto;scrollbar-width:none;
+}
+.dialog::-webkit-scrollbar{display:none}
+@keyframes popIn{from{transform:translateY(-50%) scale(.95);opacity:0}to{transform:translateY(-50%) scale(1);opacity:1}}
+.dialog h3{margin:0 0 8px;font-size:19px;font-weight:650;letter-spacing:-.2px}
+.dialog-body{font-size:13.5px;line-height:1.55;color:var(--on-surface-2)}
+.dialog-body p{margin:0 0 8px}
+.dialog-body .sum-row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;color:var(--on-surface);font-variant-numeric:tabular-nums}
+.dialog-body .sum-row span:first-child{color:var(--on-surface-2)}
+.dialog-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:16px}
+.dialog-actions .btn-primary,.dialog-actions .btn-tonal{width:auto;height:44px;border-radius:22px;padding:0 20px;font-size:14px}
+.callout{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:16px;background:var(--primary-soft);color:var(--on-primary-container);font-size:12.5px;line-height:1.5;margin-top:8px}
+html[data-theme="dark"] .callout{color:var(--on-primary-container)}
+.callout.warn{background:var(--error-container);color:var(--on-error-container)}
+.callout .ic{margin-top:1px;flex:none}
+.callout b{font-weight:650}
+.job-dialog{text-align:left}
+.job-dialog .pbar{margin:16px 0 8px}
+
+/* viewer popover */
+.menu-scrim{position:absolute;inset:0;z-index:70}
+.popover-menu{
+  position:absolute;z-index:75;min-width:196px;background:var(--surface);border-radius:18px;padding:6px;
+  box-shadow:var(--shadow-2);border:1px solid var(--surface-3);animation:popMenu .14s ease-out;
+}
+@keyframes popMenu{from{opacity:0;transform:translateY(-4px) scale(.97)}to{opacity:1;transform:none}}
+.popover-menu button{
+  width:100%;height:46px;border:0;background:transparent;border-radius:12px;display:flex;align-items:center;gap:12px;
+  padding:0 12px;font-size:14px;font-weight:520;color:var(--on-surface);cursor:pointer;text-align:left;
+}
+.popover-menu button:hover{background:var(--surface-2)}
+
+/* ============================== similar ============================== */
+.similar-wrap{padding:0 0 30px}
+.sim-summary{padding:8px 18px 4px}
+.sim-summary .c{font-size:16px;font-weight:650;letter-spacing:-.1px}
+.sim-summary .h{font-size:12.5px;color:var(--on-surface-2);margin-top:3px;line-height:1.45}
+.sens-wrap{margin:10px 14px 2px;background:var(--surface);border-radius:18px;box-shadow:var(--shadow-1);overflow:hidden}
+.sens-head{
+  width:100%;height:50px;border:0;background:transparent;display:flex;align-items:center;gap:10px;padding:0 14px;
+  font-size:13.5px;color:var(--on-surface);cursor:pointer;text-align:left;
+}
+.sens-head .grow{flex:1}
+.sens-head b{font-weight:650;color:var(--primary);font-variant-numeric:tabular-nums}
+.sens-head .chev{color:var(--on-surface-3);transition:transform .18s}
+.sens-head.open .chev{transform:rotate(180deg)}
+.sens-panel{padding:0 16px 14px}
+.sens-panel input[type=range]{width:100%;accent-color:var(--primary);height:32px}
+.sens-panel p{margin:2px 0 0;font-size:12px;line-height:1.45;color:var(--on-surface-2)}
+.band-h{
+  display:flex;align-items:center;gap:8px;padding:16px 16px 8px;cursor:pointer;user-select:none;
+}
+.band-h .bt{font-size:14.5px;font-weight:650}
+.band-h .bc{font-size:12px;color:var(--on-surface-3);font-variant-numeric:tabular-nums}
+.band-h .grow{flex:1}
+.band-h .show{font-size:11.5px;font-weight:650;color:var(--primary)}
+.band-h .chev{color:var(--on-surface-3)}
+
+/* ============================== settings ============================== */
+.settings-wrap{padding:2px 0 36px}
+.sec-label{padding:20px 22px 8px;font-size:11.5px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;color:var(--on-surface-2)}
+.group{background:var(--surface);border-radius:22px;margin:0 12px;box-shadow:var(--shadow-1);overflow:hidden}
+.row{display:flex;align-items:center;gap:13px;padding:13px 16px;min-height:60px;position:relative}
+.row.click{cursor:pointer}
+.row.click:hover{background:var(--surface-2)}
+.row + .row::before{content:"";position:absolute;left:61px;right:0;top:0;height:1px;background:var(--surface-2)}
+.row-ic{width:36px;height:36px;border-radius:12px;background:var(--surface-2);color:var(--on-surface-2);display:grid;place-items:center;flex:none}
+.row-main{flex:1;min-width:0}
+.row-title{font-size:14.5px;font-weight:550;letter-spacing:-.05px;line-height:1.3}
+.row-sub{font-size:12px;color:var(--on-surface-2);margin-top:2px;line-height:1.4}
+.row-trail{display:flex;align-items:center;gap:6px;flex:none;color:var(--on-surface-3);font-size:12.5px}
+.row-trail .val{color:var(--on-surface-2);font-variant-numeric:tabular-nums}
+.row-trail .ok{color:var(--primary);display:flex;align-items:center;gap:4px;font-weight:600}
+.row-trail .warn{color:var(--error);font-weight:600}
+.switch{position:relative;width:48px;height:28px;flex:none;cursor:pointer}
+.switch input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.switch .tr{position:absolute;inset:0;border-radius:99px;background:var(--surface-4);transition:background .18s}
+.switch .th{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.22);transition:transform .18s,width .12s}
+.switch input:checked + .tr{background:var(--primary)}
+.switch input:checked ~ .th{transform:translateX(20px);background:#fff}
+.row-slider{padding:14px 16px 16px;display:block}
+.row-slider .top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:4px}
+.row-slider .top .t{font-size:14.5px;font-weight:550}
+.row-slider .top .v{font-size:14.5px;font-weight:650;color:var(--primary);font-variant-numeric:tabular-nums}
+.row-slider input[type=range]{width:100%;accent-color:var(--primary);height:32px;margin:0}
+.row-slider .cap{font-size:11.5px;color:var(--on-surface-3);line-height:1.45;margin-top:2px}
+.safety-card{margin:12px 12px 0;background:var(--primary-soft);border-radius:22px;padding:18px;border:1px solid rgba(27,107,88,.12)}
+html[data-theme="dark"] .safety-card{border-color:rgba(125,216,188,.14)}
+.safety-card .sh{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.safety-card .sh .sic{width:34px;height:34px;border-radius:11px;background:var(--primary);color:var(--on-primary);display:grid;place-items:center;flex:none}
+.safety-card h4{margin:0;font-size:14.5px;font-weight:650;letter-spacing:-.05px;color:var(--on-primary-container)}
+.safety-card p{margin:0;font-size:12.5px;line-height:1.55;color:var(--on-surface-2)}
+.safety-card .smeta{margin-top:10px;padding-top:10px;border-top:1px solid rgba(27,107,88,.14);display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;font-weight:600;color:var(--on-surface)}
+.safety-card .smeta span{font-variant-numeric:tabular-nums}
+.safety-card .btn-danger{margin-top:12px;height:44px;font-size:13px}
+.safety-card .tiny{font-size:11px;color:var(--on-surface-3);margin-top:7px;text-align:center}
+.about-card{margin:0 12px;padding:6px 0}
+.about-row{display:flex;justify-content:space-between;gap:14px;padding:12px 18px;font-size:13px;border-bottom:1px solid var(--surface-2)}
+.about-row:last-child{border-bottom:0}
+.about-row span:first-child{color:var(--on-surface-2)}
+.about-row span:last-child{font-variant-numeric:tabular-nums;text-align:right}
+.link-row{display:flex;align-items:center;gap:13px;padding:13px 16px;min-height:58px;cursor:pointer}
+.link-row:hover{background:var(--surface-2)}
+.link-row .lt{flex:1;min-width:0;font-size:14.5px;font-weight:550}
+.link-row .ls{font-size:11.5px;color:var(--on-surface-2);margin-top:2px;line-height:1.4}
+.collapsible-head{display:flex;align-items:center;gap:10px;width:100%;height:54px;padding:0 18px;border:0;background:transparent;cursor:pointer;font-size:14.5px;font-weight:600;color:var(--on-surface);text-align:left}
+.collapsible-head .grow{flex:1}
+.collapsible-head .chev{color:var(--on-surface-3);transition:transform .18s}
+.collapsible-head.open .chev{transform:rotate(180deg)}
+
+/* ============================== rules & folders ============================== */
+.rules-wrap{padding:2px 12px 34px}
+.banner{
+  display:flex;gap:11px;align-items:flex-start;padding:13px 14px;border-radius:18px;background:var(--primary-soft);
+  font-size:12.5px;line-height:1.5;color:var(--on-surface-2);margin:4px 0 2px;
+}
+.banner .ic{color:var(--primary);margin-top:1px}
+.banner.warn{background:var(--warn-container);color:var(--on-warn-container)}
+.banner.warn .ic{color:var(--on-warn-container)}
+.rule-card{background:var(--surface);border-radius:22px;padding:16px 16px 14px;margin-top:12px;box-shadow:var(--shadow-1)}
+.rule-top{display:flex;align-items:center;gap:10px}
+.rule-top h3{margin:0;flex:1;font-size:15px;font-weight:650;letter-spacing:-.1px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:10px;font-size:11.5px;font-weight:550;background:var(--surface-2);color:var(--on-surface-2)}
+.chip.act{background:var(--primary-soft);color:var(--primary)}
+.rule-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+.rule-foot .n{font-size:11.5px;color:var(--on-surface-3);line-height:1.4}
+.rule-foot button{flex:none}
+.folder-add{display:flex;gap:8px;padding:6px 14px 10px}
+.folder-add input{
+  flex:1;height:46px;border-radius:15px;border:0;box-shadow:0 0 0 1px var(--outline) inset;background:var(--surface);
+  padding:0 14px;font-family:inherit;font-size:14px;color:var(--on-surface);outline:0;
+}
+.folder-add input:focus{box-shadow:0 0 0 2px var(--primary) inset}
+.folder-row{display:flex;align-items:center;gap:12px;padding:6px 6px 6px 16px;min-height:54px}
+.folder-row .fic{color:var(--on-surface-3);display:grid;place-items:center}
+.folder-row .fn{flex:1;font-size:14px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.folder-row .rm{width:40px;height:40px;border-radius:50%;border:0;background:transparent;color:var(--on-surface-3);display:grid;place-items:center;cursor:pointer}
+.folder-row .rm:hover{background:var(--surface-3);color:var(--on-surface)}
+
+/* ============================== misc ============================== */
+.empty-photos{padding:80px 32px;text-align:center;color:var(--on-surface-2)}
+.toast{
+  position:absolute;left:50%;bottom:104px;transform:translateX(-50%) translateY(8px);z-index:200;
+  background:rgba(22,32,27,.93);color:#F2F8F4;font-size:12.5px;font-weight:520;line-height:1.35;
+  padding:10px 16px;border-radius:16px;max-width:310px;text-align:center;opacity:0;pointer-events:none;
+  transition:opacity .2s,transform .2s;box-shadow:0 8px 24px rgba(0,0,0,.28);
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ============================== decisions drawer ============================== */
+.decisions{
+  position:fixed;top:14px;right:14px;bottom:14px;width:372px;z-index:300;overflow-y:auto;scrollbar-width:thin;
+  background:rgba(255,255,255,.94);backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,.7);
+  border-radius:26px;box-shadow:0 24px 70px rgba(12,26,20,.22);padding:20px 18px 18px;color:#17211C;
+  transform:translateX(calc(100% + 24px));transition:transform .28s cubic-bezier(.2,.8,.2,1);
+}
+.decisions.open{transform:none}
+html[data-theme="dark"] .decisions{background:rgba(24,32,28,.95);border-color:rgba(255,255,255,.08);color:#E4EFE9}
+.dec-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:6px}
+.dec-head .dt{flex:1}
+.dec-head h2{margin:0;font-size:17px;font-weight:680;letter-spacing:-.2px}
+.dec-head p{margin:3px 0 0;font-size:12px;line-height:1.45;color:#66776D}
+html[data-theme="dark"] .dec-head p{color:#8CA197}
+.dec-close{width:32px;height:32px;border-radius:50%;border:0;background:transparent;color:#66776D;cursor:pointer;display:grid;place-items:center}
+.dec-close:hover{background:rgba(22,32,27,.08)}
+html[data-theme="dark"] .dec-close{color:#8CA197}
+html[data-theme="dark"] .dec-close:hover{background:rgba(255,255,255,.08)}
+.dec-block{margin-top:16px}
+.dec-q{font-size:12.5px;font-weight:680;margin-bottom:7px;display:flex;align-items:center;gap:6px}
+.dec-q .num{width:18px;height:18px;border-radius:50%;background:#1B6B58;color:#fff;font-size:10.5px;display:grid;place-items:center;font-weight:700;flex:none}
+html[data-theme="dark"] .dec-q .num{background:#7DD8BC;color:#00382C}
+.opt{
+  display:flex;gap:10px;align-items:flex-start;padding:10px 11px;border-radius:14px;border:1px solid rgba(22,32,27,.1);
+  cursor:pointer;background:rgba(255,255,255,.6);margin-bottom:7px;transition:border-color .15s,background .15s;
+}
+html[data-theme="dark"] .opt{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.09)}
+.opt:hover{border-color:rgba(27,107,88,.4)}
+.opt.sel{border-color:#1B6B58;background:rgba(27,107,88,.075);box-shadow:0 0 0 1px #1B6B58 inset}
+html[data-theme="dark"] .opt.sel{border-color:#7DD8BC;background:rgba(125,216,188,.1);box-shadow:0 0 0 1px #7DD8BC inset}
+.radio{width:17px;height:17px;border-radius:50%;border:1.8px solid #93A39A;margin-top:2px;flex:none;display:grid;place-items:center;transition:border-color .15s}
+.opt.sel .radio{border-color:#1B6B58}
+html[data-theme="dark"] .opt.sel .radio{border-color:#7DD8BC}
+.opt.sel .radio::after{content:"";width:9px;height:9px;border-radius:50%;background:#1B6B58}
+html[data-theme="dark"] .opt.sel .radio::after{background:#7DD8BC}
+.opt .ot{font-size:12.5px;font-weight:640;line-height:1.35}
+.opt .od{font-size:11.5px;line-height:1.45;color:#66776D;margin-top:2px}
+html[data-theme="dark"] .opt .od{color:#8CA197}
+.tag-rec{display:inline-block;font-size:9.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:#1B6B58;background:rgba(27,107,88,.12);padding:2px 6px;border-radius:6px;margin-left:5px;vertical-align:1px}
+html[data-theme="dark"] .tag-rec{color:#7DD8BC;background:rgba(125,216,188,.14)}
+.dec-summary{margin-top:14px;padding:12px 13px;border-radius:15px;background:rgba(22,32,27,.045);font-size:11.5px;line-height:1.6;color:#4E5F56;white-space:pre-line}
+html[data-theme="dark"] .dec-summary{background:rgba(255,255,255,.05);color:#A9BCB2}
+.dec-actions{display:flex;gap:7px;margin-top:10px}
+.dec-btn{
+  flex:1;height:36px;border-radius:12px;border:1px solid rgba(22,32,27,.14);background:rgba(255,255,255,.7);
+  font-size:12px;font-weight:600;cursor:pointer;color:#17211C;
+}
+.dec-btn:hover{background:#fff}
+.dec-btn.primary{background:#1B6B58;color:#fff;border-color:transparent}
+.dec-btn.primary:hover{background:#165A4A}
+html[data-theme="dark"] .dec-btn{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12);color:#E4EFE9}
+html[data-theme="dark"] .dec-btn:hover{background:rgba(255,255,255,.11)}
+html[data-theme="dark"] .dec-btn.primary{background:#7DD8BC;color:#00382C;border-color:transparent}
+.dec-locked{margin-top:16px;padding-top:14px;border-top:1px solid rgba(22,32,27,.1)}
+html[data-theme="dark"] .dec-locked{border-color:rgba(255,255,255,.1)}
+.dec-locked .lh{font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#66776D;margin-bottom:7px}
+html[data-theme="dark"] .dec-locked .lh{color:#8CA197}
+.dec-locked ul{margin:0;padding:0;list-style:none;font-size:11.5px;line-height:1.5;color:#4E5F56}
+html[data-theme="dark"] .dec-locked ul{color:#A9BCB2}
+.dec-locked li{padding:3px 0 3px 16px;position:relative}
+.dec-locked li::before{content:"";position:absolute;left:2px;top:8.5px;width:5px;height:5px;border-radius:50%;background:#1B6B58}
+html[data-theme="dark"] .dec-locked li::before{background:#7DD8BC}
+.quick-wrap{margin-top:16px;padding-top:14px;border-top:1px solid rgba(22,32,27,.1)}
+html[data-theme="dark"] .quick-wrap{border-color:rgba(255,255,255,.1)}
+.quick-grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.quick-chip{
+  height:30px;padding:0 11px;border-radius:999px;border:1px solid rgba(22,32,27,.12);background:rgba(255,255,255,.7);
+  font-size:11.5px;font-weight:580;cursor:pointer;color:#24332B;
+}
+.quick-chip:hover{background:#fff;border-color:rgba(27,107,88,.4)}
+html[data-theme="dark"] .quick-chip{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1);color:#D7E6DE}
+html[data-theme="dark"] .quick-chip:hover{background:rgba(255,255,255,.1)}
+.quick-chip.dim{opacity:.45}
+@media (max-width:760px){
+  .decisions{width:min(372px,calc(100vw - 20px));top:10px;right:10px;bottom:10px}
+  .brand-sub{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.01ms !important;transition-duration:.01ms !important}
+}
+</style>
+</head>
+<body>
+<div class="workspace">
+  <header class="toolbar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+      </div>
+      <div>
+        <div class="brand-title">PocketGallery · UX prototype</div>
+        <div class="brand-sub">Revision 2 · three jobs, one calm surface — click instead of tap</div>
+      </div>
+    </div>
+    <div class="tools">
+      <button class="tool-btn" id="themeBtn" onclick="toggleTheme()">Dark preview</button>
+      <button class="tool-btn primary" id="decBtn" onclick="toggleDecisions()"><span class="dot"></span>Decisions <span id="decCount">3</span></button>
+    </div>
+  </header>
+  <main class="stage">
+    <div class="phone-wrap" id="phoneWrap">
+      <div class="phone" id="phone">
+        <div class="screen" id="screen"></div>
+        <div class="toast" id="toast"></div>
+      </div>
+      <div class="phone-meta">390 × 844 · click instead of tap · synthetic placeholder photos and text — no data from your phone</div>
+    </div>
+  </main>
+</div>
+
+<aside class="decisions" id="decisions" aria-label="Decisions to finalize">
+  <div class="dec-head">
+    <div class="dt">
+      <h2>Decisions to finalize</h2>
+      <p>Pick an option — the phone preview updates immediately. All photos, names and text inside the phone are generated placeholders; nothing is read from your device.</p>
+    </div>
+    <button class="dec-close" onclick="toggleDecisions(false)" aria-label="Close decisions">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+    </button>
+  </div>
+
+  <div class="dec-block">
+    <div class="dec-q"><span class="num">1</span>Space after compression</div>
+    <div class="opt sel" data-dec="space" data-val="A" onclick="setDecision('space','A')">
+      <span class="radio"></span>
+      <div><div class="ot">Reclaim in the system Gallery <span class="tag-rec">Recommended</span></div>
+      <div class="od">PocketGallery never deletes anything. Originals stay in “PocketGallery Originals”; the hub explains how to remove that album in the system Gallery app to free space.</div></div>
+    </div>
+    <div class="opt" data-dec="space" data-val="B" onclick="setDecision('space','B')">
+      <span class="radio"></span>
+      <div><div class="ot">In-app “Release originals” (one confirm)</div>
+      <div class="od">Adds an explicit destructive button in Compress and Settings. Frees space inside the app, but the app deletes the backup copies — the literal “never deletes” promise no longer holds.</div></div>
+    </div>
+    <div class="opt" data-dec="space" data-val="C" onclick="setDecision('space','C')">
+      <span class="radio"></span>
+      <div><div class="ot">Compress &amp; discard in one step</div>
+      <div class="od">No originals kept. Space is freed immediately, but compression becomes irreversible and there is no Restore.</div></div>
+    </div>
+  </div>
+
+  <div class="dec-block">
+    <div class="dec-q"><span class="num">2</span>Rules</div>
+    <div class="opt sel" data-dec="rules" data-val="A" onclick="setDecision('rules','A')">
+      <span class="radio"></span>
+      <div><div class="ot">Keep, trimmed, under Settings → Advanced <span class="tag-rec">Recommended</span></div>
+      <div class="od">Manual OCR + Compress only, dry-run preview. Album and archive actions removed; cron removed. Hidden behind Advanced so the three jobs stay clean.</div></div>
+    </div>
+    <div class="opt" data-dec="rules" data-val="B" onclick="setDecision('rules','B')">
+      <span class="radio"></span>
+      <div><div class="ot">Retire rules entirely</div>
+      <div class="od">No rule builder, engine or table. Compress hub, selection actions and Search cover all three jobs.</div></div>
+    </div>
+  </div>
+
+  <div class="dec-block">
+    <div class="dec-q"><span class="num">3</span>Middle tab label</div>
+    <div class="opt sel" data-dec="label" data-val="A" onclick="setDecision('label','A')">
+      <span class="radio"></span>
+      <div><div class="ot">Compress <span class="tag-rec">Recommended</span></div>
+      <div class="od">Short verb, fits easily. The hub headline can still say “Free up space”.</div></div>
+    </div>
+    <div class="opt" data-dec="label" data-val="B" onclick="setDecision('label','B')">
+      <span class="radio"></span>
+      <div><div class="ot">Free up space</div>
+      <div class="od">Outcome-led label; a little longer in the tab and top bar.</div></div>
+    </div>
+  </div>
+
+  <div class="dec-summary" id="decSummary"></div>
+  <div class="dec-actions">
+    <button class="dec-btn primary" onclick="copyDecisionSummary()">Copy summary</button>
+    <button class="dec-btn" onclick="resetDecisions()">Reset</button>
+  </div>
+
+  <div class="dec-locked">
+    <div class="lh">Shown as proposed (revision 2)</div>
+    <ul>
+      <li>Three doors: <b>Photos · Compress · Search</b>; Settings becomes a pushed screen from the Photos gear.</li>
+      <li>Opaque bottom bar, no floating dock, no hide-on-scroll, no task chips — one slim status strip.</li>
+      <li>Selection: contextual top bar + one bottom bar; tap toggles instantly; Compress / OCR / More.</li>
+      <li>Archive as an app concept removed; Originals system album is the only archive.</li>
+      <li>Cron / scheduled compression removed, including “run once now”.</li>
+      <li>Viewer: blurred photo backdrop instead of black; three labeled actions; Details in a sheet.</li>
+      <li>OCR text sheet: one selectable document, native long-press selection, Copy all, no confidence %.</li>
+      <li>Search: field anchored above the nav bar, rises with the keyboard.</li>
+      <li>Find similar: one Sensitivity control on the results screen; no viewer slider.</li>
+    </ul>
+  </div>
+
+  <div class="quick-wrap">
+    <div class="lh">Jump to a screen</div>
+    <div class="quick-grid">
+      <button class="quick-chip" onclick="jump('photos')">Photos</button>
+      <button class="quick-chip" onclick="jump('select')">Selection</button>
+      <button class="quick-chip" onclick="jump('compress')">Compress</button>
+      <button class="quick-chip" onclick="jump('search')">Search</button>
+      <button class="quick-chip" onclick="jump('viewer')">Viewer</button>
+      <button class="quick-chip" onclick="jump('ocr')">OCR sheet</button>
+      <button class="quick-chip" onclick="jump('similar')">Find similar</button>
+      <button class="quick-chip" onclick="jump('settings')">Settings</button>
+      <button class="quick-chip" id="quickRules" onclick="jump('rules')">Rules</button>
+    </div>
+  </div>
+</aside>
+
+<script>
+/* ================================================================
+   PocketGallery UX prototype — self-contained, offline, click-only.
+   ================================================================ */
+'use strict';
+
+/* ---------------------------- tiny utils ---------------------------- */
+const $ = id => document.getElementById(id);
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function fmtKB(kb) {
+  if (kb >= 1024 * 1024) return (kb / 1024 / 1024).toFixed(1) + ' GB';
+  if (kb >= 1024) return (kb / 1024).toFixed(kb >= 10240 ? 0 : 1).replace(/\.0$/, '') + ' MB';
+  return Math.round(kb) + ' KB';
+}
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/* ------------------------------ icons ------------------------------ */
+const ICONS = {
+  photo: 'M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z',
+  compress: 'M8 3H5a2 2 0 0 0-2 2v3h2V5h3V3zm8 0v2h3v3h2V5a2 2 0 0 0-2-2h-3zM3 16v3a2 2 0 0 0 2 2h3v-2H5v-3H3zm16 3v-3h2v3a2 2 0 0 1-2 2h-3v-2h3zM7 11h10v2H7z',
+  search: 'M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
+  settings: 'M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54a7.03 7.03 0 0 0-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88L2.83 14.52a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96a7.03 7.03 0 0 0 1.63.94l.36 2.54a.5.5 0 0 0 .5.42h3.84a.5.5 0 0 0 .5-.42l.36-2.54a7.03 7.03 0 0 0 1.63-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 15.5 12 3.5 3.5 0 0 1 12 15.5z',
+  back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
+  close: 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
+  more: 'M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
+  check: 'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
+  checkCircle: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z',
+  info: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z',
+  share: 'M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z',
+  export: 'M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z',
+  text: 'M4 5h16v2H4V5zm0 12h10v2H4v-2zm0-6h16v2H4v-2z',
+  sync: 'M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z',
+  refresh: 'M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
+  folder: 'M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z',
+  photoLib: 'M22 16V4c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2zm-11-4 2.03 2.71L16 11l4 5H8l3-4zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6H2z',
+  restore: 'M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.95 8.95 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z',
+  play: 'M8 5v14l11-7z',
+  chevR: 'M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
+  chevD: 'M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z',
+  history: 'M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.95 8.95 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z',
+  shield: 'M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z',
+  lang: 'M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.92 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2 0 .68.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.99 7.99 0 0 1 5.08 16zm2.95-8H5.08a7.99 7.99 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2 0-.68.07-1.35.16-2h4.68c.09.65.16 1.32.16 2 0 .68-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2 0-.68-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z',
+  lock: 'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM9 6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9V6zm3 11c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z',
+  tune: 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z',
+  copy: 'M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z',
+  checklist: 'M22 7h-9v2h9V7zm0 8h-9v2h9v-2zM5.54 11 2 7.46l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41L5.54 11zm0 8L2 15.46l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41L5.54 19z',
+  delete: 'M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z',
+  arrowR: 'M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z',
+  warning: 'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z'
+};
+function ic(name, size = 22, extra = '') {
+  size = size || 22;
+  return '<svg class="ic ' + extra + '" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="' + (ICONS[name] || ICONS.photo) + '"/></svg>';
+}
+
+/* --------------------------- photo generator --------------------------- */
+const SKIES = [
+  ['#FFB088', '#F2705B', '#7C4A63', '#42283F', '#231428', '#FFF0C2'],
+  ['#A8D8EF', '#4E8FB5', '#3D5F7D', '#2B4058', '#1B2A3D', '#F4FBFF'],
+  ['#FCE38A', '#F38181', '#7B5670', '#4C3350', '#2A1B33', '#FFF7D6'],
+  ['#BFE3D0', '#5FA88F', '#3A6B6E', '#24464E', '#152C33', '#F3FFE8'],
+  ['#E0C3FC', '#8EC5FC', '#6A5A9A', '#463A6E', '#2C2247', '#FFF4FF'],
+  ['#F6D7B0', '#D99A6C', '#7E5B4B', '#573A33', '#33201F', '#FFF3DC']
+];
+function svgFor(p) {
+  const rnd = mulberry32((p.seed * 2654435761) >>> 0);
+  const r = (a, b) => a + rnd() * (b - a);
+  const f = n => n.toFixed(0);
+  let s = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300'>";
+  const grad = (c1, c2) => "<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='" + c1 + "'/><stop offset='1' stop-color='" + c2 + "'/></linearGradient></defs>";
+  if (p.kind === 'landscape') {
+    const k = SKIES[p.seed % SKIES.length];
+    const s1 = k[0], s2 = k[1], h1 = k[2], h2 = k[3], h3 = k[4], sun = k[5];
+    s += grad(s1, s2) + "<rect width='400' height='300' fill='url(#g)'/>";
+    const sx = r(70, 330), sy = r(46, 112), sr = r(24, 42);
+    s += "<circle cx='" + f(sx) + "' cy='" + f(sy) + "' r='" + f(sr) + "' fill='" + sun + "' opacity='.92'/>";
+    const yb = r(146, 176);
+    s += "<path d='M0 " + f(yb + 30) + " L" + f(r(40, 90)) + " " + f(yb - 30) + " L" + f(r(110, 150)) + " " + f(yb + 10) + " L" + f(r(180, 230)) + " " + f(yb - 48) + " L" + f(r(250, 290)) + " " + f(yb) + " L" + f(r(320, 360)) + " " + f(yb - 28) + " L400 " + f(yb + 16) + " L400 300 L0 300 Z' fill='" + h1 + "'/>";
+    const yb2 = yb + r(30, 46);
+    s += "<path d='M0 " + f(yb2) + " L" + f(r(60, 110)) + " " + f(yb2 - 24) + " L" + f(r(150, 200)) + " " + f(yb2 + 8) + " L" + f(r(250, 300)) + " " + f(yb2 - 20) + " L400 " + f(yb2 + 6) + " L400 300 L0 300 Z' fill='" + h2 + "'/>";
+    s += "<path d='M0 " + f(yb2 + 42) + " Q" + f(r(80, 130)) + " " + f(yb2 + 18) + " " + f(r(200, 250)) + " " + f(yb2 + 40) + " T400 " + f(yb2 + 30) + " L400 300 L0 300 Z' fill='" + h3 + "'/>";
+    if (p.seed % 3 === 0) s += "<rect y='" + f(yb2 + 55) + "' width='400' height='" + f(300 - (yb2 + 55)) + "' fill='" + s2 + "' opacity='.32'/>";
+    s += "<path d='M" + f(r(60, 140)) + " " + f(r(40, 76)) + " q6 -6 12 0 q6 -6 12 0' fill='none' stroke='" + sun + "' stroke-width='2' opacity='.8'/>";
+  } else if (p.kind === 'city') {
+    const c = [['#0F1B3D', '#3B2A6B', '#F9D976'], ['#10202B', '#2C5364', '#FFCB77'], ['#1B1436', '#5B2A6B', '#FFD6A5']][p.seed % 3];
+    s += grad(c[0], c[1]) + "<rect width='400' height='300' fill='url(#g)'/>";
+    s += "<circle cx='" + f(r(70, 330)) + "' cy='" + f(r(38, 88)) + "' r='" + f(r(16, 28)) + "' fill='" + c[2] + "' opacity='.9'/>";
+    let x = -10, bi = 0;
+    while (x < 400) {
+      const w = r(34, 60), h = r(88, 210), y = 300 - h;
+      const shade = ['#0C1626', '#182840', '#22324F', '#2D3D5C'][bi % 4];
+      s += "<rect x='" + f(x) + "' y='" + f(y) + "' width='" + f(w) + "' height='" + f(h) + "' rx='2' fill='" + shade + "'/>";
+      for (let wy = y + 12; wy < 292; wy += 16) {
+        for (let wx = x + 7; wx < x + w - 8; wx += 13) {
+          if (rnd() > 0.46) s += "<rect x='" + f(wx) + "' y='" + f(wy) + "' width='5' height='7' fill='" + (rnd() > 0.26 ? '#FFD98E' : '#9FD8FF') + "' opacity='" + r(0.35, 0.95).toFixed(2) + "'/>";
+        }
+      }
+      x += w + r(2, 8); bi++;
+    }
+    s += "<rect y='270' width='400' height='30' fill='" + c[2] + "' opacity='.12'/>";
+  } else if (p.kind === 'cat') {
+    const bg = [['#FBE7D2', '#EEC6A4'], ['#E6F1EA', '#C4DCCB'], ['#F4E4F0', '#D9BED6']][p.seed % 3];
+    const fur = ['#E39A54', '#C78D5E', '#B7A79A', '#E7B36A'][p.seed % 4];
+    const fur2 = '#F7E3CB';
+    s += grad(bg[0], bg[1]) + "<rect width='400' height='300' fill='url(#g)'/>";
+    s += "<ellipse cx='200' cy='292' rx='250' ry='70' fill='#000' opacity='.08'/>";
+    s += "<path d='M285 260 q70 -10 58 -78 q-4 -22 -22 -18 q-14 4 -8 24 q10 36 -36 46z' fill='" + fur + "'/>";
+    s += "<ellipse cx='200' cy='232' rx='96' ry='68' fill='" + fur + "'/>";
+    s += "<ellipse cx='200' cy='244' rx='52' ry='48' fill='" + fur2 + "' opacity='.85'/>";
+    s += "<circle cx='200' cy='148' r='72' fill='" + fur + "'/>";
+    s += "<path d='M142 112 L150 52 L192 92 Z' fill='" + fur + "'/><path d='M258 112 L250 52 L208 92 Z' fill='" + fur + "'/>";
+    s += "<path d='M150 106 L154 70 L180 94 Z' fill='#F4B9B1' opacity='.6'/><path d='M250 106 L246 70 L220 94 Z' fill='#F4B9B1' opacity='.6'/>";
+    s += "<path d='M200 84 v22 M184 88 l4 18 M216 88 l-4 18' stroke='#7A4A24' stroke-width='6' stroke-linecap='round' opacity='.55'/>";
+    const ey = 150;
+    s += "<ellipse cx='172' cy='" + ey + "' rx='12' ry='16' fill='#2B2118'/><ellipse cx='228' cy='" + ey + "' rx='12' ry='16' fill='#2B2118'/>";
+    s += "<circle cx='176' cy='" + (ey - 6) + "' r='4' fill='#fff'/><circle cx='232' cy='" + (ey - 6) + "' r='4' fill='#fff'/>";
+    s += "<path d='M192 172 Q200 180 208 172 Q200 168 192 172Z' fill='#E58C86'/>";
+    s += "<path d='M200 180 q-8 12 -20 8 M200 180 q8 12 20 8' fill='none' stroke='#6B4A32' stroke-width='2.5' stroke-linecap='round'/>";
+    s += "<path d='M150 172 h-30 M152 182 h-28 M250 172 h30 M248 182 h28' stroke='#6B4A32' stroke-width='2' stroke-linecap='round' opacity='.7'/>";
+  } else if (p.kind === 'food') {
+    const bgs = [['#E9D3B4', '#D9B98E'], ['#E6D7C3', '#CDB493'], ['#DFE5D2', '#BFCDB0']][p.seed % 3];
+    const accent = ['#C0392B', '#B9770E', '#1E8449', '#7D3C98', '#A04000'][p.seed % 5];
+    s += grad(bgs[0], bgs[1]) + "<rect width='400' height='300' fill='url(#g)'/>";
+    s += "<ellipse cx='200' cy='160' rx='150' ry='115' fill='#000' opacity='.10'/>";
+    s += "<circle cx='200' cy='152' r='112' fill='#FDFCF8'/><circle cx='200' cy='152' r='92' fill='#F3EFE4'/>";
+    s += "<circle cx='200' cy='152' r='80' fill='" + accent + "' opacity='.20'/>";
+    for (let i = 0; i < 9; i++) {
+      const a = r(0, Math.PI * 2), d = r(8, 54);
+      s += "<ellipse cx='" + f(200 + Math.cos(a) * d) + "' cy='" + f(152 + Math.sin(a) * d * 0.8) + "' rx='" + f(r(10, 20)) + "' ry='" + f(r(7, 14)) + "' fill='" + ['#F4A261', '#E76F51', '#E9C46A', '#2A9D8F', '#8AB17D', '#F6BD60'][i % 6] + "'/>";
+    }
+    s += "<circle cx='200' cy='150' r='16' fill='#FFF7E6' opacity='.9'/>";
+    s += "<path d='M318 40 L262 150 M338 48 L272 158' stroke='#5D4037' stroke-width='6' stroke-linecap='round'/>";
+    s += "<path d='M160 70 q-10 -16 4 -26 M200 58 q-10 -16 4 -26 M238 70 q-10 -16 4 -26' stroke='#fff' fill='none' stroke-width='4' opacity='.55' stroke-linecap='round'/>";
+  } else if (p.kind === 'doc') {
+    const paper = ['#FBFAF5', '#F8F4EA', '#F4F8FB'][p.seed % 3];
+    const accent = ['#1B6B58', '#3B5B8C', '#8C4B3B'][p.seed % 3];
+    s += "<rect width='400' height='300' fill='#DDD8CE'/>";
+    s += "<rect x='46' y='18' width='308' height='264' rx='6' fill='#000' opacity='.10'/>";
+    s += "<rect x='42' y='14' width='308' height='264' rx='6' fill='" + paper + "'/>";
+    s += "<rect x='68' y='44' width='120' height='14' rx='4' fill='" + accent + "'/>";
+    s += "<rect x='68' y='68' width='70' height='7' rx='3' fill='#9AA5A0'/>";
+    let y = 96;
+    for (let i = 0; i < 7; i++) {
+      const w = r(120, 250);
+      s += "<rect x='68' y='" + y + "' width='" + f(w) + "' height='7' rx='3.5' fill='#5C6661' opacity='" + r(0.45, 0.75).toFixed(2) + "'/>";
+      y += 22;
+      if (i === 2) s += "<rect x='68' y='" + (y - 6) + "' width='" + f(r(80, 160)) + "' height='7' rx='3.5' fill='#5C6661' opacity='.5'/>";
+    }
+    if (p.seed % 2 === 0) s += "<circle cx='302' cy='224' r='24' fill='none' stroke='#C2433A' stroke-width='3' opacity='.75'/><path d='M290 224 l8 8 l16 -18' fill='none' stroke='#C2433A' stroke-width='3' opacity='.75' stroke-linecap='round'/>";
+    else s += "<path d='M92 250 q14 -12 28 0 q14 -12 28 0' fill='none' stroke='" + accent + "' stroke-width='3' opacity='.7' stroke-linecap='round'/>";
+  } else if (p.kind === 'receipt') {
+    s += "<rect width='400' height='300' fill='#CFC8BC'/>";
+    s += "<rect x='104' y='18' width='192' height='270' fill='#000' opacity='.12'/>";
+    let zig = 'M102 18 L298 18 L298 276 ';
+    for (let i = 0; i < 10; i++) zig += 'L' + f(298 - (i + 1) * 19.6) + ' ' + (i % 2 ? 276 : 284) + ' ';
+    zig += 'L102 276 Z';
+    s += "<path d='" + zig + "' fill='#FFFDF7'/>";
+    const accent = ['#1B6B58', '#8C4B3B', '#3B5B8C'][p.seed % 3];
+    s += "<rect x='124' y='42' width='92' height='10' rx='3' fill='" + accent + "'/><rect x='124' y='58' width='60' height='6' rx='3' fill='#9A9E99'/>";
+    let y = 84;
+    for (let i = 0; i < 7; i++) {
+      s += "<rect x='124' y='" + y + "' width='" + f(r(70, 120)) + "' height='5' rx='2.5' fill='#6D736E' opacity='.6'/><rect x='" + f(r(232, 250)) + "' y='" + y + "' width='" + f(r(20, 38)) + "' height='5' rx='2.5' fill='#6D736E' opacity='.6'/>";
+      y += 20;
+    }
+    s += "<path d='M122 " + (y + 4) + " H280' stroke='#B9BDB8' stroke-width='2' stroke-dasharray='5 5'/>";
+    s += "<rect x='124' y='" + (y + 18) + "' width='46' height='9' rx='3' fill='#3A423E'/><rect x='226' y='" + (y + 16) + "' width='48' height='13' rx='3' fill='" + accent + "'/>";
+    let bx = 140;
+    for (let i = 0; i < 16; i++) {
+      const w = [2, 4, 2, 6, 3][i % 5];
+      s += "<rect x='" + bx + "' y='238' width='" + w + "' height='26' fill='#3A423E' opacity='.8'/>";
+      bx += w + 3;
+    }
+  } else if (p.kind === 'screenshot') {
+    const accents = ['#1B6B58', '#3F6CB0', '#8C5A2B', '#6B4BA8', '#B0455A'][p.seed % 5];
+    const light = ['#F4F6F4', '#EEF3F8'][p.seed % 2];
+    s += "<rect width='400' height='300' fill='" + light + "'/>";
+    s += "<rect width='400' height='46' fill='" + accents + "'/>";
+    s += "<circle cx='26' cy='23' r='9' fill='#fff' opacity='.85'/><rect x='44' y='17' width='90' height='11' rx='5.5' fill='#fff' opacity='.8'/>";
+    s += "<rect x='268' y='14' width='34' height='18' rx='9' fill='#fff' opacity='.25'/><circle cx='336' cy='23' r='4' fill='#fff' opacity='.7'/><circle cx='352' cy='23' r='4' fill='#fff' opacity='.7'/>";
+    if (p.seed % 2 === 0) {
+      for (let i = 0; i < 3; i++) {
+        const y = 62 + i * 70;
+        s += "<rect x='18' y='" + y + "' width='364' height='58' rx='14' fill='#fff'/><rect x='32' y='" + (y + 12) + "' width='34' height='34' rx='10' fill='" + accents + "' opacity='.18'/><circle cx='49' cy='" + (y + 29) + "' r='8' fill='" + accents + "' opacity='.8'/><rect x='80' y='" + (y + 15) + "' width='" + f(r(90, 150)) + "' height='8' rx='4' fill='#3B433F' opacity='.75'/><rect x='80' y='" + (y + 32) + "' width='" + f(r(60, 110)) + "' height='6' rx='3' fill='#7B837E' opacity='.6'/><rect x='322' y='" + (y + 22) + "' width='40' height='14' rx='7' fill='" + accents + "' opacity='.2'/>";
+      }
+    } else {
+      for (let i = 0; i < 4; i++) {
+        const me = i % 2 === 1, y = 60 + i * 46, w = r(130, 210), x = me ? 382 - w : 18;
+        s += "<rect x='" + f(x) + "' y='" + y + "' width='" + f(w) + "' height='32' rx='15' fill='" + (me ? accents : '#E4EAE6') + "' opacity='" + (me ? '.9' : '1') + "'/>";
+        s += "<rect x='" + f(x + 14) + "' y='" + (y + 12) + "' width='" + f(w * 0.55) + "' height='7' rx='3.5' fill='" + (me ? '#fff' : '#6D756F') + "' opacity='.75'/>";
+      }
+      s += "<rect x='18' y='252' width='300' height='32' rx='16' fill='#fff'/><rect x='336' y='252' width='46' height='32' rx='16' fill='" + accents + "'/>";
+    }
+  } else { /* plant */
+    const bgs = [['#E8F1E4', '#BFD8C2'], ['#F4EFE4', '#D9CDB6'], ['#E7EEF4', '#BFD0DE']][p.seed % 3];
+    s += grad(bgs[0], bgs[1]) + "<rect width='400' height='300' fill='url(#g)'/>";
+    const greens = ['#2F7D5B', '#3E8E6B', '#25664A', '#4FA37E'];
+    for (let i = 0; i < 7; i++) {
+      const a = -Math.PI / 2 + (i - 3) * 0.27, len = r(70, 120);
+      const cx = 200 + Math.cos(a) * len * 0.55, cy = 190 + Math.sin(a) * len * 0.62;
+      s += "<ellipse cx='" + f(cx) + "' cy='" + f(cy) + "' rx='" + f(r(16, 24)) + "' ry='" + f(len * 0.42) + "' fill='" + greens[i % 4] + "' transform='rotate(" + f(a * 180 / Math.PI + 90) + ' ' + f(cx) + ' ' + f(cy) + ")' opacity='.92'/>";
+    }
+    s += "<path d='M172 222 H228 L218 286 H182 Z' fill='#C97B4A'/><rect x='166' y='214' width='68' height='14' rx='5' fill='#B2663A'/>";
+    s += "<path d='M200 214 V150' stroke='#2F7D5B' stroke-width='4'/>";
+  }
+  s += '</svg>';
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s).replace(/'/g, '%27');
+}
+
+/* ----------------------------- demo library ----------------------------- */
+const RAW_PHOTOS = [
+  // October 2026 (16) - all placeholder demo data, none read from any device
+  ['doc', '示例文档.pdf', 780, ['示例文档', '这是一段演示文字', '与任何真实照片无关']],
+  ['screenshot', 'grocery-list.png', 620, ['Grocery list', 'Oats', 'Coffee', 'Apples']],
+  ['cat', 'sunbathing-cat.jpg', 2840, ['Sunbathing cat', 'Afternoon nap']],
+  ['landscape', 'sample-1011.jpg', 3120, []],
+  ['receipt', 'receipt-1020.png', 430, ['Sample receipt', 'Receipt No. 0001', 'Total ¥128.00', 'Date 2026-10-20']],
+  ['doc', 'garden-plan.docx', 540, ['Garden plan', 'Water the plants', 'Repot the basil', 'Buy soil']],
+  ['screenshot', 'reminder-01.png', 480, ['Reminder', 'Water plants 18:30', 'Completed today: 2']],
+  ['landscape', 'sample-1008.jpg', 146, [], { compressed: true, origKB: 4120 }],
+  ['food', 'noodle-bowl.jpg', 2260, []],
+  ['doc', 'sample-schedule.xlsx', 610, ['Sample schedule', 'Phase 1: draft', 'Phase 2: review', 'Phase 3: finish']],
+  ['screenshot', 'map-sample.png', 390, ['Navigation', 'Destination: City Park', 'ETA 25 min', 'Distance 8.4 km']],
+  ['cat', 'cat-on-windowsill.jpg', 2710, ['Cat', 'Sunny windowsill']],
+  ['landscape', 'sample-1004.jpg', 3680, []],
+  ['food', 'breakfast-set.jpg', 1820, []],
+  ['plant', 'balcony-plant.jpg', 2100, []],
+  ['screenshot', 'weather-sample.png', 310, ['Weather', 'Cloudy 22°', 'Air quality: good']],
+  // September 2026 (16)
+  ['receipt', 'invoice-0912.png', 420, ['Sample invoice', 'Invoice No. 0002', 'Total $52.40', 'Paid']],
+  ['screenshot', 'todo-list.png', 560, ['Weekend tasks', 'Tidy the desk', 'Water the plants']],
+  ['landscape', 'sample-0926.jpg', 3480, []],
+  ['doc', 'meeting-notes-0912.docx', 730, ['Meeting notes', 'Topic: sample agenda', 'Decision: follow up next week']],
+  ['cat', 'sleeping-cat.jpg', 132, ['Sleeping cat'], { compressed: true, origKB: 2880 }],
+  ['food', 'hotpot.jpg', 3010, []],
+  ['city', 'city-night.jpg', 3560, []],
+  ['receipt', 'receipt-0903.png', 380, ['Sample receipt', 'Receipt No. 0003', 'Total ¥68.00']],
+  ['doc', 'packing-list.md', 92, ['Packing list', 'Adapter', 'Charger', 'Notebook']],
+  ['screenshot', 'chat-sample.png', 510, ['Sample chat', 'See you at noon', 'Sounds good']],
+  ['landscape', 'sample-0914.jpg', 3240, []],
+  ['cat', 'street-cat.jpg', 2620, ['Street cat', 'Orange tabby']],
+  ['food', 'fruit-platter.jpg', 1980, []],
+  ['screenshot', 'agenda-sample.png', 440, ['Today', '10:00 Review', '15:30 Coffee']],
+  ['doc', 'budget-sample.xlsx', 680, ['Sample budget', 'Venue 2,000', 'Catering 800']],
+  ['city', 'night-market.jpg', 2890, []],
+  // August 2026 (16)
+  ['landscape', 'sample-0830.jpg', 3380, []],
+  ['receipt', 'receipt-0830.png', 340, ['Sample receipt', 'Total ¥86.00', '2026-08-30']],
+  ['doc', 'meeting-notes-0828.docx', 760, ['Meeting notes', 'Topic: sample roadmap', 'Decision: share draft']],
+  ['screenshot', 'music-player.png', 420, ['Now playing', 'Ambient sounds', 'Rain']],
+  ['cat', 'stretching-cat.jpg', 2570, ['Cat', 'Stretching']],
+  ['food', 'weekend-bbq.jpg', 128, ['Weekend barbecue'], { compressed: true, origKB: 3410 }],
+  ['landscape', 'sample-0817.jpg', 3150, []],
+  ['plant', 'succulents.jpg', 2340, []],
+  ['screenshot', 'memo-sample.png', 360, ['Memo', 'Buy coffee beans', 'Book a checkup']],
+  ['receipt', 'receipt-0811.png', 460, ['Sample receipt', 'Receipt No. 0004', 'Total ¥240.00']],
+  ['receipt', 'receipt-0809.png', 300, ['Sample receipt', 'Total ¥64.60']],
+  ['city', 'metro-station.jpg', 142, ['Metro Line 2'], { compressed: true, origKB: 3320 }],
+  ['landscape', 'sample-0802.jpg', 3840, []],
+  ['cat', 'calico-cat.jpg', 2790, ['Calico cat']],
+  ['food', 'ice-cream.jpg', 1640, []],
+  ['screenshot', 'storage-sample.png', 410, ['Storage', 'Used 128 GB', 'Free 64 GB']]
+];
+const MONTHS = ['October 2026', 'September 2026', 'August 2026'];
+const MONTH_SHORT = ['Oct', 'Sep', 'Aug'];
+const PHOTOS = RAW_PHOTOS.map((raw, idx) => {
+  const kind = raw[0], name = raw[1], sizeKB = raw[2], ocr = raw[3] || [], extra = raw[4] || {};
+  const id = idx + 1;
+  const mi = idx < 16 ? 0 : idx < 32 ? 1 : 2;
+  const day = 28 - (idx % 16);
+  const hh = 8 + (id * 3) % 11, mm = (id * 17) % 60;
+  const folder = kind === 'screenshot' ? '/Pictures/Screenshots/' : kind === 'receipt' ? '/Download/' : kind === 'doc' ? '/Documents/' : kind === 'landscape' || kind === 'city' || kind === 'cat' || kind === 'plant' ? '/DCIM/Camera/' : '/Pictures/';
+  const p = {
+    id, kind, name, sizeKB, ocr,
+    title: name.replace(/\.[^.]+$/, ''),
+    month: mi, monthLabel: MONTHS[mi], monthShort: MONTH_SHORT[mi], day, hh, mm,
+    dateLabel: MONTH_SHORT[mi] + ' ' + day + ', 2026 · ' + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'),
+    folder, width: 4000, height: 3000,
+    compressed: !!extra.compressed,
+    origKB: extra.origKB || null,
+    hasOriginal: !!extra.compressed,
+    seed: id
+  };
+  p._url = svgFor(p);
+  return p;
+});
+const BY_ID = new Map(PHOTOS.map(p => [p.id, p]));
+function photoURL(p) { return p._url; }
+function boxesFor(p) {
+  if (!p.ocr.length) return [];
+  const rnd = mulberry32(p.seed * 97 + 5);
+  const n = p.ocr.length;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const left = 7 + rnd() * 10;
+    const w = clamp(32 + rnd() * 44, 20, 88 - left);
+    const top = 13 + i * (64 / n) + rnd() * 2;
+    const h = Math.max(6.5, (64 / n) - 2.6);
+    out.push({ x: left, y: top, w, h });
+  }
+  return out;
+}
+
+/* ------------------------------- state ------------------------------- */
+const DEFAULT_DECISIONS = { space: 'A', rules: 'A', label: 'A' };
+const state = {
+  tab: 'photos',
+  stack: [],
+  viewer: null,
+  origViewer: null,
+  adjReturn: null,
+  selectMode: false,
+  selected: new Set(),
+  moreOpen: false,
+  overlay: null,
+  deciding: false,
+  recognizing: false,
+  job: null,
+  jobTimer: null,
+  indexing: { active: true, done: 320, total: 1200, label: 'OCR' },
+  decisions: { ...DEFAULT_DECISIONS },
+  settings: { autoOcr: true, autoEmbed: true, target: 100, advanced: false, language: 'English', folders: ['Downloads/', 'Screenshots/', 'Camera/'] },
+  search: { query: '', tab: 'exact', recents: ['sample', 'receipt', 'garden', 'schedule', 'invoice'] },
+  similar: { threshold: 78, open: false, overrides: {}, baseId: null, rows: [] },
+  originals: { count: 0, kb: 0 }
+};
+(function initOriginals() {
+  PHOTOS.forEach(p => {
+    if (p.compressed && p.hasOriginal) { state.originals.count++; state.originals.kb += (p.origKB || p.sizeKB); }
+  });
+})();
+try {
+  const saved = localStorage.getItem('pg-proto-decisions');
+  if (saved) {
+    const d = JSON.parse(saved);
+    if (d && typeof d === 'object') Object.assign(state.decisions, d);
+  }
+} catch (e) { /* file:// storage may be unavailable */ }
+function saveDecisions() {
+  try { localStorage.setItem('pg-proto-decisions', JSON.stringify(state.decisions)); } catch (e) { /* ignore */ }
+}
+
+/* --------------------------- generic helpers --------------------------- */
+function statusBar(light) {
+  return '<div class="statusbar' + (light ? ' light' : '') + '">' +
+    '<span>9:41</span>' +
+    '<span class="sb-icons">' +
+    '<svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.5" y="6" width="3" height="6" rx="1"/><rect x="9" y="3" width="3" height="9" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1"/></svg>' +
+    '<svg width="15" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0L8 11.5zm0-4.2a6.1 6.1 0 0 0-4.3 1.8L2.3 7.7a8.3 8.3 0 0 1 11.4 0l-1.4 1.4A6.1 6.1 0 0 0 8 7.3zm0-4.2c-2.8 0-5.4 1-7.4 2.8L0 4.5A12 12 0 0 1 8 1.8c3 0 5.9 1 8 2.7l-1.4 1.4A10.4 10.4 0 0 0 8 3.1z"/></svg>' +
+    '<svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x=".5" y=".5" width="21" height="11" rx="3.5" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="15" height="8" rx="2" fill="currentColor"/><path d="M23 4v4a2.2 2.2 0 0 0 0-4z" fill="currentColor" opacity=".5"/></svg>' +
+    '</span></div>';
+}
+function navBar(active) {
+  const items = [
+    ['photos', 'photo', 'Photos'],
+    ['compress', 'compress', state.decisions.label === 'B' ? 'Free up space' : 'Compress'],
+    ['search', 'search', 'Search']
+  ];
+  return '<nav class="navbar" aria-label="Main">' + items.map(it =>
+    '<button class="nav-item' + (active === it[0] ? ' active' : '') + '" onclick="goTab(\'' + it[0] + '\')">' +
+    '<span class="nav-pill">' + ic(it[1], 22) + '</span><span>' + it[2] + '</span></button>'
+  ).join('') + '</nav><div class="gesture-bar"></div>';
+}
+function appBar(title, actions) {
+  return '<header class="appbar"><h1>' + esc(title) + '</h1>' + (actions || '') + '</header>';
+}
+function backBar(title, right) {
+  return '<header class="appbar sel"><button class="icon-btn" onclick="goBack()" aria-label="Back">' + ic('back', 24) + '</button><h1 class="sel-title" style="flex:1;padding-left:4px">' + esc(title) + '</h1>' + (right || '') + '</header>';
+}
+function switchHTML(checked, onclick) {
+  return '<label class="switch" onclick="event.stopPropagation();' + onclick + '"><input type="checkbox" ' + (checked ? 'checked' : '') + ' tabindex="-1"><span class="tr"></span><span class="th"></span></label>';
+}
+function toast(msg) {
+  const el = $('toast'); if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove('show'), 2000);
+}
+function scrollsSnapshot() {
+  const map = {};
+  document.querySelectorAll('#screen .scroll').forEach(el => { if (el.id) map[el.id] = el.scrollTop; });
+  return map;
+}
+function scrollsRestore(map) {
+  Object.keys(map || {}).forEach(id => { const el = document.getElementById(id); if (el) el.scrollTop = map[id]; });
+}
+
+/* ============================== PHOTOS ============================== */
+function cellHTML(p, opts) {
+  opts = opts || {};
+  const score = opts.score;
+  return '<button class="cell' + (opts.selected ? ' sel' : '') + '" onclick="' + opts.onclick + '" aria-label="' + esc(p.name) + '">' +
+    '<img src="' + photoURL(p) + '" alt="" draggable="false">' +
+    (p.compressed ? '<span class="badge-compress' + (score != null ? ' top' : '') + '">' + ic('compress', 11) + '</span>' : '') +
+    (score != null ? '<span class="score-pill">' + score + '%</span>' : '') +
+    (opts.selected ? '<span class="sel-check">' + ic('check', 14) + '</span>' : '') +
+    '</button>';
+}
+function photosPage() {
+  const selecting = state.selectMode;
+  const top = selecting ? selectionTopBar() : appBar('Photos',
+    '<button class="icon-btn" title="Select" aria-label="Select" onclick="enterSelect()">' + ic('checklist', 23) + '</button>' +
+    '<button class="icon-btn" title="Settings" aria-label="Settings" onclick="openSettings()">' + ic('settings', 23) + '</button>');
+  const job = state.job && state.job.running ? state.job : null;
+  let strip = '';
+  if (job) {
+    strip = '<div class="index-strip" onclick="goTab(\'compress\')">' +
+      '<span class="spinner"></span><span class="grow">Compressing <b>' + job.done + ' / ' + job.total + '</b> photos</span>' +
+      ic('chevR', 18) + '</div>';
+  } else if (state.indexing.active) {
+    const ix = state.indexing;
+    const pct = Math.round(ix.done / ix.total * 100);
+    strip = '<div class="index-strip" onclick="openOverlay(\'index\')">' +
+      '<span class="spinner"></span><span class="grow">Indexing · <b>' + ix.label + ' ' + ix.done.toLocaleString() + ' / ' + ix.total.toLocaleString() + '</b> · ' + pct + '%</span>' +
+      ic('chevR', 18) + '</div>';
+  }
+  let grid = '';
+  let lastMonth = -1;
+  let first = true;
+  PHOTOS.forEach((p, i) => {
+    if (p.month !== lastMonth) {
+      if (lastMonth !== -1) grid += '</div>';
+      grid += '<div class="month-h' + (first ? ' first' : '') + '"><span>' + p.monthLabel + '</span><small>' + PHOTOS.filter(x => x.month === p.month).length + ' photos</small></div><div class="grid">';
+      lastMonth = p.month; first = false;
+    }
+    const onclick = selecting ? 'togglePhoto(' + p.id + ')' : 'openPhotoById(' + p.id + ')';
+    grid += cellHTML(p, { selected: state.selected.has(p.id), onclick: onclick });
+  });
+  if (lastMonth !== -1) grid += '</div>';
+  const bottom = selecting ? selectionBar() : navBar('photos');
+  return '<div class="page">' + statusBar(false) + top + strip +
+    '<div class="scroll" id="photosScroll"><div style="height:2px"></div>' + grid + '<div style="height:18px"></div></div>' +
+    bottom + (selecting && state.moreOpen ? selectionMoreMenu() : '') + overlayHTML() + '</div>';
+}
+function selectionTopBar() {
+  const n = state.selected.size;
+  return '<header class="appbar sel">' +
+    '<button class="icon-btn" onclick="exitSelect()" aria-label="Close selection">' + ic('close', 24) + '</button>' +
+    '<h2 class="sel-title" style="flex:1">' + (n > 0 ? n + ' selected' : 'Select photos') + '</h2>' +
+    '<button class="text-btn" onclick="selectAllVisible()">Select all</button></header>';
+}
+function selectionBar() {
+  const n = state.selected.size;
+  const dis = n === 0 ? ' disabled' : '';
+  return '<div class="selbar">' +
+    '<button class="btn-tonal grow" onclick="compressSelection()"' + dis + '>' + ic('compress', 20) + ' Compress</button>' +
+    '<button class="btn-soft" onclick="ocrSelection()"' + dis + '>' + ic('text', 20) + ' OCR</button>' +
+    '<button class="icon-btn soft" onclick="event.stopPropagation();toggleMore()"' + dis + ' aria-label="More">' + ic('more', 22) + '</button>' +
+    '</div><div class="gesture-bar"></div>';
+}
+function selectionMoreMenu() {
+  return '<div class="menu-scrim" style="z-index:22" onclick="toggleMore()"></div>' +
+    '<div class="sel-menu" style="right:12px;bottom:84px;z-index:24">' +
+    '<button onclick="selectionAct(\'Shared\')">' + ic('share', 20) + ' Share</button>' +
+    '<button onclick="selectionAct(\'Export\')">' + ic('export', 20) + ' Export</button>' +
+    '<button onclick="selectionAct(\'Apply rules\')">' + ic('play', 20) + ' Apply rules</button>' +
+    '</div>';
+}
+function enterSelect() {
+  state.selectMode = true; state.selected.clear(); state.moreOpen = false; render();
+}
+function exitSelect() {
+  state.selectMode = false; state.selected.clear(); state.moreOpen = false; render();
+}
+function togglePhoto(id) {
+  if (state.selected.has(id)) {
+    state.selected.delete(id);
+    if (state.selected.size === 0) state.selectMode = false;
+  } else {
+    state.selected.add(id);
+  }
+  state.moreOpen = false;
+  render();
+}
+function selectAllVisible() {
+  PHOTOS.forEach(p => state.selected.add(p.id)); render();
+}
+function toggleMore() { state.moreOpen = !state.moreOpen; render(); }
+function selectionAct(name) {
+  state.moreOpen = false;
+  toast(name + ' · demo action (' + state.selected.size + ' photos)');
+  render();
+}
+function ocrSelection() {
+  const n = state.selected.size;
+  if (!n) return;
+  state.indexing = { active: true, done: 0, total: n, label: 'OCR' };
+  state.selectMode = false; state.selected.clear();
+  toast('OCR queued for ' + n + ' photos');
+  render();
+  // demo: finish quickly
+  const total = n;
+  let done = 0;
+  clearInterval(ocrSelection._t);
+  ocrSelection._t = setInterval(() => {
+    done++;
+    state.indexing.done = Math.min(done, total);
+    if (done >= total) {
+      clearInterval(ocrSelection._t);
+      state.indexing.active = false;
+      toast('OCR finished · ' + total + ' photos');
+    }
+    render();
+  }, 160);
+}
+function openPhotoById(id) {
+  const ids = PHOTOS.map(p => p.id);
+  const idx = ids.indexOf(id);
+  state.viewer = { ids, index: Math.max(0, idx), from: 'photos', query: null };
+  state.origViewer = null; state.adjReturn = null; state.overlay = null;
+  render();
+}
+function compressSelection() {
+  const ids = [...state.selected].filter(id => { const p = BY_ID.get(id); return p && !p.compressed && p.sizeKB > state.settings.target; });
+  if (!ids.length) { toast('Selected photos are already compressed or below target'); return; }
+  state.moreOpen = false;
+  state.overlay = { type: 'compressConfirm', mode: 'selection', ids };
+  render();
+}
+
+/* ============================== COMPRESS HUB ============================== */
+function candidates() {
+  const t = state.settings.target;
+  return PHOTOS.filter(p => !p.compressed && p.sizeKB > t);
+}
+function summaryFor(ids) {
+  const photos = ids.map(id => BY_ID.get(id)).filter(p => p && !p.compressed && p.sizeKB > state.settings.target);
+  const nowKB = photos.reduce((a, p) => a + p.sizeKB, 0);
+  const ceilKB = photos.length * state.settings.target;
+  return { count: photos.length, nowKB, ceilKB, keepKB: nowKB, freedKB: Math.max(0, nowKB - ceilKB) };
+}
+function compressPage() {
+  const job = state.job;
+  const cands = candidates();
+  const total = cands.length;
+  const nowKB = cands.reduce((a, p) => a + p.sizeKB, 0);
+  const ceilKB = total * state.settings.target;
+  const title = state.decisions.label === 'B' ? 'Free up space' : 'Compress';
+  let body = '';
+  if (job && job.running) {
+    body += '<div class="card progress-card">' +
+      '<div class="ptop"><h3>Compressing photos</h3><span class="pct" id="jobPct">' + Math.round(job.done / job.total * 100) + '%</span></div>' +
+      '<div class="pbar"><i id="jobBar" style="width:' + (job.done / job.total * 100) + '%"></i></div>' +
+      '<div class="pcur" id="jobCur">' + esc((BY_ID.get(job.ids[Math.min(job.done, job.total - 1)]) || {}).name || '') + '</div>' +
+      '<div class="pcur" id="jobLabel" style="margin-top:4px">Compressing ' + job.done + ' of ' + job.total + '</div>' +
+      '<button class="btn-soft" onclick="cancelJob()">Cancel</button>' +
+      '</div>';
+  } else if (job && job.finished) {
+    const kept = state.decisions.space !== 'C';
+    const sub = kept
+      ? 'Originals kept in PocketGallery Originals. ' + (state.decisions.space === 'B'
+        ? 'Use “Release originals” below to reclaim the space.'
+        : 'Nothing was deleted. Reclaim the space in your phone\'s Gallery app when you are ready.')
+      : 'Original files were discarded; the space is already free.';
+    body += '<div class="card done-card">' +
+      '<div class="done-ic">' + ic('check', 24) + '</div>' +
+      '<h3>Compressed ' + job.processed + ' photo' + (job.processed === 1 ? '' : 's') + '</h3>' +
+      '<p>' + sub + '</p>' +
+      '<div class="done-actions"><button class="btn-tonal" onclick="goTab(\'photos\')">Open Photos</button>' +
+      '<button class="btn-soft" onclick="dismissJob()">Done</button></div></div>';
+    if (total === 0) body += '<p class="all-caught">Everything else is already compressed or below the target.</p>';
+  }
+  if (!(job && job.running)) {
+    if (total > 0) {
+      body += '<div class="card">' +
+        '<div class="eyebrow">Free up space</div>' +
+        '<h2 class="hero-title">' + total + ' photo' + (total === 1 ? '' : 's') + ' can be compressed</h2>' +
+        '<p class="hero-sub">' + (state.decisions.space === 'C' ? 'Smaller copies replace them in your library. Original files are discarded immediately.' : 'Smaller copies replace them in your library. Full-quality originals stay safe — nothing is deleted.') + '</p>' +
+        '<div class="size-row">' +
+        '<div class="size-col"><div class="lab">Now</div><div class="val">' + fmtKB(nowKB) + '</div></div>' +
+        '<div class="size-arrow">' + ic('arrowR', 22) + '</div>' +
+        '<div class="size-col"><div class="lab">After</div><div class="val accent">≤ ' + fmtKB(ceilKB) + '</div></div>' +
+        '</div>' +
+        '<div class="target-line"><span>Target ' + state.settings.target + ' KB · floor 40</span>' +
+        '<button onclick="openSettings()">Adjust ' + ic('chevR', 15) + '</button></div>' +
+        '</div>' +
+        '<div class="hub-cta">' +
+        '<button class="btn-primary" onclick="openCompressConfirm(\'hub\')">' + ic('compress', 20) + ' Compress ' + total + ' photo' + (total === 1 ? '' : 's') + '</button>' +
+        '<button class="btn-soft choose-btn" onclick="choosePhotos()">Choose photos</button>' +
+        '</div>';
+    } else if (!(job && job.finished)) {
+      body += '<div class="card"><div class="eyebrow">All caught up</div><h2 class="hero-title">Every photo is already compressed</h2>' +
+        '<p class="hero-sub">Photos at or below the ' + state.settings.target + ' KB target are skipped so they never lose quality twice.</p></div>';
+    }
+  }
+  body += originalsCardHTML();
+  return '<div class="page">' + statusBar(false) + appBar(title) +
+    '<div class="scroll" id="compressScroll"><div class="hub-pad">' + body + '</div></div>' +
+    navBar('compress') + overlayHTML() + '</div>';
+}
+function originalsCardHTML() {
+  const d = state.decisions.space;
+  const o = state.originals;
+  if (d === 'C') {
+    return '<div class="card keep-card">' +
+      '<div class="kt"><div class="keep-ic warn-ic">' + ic('warning', 20) + '</div>' +
+      '<div><h3>Originals are not kept</h3><div class="sub">In this mode compression discards the original file</div></div></div>' +
+      '<p>Space is freed immediately and compression cannot be undone. This is the only option that turns off Restore original.</p></div>';
+  }
+  const meta = o.count > 0 ? (o.count + ' original' + (o.count === 1 ? '' : 's') + ' · ' + fmtKB(o.kb) + ' in “PocketGallery Originals”') : 'No originals kept yet — they will appear here after the first compression';
+  let action = '';
+  if (d === 'A') {
+    action = '<div class="steps"><b>To reclaim ' + (o.count ? fmtKB(o.kb) : 'the space') + ':</b> open your phone\'s Gallery app → Albums → PocketGallery Originals → Delete album. PocketGallery never touches it.</div>';
+  } else {
+    action = (o.count > 0
+      ? '<button class="btn-danger" onclick="openOverlay(\'release\')">' + ic('delete', 18) + ' Release originals · frees ' + fmtKB(o.kb) + '</button><div class="mini-note">Deletes the backup copies only; compressed photos stay.</div>'
+      : '') + '<p>You can release the original copies in one explicitly confirmed step inside the app.</p>';
+  }
+  return '<div class="card keep-card">' +
+    '<div class="kt"><div class="keep-ic">' + ic('shield', 20) + '</div>' +
+    '<div><h3>Kept originals</h3><div class="sub">' + meta + '</div></div></div>' +
+    '<p>' + (d === 'A'
+      ? 'PocketGallery never deletes your photos. Full-quality originals live in a normal album in your phone\'s Gallery app, and any compressed photo can be restored from its details.'
+      : 'Full-quality originals are kept in “PocketGallery Originals” in your phone\'s Gallery app so any photo can be restored.') + '</p>' +
+    action + '</div>';
+}
+function choosePhotos() { goTab('photos'); state.selectMode = true; state.selected.clear(); render(); }
+function openCompressConfirm(mode) {
+  let ids;
+  if (mode === 'hub') ids = candidates().map(p => p.id);
+  else ids = state.overlay && state.overlay.ids ? state.overlay.ids : [];
+  if (!ids.length) { toast('Nothing to compress'); return; }
+  state.overlay = { type: 'compressConfirm', mode, ids };
+  render();
+}
+function dismissJob() {
+  clearInterval(state.jobTimer); state.jobTimer = null; state.job = null; render();
+}
+
+/* job simulation */
+function startJob(ids, source) {
+  if (!ids.length) { toast('Nothing to compress'); return; }
+  if (source === 'selection') { state.selectMode = false; state.selected.clear(); state.moreOpen = false; }
+  state.overlay = source === 'selection' ? { type: 'job' } : null;
+  state.job = { ids: ids.slice(), total: ids.length, done: 0, processed: 0, running: true, source };
+  render();
+  clearInterval(state.jobTimer);
+  state.jobTimer = setInterval(jobTick, 90);
+}
+function compressOne(p) {
+  if (!p || p.compressed || p.sizeKB <= state.settings.target) return false;
+  p.origKB = p.sizeKB;
+  p.compressed = true;
+  if (state.decisions.space === 'C') {
+    p.hasOriginal = false;
+  } else {
+    p.hasOriginal = true;
+    state.originals.count++; state.originals.kb += p.origKB;
+  }
+  p.sizeKB = Math.min(p.sizeKB, state.settings.target);
+  return true;
+}
+function jobTick() {
+  const j = state.job;
+  if (!j || !j.running) { clearInterval(state.jobTimer); state.jobTimer = null; return; }
+  const p = BY_ID.get(j.ids[j.done]);
+  if (compressOne(p)) j.processed = (j.processed || 0) + 1;
+  j.done++;
+  const bar = document.getElementById('jobBar'); if (bar) bar.style.width = (j.done / j.total * 100) + '%';
+  const pct = document.getElementById('jobPct'); if (pct) pct.textContent = Math.round(j.done / j.total * 100) + '%';
+  const lab = document.getElementById('jobLabel'); if (lab) lab.textContent = 'Compressing ' + j.done + ' of ' + j.total;
+  const cur = document.getElementById('jobCur'); if (cur) { const np = BY_ID.get(j.ids[Math.min(j.done, j.total - 1)]); if (np) cur.textContent = np.name; }
+  if (j.done >= j.total) {
+    clearInterval(state.jobTimer); state.jobTimer = null;
+    j.running = false; j.finished = true; state.overlay = null;
+    const kept = state.decisions.space !== 'C';
+    toast('Compressed ' + j.total + ' photo' + (j.total === 1 ? '' : 's') + (kept ? ' · originals kept' : ' · originals discarded'));
+    render();
+  }
+}
+function cancelJob() {
+  clearInterval(state.jobTimer); state.jobTimer = null;
+  const done = state.job ? state.job.done : 0;
+  state.job = null; state.overlay = null;
+  toast(done > 0 ? 'Cancelled · ' + done + ' already compressed' : 'Compression cancelled');
+  render();
+}
+function confirmRelease() {
+  const had = state.originals.kb;
+  PHOTOS.forEach(p => { if (p.compressed && p.hasOriginal) { p.hasOriginal = false; } });
+  state.originals.count = 0; state.originals.kb = 0;
+  state.overlay = null;
+  toast('Released originals · ' + fmtKB(had) + ' freed');
+  render();
+}
+
+/* ============================== SEARCH ============================== */
+function resultsFor(query) {
+  const q = query.trim().toLowerCase();
+  if (!q) return { exact: [], related: [] };
+  const exact = [];
+  const exactIds = new Set();
+  PHOTOS.forEach(p => {
+    const hay = (p.name + ' ' + p.ocr.join(' ')).toLowerCase();
+    if (hay.includes(q)) { exact.push(p); exactIds.add(p.id); }
+  });
+  let scored = PHOTOS.filter(p => !exactIds.has(p.id)).map(p => {
+    let score = 0.58 + ((p.id * 37 + 11) % 26) / 100;
+    if (q.includes('cat') && (p.kind === 'cat' || p.ocr.join(' ').toLowerCase().includes('cat'))) score = 0.83 + ((p.id * 7) % 9) / 100;
+    if (q.includes('receipt') && p.kind === 'receipt') score = 0.84 + ((p.id * 5) % 8) / 100;
+    if (q.includes('cat') && p.kind === 'landscape') score = 0.58 + ((p.id * 3) % 12) / 100;
+    return { p, score: Math.min(0.97, score) };
+  });
+  scored.sort((a, b) => b.score - a.score);
+  const related = scored.slice(0, Math.min(12, scored.length)).map(e => ({ id: e.p.id, score: Math.round(e.score * 100) }));
+  return { exact, related };
+}
+function searchBodyHTML() {
+  const q = state.search.query;
+  const s = state.search;
+  if (!q.trim()) {
+    let html = '<div class="search-head"><h2>Recent searches</h2>' +
+      (s.recents.length ? '<button class="text-btn" style="height:34px;font-size:12.5px" onclick="clearRecents()">Clear all</button>' : '') + '</div>';
+    if (s.recents.length) {
+      html += s.recents.map(r =>
+        '<div class="recent-row" onclick="pickRecent(\'' + esc(r).replace(/'/g, "\\'") + '\')">' +
+        '<span class="ric">' + ic('history', 19) + '</span><span class="rq">' + esc(r) + '</span>' +
+        '<button class="rm" aria-label="Remove ' + esc(r) + '" onclick="event.stopPropagation();removeRecent(\'' + esc(r).replace(/'/g, "\\'") + '\')">' + ic('close', 16) + '</button></div>'
+      ).join('');
+    }
+    html += '<div class="search-empty"><div class="eic">' + ic(s.recents.length ? 'search' : 'text', 26) + '</div>' +
+      '<h3>' + (s.recents.length ? 'Search inside your photos' : 'Search OCR text and filenames') + '</h3>' +
+      '<p>Type words from a screenshot, document or receipt. Results also include photos related by meaning.</p></div>';
+    return html;
+  }
+  const res = resultsFor(q);
+  const hasExact = res.exact.length > 0, hasRelated = res.related.length > 0;
+  const tab = (hasExact && hasRelated) ? s.tab : (hasExact ? 'exact' : 'related');
+  let html = '';
+  const total = res.exact.length + res.related.length;
+  if (!total) {
+    return '<div class="search-empty"><div class="eic">' + ic('search', 26) + '</div><h3>No photos match “' + esc(q) + '”</h3><p>Try a word from the text, a filename, or a description.</p></div>';
+  }
+  html += '<div class="search-count">' + total + ' result' + (total === 1 ? '' : 's') + ' for “' + esc(q) + '”</div>';
+  if (hasExact && hasRelated) {
+    html += '<div class="tabs-row">' +
+      '<button class="tab-seg' + (tab === 'exact' ? ' on' : '') + '" onclick="setSearchTab(\'exact\')">Text matches (' + res.exact.length + ')</button>' +
+      '<button class="tab-seg' + (tab === 'related' ? ' on' : '') + '" onclick="setSearchTab(\'related\')">Related by meaning (' + res.related.length + ')</button>' +
+      '</div>';
+  }
+  if (tab === 'exact') {
+    html += '<div class="grid">' + res.exact.map((p, i) => {
+      const globalIdx = i;
+      return cellHTML(p, { onclick: 'openSearchResult(' + globalIdx + ')' });
+    }).join('') + '</div>';
+  } else {
+    if (!hasExact) html += '<div class="section-note">No text match — ranked by similarity to “' + esc(q) + '”.</div>';
+    else html += '<div class="section-note">No text match in these photos — ranked by meaning.</div>';
+    html += '<div class="grid">' + res.related.map((e, i) => {
+      const p = BY_ID.get(e.id);
+      return cellHTML(p, { score: e.score, onclick: 'openRelatedResult(' + i + ')' });
+    }).join('') + '</div>';
+  }
+  return html;
+}
+function searchPage() {
+  return '<div class="page">' + statusBar(false) + appBar('Search') +
+    '<div class="scroll" id="searchScroll" style="flex:1"><div class="search-body" id="searchBody">' + searchBodyHTML() + '</div></div>' +
+    '<div class="search-dock"><div class="search-field">' +
+    '<span class="sf-ic">' + ic('search', 22) + '</span>' +
+    '<input id="searchInput" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Search OCR text, filenames…" value="' + esc(state.search.query) + '" oninput="searchInput(this.value)" onkeydown="if(event.key===\'Enter\'){this.blur()}">' +
+    '<button class="sf-clear" id="searchClear" style="display:' + (state.search.query ? 'grid' : 'none') + '" aria-label="Clear search" onclick="clearSearch()">' + ic('close', 18) + '</button>' +
+    '</div></div>' + navBar('search') + overlayHTML() + '</div>';
+}
+function searchInput(v) {
+  state.search.query = v;
+  const clear = document.getElementById('searchClear'); if (clear) clear.style.display = v ? 'grid' : 'none';
+  const body = document.getElementById('searchBody'); if (body) body.innerHTML = searchBodyHTML();
+}
+function clearSearch() {
+  state.search.query = ''; render();
+  const inp = document.getElementById('searchInput'); if (inp) inp.focus();
+}
+function pickRecent(q) {
+  state.search.query = q; render();
+}
+function removeRecent(q) {
+  state.search.recents = state.search.recents.filter(r => r !== q);
+  const body = document.getElementById('searchBody'); if (body) body.innerHTML = searchBodyHTML();
+}
+function clearRecents() {
+  state.search.recents = [];
+  const body = document.getElementById('searchBody'); if (body) body.innerHTML = searchBodyHTML();
+}
+function setSearchTab(tab) {
+  state.search.tab = tab;
+  const body = document.getElementById('searchBody'); if (body) body.innerHTML = searchBodyHTML();
+}
+function activeResultList() {
+  const res = resultsFor(state.search.query);
+  const hasExact = res.exact.length > 0, hasRelated = res.related.length > 0;
+  const tab = (hasExact && hasRelated) ? state.search.tab : (hasExact ? 'exact' : 'related');
+  return { res, tab };
+}
+function openSearchResult(i) {
+  const { res, tab } = activeResultList();
+  const ids = res.exact.map(p => p.id).concat(res.related.map(e => e.id));
+  const idx = tab === 'exact' ? i : res.exact.length + i;
+  state.viewer = { ids, index: idx, from: 'search', query: state.search.query.trim() };
+  state.origViewer = null; state.overlay = null;
+  if (!state.search.recents.includes(state.search.query.trim())) {
+    state.search.recents = [state.search.query.trim()].concat(state.search.recents).slice(0, 5);
+  }
+  render();
+}
+function openRelatedResult(i) {
+  const { res } = activeResultList();
+  const ids = res.exact.map(p => p.id).concat(res.related.map(e => e.id));
+  const idx = res.exact.length + i;
+  state.viewer = { ids, index: idx, from: 'search', query: state.search.query.trim() };
+  state.origViewer = null; state.overlay = null;
+  render();
+}
+
+/* ============================== VIEWER ============================== */
+function currentViewerPhoto() {
+  const v = state.viewer; if (!v) return null;
+  return BY_ID.get(v.ids[clamp(v.index, 0, v.ids.length - 1)]);
+}
+function viewerPage() {
+  const v = state.viewer;
+  const p = currentViewerPhoto();
+  if (!p) return '<div class="page">' + statusBar(false) + overlayHTML() + '</div>';
+  const total = v.ids.length;
+  const sheetType = state.overlay && (state.overlay.type === 'text' || state.overlay.type === 'details') ? state.overlay.type : null;
+  const showBoxes = p.ocr.length > 0 && (sheetType === 'text' || !!v.query || (state.overlay && state.overlay.type === 'text'));
+  let boxesHTML = '';
+  if (showBoxes) {
+    const boxes = boxesFor(p);
+    const q = (v.query || '').toLowerCase();
+    boxesHTML = p.ocr.map((line, i) => {
+      const b = boxes[i];
+      const hit = !!q && line.toLowerCase().includes(q);
+      const show = sheetType === 'text' ? true : hit;
+      if (!show) return '';
+      return '<div class="ocr-box' + (hit ? ' hit' : '') + '" style="left:' + b.x.toFixed(1) + '%;top:' + b.y.toFixed(1) + '%;width:' + b.w.toFixed(1) + '%;height:' + b.h.toFixed(1) + '%"></div>';
+    }).join('');
+  }
+  let chip = '';
+  if (v.from === 'similar' && v.scores && v.scores[p.id] != null) chip = '<span class="similar-chip">' + v.scores[p.id] + '% similar</span>';
+  else if (v.from === 'neighbors') chip = '<span class="similar-chip">Adjacent</span>';
+  const bottomAction = p.compressed && p.hasOriginal && state.decisions.space !== 'C'
+    ? '<button class="va-btn" onclick="askRestore()">' + ic('restore', 23) + '<span>Restore original</span></button>'
+    : (p.compressed
+      ? '<button class="va-btn" disabled>' + ic('compress', 23) + '<span>Compressed</span></button>'
+      : (p.sizeKB <= state.settings.target
+        ? '<button class="va-btn" disabled>' + ic('compress', 23) + '<span>Small enough</span></button>'
+        : '<button class="va-btn" onclick="askCompressOne()">' + ic('compress', 23) + '<span>Compress</span></button>'));
+  const barHidden = !!sheetType;
+  return '<div class="page viewer-page">' +
+    '<div class="viewer-bg" style="background-image:url(\'' + photoURL(p) + '\')"></div>' +
+    '<div class="viewer-vignette"></div>' +
+    statusBar(true) +
+    '<div class="viewer-top">' +
+    '<button class="icon-btn" onclick="closeViewer()" aria-label="Back">' + ic('back', 24) + '</button>' +
+    '<div class="counter">' + (v.index + 1) + ' / ' + total + chip + '</div>' +
+    '<button class="icon-btn" onclick="openOverlay(\'viewerMenu\')" aria-label="More">' + ic('more', 23) + '</button>' +
+    '</div>' +
+    '<div class="viewer-stage" onclick="photoTap()">' +
+    '<div class="photo-frame"><img src="' + photoURL(p) + '" alt="' + esc(p.name) + '" draggable="false">' + boxesHTML + '</div>' +
+    '</div>' +
+    (!barHidden ? '<div class="viewer-actions">' +
+      '<button class="va-btn" onclick="findSimilar()">' + ic('photoLib', 23) + '<span>Find similar</span></button>' +
+      (p.ocr.length || !p.isVideo ? '<button class="va-btn' + (sheetType === 'text' ? ' active' : '') + '" onclick="openTextSheet()">' + ic('text', 23) + '<span>Text</span></button>' : '') +
+      bottomAction +
+      '</div>' : '') +
+    overlayHTML() + '</div>';
+}
+function closeViewer() {
+  state.overlay = null; state.recognizing = false;
+  if (state.viewer && state.viewer.from === 'similar') {
+    state.viewer = null; render(); return;
+  }
+  state.viewer = null; render();
+}
+function closeViewerToSearch() { state.viewer = state.adjReturn || state.origViewer; state.adjReturn = null; state.overlay = null; render(); }
+function photoTap() {
+  if (state.overlay && (state.overlay.type === 'text' || state.overlay.type === 'details' || state.overlay.type === 'viewerMenu')) {
+    state.overlay = null; render();
+  }
+}
+function openTextSheet() {
+  state.overlay = { type: 'text' }; render();
+}
+function openDetails() {
+  const p = currentViewerPhoto(); if (!p) return;
+  state.overlay = { type: 'details' }; render();
+}
+function askCompressOne() {
+  const p = currentViewerPhoto(); if (!p) return;
+  state.overlay = { type: 'compressConfirm', mode: 'single', ids: [p.id] };
+  render();
+}
+function compressCurrentNow() {
+  const p = currentViewerPhoto(); if (!p) return;
+  const ok = compressOne(p);
+  state.overlay = null;
+  if (!ok) { toast('Already compressed'); render(); return; }
+  toast(state.decisions.space === 'C' ? 'Compressed · original discarded' : 'Compressed · original kept in PocketGallery Originals');
+  render();
+}
+function askRestore() {
+  const p = currentViewerPhoto(); if (!p || !p.hasOriginal) return;
+  state.overlay = { type: 'restoreConfirm' };
+  render();
+}
+function confirmRestore() {
+  const p = currentViewerPhoto(); if (!p) return;
+  if (p.hasOriginal) {
+    state.originals.count = Math.max(0, state.originals.count - 1);
+    state.originals.kb = Math.max(0, state.originals.kb - (p.origKB || 0));
+  }
+  p.hasOriginal = false; p.compressed = false;
+  p.sizeKB = p.origKB || p.sizeKB;
+  state.overlay = null;
+  toast('Original restored');
+  render();
+}
+function recognizeCurrent() {
+  const p = currentViewerPhoto(); if (!p) return;
+  state.recognizing = true; render();
+  setTimeout(() => {
+    p.ocr = ['Sample recognized text', '长按可选择文字并复制'];
+    state.recognizing = false;
+    toast('Text recognized');
+    render();
+  }, 1200);
+}
+function copyAllText() {
+  const p = currentViewerPhoto(); if (!p) return;
+  const text = p.ocr.join('\n');
+  const done = () => toast('Copied all text');
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text) && done());
+    } else { if (fallbackCopy(text)) done(); }
+  } catch (e) { if (fallbackCopy(text)) done(); }
+}
+function fallbackCopy(text) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch (e) { return false; }
+}
+function browseAdjacent() {
+  const v = state.viewer; if (!v) return;
+  if (v.from === 'neighbors') {
+    state.viewer = state.adjReturn; state.adjReturn = null; state.overlay = null; render(); return;
+  }
+  state.adjReturn = { ids: v.ids.slice(), index: v.index, from: v.from, query: v.query, scores: v.scores };
+  const p = currentViewerPhoto();
+  const allIds = PHOTOS.map(x => x.id);
+  state.viewer = { ids: allIds, index: Math.max(0, allIds.indexOf(p.id)), from: 'neighbors', query: null };
+  state.overlay = null;
+  toast('Browsing adjacent photos');
+  render();
+}
+function findSimilar() {
+  const p = currentViewerPhoto(); if (!p) return;
+  if (state.viewer.from === 'similar') { toast('Already viewing similar photos'); return; }
+  state.origViewer = { ids: state.viewer.ids.slice(), index: state.viewer.index, from: state.viewer.from, query: state.viewer.query, scores: state.viewer.scores };
+  state.stack.push('similar');
+  state.similar.baseId = p.id;
+  state.similar.rows = buildSimilarRows(p);
+  state.similar.open = false;
+  state.similar.overrides = {};
+  state.viewer = null; state.overlay = null;
+  render();
+}
+function buildSimilarRows(base) {
+  const pool = PHOTOS.filter(x => x.id !== base.id);
+  const sameKind = pool.filter(x => x.kind === base.kind);
+  const others = pool.filter(x => x.kind !== base.kind);
+  const order = sameKind.concat(others).slice(0, 12);
+  const scores = [96, 93, 91, 88, 86, 84, 82, 79, 74, 70, 66, 62];
+  return order.map((p, i) => ({ id: p.id, score: scores[i] || 60 }));
+}
+function similarPage() {
+  const rows = state.similar.rows.slice().sort((a, b) => b.score - a.score);
+  const threshold = state.similar.threshold;
+  const bands = [];
+  for (let start = 90; start >= 50; start -= 10) {
+    const entries = rows.filter(r => {
+      const b = clamp(Math.floor(r.score / 10) * 10, 0, 90);
+      return b === start;
+    });
+    if (entries.length) bands.push({ start, end: start + 10, entries });
+  }
+  let body = '<div class="sim-summary"><div class="c">' + rows.length + ' similar photos</div>' +
+    '<div class="h">Grouped by confidence. Bands below ' + threshold + '% start folded — tap a header to open one.</div></div>' +
+    '<div class="sens-wrap">' +
+    '<button class="sens-head' + (state.similar.open ? ' open' : '') + '" onclick="toggleSens()">' +
+    '<span class="grow">Sensitivity</span><b id="sensVal">' + threshold + '%</b><span class="chev">' + ic('chevD', 20) + '</span></button>' +
+    (state.similar.open ? '<div class="sens-panel">' +
+      '<input type="range" min="50" max="99" value="' + threshold + '" oninput="sensLabel(this.value)" onchange="sensCommit(this.value)">' +
+      '<p>Matches at or above this score stay in the open bands. Only one sensitivity control exists — here on the results screen.</p></div>' : '') +
+    '</div>';
+  bands.forEach(b => {
+    const foldedDefault = b.end <= threshold;
+    const key = String(b.start);
+    const expanded = state.similar.overrides[key] != null ? state.similar.overrides[key] : !foldedDefault;
+    const title = b.start + '–' + b.end + '%';
+    body += '<div class="band-h" onclick="toggleBand(' + b.start + ')" role="button">' +
+      '<span class="bt">' + title + '</span><span class="bc">' + b.entries.length + '</span><span class="grow"></span>' +
+      (expanded ? '' : '<span class="show">Show</span>') +
+      '<span class="chev">' + ic(expanded ? 'chevD' : 'chevR', 20) + '</span></div>';
+    if (expanded) {
+      body += '<div class="grid">' + b.entries.map(e => {
+        const p = BY_ID.get(e.id);
+        return cellHTML(p, { score: e.score, onclick: 'openSimilarPhoto(' + e.id + ')' });
+      }).join('') + '</div>';
+    }
+  });
+  return '<div class="page">' + statusBar(false) + backBar('Find similar') +
+    '<div class="scroll" id="similarScroll"><div class="similar-wrap">' + body + '</div></div>' + overlayHTML() + '</div>';
+}
+function toggleSens() { state.similar.open = !state.similar.open; render(); }
+function sensLabel(v) { const el = document.getElementById('sensVal'); if (el) el.textContent = v + '%'; }
+function sensCommit(v) { state.similar.threshold = parseInt(v, 10); state.similar.overrides = {}; render(); }
+function toggleBand(start) {
+  const b = state.similar.rows; const rows = b.slice().sort((a, c) => c.score - a.score);
+  const opens = rows.filter(r => clamp(Math.floor(r.score / 10) * 10, 0, 90) === start);
+  const foldedDefault = (start + 10) <= state.similar.threshold;
+  const cur = state.similar.overrides[String(start)] != null ? state.similar.overrides[String(start)] : !foldedDefault;
+  state.similar.overrides[String(start)] = !cur;
+  render();
+}
+function openSimilarPhoto(id) {
+  const rows = state.similar.rows.slice().sort((a, b) => b.score - a.score);
+  const ids = rows.map(r => r.id), idx = Math.max(0, ids.indexOf(id));
+  const scores = {}; rows.forEach(r => scores[r.id] = r.score);
+  state.viewer = { ids, index: idx, from: 'similar', query: null, scores };
+  state.overlay = null;
+  render();
+}
+function closeSimilar() {
+  state.stack.pop();
+  state.viewer = state.origViewer; state.origViewer = null;
+  state.overlay = null;
+  render();
+}
+
+/* ============================== SETTINGS ============================== */
+function settingsPage() {
+  const st = state.settings, d = state.decisions;
+  let html = '<div class="scroll" id="settingsScroll"><div class="settings-wrap">';
+  // Library
+  html += '<div class="sec-label">Library</div><div class="group">' +
+    '<div class="row click" onclick="toast(\'Synced · already up to date\')"><div class="row-ic">' + ic('refresh', 20) + '</div>' +
+    '<div class="row-main"><div class="row-title">Sync now</div><div class="row-sub">Check MediaStore for new or changed photos</div></div>' +
+    '<div class="row-trail">' + ic('chevR', 20) + '</div></div>' +
+    '<div class="row click" onclick="toast(\'Full rescan started\')"><div class="row-ic">' + ic('sync', 20) + '</div>' +
+    '<div class="row-main"><div class="row-title">Rescan media</div><div class="row-sub">Rebuild the index from scratch — keeps OCR and compression</div></div>' +
+    '<div class="row-trail">' + ic('chevR', 20) + '</div></div>' +
+    '<div class="row click" onclick="openFolders()"><div class="row-ic">' + ic('folder', 20) + '</div>' +
+    '<div class="row-main"><div class="row-title">Ignored folders</div><div class="row-sub">' + st.folders.length + ' folder' + (st.folders.length === 1 ? '' : 's') + ' skipped while indexing</div></div>' +
+    '<div class="row-trail">' + ic('chevR', 20) + '</div></div></div>';
+  // Indexing
+  html += '<div class="sec-label">Indexing</div><div class="group">' +
+    '<div class="row"><div class="row-ic">' + ic('text', 20) + '</div>' +
+    '<div class="row-main"><div class="row-title">Auto OCR after sync</div><div class="row-sub">Recognize text in the background after new photos arrive</div></div>' +
+    switchHTML(st.autoOcr, 'toggleSetting(\'autoOcr\')') + '</div>' +
+    '<div class="row"><div class="row-ic">' + ic('photoLib', 20) + '</div>' +
+    '<div class="row-main"><div class="row-title">Auto semantic index</div><div class="row-sub">Build on-device embeddings for similarity and meaning search</div></div>' +
+    switchHTML(st.autoEmbed, 'toggleSetting(\'autoEmbed\')') + '</div></div>';
+  // Compression
+  html += '<div class="sec-label">Compression</div><div class="group">' +
+    '<div class="row-slider"><div class="top"><span class="t">Target size per photo</span><span class="v" id="targetVal">' + st.target + ' KB</span></div>' +
+    '<input type="range" min="40" max="500" step="10" value="' + st.target + '" oninput="targetLabel(this.value)" onchange="targetCommit(this.value)">' +
+    '<div class="cap">Smaller targets free more space. Quality never drops below 40, so text stays readable.</div></div></div>';
+  // Safety card
+  const o = state.originals;
+  if (d.space === 'A') {
+    html += '<div class="safety-card"><div class="sh"><div class="sic">' + ic('shield', 19) + '</div><h4>PocketGallery never deletes your photos</h4></div>' +
+      '<p>Compression replaces a photo with a smaller copy and keeps the full-quality original in the <b>PocketGallery Originals</b> album in your phone\'s Gallery app.</p>' +
+      '<div class="smeta"><span>' + o.count + ' original' + (o.count === 1 ? '' : 's') + ' kept · ' + fmtKB(o.kb) + '</span><span>system album</span></div>' +
+      '<div class="steps" style="margin-top:10px;padding:10px 12px;border-radius:14px;background:rgba(27,107,88,.08);font-size:12px;line-height:1.5;color:var(--on-surface-2)">To reclaim that space, delete the <b>PocketGallery Originals</b> album in the system Gallery app. PocketGallery itself never removes it.</div></div>';
+  } else if (d.space === 'B') {
+    html += '<div class="safety-card"><div class="sh"><div class="sic">' + ic('shield', 19) + '</div><h4>Originals stay until you release them</h4></div>' +
+      '<p>Compression keeps full-quality originals in the <b>PocketGallery Originals</b> system album. Releasing originals deletes only those backup copies.</p>' +
+      '<div class="smeta"><span>' + o.count + ' original' + (o.count === 1 ? '' : 's') + ' kept · ' + fmtKB(o.kb) + '</span></div>' +
+      (o.count ? '<button class="btn-danger" onclick="openOverlay(\'release\')">' + ic('delete', 18) + ' Release originals · frees ' + fmtKB(o.kb) + '</button><div class="tiny">One explicit confirmation · compressed photos stay</div>' : '') +
+      '</div>';
+  } else {
+    html += '<div class="safety-card" style="background:var(--error-container)"><div class="sh"><div class="sic" style="background:var(--error);color:#fff">' + ic('warning', 19) + '</div><h4 style="color:var(--on-error-container)">Originals are discarded on compression</h4></div>' +
+      '<p style="color:var(--on-error-container)">Compressed photos cannot be restored to the original file. Compress hub explains this before every batch.</p></div>';
+  }
+  // Appearance
+  html += '<div class="sec-label">Appearance &amp; language</div><div class="group">' +
+    '<div class="row click" onclick="openOverlay(\'lang\')"><div class="row-ic">' + ic('lang', 20) + '</div>' +
+    '<div class="row-main"><div class="row-title">Language</div></div>' +
+    '<div class="row-trail"><span class="val">' + esc(st.language) + '</span>' + ic('chevR', 20) + '</div></div></div>';
+  // Permissions
+  html += '<div class="sec-label">Permissions</div><div class="group">' +
+    '<div class="row click" onclick="toast(\'Write access is granted\')"><div class="row-ic">' + ic('lock', 20) + '</div>' +
+    '<div class="row-main"><div class="row-title">Modify media access</div><div class="row-sub">Lets compression rewrite photos without a system prompt for each one</div></div>' +
+    '<div class="row-trail">' + (st.writeAccess ? '<span class="ok">' + ic('checkCircle', 18) + ' Granted</span>' : '<span class="warn">Action needed</span>') + '</div></div></div>';
+  // Advanced
+  html += '<div class="sec-label">Advanced</div><div class="group">' +
+    '<button class="collapsible-head' + (st.advanced ? ' open' : '') + '" onclick="toggleAdvanced()"><span class="grow">Advanced tools</span><span class="chev">' + ic('chevD', 22) + '</span></button>' +
+    (st.advanced ? (
+      (d.rules === 'A'
+        ? '<div class="row click" onclick="openRules()"><div class="row-ic">' + ic('play', 20) + '</div>' +
+          '<div class="row-main"><div class="row-title">Rules</div><div class="row-sub">Manual batch OCR and compress by criteria · dry-run preview · no schedule</div></div>' +
+          '<div class="row-trail">' + ic('chevR', 20) + '</div></div>'
+        : '<div class="row"><div class="row-ic">' + ic('play', 20) + '</div>' +
+          '<div class="row-main"><div class="row-title" style="color:var(--on-surface-3)">Rules</div><div class="row-sub">Retired in the chosen option — engine and table removed in F52</div></div></div>') +
+      '<div class="row click" onclick="openOverlay(\'rebuild\')"><div class="row-ic">' + ic('refresh', 20) + '</div>' +
+      '<div class="row-main"><div class="row-title">Rebuild semantic index</div><div class="row-sub">Recompute all on-device image embeddings</div></div>' +
+      '<div class="row-trail">' + ic('chevR', 20) + '</div></div>'
+    ) : '') + '</div>';
+  // About
+  html += '<div class="sec-label">About</div><div class="group"><div class="about-card">' +
+    '<div class="about-row"><span>Version</span><span>0.34.0 (109) · prototype</span></div>' +
+    '<div class="about-row"><span>Build</span><span>Debug · 2026-12-22</span></div>' +
+    '<div class="about-row"><span>Author</span><span>John</span></div>' +
+    '<div class="about-row"><span>Source</span><span>github.com/johntheprime/pocket-gallery</span></div>' +
+    '</div></div>';
+  html += '</div></div>';
+  return '<div class="page">' + statusBar(false) + backBar('Settings') + html + overlayHTML() + '</div>';
+}
+function toggleSetting(key) { state.settings[key] = !state.settings[key]; render(); }
+function targetLabel(v) { const el = document.getElementById('targetVal'); if (el) el.textContent = v + ' KB'; }
+function targetCommit(v) { state.settings.target = parseInt(v, 10); render(); }
+function toggleAdvanced() { state.settings.advanced = !state.settings.advanced; render(); }
+function openFolders() { state.stack.push('folders'); render(); }
+function openRules() { if (state.decisions.rules === 'B') { toast('Rules are retired in this option'); return; } state.stack.push('rules'); render(); }
+function setLanguage(lang) { state.settings.language = lang; state.overlay = null; toast('Language saved · ' + lang); render(); }
+
+/* ============================== RULES ============================== */
+function rulesPage() {
+  const rules = [
+    { name: 'Compress old screenshots', on: true, conds: ['Style: Screenshot', 'Older than 2025'], acts: ['Compress · 100 KB'], note: '12 photos match', legacy: false },
+    { name: 'OCR large receipts', on: true, conds: ['Folder: Download', 'Size > 300 KB'], acts: ['OCR text'], note: '38 photos match', legacy: false },
+    { name: 'Sort camera roll (old)', on: true, conds: ['Folder: DCIM'], acts: ['Compress · 120 KB'], legacy: true, note: 'Unsupported actions skipped: Move to “archived”, Add to album' }
+  ];
+  let html = '<div class="scroll" id="rulesScroll"><div class="rules-wrap">' +
+    '<div class="banner">' + ic('shield', 19) + '<div><b>Manual only.</b> Rules run when you tap Run, after a dry-run preview. Scheduled compression was removed; album and archive actions are no longer available.</div></div>';
+  rules.forEach((r, i) => {
+    html += '<div class="rule-card">' +
+      '<div class="rule-top"><h3>' + esc(r.name) + '</h3>' + switchHTML(r.on, 'toast(\'Rule enabled state is demo-only\')') + '</div>' +
+      '<div class="chip-row">' + r.conds.map(c => '<span class="chip">' + esc(c) + '</span>').join('') + r.acts.map(a => '<span class="chip act">' + esc(a) + '</span>').join('') + '</div>' +
+      (r.legacy ? '<div class="banner warn" style="margin-top:10px;padding:10px 12px;font-size:11.5px">' + ic('warning', 17) + '<div>' + esc(r.note) + '</div></div>' : '') +
+      '<div class="rule-foot"><span class="n">' + esc(r.legacy ? '3 photos would be compressed' : r.note) + '</span>' +
+      '<button class="btn-tonal sm" onclick="openOverlay(\'ruleRun\',' + i + ')">' + ic('play', 17) + ' Run</button></div>' +
+      '</div>';
+  });
+  html += '<button class="btn-outlined" style="width:100%;margin-top:14px" onclick="toast(\'Rule editor is not part of this prototype\')">+ New rule</button>' +
+    '</div></div>';
+  return '<div class="page">' + statusBar(false) + backBar('Rules') + html + overlayHTML() + '</div>';
+}
+
+/* ============================== FOLDERS ============================== */
+function foldersPage() {
+  let html = '<div class="scroll" id="foldersScroll" style="padding-top:4px"><div style="padding:4px 20px 6px;font-size:12.5px;line-height:1.5;color:var(--on-surface-2)">Photos inside these folders are skipped while indexing. Add a folder name or path fragment.</div>' +
+    '<div class="folder-add"><input id="folderInput" placeholder="e.g. Downloads" onkeydown="if(event.key===\'Enter\'){addFolder()}"><button class="btn-tonal sm" onclick="addFolder()">Add</button></div>' +
+    '<div class="group" style="margin-top:4px">' + state.settings.folders.map(f =>
+      '<div class="folder-row"><span class="fic">' + ic('folder', 20) + '</span><span class="fn">' + esc(f) + '</span>' +
+      '<button class="rm" aria-label="Remove ' + esc(f) + '" onclick="removeFolder(\'' + esc(f).replace(/'/g, "\\'") + '\')">' + ic('close', 18) + '</button></div>'
+    ).join('') + (state.settings.folders.length ? '' : '<div style="padding:22px;text-align:center;font-size:13px;color:var(--on-surface-2)">No ignored folders</div>') + '</div>' +
+    '<div style="height:24px"></div></div>';
+  return '<div class="page">' + statusBar(false) + backBar('Ignored folders') + html + overlayHTML() + '</div>';
+}
+function addFolder() {
+  const el = document.getElementById('folderInput'); if (!el) return;
+  let v = el.value.trim(); if (!v) return;
+  if (!v.endsWith('/')) v += '/';
+  if (state.settings.folders.some(f => f.toLowerCase() === v.toLowerCase())) { toast('Already in the list'); return; }
+  state.settings.folders.push(v); render();
+  const inp = document.getElementById('folderInput'); if (inp) inp.focus();
+}
+function removeFolder(f) { state.settings.folders = state.settings.folders.filter(x => x !== f); render(); }
+
+/* ============================== OVERLAYS ============================== */
+function overlayHTML() {
+  const o = state.overlay; if (!o) return '';
+  const p = state.viewer ? currentViewerPhoto() : null;
+  if (o.type === 'index') {
+    return '<div class="scrim" onclick="closeOverlay()"></div><div class="sheet" style="max-height:70%" onclick="event.stopPropagation()">' +
+      '<div class="sheet-handle"></div><div class="sheet-head"><h3>Background indexing</h3></div>' +
+      '<div class="sheet-body" style="padding-bottom:10px">' +
+      '<div class="sum-row" style="display:flex;justify-content:space-between;padding:8px 0;font-size:13.5px"><span>OCR recognition</span><span>' + state.indexing.done.toLocaleString() + ' / ' + state.indexing.total.toLocaleString() + '</span></div>' +
+      '<div class="sum-row" style="display:flex;justify-content:space-between;padding:8px 0;font-size:13.5px"><span>Semantic embeddings</span><span>Queued</span></div>' +
+      '<p style="font-size:12.5px;line-height:1.5;color:var(--on-surface-2);margin:8px 0 14px">Search works while indexing — results appear as text and embeddings are written. New photos are indexed automatically after sync.</p>' +
+      '<button class="btn-soft" style="width:100%" onclick="cancelIndexing()">Cancel OCR</button>' +
+      '</div></div>';
+  }
+  if (o.type === 'compressConfirm') {
+    const info = summaryFor(o.ids);
+    const d = state.decisions.space;
+    const isSingle = o.mode === 'single';
+    const callout = d === 'C'
+      ? '<div class="callout warn">' + ic('warning', 18) + '<div><b>Originals will not be kept.</b> Space is freed immediately, but this cannot be undone — Restore original is unavailable.</div></div>'
+      : '<div class="callout">' + ic('shield', 18) + '<div><b>Nothing is deleted.</b> Full-quality originals (' + fmtKB(info.keepKB) + ') move to the system album “PocketGallery Originals”.' + (d === 'B' ? ' You can release them in one step later.' : ' Reclaim the space in your Gallery app whenever you like.') + '</div></div>';
+    const body =
+      '<div class="sum-row"><span>' + (isSingle ? 'Photo' : 'Photos') + '</span><span>' + info.count + '</span></div>' +
+      '<div class="sum-row"><span>Now</span><span>' + fmtKB(info.nowKB) + '</span></div>' +
+      '<div class="sum-row"><span>After compression</span><span>≤ ' + fmtKB(info.ceilKB) + '</span></div>' +
+      (d === 'C' ? '<div class="sum-row"><span>Space freed now</span><span>' + fmtKB(info.freedKB) + '</span></div>' : '') +
+      callout;
+    return '<div class="scrim" onclick="closeOverlay()"></div>' +
+      '<div class="sheet" style="max-height:80%" onclick="event.stopPropagation()">' +
+      '<div class="sheet-handle"></div><div class="sheet-head"><h3>' + (isSingle ? 'Compress this photo?' : 'Compress ' + info.count + ' photo' + (info.count === 1 ? '' : 's') + '?') + '</h3></div>' +
+      '<div class="sheet-body" style="padding-bottom:6px">' + body +
+      '<div style="display:flex;justify-content:flex-end;gap:6px;margin-top:16px">' +
+      '<button class="btn-soft" style="height:44px;border-radius:22px;padding:0 18px" onclick="closeOverlay()">Cancel</button>' +
+      '<button class="btn-primary" style="width:auto;height:44px;border-radius:22px;padding:0 20px;font-size:14px" onclick="' + (isSingle ? 'compressCurrentNow()' : 'startJob(state.overlay.ids, state.overlay.mode)') + '">' + (isSingle ? 'Compress' : 'Start') + '</button>' +
+      '</div></div></div>';
+  }
+  if (o.type === 'job') {
+    const j = state.job || { done: 0, total: 0, ids: [] };
+    return '<div class="scrim"></div><div class="dialog job-dialog">' +
+      '<h3>Compressing photos</h3>' +
+      '<div class="dialog-body"><div class="sum-row" style="display:flex;justify-content:space-between;padding:4px 0"><span id="jobLabel">Compressing ' + j.done + ' of ' + j.total + '</span><span id="jobPct">' + (j.total ? Math.round(j.done / j.total * 100) : 0) + '%</span></div>' +
+      '<div class="pbar"><i id="jobBar" style="width:' + (j.total ? j.done / j.total * 100 : 0) + '%"></i></div>' +
+      '<div class="pcur" id="jobCur">' + esc(((BY_ID.get(j.ids[Math.min(j.done, j.total - 1)]) || {}).name) || '') + '</div></div>' +
+      '<div class="dialog-actions"><button class="btn-soft" style="height:42px;border-radius:22px;padding:0 18px" onclick="cancelJob()">Cancel</button></div></div>';
+  }
+  if (o.type === 'release') {
+    const oo = state.originals;
+    return '<div class="scrim" onclick="closeOverlay()"></div>' +
+      '<div class="dialog" onclick="event.stopPropagation()"><h3>Release originals?</h3>' +
+      '<div class="dialog-body"><p>This deletes <b>' + oo.count + ' original backup cop' + (oo.count === 1 ? 'y' : 'ies') + '</b> (' + fmtKB(oo.kb) + ') from “PocketGallery Originals”.</p>' +
+      '<p>Your compressed photos stay. Releasing cannot be undone and Restore original will no longer be available for them.</p>' +
+      '<div class="callout warn">' + ic('warning', 18) + '<div>Deletes backup copies inside PocketGallery — this is the only destructive action in option B.</div></div></div>' +
+      '<div class="dialog-actions"><button class="btn-soft" style="height:42px;border-radius:22px;padding:0 18px" onclick="closeOverlay()">Cancel</button>' +
+      '<button class="btn-danger" style="width:auto;height:42px;border-radius:22px;padding:0 18px" onclick="confirmRelease()">Release · free ' + fmtKB(oo.kb) + '</button></div></div>';
+  }
+  if (o.type === 'restoreConfirm') {
+    return '<div class="scrim" onclick="closeOverlay()"></div>' +
+      '<div class="dialog" onclick="event.stopPropagation()"><h3>Restore original?</h3>' +
+      '<div class="dialog-body"><p>The full-quality original replaces the compressed copy. The compressed copy is removed; nothing else is touched.</p></div>' +
+      '<div class="dialog-actions"><button class="btn-soft" style="height:42px;border-radius:22px;padding:0 18px" onclick="closeOverlay()">Cancel</button>' +
+      '<button class="btn-primary" style="width:auto;height:42px;border-radius:22px;padding:0 20px;font-size:14px" onclick="confirmRestore()">Restore</button></div></div>';
+  }
+  if (o.type === 'viewerMenu') {
+    return '<div class="menu-scrim" style="z-index:70" onclick="closeOverlay()"></div>' +
+      '<div class="popover-menu" style="top:88px;right:14px" onclick="event.stopPropagation()">' +
+      '<button onclick="openDetails()">' + ic('info', 20) + ' Details</button>' +
+      (state.viewer.from === 'search' || state.viewer.from === 'neighbors'
+        ? '<button onclick="browseAdjacent()">' + ic('photo', 20) + (state.viewer.from === 'neighbors' ? ' Back to search photo' : ' Browse adjacent') + '</button>' : '') +
+      '</div>';
+  }
+  if (o.type === 'text' && p) {
+    let body;
+    if (state.recognizing) body = '<div class="recognizing"><span class="spinner"></span><span>Recognizing text on device…</span></div>';
+    else if (p.ocr.length) body = '<div class="ocr-doc" tabindex="0">' + p.ocr.map(l => '<p>' + esc(l) + '</p>').join('') + '</div>';
+    else body = '<div class="empty-doc"><div class="eic">' + ic('text', 26) + '</div><p>No text recognized in this photo.</p>' +
+      '<button class="btn-tonal sm" onclick="recognizeCurrent()">' + ic('text', 18) + ' Recognize this photo</button></div>';
+    return '<div class="sheet-scrim" onclick="closeOverlay()"></div>' +
+      '<div class="sheet text-sheet" onclick="event.stopPropagation()">' +
+      '<div class="sheet-handle"></div>' +
+      '<div class="sheet-head"><h3>Text in this photo</h3>' +
+      (p.ocr.length && !state.recognizing ? '<button class="text-btn" onclick="copyAllText()">' + ic('copy', 18) + ' Copy all</button>' : '') +
+      '</div>' + body +
+      (!state.recognizing ? '<div class="sheet-foot">Press and hold the text to select a part of it with the phone\'s text handles.</div>' : '') +
+      '</div>';
+  }
+  if (o.type === 'details' && p) {
+    const saved = p.origKB ? p.origKB - p.sizeKB : 0;
+    const pct = p.origKB ? Math.round(saved / p.origKB * 100) : 0;
+    const keepNote = state.decisions.space === 'C' ? 'Original not kept (discarded on compression)' : (p.hasOriginal ? 'Original kept in “PocketGallery Originals”' : 'Original not available');
+    return '<div class="sheet-scrim dim" onclick="closeOverlay()"></div>' +
+      '<div class="sheet" style="max-height:82%" onclick="event.stopPropagation()">' +
+      '<div class="sheet-handle"></div><div class="sheet-head"><h3>Details</h3></div>' +
+      '<div class="sheet-body" style="padding:0">' +
+      '<div class="detail-list">' +
+      '<div class="detail-row"><span class="dl">Date taken</span><span class="dv">' + esc(p.dateLabel) + '</span></div>' +
+      '<div class="detail-row"><span class="dl">Folder</span><span class="dv">' + esc(p.folder) + '</span></div>' +
+      '<div class="detail-row"><span class="dl">File</span><span class="dv">' + esc(p.name) + '</span></div>' +
+      '<div class="detail-row"><span class="dl">Dimensions</span><span class="dv">' + p.width + ' × ' + p.height + '</span></div>' +
+      '</div>' +
+      '<div class="detail-section">Compression</div>' +
+      '<div class="detail-list">' +
+      '<div class="detail-row"><span class="dl">Status</span><span class="dv ' + (p.compressed ? 'good' : '') + '">' + (p.compressed ? 'Compressed' : 'Original') + '</span></div>' +
+      (p.compressed ? '<div class="detail-row"><span class="dl">Original size</span><span class="dv">' + fmtKB(p.origKB || p.sizeKB) + '</span></div>' +
+        '<div class="detail-row"><span class="dl">Saved</span><span class="dv good">' + fmtKB(saved) + ' (' + pct + '%)</span></div>' : '') +
+      '<div class="detail-row"><span class="dl">Size</span><span class="dv">' + fmtKB(p.sizeKB) + '</span></div>' +
+      '<div class="detail-row"><span class="dl">Original</span><span class="dv">' + keepNote + '</span></div>' +
+      '</div></div></div>';
+  }
+  if (o.type === 'lang') {
+    return '<div class="scrim" onclick="closeOverlay()"></div>' +
+      '<div class="dialog" onclick="event.stopPropagation()"><h3>Language</h3>' +
+      '<div class="dialog-body"><p>Applies immediately. Layout and strings follow the selected language.</p>' +
+      ['English', '简体中文', '繁體中文'].map(l =>
+        '<div class="row click" style="border-radius:14px;min-height:48px;padding:0 10px;margin:2px 0" onclick="setLanguage(\'' + l + '\')">' +
+        '<span style="flex:1;font-size:14.5px;color:var(--on-surface)">' + l + '</span>' +
+        ic(state.settings.language === l ? 'checkCircle' : 'check', 20) + '</div>').join('') +
+      '</div><div class="dialog-actions"><button class="btn-soft" style="height:42px;border-radius:22px;padding:0 18px" onclick="closeOverlay()">Close</button></div></div>';
+  }
+  if (o.type === 'rebuild') {
+    return '<div class="scrim" onclick="closeOverlay()"></div>' +
+      '<div class="dialog" onclick="event.stopPropagation()"><h3>Rebuild semantic index?</h3>' +
+      '<div class="dialog-body"><p>All on-device image embeddings are recomputed from the current recipe. Search and Find similar keep working with existing results meanwhile.</p></div>' +
+      '<div class="dialog-actions"><button class="btn-soft" style="height:42px;border-radius:22px;padding:0 18px" onclick="closeOverlay()">Cancel</button>' +
+      '<button class="btn-primary" style="width:auto;height:42px;border-radius:22px;padding:0 20px;font-size:14px" onclick="closeOverlay();toast(\'Semantic index rebuild started\')">Rebuild</button></div></div>';
+  }
+  if (o.type === 'ruleRun') {
+    return '<div class="scrim" onclick="closeOverlay()"></div>' +
+      '<div class="dialog" onclick="event.stopPropagation()"><h3>Dry run</h3>' +
+      '<div class="dialog-body"><p>3 photos would be compressed to ≤ 100 KB each. No photo would be archived, moved or deleted.</p>' +
+      '<div class="callout">' + ic('shield', 18) + '<div>Originals are kept in “PocketGallery Originals”; nothing is deleted.</div></div></div>' +
+      '<div class="dialog-actions"><button class="btn-soft" style="height:42px;border-radius:22px;padding:0 18px" onclick="closeOverlay()">Cancel</button>' +
+      '<button class="btn-primary" style="width:auto;height:42px;border-radius:22px;padding:0 20px;font-size:14px" onclick="closeOverlay();toast(\'Applied to 3 photos\')">Apply</button></div></div>';
+  }
+  return '';
+}
+function openOverlay(type, arg) {
+  state.overlay = { type, arg };
+  if (type === 'release' || type === 'rebuild' || type === 'lang' || type === 'index') { /* keep viewer if any */ }
+  render();
+}
+function closeOverlay() { state.overlay = null; state.recognizing = false; state.moreOpen = false; render(); }
+function cancelIndexing() { state.indexing.active = false; state.overlay = null; toast('OCR cancelled'); render(); }
+
+/* ============================== navigation / render ============================== */
+function topStack() { return state.stack.length ? state.stack[state.stack.length - 1] : null; }
+function currentScreenHTML() {
+  if (state.viewer) return viewerPage();
+  const top = topStack();
+  if (top === 'similar') return similarPage();
+  if (top === 'settings') return settingsPage();
+  if (top === 'rules') return rulesPage();
+  if (top === 'folders') return foldersPage();
+  if (state.tab === 'compress') return compressPage();
+  if (state.tab === 'search') return searchPage();
+  return photosPage();
+}
+function render() {
+  const saved = scrollsSnapshot();
+  const html = currentScreenHTML();
+  $('screen').innerHTML = html;
+  scrollsRestore(saved);
+  updateDecisionPanel();
+  fitPhone();
+}
+function goTab(tab) {
+  state.tab = tab; state.stack = []; state.viewer = null; state.origViewer = null; state.overlay = null;
+  state.moreOpen = false; state.selectMode = false; state.selected.clear();
+  if (tab === 'photos' || tab === 'compress' || tab === 'search') { /* keep job */ }
+  render();
+}
+function goBack() {
+  if (topStack() === 'similar') { closeSimilar(); return; }
+  state.stack.pop(); state.overlay = null;
+  render();
+}
+function openSettings() { state.stack = ['settings']; state.viewer = null; state.overlay = null; render(); }
+
+/* ============================== decisions panel ============================== */
+function setDecision(key, val) {
+  state.decisions[key] = val;
+  saveDecisions();
+  if (key === 'space' && val === 'C') {
+    // existing originals no longer restorable in this option; do not mutate data here
+  }
+  render();
+}
+function resetDecisions() {
+  state.decisions = { ...DEFAULT_DECISIONS };
+  saveDecisions();
+  render();
+  toast('Decisions reset to recommended');
+}
+function decisionSummaryText() {
+  const d = state.decisions;
+  const space = d.space === 'A' ? 'A — reclaim in the system Gallery (zero in-app deletion)'
+    : d.space === 'B' ? 'B — in-app Release originals with one confirmation'
+    : 'C — compress & discard originals in one step';
+  const rules = d.rules === 'A' ? 'A — keep, trimmed, under Settings → Advanced' : 'B — retire rules entirely';
+  const label = d.label === 'A' ? 'A — Compress' : 'B — Free up space';
+  return 'Space: ' + space + '\nRules: ' + rules + '\nMiddle tab: ' + label;
+}
+function updateDecisionPanel() {
+  const d = state.decisions;
+  document.querySelectorAll('.opt').forEach(el => {
+    const k = el.dataset.dec, v = el.dataset.val;
+    el.classList.toggle('sel', d[k] === v);
+  });
+  const sum = $('decSummary'); if (sum) sum.textContent = decisionSummaryText();
+  const count = $('decCount'); if (count) count.textContent = '3';
+  const qr = $('quickRules'); if (qr) qr.classList.toggle('dim', d.rules === 'B');
+}
+function copyDecisionSummary() {
+  const text = 'PocketGallery UX decisions:\n' + decisionSummaryText();
+  const done = () => toast('Decision summary copied');
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => { if (fallbackCopy(text)) done(); });
+    else if (fallbackCopy(text)) done();
+  } catch (e) { if (fallbackCopy(text)) done(); }
+}
+let decisionsOpen = false;
+function toggleDecisions(force) {
+  decisionsOpen = force != null ? force : !decisionsOpen;
+  $('decisions').classList.toggle('open', decisionsOpen);
+  $('decBtn').classList.toggle('primary', decisionsOpen);
+}
+
+/* ============================== quick views / hash ============================== */
+function jump(name) {
+  state.overlay = null; state.recognizing = false; state.moreOpen = false; state.job = null; clearInterval(state.jobTimer); state.jobTimer = null;
+  state.selectMode = false; state.selected.clear(); state.viewer = null; state.origViewer = null; state.adjReturn = null;
+  if (name === 'photos') { state.tab = 'photos'; state.stack = []; }
+  else if (name === 'select') {
+    state.tab = 'photos'; state.stack = []; state.selectMode = true;
+    [1, 3, 7, 12, 15].forEach(id => state.selected.add(id));
+  } else if (name === 'compress') { state.tab = 'compress'; state.stack = []; }
+  else if (name === 'search') { state.tab = 'search'; state.stack = []; state.search.query = ''; }
+  else if (name === 'viewer') {
+    state.tab = 'photos'; state.stack = []; state.viewer = { ids: PHOTOS.map(p => p.id), index: 3, from: 'photos', query: null };
+  } else if (name === 'ocr') {
+    state.tab = 'photos'; state.stack = [];
+    const doc = PHOTOS.find(p => p.kind === 'doc');
+    state.viewer = { ids: PHOTOS.map(p => p.id), index: PHOTOS.indexOf(doc), from: 'photos', query: null };
+    state.overlay = { type: 'text' };
+  } else if (name === 'similar') {
+    state.tab = 'photos'; state.stack = [];
+    const land = PHOTOS.find(p => p.kind === 'landscape');
+    state.viewer = { ids: PHOTOS.map(p => p.id), index: PHOTOS.indexOf(land), from: 'photos', query: null };
+    state.origViewer = { ids: state.viewer.ids.slice(), index: state.viewer.index, from: 'photos', query: null };
+    state.stack = ['similar'];
+    state.similar.baseId = land.id; state.similar.rows = buildSimilarRows(land);
+    state.similar.open = false; state.similar.overrides = {};
+    state.viewer = null;
+  } else if (name === 'settings') { state.tab = 'photos'; state.stack = ['settings']; }
+  else if (name === 'rules') {
+    if (state.decisions.rules === 'B') { state.tab = 'photos'; state.stack = ['settings']; state.settings.advanced = true; toast('Rules are retired in the chosen option'); }
+    else { state.tab = 'photos'; state.stack = ['settings', 'rules']; }
+  }
+  render();
+}
+function applyHash() {
+  const h = location.hash.replace(/^#/, '');
+  if (!h) return false;
+  const params = {};
+  h.split('&').forEach(kv => { const [k, v] = kv.split('='); if (k && v) params[k] = decodeURIComponent(v); });
+  if (params.space) state.decisions.space = params.space;
+  if (params.rules) state.decisions.rules = params.rules;
+  if (params.label) state.decisions.label = params.label;
+  if (params.view) jump(params.view);
+  if (params.q) { state.tab = 'search'; state.search.query = params.q; render(); }
+  if (params.advanced === '1') { state.tab = 'photos'; state.stack = ['settings']; state.settings.advanced = true; render(); }
+  if (params.space && params.view) render();
+  return true;
+}
+
+/* ============================== theme & fit ============================== */
+function toggleTheme() {
+  const html = document.documentElement;
+  const dark = html.getAttribute('data-theme') !== 'dark';
+  html.setAttribute('data-theme', dark ? 'dark' : 'light');
+  $('themeBtn').textContent = dark ? 'Light preview' : 'Dark preview';
+  try { localStorage.setItem('pg-proto-theme', dark ? 'dark' : 'light'); } catch (e) { /* ignore */ }
+}
+function fitPhone() {
+  const wrap = $('phoneWrap'), phone = $('phone');
+  if (!wrap || !phone) return;
+  const availH = Math.max(300, window.innerHeight - 118);
+  const availW = Math.max(240, Math.min(window.innerWidth - 32, 520));
+  const scale = Math.min(1, availH / 886, availW / 410);
+  phone.style.transform = 'scale(' + scale.toFixed(4) + ')';
+  const meta = wrap.querySelector('.phone-meta');
+  const metaH = meta ? 26 : 0;
+  wrap.style.width = Math.round(410 * scale) + 'px';
+  wrap.style.height = Math.round(886 * scale + metaH) + 'px';
+  phone.style.position = 'absolute';
+  phone.style.left = '50%';
+  phone.style.top = '0';
+  phone.style.transform = 'translateX(-50%) scale(' + scale.toFixed(4) + ')';
+  phone.style.transformOrigin = 'top center';
+}
+function init() {
+  try {
+    const th = localStorage.getItem('pg-proto-theme');
+    if (th === 'dark') { document.documentElement.setAttribute('data-theme', 'dark'); $('themeBtn').textContent = 'Light preview'; }
+  } catch (e) { /* ignore */ }
+  decisionsOpen = true;
+  $('decisions').classList.add('open');
+  if (!applyHash()) render(); else render();
+  if (window.innerWidth < 900) { decisionsOpen = true; } // still visible first time so decisions are noticed
+  fitPhone();
+}
+window.addEventListener('resize', fitPhone);
+window.addEventListener('hashchange', () => { applyHash(); });
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (state.overlay) { closeOverlay(); return; }
+    if (state.viewer) { closeViewer(); return; }
+    if (topStack()) { goBack(); return; }
+  }
+  if (state.viewer && !state.overlay && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+    const v = state.viewer;
+    const next = clamp(v.index + (e.key === 'ArrowRight' ? 1 : -1), 0, v.ids.length - 1);
+    if (next !== v.index) { v.index = next; render(); }
+  }
+});
+init();
+</script>
+</body>
+</html>

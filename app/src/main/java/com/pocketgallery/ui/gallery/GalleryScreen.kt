@@ -47,7 +47,6 @@ import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.FilterAltOff
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PhotoAlbum
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Search
@@ -113,7 +112,6 @@ import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.data.rules.RuleEngine
-import com.pocketgallery.ui.albums.AlbumChooserDialog
 import com.pocketgallery.ui.common.HintIconButton
 import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.theme.DockBottomClearance
@@ -131,9 +129,9 @@ internal fun shouldJumpToLatest(tick: Long, handledTick: Long): Boolean =
     tick > handledTick
 
 /**
- * Month-grouped gallery grid (phase 2): tap opens the viewer, long-press
- * selects; the action bar offers archive / album / OCR / compress / rules.
- * OCR, compress and apply-rules join the bar in phases 3–4.
+ * Month-grouped gallery grid: tap opens the viewer, long-press selects; the
+ * selection bar offers select-all, compress, OCR, share, export, apply-rules
+ * and archive (no delete).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -152,7 +150,6 @@ fun GalleryScreen(
     val state by vm.state.collectAsState()
     val photos by vm.photos.collectAsState()
     val archived by vm.archived.collectAsState()
-    val customAlbums by vm.customAlbums.collectAsState()
     val columns by vm.gridColumns.collectAsState()
     val pendingPlans by vm.pendingPlans.collectAsState()
     val writeRequest by vm.writeRequest.collectAsState()
@@ -304,7 +301,6 @@ fun GalleryScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val snackbar = remember { SnackbarHostState() }
-    var showAlbumDialog by remember { mutableStateOf(false) }
     var showEmbedDialog by remember { mutableStateOf(false) }
     // Media-management settings have no result callback, so re-probe on return.
     DisposableEffect(lifecycleOwner) {
@@ -517,7 +513,6 @@ fun GalleryScreen(
                         }
                     },
                     onExport = { exportLauncher.launch(null) },
-                    onAlbum = { showAlbumDialog = true },
                     onArchive = {
                         if (state.showArchived) vm.requestUnarchiveSelected() else vm.requestArchiveSelected()
                     },
@@ -740,17 +735,6 @@ fun GalleryScreen(
         }
     }
 
-    if (showAlbumDialog) {
-        AlbumChooserDialog(
-            albums = customAlbums,
-            onDismiss = { showAlbumDialog = false },
-            onConfirm = { albumIds, newName ->
-                vm.addSelectionToAlbums(albumIds, newName)
-                showAlbumDialog = false
-            },
-        )
-    }
-
     if (showEmbedDialog) {
         val pending = embedProgress?.pending
         val eta = embedEtaStart
@@ -934,7 +918,6 @@ private fun SelectionBar(
     onRules: () -> Unit,
     onShare: () -> Unit,
     onExport: () -> Unit,
-    onAlbum: () -> Unit,
     onArchive: () -> Unit,
     onClear: () -> Unit,
 ) {
@@ -1004,11 +987,6 @@ private fun SelectionBar(
                         text = { Text(stringResource(R.string.action_export)) },
                         leadingIcon = { Icon(Icons.Default.SaveAlt, null) },
                         onClick = { more = false; onExport() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_add_to_album)) },
-                        leadingIcon = { Icon(Icons.Default.PhotoAlbum, null) },
-                        onClick = { more = false; onAlbum() },
                     )
                     DropdownMenuItem(
                         text = {

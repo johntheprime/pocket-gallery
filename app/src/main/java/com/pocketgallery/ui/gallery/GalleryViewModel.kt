@@ -37,7 +37,8 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Gallery grid + selection + filter. OCR / compress / apply-rules actions
- * join the selection bar in phases 3–4; archive/album live here (no delete).
+ * live in the selection bar; archive lives here (no delete). Custom albums
+ * were removed (system buckets remain for search docs and rules).
  */
 class GalleryViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -106,11 +107,6 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     fun setDiscardOriginal(discard: Boolean) {
         discardOriginal.value = discard
     }
-
-    /** Custom albums for the add-to-album chooser (system = buckets, implicit). */
-    val customAlbums: StateFlow<List<com.pocketgallery.data.db.entity.AlbumEntity>> =
-        repo.observeAlbums()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val photos: StateFlow<List<PhotoEntity>> =
         repo.observeGallery()
@@ -363,31 +359,6 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
             }
             message.value = res to args
             token.value += 1
-        }
-    }
-
-    /**
-     * Add the selection to the chosen custom albums, optionally creating one
-     * first. System albums are buckets — membership there is implicit, so the
-     * chooser only offers custom albums.
-     */
-    fun addSelectionToAlbums(albumIds: List<Long>, newAlbumName: String?) {
-        val ids = selection.value.toList()
-        if (ids.isEmpty()) return
-        viewModelScope.launch {
-            val target = albumIds.toMutableList()
-            newAlbumName?.trim()?.takeIf { it.isNotBlank() }?.let { name ->
-                // Typing the name of an existing album must select it instead
-                // of trying to create a duplicate (which used to add nothing).
-                val albumId = com.pocketgallery.ui.albums.matchingAlbumId(
-                    customAlbums.value,
-                    name,
-                ) ?: repo.createCustomAlbum(name)
-                albumId?.let(target::add)
-            }
-            target.distinct().forEach { repo.addToAlbum(it, ids) }
-            selection.value = emptySet()
-            selectionOnly.value = false
         }
     }
 

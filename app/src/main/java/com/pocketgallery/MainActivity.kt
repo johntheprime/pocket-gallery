@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Photo
-import androidx.compose.material.icons.filled.PhotoAlbum
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -58,8 +57,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import com.pocketgallery.ui.albums.AlbumDetailScreen
-import com.pocketgallery.ui.albums.AlbumsScreen
 import com.pocketgallery.ui.detail.DetailScreen
 import com.pocketgallery.ui.gallery.GalleryScreen
 import com.pocketgallery.ui.rules.RuleEditorScreen
@@ -69,8 +66,8 @@ import com.pocketgallery.ui.settings.SettingsScreen
 import com.pocketgallery.ui.theme.PocketGalleryTheme
 
 /**
- * Manual navigation (Compose when-based, mirroring earlier Android template): three
- * bottom tabs, plus pushed overlays for album detail and the viewer.
+ * Manual navigation (Compose when-based, mirroring earlier Android template): the gallery
+ * and settings tabs, plus pushed overlays for search, rules and the viewer.
  */
 class MainActivity : ComponentActivity() {
 
@@ -91,12 +88,11 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab { Gallery, Albums, Settings }
+private enum class Tab { Gallery, Settings }
 
 /** In-memory nav stack: tab root at bottom, pushed overlays on top. */
 private sealed interface Route {
     data object Root : Route
-    data class AlbumDetail(val albumId: Long) : Route
     data class Viewer(
         val photoIds: List<Long>,
         val startIndex: Int,
@@ -170,31 +166,12 @@ private fun MainTabs(app: android.app.Application) {
                         jumpToLatestTick = jumpToLatestTick,
                         modifier = contentModifier,
                     )
-                    Tab.Albums -> AlbumsScreen(
-                        app = app,
-                        onOpenAlbum = { id -> backStack.add(Route.AlbumDetail(id)) },
-                        modifier = contentModifier,
-                    )
                     Tab.Settings -> SettingsScreen(
                         app = app,
                         onOpenRules = { backStack.add(Route.Rules) },
                         modifier = contentModifier,
                     )
                 }
-            }
-            is Route.AlbumDetail -> saveableState.SaveableStateProvider("album-${route.albumId}") {
-                AlbumDetailScreen(
-                    app = app,
-                    albumId = route.albumId,
-                    onBack = { backStack.removeLastOrNull() },
-                    onOpenViewer = { ids, index ->
-                        backStack.add(
-                            Route.Viewer(ids, index, archiveToggleDisabled = true),
-                        )
-                    },
-                    onBottomBarVisible = { bottomBarVisible = it },
-                    modifier = contentModifier,
-                )
             }
             is Route.Search -> saveableState.SaveableStateProvider("search") {
                 SearchScreen(
@@ -256,13 +233,11 @@ private fun MainTabs(app: android.app.Application) {
                             selected = tab == t,
                             icon = when (t) {
                                 Tab.Gallery -> Icons.Default.Photo
-                                Tab.Albums -> Icons.Default.PhotoAlbum
                                 Tab.Settings -> Icons.Default.Settings
                             },
                             label = stringResource(
                                 when (t) {
                                     Tab.Gallery -> R.string.tab_gallery
-                                    Tab.Albums -> R.string.tab_albums
                                     Tab.Settings -> R.string.tab_settings
                                 },
                             ),

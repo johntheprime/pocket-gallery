@@ -639,3 +639,35 @@ indexing finish.
 queries ignoring changes, and recovery after a transient search failure.
 On-device verification skipped — no device connected (`adb-wireless.sh status`
 offline); install release when a phone is available.
+
+## F45 — Remove the Albums section
+
+**Request.** Remove the albums section from the app: the app has three core
+jobs (OCR search, compression, find similar) and custom albums duplicated what
+the system gallery already does.
+
+**Change.**
+- Deleted the Albums destinations and UI: `AlbumsScreen`,
+  `AlbumDetailScreen`, `AlbumsViewModel`, `AlbumSections`, the album chooser
+  dialog, and the injected `AlbumDetail` route. The bottom dock now has
+  Gallery and Settings.
+- Removed "Add to album" from the selection overflow and the selection state
+  (`customAlbums`, `addSelectionToAlbums`) from `GalleryViewModel`.
+- Removed the custom-album repository methods (`album`, `albumPhotos`,
+  `createCustomAlbum`, `deleteCustomAlbum`, `setAlbumArchived`,
+  `removeFromAlbum`). The `albums` / `album_members` tables and the legacy
+  `addToAlbum` path stay until F52 so stored rules and the schema migration
+  are handled deliberately; system buckets keep being indexed for search docs
+  and rules.
+- `SearchDocWriter` now writes album docs from system bucket names only.
+- Removed the orphaned album UI strings in all four locales and updated the
+  search hint and read-only video copy that still mentioned albums.
+- Deleted `AlbumChooserTest` and `AlbumSectionsTest` with the code they
+  covered.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL;
+all remaining unit tests pass, no `ui.albums` references remain in code, and
+the four locale files have identical key sets (modulo the pre-existing
+zh-rCN/zh-rTW omissions). On-device verification pending.
+
+**Commit.** `PENDING`

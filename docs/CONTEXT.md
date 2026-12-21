@@ -39,7 +39,7 @@ runtime; the manifest declares no network permission at all.
 | Signing | Fresh keystore generated into `secrets/` (gitignored, earlier Android template's layout: `secrets/keystore.properties` + relative storeFile) + `scripts/build-release.sh` |
 | Videos | Read-only in the grid (badge, viewer, album) — never OCR'd or compressed |
 | Scan scope | Index everything in MediaStore images + folder blocklist in Settings; skip `.nomedia` dirs even though root could see them |
-| Albums | System buckets (Camera, Screenshots…) shown as albums + user-defined custom albums |
+| Albums | User-defined custom albums removed in 0.33.0 (F45); system buckets are still indexed for search docs and rules |
 | Multi-select | All actions: archive / album / OCR / compress / apply-rules |
 | Archive | Photo is moved into a real system gallery album ("archived", or "pg-archived"
           if the system already owns an "archived" album) so archived photos surface

@@ -1,8 +1,8 @@
 # TODO — fixes + features in flight
 
 UX refactor plan (three core jobs: OCR search, compression, find similar):
-`docs/UX-REFACTOR-PLAN.md`. F45 removes the Albums section now; later phases
-wait for review.
+`docs/UX-REFACTOR-PLAN.md`. F45 (remove the Albums section) shipped in
+0.33.0; later phases wait for review.
 
 Workflow (see AGENTS.md): one item per commit — implement → unit test where the
 logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release build
@@ -300,3 +300,14 @@ installed. Checked boxes await your on-device check.**
 - [x] Preserved that date in the indexer and repaired originals published by
       0.19.0 from the linked compressed photo's baseline (`IndexedPhotoMergeTest`).
 - [x] Version bumped to 0.19.1 / 65 (fix → patch bump).
+
+## UX refactor — F45 remove the Albums section (0.33.0 / 108)
+
+- [ ] F45 Verify on-device that the bottom dock has only Gallery and Settings,
+      that the selection overflow has no "Add to album", and that search no
+      longer mentions albums. Check this box after verification.
+- [x] Removed the Albums tab/screens/chooser, the add-to-album action and the
+      custom-album repository/UI code; kept bucket indexing and the tables for
+      F52; cleaned the orphaned album strings in all four locales
+      (`docs/FEATURES.md` F45).
+- [x] Version bumped to 0.33.0 / 108 (feature removal → minor bump).

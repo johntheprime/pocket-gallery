@@ -1,5 +1,9 @@
 # TODO — fixes + features in flight
 
+UX refactor plan (three core jobs: OCR search, compression, find similar):
+`docs/UX-REFACTOR-PLAN.md`. F45 removes the Albums section now; later phases
+wait for review.
+
 Workflow (see AGENTS.md): one item per commit — implement → unit test where the
 logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release build
 + install → user verifies → check the box.

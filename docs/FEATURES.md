@@ -612,3 +612,30 @@ semantic search results did not — every related photo looked equally likely.
 `PhotoCell` change keeps the existing similar-grid badge rendering, and search
 results now bind each related row to its own score. On device (0.31.0): `猫`
 shows percentage pills on the related cells, matching the similar-photo grid.
+
+## F44 — Search stays usable while indexing is ongoing
+
+**Request.** Search should be allowed even while indexing is ongoing, instead
+of feeling blocked or showing stale results until sync, OCR and embedding
+indexing finish.
+
+**Change.**
+- Search results stay reactive to the index: Room invalidation flows on
+  `photos`, `search_doc` and `photo_embeddings` feed a coalesced refresh
+  (one per second) into the active query, so hits appear and grow live as
+  indexing writes. A refresh never cancels an in-flight search, and transient
+  database errors keep the previous results instead of ending the stream.
+- Blank queries still ignore index changes and clear results immediately.
+- While sync, OCR or embedding indexing is active, the search screen shows a
+  compact notice (above history, on the empty state, and atop results), and an
+  empty result area explains that matching photos will appear automatically.
+- `GalleryRepository` exposes a shared `syncing` flow so sync started from
+  either the gallery or Settings is reflected in the search notice.
+- Added strings for all four locales (`search_indexing_banner`,
+  `search_indexing_hint`).
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` passes;
+`SearchResultsTest` covers refresh on index change, burst coalescing, blank
+queries ignoring changes, and recovery after a transient search failure.
+On-device verification skipped — no device connected (`adb-wireless.sh status`
+offline); install release when a phone is available.

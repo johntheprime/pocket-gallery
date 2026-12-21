@@ -76,6 +76,7 @@ fun SearchScreen(
 ) {
     val query by vm.queryText.collectAsState()
     val results by vm.results.collectAsState()
+    val indexing by vm.indexing.collectAsState()
     val history by vm.history.collectAsState()
     val columns by vm.gridColumns.collectAsState()
     val keyboard = LocalSoftwareKeyboardController.current
@@ -189,23 +190,39 @@ fun SearchScreen(
     ) { padding ->
         when {
             query.isBlank() -> if (history.isEmpty()) {
-                Hint(
-                    text = stringResource(R.string.search_hint),
-                    modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
-                )
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (indexing.active) {
+                        IndexingNotice()
+                    }
+                    Hint(
+                        text = stringResource(R.string.search_hint),
+                        modifier = Modifier.fillMaxWidth().weight(1f).padding(24.dp),
+                    )
+                }
             } else {
                 SearchHistoryList(
                     entries = history,
                     onPick = vm::setQuery,
                     onRemove = vm::removeHistoryQuery,
                     onClearAll = vm::clearHistory,
+                    indexing = indexing.active,
                     modifier = Modifier.fillMaxSize().padding(padding),
                 )
             }
-            results.isEmpty -> Hint(
-                text = stringResource(R.string.search_no_results, query),
-                modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
-            )
+            results.isEmpty -> if (indexing.active) {
+                Hint(
+                    text = stringResource(R.string.search_indexing_hint),
+                    modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+                )
+            } else {
+                Hint(
+                    text = stringResource(R.string.search_no_results, query),
+                    modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+                )
+            }
             else -> {
                 // One pager over the whole result set: exact matches first,
                 // semantic-only hits after them. The two groups are folded into
@@ -240,6 +257,11 @@ fun SearchScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 4.dp),
                         )
+                    }
+                    if (indexing.active) {
+                        item(key = "indexing", span = { GridItemSpan(maxLineSpan) }) {
+                            IndexingNotice()
+                        }
                     }
                     if (hasExact && hasRelated) {
                         item(key = "section-toggle", span = { GridItemSpan(maxLineSpan) }) {
@@ -307,9 +329,13 @@ private fun SearchHistoryList(
     onPick: (String) -> Unit,
     onRemove: (String) -> Unit,
     onClearAll: () -> Unit,
+    indexing: Boolean,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(modifier) {
+        if (indexing) {
+            item(key = "indexing") { IndexingNotice() }
+        }
         item(key = "history-header") {
             Row(
                 Modifier
@@ -450,6 +476,17 @@ private fun SectionHeader(title: String, hint: String? = null) {
             )
         }
     }
+}
+
+/** Compact notice shown while indexing keeps adding to the search index. */
+@Composable
+private fun IndexingNotice(modifier: Modifier = Modifier) {
+    Text(
+        text = stringResource(R.string.search_indexing_banner),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
+    )
 }
 
 @Composable

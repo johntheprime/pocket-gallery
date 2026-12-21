@@ -8,6 +8,10 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface PhotoDao {
+    /** Invalidation signal when indexed photos change (value is ignored). */
+    @Query("SELECT id FROM photos LIMIT 1")
+    fun observePhotosChanged(): Flow<Long?>
+
     /**
      * Grid source: non-archived ids, newest first. Full rows are reloaded in
      * chunks by the repository — a 10k-row `SELECT *` overflows CursorWindow.

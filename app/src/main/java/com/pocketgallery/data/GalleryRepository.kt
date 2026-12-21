@@ -25,9 +25,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Single entry point for the UI layer (screens expose StateFlows through
@@ -54,15 +60,43 @@ class GalleryRepository(
 
     // --- indexing ---------------------------------------------------------
 
-    suspend fun syncMediaStore(): SyncResult = indexer.sync()
+    private val activeSyncs = AtomicInteger(0)
+    private val _syncing = MutableStateFlow(false)
+
+    /** True while a MediaStore → Room sync is running from any caller. */
+    val syncing: StateFlow<Boolean> = _syncing.asStateFlow()
+
+    private suspend fun trackSync(block: suspend () -> SyncResult): SyncResult {
+        activeSyncs.incrementAndGet()
+        _syncing.value = true
+        return try {
+            block()
+        } finally {
+            if (activeSyncs.decrementAndGet() == 0) _syncing.value = false
+        }
+    }
+
+    suspend fun syncMediaStore(): SyncResult = trackSync { indexer.sync() }
 
     /** Strong refresh: reset the incremental checkpoint and rescan everything. */
-    suspend fun fullRescan(): SyncResult {
+    suspend fun fullRescan(): SyncResult = trackSync {
         settings.saveIndexState(
             com.pocketgallery.data.settings.IndexState(maxIdSeen = 0, maxModifiedSec = 0),
         )
-        return indexer.sync()
+        indexer.sync()
     }
+
+    /**
+     * Emits whenever the tables feeding search change (`photos`, `search_doc`,
+     * `photo_embeddings`). The initial snapshot is dropped so collectors only
+     * react to actual index writes. Search uses this to keep results live while
+     * indexing, OCR or embedding builds are still running.
+     */
+    fun observeSearchIndexChanges(): Flow<Unit> = combine(
+        photoDao.observePhotosChanged(),
+        searchDao.observeSearchDocsChanged(),
+        embeddingDao.observeEmbeddingsChanged(),
+    ) { _, _, _ -> Unit }.drop(1)
 
     // --- gallery ----------------------------------------------------------
 

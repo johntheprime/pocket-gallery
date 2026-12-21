@@ -10,6 +10,10 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface EmbeddingDao {
+    /** Invalidation signal when semantic vectors change (value is ignored). */
+    @Query("SELECT photoId FROM photo_embeddings LIMIT 1")
+    fun observeEmbeddingsChanged(): Flow<Long?>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(rows: List<PhotoEmbeddingEntity>)
 

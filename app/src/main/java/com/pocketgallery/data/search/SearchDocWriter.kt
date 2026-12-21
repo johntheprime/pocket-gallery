@@ -11,8 +11,7 @@ import com.pocketgallery.data.text.BigramTokenizer
  * Owns the `search_doc` content rows (and therefore the FTS index, which Room
  * keeps in sync via triggers). Every code path that changes what a photo can
  * be found by goes through here:
- * - indexer → filenames (+ bucket album names) for touched photos,
- * - album operations → album docs for affected photos (phase 2),
+ * - indexer → filenames (+ system bucket album names) for touched photos,
  * - OCR pipeline → the recognized text (phase 3).
  */
 class SearchDocWriter(
@@ -41,16 +40,10 @@ class SearchDocWriter(
                 .takeIf { it.isNotBlank() }
                 ?.let { docs.add(SearchDocEntity(photoId = photo.id, kind = KIND_FILENAME, content = it)) }
 
-            val albumNames = LinkedHashSet<String>()
-            bucketAlbumNames[photo.bucketId]?.let { albumNames.add(it) }
-            for (member in albumDao.membershipsOf(photo.id)) {
-                albumDao.byId(member.albumId)?.let { albumNames.add(it.name) }
-            }
-            for (name in albumNames) {
-                BigramTokenizer.segmentForIndex(name)
-                    .takeIf { it.isNotBlank() }
-                    ?.let { docs.add(SearchDocEntity(photoId = photo.id, kind = KIND_ALBUM, content = it)) }
-            }
+            val albumName = bucketAlbumNames[photo.bucketId] ?: continue
+            BigramTokenizer.segmentForIndex(albumName)
+                .takeIf { it.isNotBlank() }
+                ?.let { docs.add(SearchDocEntity(photoId = photo.id, kind = KIND_ALBUM, content = it)) }
         }
         searchDao.insertDocs(docs)
     }

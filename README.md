@@ -10,9 +10,9 @@ Chinese README: [中文](README-zh.md).
 
 ## What it does
 
-1. **Gallery** — month-grouped photo grid, multi-select, system buckets + custom
-   albums, reversible archive synced to a system album, blocklist by folder.
-   There is no in-app photo delete: the app never permanently removes photos.
+1. **Gallery** — month-grouped photo grid, multi-select, reversible archive
+   synced to a system album, blocklist by folder. There is no in-app photo
+   delete: the app never permanently removes photos.
 2. **OCR** — ML Kit Chinese text recognition (bundled models, fully offline),
    manual "scan" button, aggressive watermark filter so date stamps don't pollute
    the index; per-photo text tab with tap-to-highlight bounding boxes.

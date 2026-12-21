@@ -62,7 +62,7 @@ import com.pocketgallery.ui.theme.withDockClearance
 import kotlin.math.roundToInt
 
 /**
- * Full-text search (OCR text + filenames + album names). Results keep FTS
+ * Full-text search (OCR text + filenames + system album names). Results keep FTS
  * coverage and open the shared viewer on the tapped row.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)

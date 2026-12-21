@@ -478,11 +478,9 @@ class GalleryRepository(
         return uris
     }
 
-    // --- albums -----------------------------------------------------------
+    // --- albums (system buckets for rules/search; custom albums removed) ---
 
     fun observeAlbums(): Flow<List<AlbumEntity>> = albumDao.observeAll()
-
-    suspend fun album(albumId: Long): AlbumEntity? = albumDao.byId(albumId)
 
     /**
      * photoId → every album id it belongs to: explicit custom-album members
@@ -504,59 +502,13 @@ class GalleryRepository(
         return memberships
     }
 
-    suspend fun albumPhotos(albumId: Long): List<PhotoEntity> {
-        val system = albumDao.byId(albumId)?.takeIf { it.isSystem }
-        return if (system?.bucketId != null) {
-            // A bucket album can hold >10k photos; page the ids instead of
-            // loading a single full-row cursor that would overflow CursorWindow.
-            val bucket = system.bucketId
-            photos(PagedIds.load { limit, offset ->
-                photoDao.photoIdsByBucket(bucket, limit, offset)
-            })
-        } else {
-            val ids = albumDao.memberPhotoIds(albumId)
-            photos(ids)
-        }
-    }
-
-    /** Create a custom album; returns null when the name is taken. */
-    suspend fun createCustomAlbum(name: String): Long? {
-        if (name.isBlank() || albumDao.byName(name.trim()) != null) return null
-        return albumDao.insert(
-            AlbumEntity(
-                name = name.trim(),
-                isSystem = false,
-                bucketId = null,
-                createdAtMs = System.currentTimeMillis(),
-            ),
-        )
-    }
-
-    suspend fun deleteCustomAlbum(albumId: Long) {
-        val album = albumDao.byId(albumId) ?: return
-        if (!album.isSystem) albumDao.deleteById(albumId)
-    }
-
-    suspend fun setAlbumArchived(albumId: Long, archived: Boolean) {
-        albumDao.setArchived(albumId, archived)
-    }
-
-    /** Add photos to a custom album and keep their search docs in step. */
+    /** Add photos to a legacy custom album; the UI no longer creates these. */
     suspend fun addToAlbum(albumId: Long, photoIds: List<Long>): Boolean {
         val album = albumDao.byId(albumId) ?: return false
         if (album.isSystem) return false // system albums mirror buckets; membership is implicit
         albumDao.insertMembers(photoIds.map { AlbumMemberEntity(albumId, it) })
-        reindexAlbumDocs(photoIds)
-        return true
-    }
-
-    suspend fun removeFromAlbum(albumId: Long, photoIds: List<Long>) {
-        albumDao.removeMembers(albumId, photoIds)
-        reindexAlbumDocs(photoIds)
-    }
-
-    private suspend fun reindexAlbumDocs(photoIds: List<Long>) {
         docWriter.reindexGalleryDocs(photos(photoIds))
+        return true
     }
 
     // --- rules (phase 4) ---------------------------------------------------

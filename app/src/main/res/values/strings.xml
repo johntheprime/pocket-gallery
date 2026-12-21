@@ -4,7 +4,6 @@
 
     <!-- Tabs -->
     <string name="tab_gallery">图库</string>
-    <string name="tab_albums">相册</string>
     <string name="tab_settings">设置</string>
 
     <!-- Permissions -->
@@ -30,7 +29,6 @@
     <string name="action_ok">确定</string>
     <string name="action_archive">归档</string>
     <string name="action_unarchive">取消归档</string>
-    <string name="action_add_to_album">加入相册</string>
     <string name="action_share">分享</string>
     <string name="action_export">导出</string>
     <string name="share_chooser_title">分享照片</string>
@@ -38,7 +36,7 @@
     <string name="selection_export_partial">已导出 %1$d 张 · 失败 %2$d</string>
     <string name="action_grid_density">网格密度</string>
     <string name="action_search">搜索</string>
-    <string name="search_hint">搜索 OCR 文字、文件名、相册…</string>
+    <string name="search_hint">搜索 OCR 文字、文件名…</string>
     <string name="search_results">%1$d 个结果</string>
     <string name="search_no_results">没有匹配 “%1$s” 的照片</string>
     <string name="search_indexing_banner">正在建立索引，结果会自动更新</string>
@@ -65,21 +63,6 @@
     <string name="filter_show_archived">已归档</string>
     <string name="filter_show_all">全部照片</string>
 
-    <!-- Albums -->
-    <string name="album_new">新建相册</string>
-    <string name="album_name_hint">相册名称</string>
-    <string name="album_name_taken">名称已存在</string>
-    <string name="album_choose">加入相册</string>
-    <string name="album_added">已加入所选相册</string>
-    <string name="album_empty">空相册</string>
-    <string name="album_system_hint">系统相册（跟随文件夹）</string>
-    <string name="album_archived_section">已归档相册（%1$d）</string>
-    <string name="album_custom_hint">自定义相册</string>
-    <string name="album_none">暂无自定义相册，输入名称即可新建</string>
-    <string name="album_delete">删除相册</string>
-    <string name="album_delete_confirm">删除相册“%1$s”？相册中的照片不会被删除。</string>
-    <string name="album_created">已创建相册</string>
-
     <!-- Viewer / detail -->
     <string name="viewer_of">%1$d / %2$d</string>
     <string name="detail_date">拍摄时间</string>
@@ -105,7 +88,7 @@
     <string name="detail_bucket">文件夹</string>
     <string name="detail_dimensions">尺寸</string>
     <string name="detail_path">路径</string>
-    <string name="detail_readonly_video">视频为只读：可查看或加入相册，不会参与识别和压缩</string>
+    <string name="detail_readonly_video">视频为只读：仅可查看，不会参与识别和压缩</string>
     <string name="action_view_adjacent">查看相邻照片</string>
     <string name="action_back_to_result">返回搜索照片</string>
 

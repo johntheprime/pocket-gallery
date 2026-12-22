@@ -14,6 +14,8 @@ import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.data.settings.AppLanguage
 import com.pocketgallery.data.settings.AutomationSettings
 import com.pocketgallery.data.settings.CompressionSettings
+import com.pocketgallery.data.settings.DockItemStyle
+import com.pocketgallery.data.settings.DockSettings
 import com.pocketgallery.data.settings.LanguageStore
 import com.pocketgallery.embedding.EmbeddingIndexWorker
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +38,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val blocklistError: Boolean = false,
         val compression: CompressionSettings = CompressionSettings(),
         val automation: AutomationSettings = AutomationSettings(),
+        val dock: DockSettings = DockSettings(),
         val manageMediaGranted: Boolean = false,
         val languageTag: String = "",
         val styleKey: String = "meadow",
@@ -65,8 +68,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             language,
             repo.settings.automation,
             repo.settings.themeStyle,
-        ) { granted, tag, automation, style ->
-            Toggles(granted, tag, automation, style)
+            repo.settings.dock,
+        ) { granted, tag, automation, style, dock ->
+            Toggles(granted, tag, automation, style, dock)
         },
     ) { blocklist, text, err, compression, toggles ->
         UiState(
@@ -75,6 +79,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             blocklistError = err,
             compression = compression,
             automation = toggles.automation,
+            dock = toggles.dock,
             manageMediaGranted = toggles.manageMediaGranted,
             languageTag = toggles.languageTag,
             styleKey = toggles.styleKey,
@@ -86,6 +91,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val languageTag: String,
         val automation: AutomationSettings,
         val styleKey: String,
+        val dock: DockSettings,
     )
 
     data class SyncUi(
@@ -162,6 +168,14 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setThemeStyle(styleKey: String) {
         viewModelScope.launch { repo.settings.setThemeStyle(styleKey) }
+    }
+
+    fun setDockTransparencyPercent(percent: Int) {
+        viewModelScope.launch { repo.settings.setDockTransparencyPercent(percent) }
+    }
+
+    fun setDockItemStyle(style: DockItemStyle) {
+        viewModelScope.launch { repo.settings.setDockItemStyle(style) }
     }
 
     /** The media-management page has no result callback; re-check on resume. */

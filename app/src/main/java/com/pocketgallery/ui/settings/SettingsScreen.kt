@@ -2,6 +2,7 @@ package com.pocketgallery.ui.settings
 
 import android.app.Application
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FolderOff
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
@@ -45,6 +47,7 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -96,6 +99,7 @@ import com.pocketgallery.R
 import com.pocketgallery.data.compress.OriginalsSummary
 import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.data.settings.AppLanguage
+import com.pocketgallery.data.settings.DockItemStyle
 import com.pocketgallery.ui.common.Format
 import com.pocketgallery.ui.common.ManageMediaPolicy
 import com.pocketgallery.ui.common.SectionLabel
@@ -143,6 +147,10 @@ fun SettingsScreen(
     var targetKb by remember(state.compression.targetKb) {
         val snapped = ((state.compression.targetKb / 10f).roundToInt() * 10).coerceIn(40, 500)
         mutableFloatStateOf(snapped.toFloat())
+    }
+    // Dock transparency draft value; snaps to 5% steps when the drag finishes.
+    var dockTransparency by remember(state.dock.transparencyPercent) {
+        mutableFloatStateOf(state.dock.transparencyPercent.toFloat())
     }
 
     DisposableEffect(lifecycleOwner) {
@@ -380,6 +388,20 @@ fun SettingsScreen(
                                 targetKb = snapped.toFloat()
                                 vm.setCompressionTargetKb(snapped)
                             },
+                        )
+                        DockTransparencyRow(
+                            percent = dockTransparency,
+                            onPercentChange = { dockTransparency = it },
+                            onPercentChangeFinished = {
+                                val snapped = ((dockTransparency / 5f).roundToInt() * 5)
+                                    .coerceIn(0, 100)
+                                dockTransparency = snapped.toFloat()
+                                vm.setDockTransparencyPercent(snapped)
+                            },
+                        )
+                        DockDisplayRow(
+                            selected = state.dock.itemStyle,
+                            onSelect = vm::setDockItemStyle,
                         )
                         SettingsRow(
                             icon = Icons.Default.Refresh,
@@ -689,6 +711,206 @@ private fun CompressionTargetRow(
             }
         }
     }
+}
+
+/**
+ * Dock translucency slider under Advanced: 0% solid → 100% clear in 5% steps,
+ * persisted when the drag finishes. The floating dock updates immediately.
+ */
+@Composable
+private fun DockTransparencyRow(
+    percent: Float,
+    onPercentChange: (Float) -> Unit,
+    onPercentChangeFinished: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 65.dp)
+                .height(1.dp)
+                .background(scheme.surfaceVariant),
+        )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .background(scheme.surfaceVariant, RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Default.Opacity,
+                        contentDescription = null,
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .padding(start = 13.dp, end = 10.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.settings_dock_transparency_title),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                    )
+                    Text(
+                        stringResource(R.string.settings_dock_transparency_caption),
+                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                Text(
+                    stringResource(
+                        R.string.settings_dock_transparency_value,
+                        percent.roundToInt(),
+                    ),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = scheme.primary,
+                )
+            }
+            Slider(
+                value = percent,
+                onValueChange = onPercentChange,
+                onValueChangeFinished = onPercentChangeFinished,
+                valueRange = 0f..100f,
+                steps = 19,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    stringResource(R.string.settings_dock_transparency_value, 0),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
+                Text(
+                    stringResource(R.string.settings_dock_transparency_value, 100),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** Dock item display selector under Advanced: symbol + text, symbol, or text. */
+@Composable
+private fun DockDisplayRow(
+    selected: DockItemStyle,
+    onSelect: (DockItemStyle) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 65.dp)
+                .height(1.dp)
+                .background(scheme.surfaceVariant),
+        )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .background(scheme.surfaceVariant, RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Default.ViewAgenda,
+                        contentDescription = null,
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .padding(start = 13.dp, end = 10.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.settings_dock_display_title),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                    )
+                    Text(
+                        stringResource(R.string.settings_dock_display_caption),
+                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(scheme.surfaceVariant.copy(alpha = 0.65f))
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                DockItemStyle.entries.forEach { style ->
+                    val isSelected = style == selected
+                    val bg by animateColorAsState(
+                        if (isSelected) scheme.surface else Color.Transparent,
+                        label = "dockDisplayBg",
+                    )
+                    val fg by animateColorAsState(
+                        if (isSelected) scheme.primary else scheme.onSurfaceVariant,
+                        label = "dockDisplayFg",
+                    )
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(bg)
+                            .clickable { onSelect(style) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(style.labelRes()),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = if (isSelected) FontWeight.SemiBold
+                                else FontWeight.Medium,
+                            ),
+                            color = fg,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun DockItemStyle.labelRes(): Int = when (this) {
+    DockItemStyle.ICON_AND_LABEL -> R.string.settings_dock_display_both
+    DockItemStyle.ICON_ONLY -> R.string.settings_dock_display_icon
+    DockItemStyle.LABEL_ONLY -> R.string.settings_dock_display_label
 }
 
 @Composable

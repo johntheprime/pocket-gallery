@@ -45,7 +45,7 @@ Background and decisions: [docs/CONTEXT.md](docs/CONTEXT.md). Chinese README:
 
 ## Status
 
-Current release: **1.4.1**. See [docs/TODO.md](docs/TODO.md) for the per-item
+Current release: **1.5.0**. See [docs/TODO.md](docs/TODO.md) for the per-item
 build/commit trail and [docs/FIXES.md](docs/FIXES.md) for the fix log.
 
 ## Releases

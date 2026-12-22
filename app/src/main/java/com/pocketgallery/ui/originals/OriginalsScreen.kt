@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketgallery.R
 import com.pocketgallery.ui.common.Format
+import com.pocketgallery.ui.common.AppAlertDialog
 import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.gallery.PhotoCell
 
@@ -410,7 +411,7 @@ fun OriginalsScreen(
     }
 
     if (deleteConfirm) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { deleteConfirm = false },
             title = { Text(stringResource(R.string.originals_delete_confirm_title)) },
             text = {

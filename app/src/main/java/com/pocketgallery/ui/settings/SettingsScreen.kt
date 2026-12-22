@@ -102,6 +102,7 @@ import com.pocketgallery.ui.common.SettingsCard
 import com.pocketgallery.ui.common.SettingsRow
 import com.pocketgallery.ui.common.TrailingChevron
 import com.pocketgallery.ui.common.TrailingValue
+import com.pocketgallery.ui.common.AppAlertDialog
 import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.theme.ThemeStyle
 import com.pocketgallery.ui.theme.colorSchemeFor
@@ -578,7 +579,7 @@ fun SettingsScreen(
     }
 
     if (releaseConfirm) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { releaseConfirm = false },
             title = { Text(stringResource(R.string.compress_release_title)) },
             text = {
@@ -618,7 +619,7 @@ fun SettingsScreen(
     }
 
     if (rescanConfirm) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { rescanConfirm = false },
             title = { Text(stringResource(R.string.settings_rescan_confirm_title)) },
             text = { Text(stringResource(R.string.settings_rescan_confirm_body)) },
@@ -639,7 +640,7 @@ fun SettingsScreen(
     }
 
     if (rebuildConfirm) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { rebuildConfirm = false },
             title = { Text(stringResource(R.string.settings_rebuild_confirm_title)) },
             text = { Text(stringResource(R.string.settings_rebuild_confirm_body)) },

@@ -120,6 +120,7 @@ import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.model.OcrStatus
 import com.pocketgallery.data.ocr.BoxNormalizer
 import com.pocketgallery.ui.common.Format
+import com.pocketgallery.ui.common.AppAlertDialog
 import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.gallery.photoUri
 import kotlinx.coroutines.withTimeoutOrNull
@@ -500,7 +501,7 @@ fun DetailScreen(
     }
 
     restoreTarget?.let { (backupId, targetId) ->
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { restoreTarget = null },
             title = { Text(stringResource(R.string.detail_restore_original)) },
             text = { Text(stringResource(R.string.detail_restore_confirm)) },

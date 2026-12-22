@@ -1064,3 +1064,15 @@ compressed).
   27,660 and 52.4 GB, language switch applies instantly, Originals screen lists
   backups grouped by month with Restore/Delete actions.
 
+**Commit.** `68b514f`
+
+## F58 — Dialog localization without mutating Activity resources (0.42.3 / 122)
+
+- Added `AppAlertDialog` (Design.kt) wrapping dialog title/text/action content in
+  a localized context derived from `LocaleManager.language`; replaced
+  AlertDialog usages across Gallery, Compress, Settings, Detail and Originals.
+- Removed the Activity `updateConfiguration` mutation that prevented the
+  Compose root from re-providing the localized context on the second toggle;
+  language switching now works instantly in both directions while sheets and
+  dialogs stay in the selected language.
+

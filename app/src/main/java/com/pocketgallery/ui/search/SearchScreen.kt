@@ -31,7 +31,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -80,7 +79,6 @@ fun SearchScreen(
     app: Application,
     onOpenViewer: (photos: List<PhotoEntity>, startIndex: Int, query: String?) -> Unit,
     onBack: (() -> Unit)? = null,
-    onOpenSettings: (() -> Unit)? = null,
     dockVisible: Boolean = true,
     modifier: Modifier = Modifier,
     vm: SearchViewModel = viewModel(factory = VMFactory.of { SearchViewModel(app) }),
@@ -138,37 +136,9 @@ fun SearchScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(padding),
+                .padding(padding)
+                .statusBarsPadding(),
         ) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .height(52.dp)
-                    .padding(end = 10.dp),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (onOpenSettings != null) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f),
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(50))
-                            .clickable(onClick = onOpenSettings),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Default.Settings,
-                                contentDescription = stringResource(R.string.tab_settings),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
-            }
             Box(Modifier.fillMaxSize().weight(1f)) {
             when {
                 query.isBlank() -> if (history.isEmpty()) {

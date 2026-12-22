@@ -113,6 +113,7 @@ import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.ui.common.Format
+import com.pocketgallery.ui.common.AppAlertDialog
 import com.pocketgallery.ui.common.VMFactory
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -735,7 +736,7 @@ fun GalleryScreen(
                 formatEta(remainingMs)
             } else null
         } else null
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { showEmbedDialog = false },
             title = { Text(stringResource(R.string.task_embed)) },
             text = {
@@ -772,7 +773,7 @@ fun GalleryScreen(
     }
 
     compressEstimate?.let { estimate ->
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = vm::cancelCompressSelection,
             title = { Text(stringResource(R.string.compress_estimate_title)) },
             text = {

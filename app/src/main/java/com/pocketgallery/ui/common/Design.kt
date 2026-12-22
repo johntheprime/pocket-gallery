@@ -14,19 +14,67 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pocketgallery.LocaleManager
+
+/**
+ * AlertDialog whose title/text/actions are wrapped in the current localized
+ * context. Compose dialogs run in their own window subcomposition whose
+ * LocalContext does not follow an in-session language switch; wrapping the
+ * content keeps dialogs in the selected language without restarting.
+ */
+@Composable
+fun AppAlertDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissButton: (@Composable () -> Unit)? = null,
+    icon: (@Composable () -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = { DialogLocalized { confirmButton() } },
+        modifier = modifier,
+        dismissButton = dismissButton?.let { content -> { DialogLocalized { content() } } },
+        icon = icon?.let { content -> { DialogLocalized { content() } } },
+        title = title?.let { content -> { DialogLocalized { content() } } },
+        text = text?.let { content -> { DialogLocalized { content() } } },
+    )
+}
+
+@Composable
+private fun DialogLocalized(content: @Composable () -> Unit) {
+    val language = LocaleManager.language
+    val base = LocalContext.current
+    val localized = remember(language, base) { LocaleManager.contextFor(base, language) }
+    val config = remember(localized) { localized.resources.configuration }
+    CompositionLocalProvider(
+        LocalContext provides localized,
+        LocalConfiguration provides config,
+    ) {
+        content()
+    }
+}
 
 /** Uppercase-ish muted group label above a settings group (prototype style). */
 @Composable

@@ -98,9 +98,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             val styleKey by Container.settings.themeStyle.collectAsState(initial = "meadow")
             val language = LocaleManager.language
-            LaunchedEffect(language) {
-                LocaleManager.applyActivityConfiguration(this@MainActivity, language)
-            }
             val baseContext = LocalContext.current
             val localized = remember(language) { LocaleManager.contextFor(baseContext, language) }
             val config = remember(localized) { localized.resources.configuration }

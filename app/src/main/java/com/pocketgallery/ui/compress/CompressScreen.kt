@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketgallery.R
 import com.pocketgallery.ui.common.Format
+import com.pocketgallery.ui.common.AppAlertDialog
 import com.pocketgallery.ui.common.VMFactory
 
 /**
@@ -369,7 +370,7 @@ fun CompressScreen(
     }
 
     confirm?.let { estimate ->
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = vm::cancelConfirm,
             title = { Text(stringResource(R.string.compress_estimate_title)) },
             text = {
@@ -417,7 +418,7 @@ fun CompressScreen(
 
     if (releaseConfirm) {
         val o = originals
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = vm::cancelReleaseOriginals,
             title = { Text(stringResource(R.string.compress_release_title)) },
             text = {

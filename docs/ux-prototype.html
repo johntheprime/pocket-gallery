@@ -171,6 +171,12 @@ html[data-theme="dark"] .dock{border-color:rgba(255,255,255,.14);box-shadow:0 16
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;height:34px;padding:0 13px;border-radius:10px;border:1px solid var(--outline);background:transparent;color:var(--on-surface);font-size:12.5px;font-weight:550;cursor:pointer}
 .chip.on{background:var(--primary-container);border-color:transparent;color:var(--on-primary-container);font-weight:650}
+.seg{display:flex;gap:3px;padding:3px;margin:12px;border-radius:14px;background:color-mix(in srgb, var(--surface-2) 75%, transparent)}
+.seg-btn{flex:1;height:38px;border:0;border-radius:11px;background:transparent;color:var(--on-surface-2);font-size:13px;font-weight:500;cursor:pointer}
+.seg-btn.on{background:var(--surface);color:var(--primary);font-weight:650;box-shadow:var(--shadow-1)}
+.seg-body{border-top:1px solid var(--surface-2)}
+.opt-body{padding:16px}
+.list-hdr{padding:12px 16px 4px}
 .opt-head{display:flex;align-items:center;gap:13px}
 .opt-head .ot{flex:1;font-size:15px;font-weight:500}
 .opt-head .ov{font-size:12.5px;font-weight:650;color:var(--primary);white-space:nowrap}
@@ -321,7 +327,7 @@ html[data-theme="dark"] .toast{background:#E4EFE9;color:#16201B}
       <div class="brand-mark" id="brandMark"></div>
       <div>
         <div class="brand-title">PocketGallery</div>
-        <div class="brand-sub">Interactive UX prototype · mirrors the shipped app (1.2.2) · synthetic data only</div>
+        <div class="brand-sub">Interactive UX prototype · mirrors the shipped app (1.2.3) · synthetic data only</div>
       </div>
     </div>
     <div class="tools">
@@ -455,7 +461,7 @@ function freshState() {
     selectMode: false,
     dragPaint: null,
     compress: {
-      chars: 100, expanded: { chars: true, months: false, folders: false },
+      chars: 100, mode: 'text',
       running: null, finished: null, timer: null,
       originals: photos.filter(p => p.backup).map(p => ({ id: p.backupId, photoId: p.id }))
     },
@@ -778,18 +784,6 @@ function compressScreen(pushed) {
       ${rec.length && cand.length > st.count ? `<button class="btn outline" onclick="requestCompress('all')">Compress all ${fmtCount(cand.length)}</button>` : ''}
       <div class="tiny safety">${SAFETY}</div>
     </div>`;
-  const charsCard = () => `<div class="card hub-card">
-      <div class="opt-head">
-        <span class="tile">${ic('text', 20)}</span>
-        <span class="ot">By text amount</span>
-        <span class="ov">≥ ${fmtCount(c.chars)} characters</span>
-      </div>
-      <div class="tiny" style="margin-top:8px">Recommended photos need at least this many recognized characters.</div>
-      <div class="chips">
-        ${[20,50,100,200,500].map(n => `<button class="chip ${c.chars===n?'on':''}" onclick="setChars(${n})">${fmtCount(n)}+</button>`).join('')}
-      </div>
-      <div class="tiny" style="margin-top:6px">${fmtCount(rec.length)} recommended photos at this threshold</div>
-    </div>`;
   const groupRow = (key, title, sub, photos) => {
     const e = estimate(photos);
     return `<div class="grow-row">
@@ -797,16 +791,29 @@ function compressScreen(pushed) {
       <button class="gbtn" onclick="requestGroup('${key}')">Compress</button>
     </div>`;
   };
-  const groupCard = (key, title, icon, groups, rowFn) => {
-    const open = c.expanded[key];
-    return `<div class="card">
-      <div class="group-hdr" onclick="toggleExpanded('${key}')">
-        <span class="tile">${ic(icon, 20)}</span>
-        <div class="grow"><h4>${title}</h4><div class="gsub">${groups.length} groups · ${fmtCount(groups.reduce((a,g)=>a+g.photos.length,0))} photos</div></div>
-        <span class="chev">${ic(open ? 'chevU' : 'chevD', 20)}</span>
-      </div>
-      ${open ? groups.map(rowFn).join('') : ''}
-    </div>`;
+  const optionsCard = () => {
+    const mode = c.mode || 'text';
+    const seg = `<div class="seg">${[['text','Text'],['months','Month'],['folders','Folder']].map(([k, l]) => `<button class="seg-btn ${mode === k ? 'on' : ''}" onclick="setBatchMode('${k}')">${l}</button>`).join('')}</div>`;
+    let body;
+    if (mode === 'months') {
+      body = `<div class="tiny list-hdr">${months.length} groups · ${fmtCount(months.reduce((a, g) => a + g.photos.length, 0))} photos</div>`
+        + months.map(g => groupRow(`month:${g.key}`, `${String(g.month).padStart(2, '0')}/${g.year}`, '', g.photos)).join('')
+        + '<div style="height:6px"></div>';
+    } else if (mode === 'folders') {
+      body = `<div class="tiny list-hdr">${folders.length} groups · ${fmtCount(folders.reduce((a, g) => a + g.photos.length, 0))} photos</div>`
+        + folders.map(g => groupRow(`folder:${g.key}`, g.folder, g.path, g.photos)).join('')
+        + '<div style="height:6px"></div>';
+    } else {
+      body = `<div class="opt-body">
+        <div class="opt-head"><span class="ot">By text amount</span><span class="ov">≥ ${fmtCount(c.chars)} characters</span></div>
+        <div class="tiny" style="margin-top:4px">Recommended photos need at least this many recognized characters.</div>
+        <div class="chips">
+          ${[20,50,100,200,500].map(n => `<button class="chip ${c.chars===n?'on':''}" onclick="setChars(${n})">${fmtCount(n)}+</button>`).join('')}
+        </div>
+        <div class="tiny" style="margin-top:8px">${fmtCount(rec.length)} recommended photos at this threshold</div>
+      </div>`;
+    }
+    return `<div class="card">${seg}<div class="seg-body">${body}</div></div>`;
   };
   const origCard = () => `<div class="card">
       <div class="row ${originalCount() ? '' : 'static'}" ${originalCount() ? 'onclick="openOriginals()"' : ''}>
@@ -845,10 +852,7 @@ function compressScreen(pushed) {
     body = section('Overview', allDoneCard()) + section('Storage &amp; originals', origCard());
   } else {
     body = section('Overview', overviewCard())
-      + section('Batch options',
-        charsCard()
-        + groupCard('months', 'By month', 'calendar', months, g => groupRow(`month:${g.key}`, `${String(g.month).padStart(2,'0')}/${g.year}`, '', g.photos))
-        + groupCard('folders', 'By folder', 'folder', folders, g => groupRow(`folder:${g.key}`, g.folder, g.path, g.photos)))
+      + section('Batch options', optionsCard())
       + section('Storage &amp; originals', origCard())
       + section('Hand-pick', handPickCard());
   }
@@ -863,6 +867,7 @@ function dockTab(active) {
   const tab = (id, label, icon) => `<button class="dock-tab ${active === id ? 'on' : ''}" onclick="gotoRoot('${id}')"><span class="di">${ic(icon, 19)}</span>${label}</button>`;
   return tab('photos','Photos','photos') + tab('compress','Compress','compress') + tab('search','Search','search');
 }
+function setBatchMode(k) { S.compress.mode = k; render(); }
 function setChars(n) { S.compress.chars = n; render(); }
 function toggleExpanded(k) { S.compress.expanded[k] = !S.compress.expanded[k]; render(); }
 function choosePhotos() { gotoRoot('photos'); S.selectMode = true; render(); }
@@ -1095,7 +1100,7 @@ function settingsScreen() {
       <div class="section-label">About</div>
       <div class="card">
         <div class="card-pad" style="display:grid;grid-template-columns:96px 1fr;gap:8px;font-size:12px">
-          <span style="color:var(--on-surface-2)">Version</span><span>PocketGallery 1.2.2 (versionCode 127)</span>
+          <span style="color:var(--on-surface-2)">Version</span><span>PocketGallery 1.2.3 (versionCode 128)</span>
           <span style="color:var(--on-surface-2)">Build</span><span>Prototype · Interactive</span>
           <span style="color:var(--on-surface-2)">Author</span><span>John</span>
           <span style="color:var(--on-surface-2)">Project</span><span style="overflow-wrap:anywhere">github.com/johntheprime/pocket-gallery</span>

@@ -916,3 +916,46 @@ dead code, migrating existing installs safely, and locking locale parity.
 On-device migration/upgrade check pending.
 
 **Commit.** `00051be`
+
+
+## F53 — UI polish: liquid dock, settings restyle, instant language, theme presets
+
+**Request.** Align Settings with the prototype's visual language, replace the
+opaque tab bar with a translucent liquid-style dock, remove the redundant
+"Photos" title, fix the search field jumping too far above the keyboard,
+make byte figures friendly, let the scrollbar vanish immediately with the
+date pill at the top, and speed up language switching with a better picker.
+
+**Change.**
+- Added shared `Format.bytes` / `Format.kb` (thousands separators, KB → MB →
+  GB rollover) and used it in Compress, Gallery, Settings and detail info.
+- New theme presets in `ThemeStyle` (Meadow default matching the prototype,
+  Dynamic Material You, Ocean, Sunset, Ink) persisted through SettingsStore;
+  Appearance & language offers a style sheet with recommended and "More
+  styles" presets.
+- `LocaleManager` now exposes Compose state + in-process localized context
+  (`LocalContext` / `LocalConfiguration` override in MainActivity). Language
+  switches instantly without recreating the Activity; Settings opens a
+  rounded bottom sheet with check-circle options and helper copy.
+- Settings rebuilt with shared `SectionLabel` / `SettingsCard` /
+  `SettingsRow` components: muted section labels, white rounded cards with
+  subtle shadow, icon tiles, inset dividers, tiny switches, slider card,
+  tinted safety card, advanced collapse, about rows; folders sub-screen
+  restyled with IME padding.
+- MainActivity renders a floating liquid-glass `LiquidDock` (translucent
+  gradient pill, highlight rim, shadow, animated active pill); hidden while
+  selecting, while the keyboard is visible (so search now sits directly
+  above the IME instead of double-padded over the dock), and on pushed
+  screens. Photos top bar replaced title with a Select pill + Settings orb.
+- Fast-scroll thumb no longer lingers (`isScrollInProgress || dragging`),
+  and the month indicator moved to a floating top-center pill. Month and
+  year headers are labelled and tappable in selection mode to select/deselect
+  whole groups (`SelectionSwipe.toggledGroup`, `GalleryViewModel.toggleGroupSelection`).
+- Fixed the gallery tap hit-test regression: `pointerInput` captured the
+  first composition's top/start padding; it now reads `rememberUpdatedState`
+  so a status strip changing chrome height no longer shifts hit-testing up.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL
+(`FormatTest`, `SelectionGestureTest` group toggle added).
+
+**Commit.** PENDING

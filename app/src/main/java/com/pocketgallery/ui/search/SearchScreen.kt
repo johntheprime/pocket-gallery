@@ -100,10 +100,7 @@ fun SearchScreen(
     Scaffold(
         modifier = modifier.imePadding(),
         bottomBar = {
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 3.dp,
-            ) {
+            Surface(color = MaterialTheme.colorScheme.background) {
                 SearchField(
                     query = query,
                     onQueryChange = vm::setQuery,

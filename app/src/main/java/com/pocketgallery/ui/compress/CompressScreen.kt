@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketgallery.R
+import com.pocketgallery.ui.common.Format
 import com.pocketgallery.ui.common.VMFactory
 
 /**
@@ -227,7 +228,7 @@ fun CompressScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                         Text(
-                                            formatBytes(estimate.currentBytes),
+                                            Format.bytes(estimate.currentBytes),
                                             style = MaterialTheme.typography.titleMedium,
                                         )
                                     }
@@ -238,7 +239,7 @@ fun CompressScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                         Text(
-                                            "≤ " + formatBytes(estimate.targetCeilingBytes),
+                                            "≤ " + Format.bytes(estimate.targetCeilingBytes),
                                             style = MaterialTheme.typography.titleMedium,
                                             color = MaterialTheme.colorScheme.primary,
                                         )
@@ -313,14 +314,14 @@ fun CompressScreen(
                     Text(
                         stringResource(
                             R.string.compress_estimate_current,
-                            formatBytes(estimate.currentBytes),
+                            Format.bytes(estimate.currentBytes),
                         ),
                     )
                     Text(
                         stringResource(
                             R.string.compress_estimate_ceiling,
                             estimate.targetKb,
-                            formatBytes(estimate.targetCeilingBytes),
+                            Format.bytes(estimate.targetCeilingBytes),
                         ),
                     )
                     Spacer(Modifier.height(8.dp))
@@ -355,7 +356,7 @@ fun CompressScreen(
                         stringResource(
                             R.string.compress_release_body,
                             o.count,
-                            formatBytes(o.bytes),
+                            Format.bytes(o.bytes),
                         ),
                     )
                     Spacer(Modifier.height(8.dp))
@@ -400,7 +401,7 @@ private fun OriginalsCard(
                     stringResource(
                         R.string.compress_originals_meta,
                         originals.count,
-                        formatBytes(originals.bytes),
+                        Format.bytes(originals.bytes),
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -430,7 +431,7 @@ private fun OriginalsCard(
                     Text(
                         stringResource(
                             R.string.compress_hub_release,
-                            formatBytes(originals.bytes),
+                            Format.bytes(originals.bytes),
                         ),
                     )
                 }
@@ -443,9 +444,4 @@ private fun OriginalsCard(
             }
         }
     }
-}
-
-private fun formatBytes(bytes: Long): String {
-    val kb = bytes / 1024
-    return if (kb >= 1024) String.format("%.1f MB", kb / 1024.0) else "$kb KB"
 }

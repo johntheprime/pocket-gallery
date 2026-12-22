@@ -214,4 +214,23 @@
     <string name="search_idle_title">Search inside your photos</string>
     <string name="similar_sensitivity_title">Sensitivity</string>
     <string name="similar_sensitivity_hint">Fold bands below %1$d%%. Raise for fewer, closer matches.</string>
+
+    <!-- UX polish: style presets, fast language, friendly sizes -->
+    <string name="settings_compress_caption">Smaller targets free more space. Quality never drops below 40, so text stays readable.</string>
+    <string name="settings_about_version">Version</string>
+    <string name="settings_about_build">Build</string>
+    <string name="settings_about_author_label">Author</string>
+    <string name="settings_about_project_label">Project</string>
+    <string name="settings_language_sheet_hint">Applies immediately — no restart needed.</string>
+    <string name="settings_style_title">Style</string>
+    <string name="settings_style_summary">Colors and surface style</string>
+    <string name="settings_style_sheet_title">Choose a style</string>
+    <string name="settings_style_sheet_hint">Applies immediately — switch anytime.</string>
+    <string name="settings_style_more">More styles</string>
+    <string name="settings_style_dynamic_summary">Follows your wallpaper and Material You colors</string>
+    <string name="style_meadow">Meadow</string>
+    <string name="style_dynamic">Dynamic</string>
+    <string name="style_ocean">Ocean</string>
+    <string name="style_sunset">Sunset</string>
+    <string name="style_ink">Ink</string>
 </resources>

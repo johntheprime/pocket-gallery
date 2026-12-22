@@ -214,4 +214,23 @@
     <string name="search_idle_title">搜索照片里的内容</string>
     <string name="similar_sensitivity_title">灵敏度</string>
     <string name="similar_sensitivity_hint">折叠低于 %1$d%% 的分组；提高可减少结果但更接近。</string>
+
+    <!-- UX polish: style presets, fast language, friendly sizes -->
+    <string name="settings_compress_caption">数值越小越省空间；质量下限 40，保证文字可读。</string>
+    <string name="settings_about_version">版本</string>
+    <string name="settings_about_build">构建</string>
+    <string name="settings_about_author_label">作者</string>
+    <string name="settings_about_project_label">项目</string>
+    <string name="settings_language_sheet_hint">选择后立即生效，无需重启。</string>
+    <string name="settings_style_title">样式</string>
+    <string name="settings_style_summary">配色与界面风格</string>
+    <string name="settings_style_sheet_title">选择样式</string>
+    <string name="settings_style_sheet_hint">立即生效，可随时切换。</string>
+    <string name="settings_style_more">更多样式</string>
+    <string name="settings_style_dynamic_summary">跟随系统壁纸与 Material You 取色</string>
+    <string name="style_meadow">青野</string>
+    <string name="style_dynamic">动态取色</string>
+    <string name="style_ocean">海蓝</string>
+    <string name="style_sunset">暖霞</string>
+    <string name="style_ink">墨色</string>
 </resources>

@@ -97,6 +97,16 @@ class SelectionGestureTest {
     }
 
     @Test
+    fun `group toggle selects a month then clears it when all are selected`() {
+        val group = listOf(10L, 11L, 12L)
+        val first = SelectionSwipe.toggledGroup(setOf(10L), group)
+        assertEquals(setOf(10L, 11L, 12L), first)
+        val cleared = SelectionSwipe.toggledGroup(setOf(10L, 11L, 12L, 99L), group)
+        assertEquals(setOf(99L), cleared)
+        assertEquals(emptySet<Long>(), SelectionSwipe.toggledGroup(emptySet(), emptyList()))
+    }
+
+    @Test
     fun `cancel resets any state`() {
         val g = SelectionGesture(touchSlopPx = 12f)
         g.onDown(50f, 50f, cells)

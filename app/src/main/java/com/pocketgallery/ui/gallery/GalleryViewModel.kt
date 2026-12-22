@@ -219,6 +219,17 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         selectMode.value = ids.isNotEmpty()
     }
 
+    /**
+     * Month/year header tap while selecting: select every photo in the group,
+     * or deselect the group when all of them are already selected.
+     */
+    fun toggleGroupSelection(ids: List<Long>) {
+        if (ids.isEmpty()) return
+        val next = SelectionSwipe.toggledGroup(selection.value, ids)
+        selection.value = next
+        selectMode.value = next.isNotEmpty()
+    }
+
     fun clearSelection() {
         selection.value = emptySet()
         selectMode.value = false

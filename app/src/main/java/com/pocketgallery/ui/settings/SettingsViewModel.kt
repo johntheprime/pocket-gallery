@@ -7,6 +7,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.pocketgallery.BuildConfig
 import com.pocketgallery.Container
+import com.pocketgallery.LocaleManager
 import com.pocketgallery.data.compress.OriginalsSummary
 import com.pocketgallery.data.media.Blocklist
 import com.pocketgallery.data.media.MediaManageAccess
@@ -37,6 +38,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val automation: AutomationSettings = AutomationSettings(),
         val manageMediaGranted: Boolean = false,
         val languageTag: String = "",
+        val styleKey: String = "meadow",
         val appVersion: String = BuildConfig.VERSION_NAME,
         val versionCode: Int = BuildConfig.VERSION_CODE,
         val author: String = AUTHOR,
@@ -62,8 +64,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             manageMediaGranted,
             language,
             repo.settings.automation,
-        ) { granted, tag, automation ->
-            Toggles(granted, tag, automation)
+            repo.settings.themeStyle,
+        ) { granted, tag, automation, style ->
+            Toggles(granted, tag, automation, style)
         },
     ) { blocklist, text, err, compression, toggles ->
         UiState(
@@ -74,6 +77,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             automation = toggles.automation,
             manageMediaGranted = toggles.manageMediaGranted,
             languageTag = toggles.languageTag,
+            styleKey = toggles.styleKey,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
@@ -81,6 +85,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val manageMediaGranted: Boolean,
         val languageTag: String,
         val automation: AutomationSettings,
+        val styleKey: String,
     )
 
     data class SyncUi(
@@ -154,10 +159,14 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Persist the language; the screen recreates the Activity to apply it. */
+    /** Persist the language and apply it immediately in-process (no recreate). */
     fun setLanguage(selection: AppLanguage) {
-        languageStore.set(selection)
+        LocaleManager.setLanguage(appContext, selection)
         language.value = selection.tag
+    }
+
+    fun setThemeStyle(styleKey: String) {
+        viewModelScope.launch { repo.settings.setThemeStyle(styleKey) }
     }
 
     /** The media-management page has no result callback; re-check on resume. */

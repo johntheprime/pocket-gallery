@@ -11,6 +11,7 @@ import com.pocketgallery.data.compress.CompressionMath
 import com.pocketgallery.data.compress.OriginalsSummary
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.ocr.ParallelBatch
+import com.pocketgallery.ui.common.Format
 import com.pocketgallery.ui.gallery.CompressEstimate
 import com.pocketgallery.ui.gallery.CompressEstimator
 import kotlinx.coroutines.CancellationException
@@ -134,18 +135,13 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
             val removed = Container.originals.discardAll()
             messageState.value = Message(
                 R.string.compress_release_done,
-                listOf<Any>(removed, formatBytes(before.bytes)),
+                listOf<Any>(removed, Format.bytes(before.bytes)),
             )
         }
     }
 
     fun consumeMessage() {
         messageState.value = null
-    }
-
-    private fun formatBytes(bytes: Long): String {
-        val kb = bytes / 1024
-        return if (kb >= 1024) String.format("%.1f MB", kb / 1024.0) else "$kb KB"
     }
 
     private fun start(ids: List<Long>) {

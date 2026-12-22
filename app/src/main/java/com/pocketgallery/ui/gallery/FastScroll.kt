@@ -11,9 +11,6 @@ import kotlin.math.roundToInt
  */
 object FastScroll {
 
-    /** How long the thumb stays visible after the last scroll/drag event. */
-    const val VISIBLE_MS = 1_500L
-
     /** Lane position → nearest grid item index (clamped). */
     fun itemForFraction(fraction: Float, itemCount: Int): Int {
         if (itemCount <= 1) return 0

@@ -24,7 +24,7 @@ Sync button.
 SUCCESSFUL (`MediaStoreRowTest`, `LocaleParityTest` green). On-device
 verification pending.
 
-**Commit.** `PENDING`
+**Commit.** `2377e9c`
 
 ---
 

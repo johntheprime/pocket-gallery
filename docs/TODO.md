@@ -1,418 +1,413 @@
 # TODO — fixes + features in flight
 
-UX refactor plan (three core jobs: OCR search, compression, find similar):
-`docs/UX-REFACTOR-PLAN.md`. F45 (remove the Albums section) shipped in
+UX refactor plan (three core jobs: OCR search, compression, find similar):  
+`docs/UX-REFACTOR-PLAN.md`. F45 (remove the Albums section) shipped in  
 0.33.0; later phases wait for review.
 
-Workflow (see AGENTS.md): one item per commit — implement → unit test where the
+Workflow (see AGENTS.md): one item per commit — implement → unit test where the  
 logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release build
-+ install → user verifies → check the box.
 
-**Status: 0.9.0 / versionCode 32 (round 7) — implemented, tested, built and
+- install → user verifies → check the box.
+
+**Status: 0.9.0 / versionCode 32 (round 7) — implemented, tested, built and  
 installed. Checked boxes await your on-device check.**
 
 ## Fixes
 
-- [x] FV-1 Tapping a photo's preview opens *that* photo in the viewer, not
-      always the first one. (immutable `DetailSession.startIndex`; test added)
-- [x] FV-2 "Cancel" on the OCR scan screen actually stops the running scan.
-      (`BatchLoop` + `isStopped`; scan loop no longer swallows cancellation)
-- [x] FV-3 Release build no longer crashes on Rules / Gson (`TypeToken`);
-      persisted rule JSON keeps stable field and enum names.
-- [x] FV-4 Compression correctness: original-first dimension ladder, fallback
-      writes the best encoded result, and in-place writes request MediaStore
-      consent (no `MANAGE_MEDIA` needed).
+- [x] FV-1 Tapping a photo's preview opens *that* photo in the viewer, not  
+  always the first one. (immutable `DetailSession.startIndex`; test added)
+- [x] FV-2 "Cancel" on the OCR scan screen actually stops the running scan.  
+  (`BatchLoop` + `isStopped`; scan loop no longer swallows cancellation)
+- [x] FV-3 Release build no longer crashes on Rules / Gson (`TypeToken`);  
+  persisted rule JSON keeps stable field and enum names.
+- [x] FV-4 Compression correctness: original-first dimension ladder, fallback  
+  writes the best encoded result, and in-place writes request MediaStore  
+  consent (no `MANAGE_MEDIA` needed).
 
 ## Features (requested, docs/FEATURES.md)
 
-- [x] FT-1 Global grid zoom: cycle **3 → 4 → 8 → 16** columns and back,
-      persisted between launches. (top-bar density button; gallery + album grids)
-- [x] FT-2 Each year gets its own element/section in the gallery.
-      (standalone year header; `MonthSectionsTest` covers the boundary)
-- [x] FT-3 Bottom bar hides while scrolling down, reappears when scrolling up.
-      (gallery + album grids; `ScrollDirectionTest`)
-- [x] FT-4 Top bar "PocketGallery" removed / minimized.
-      (single compact row: filter chips + actions, no title)
-- [x] FT-5 Rules move out of the bottom navigation into Settings.
-      (3 tabs; pushed Rules screen with back navigation)
-- [x] FT-6 Multi-select OCR / compress / apply-rules from the gallery
-      (P1-1 in docs/PHASE4-REVIEW.md). (selection bar; rules keep the dry-run
-      preview; per-photo loops use the tested `BatchLoop`)
+- [x] FT-1 Global grid zoom: cycle **3 → 4 → 8 → 16** columns and back,  
+  persisted between launches. (top-bar density button; gallery + album grids)
+- [x] FT-2 Each year gets its own element/section in the gallery.  
+  (standalone year header; `MonthSectionsTest` covers the boundary)
+- [x] FT-3 Bottom bar hides while scrolling down, reappears when scrolling up.  
+  (gallery + album grids; `ScrollDirectionTest`)
+- [x] FT-4 Top bar "PocketGallery" removed / minimized.  
+  (single compact row: filter chips + actions, no title)
+- [x] FT-5 Rules move out of the bottom navigation into Settings.  
+  (3 tabs; pushed Rules screen with back navigation)
+- [x] FT-6 Multi-select OCR / compress / apply-rules from the gallery  
+  (P1-1 in docs/PHASE4-REVIEW.md). (selection bar; rules keep the dry-run  
+  preview; per-photo loops use the tested `BatchLoop`)
 
 ## Round 4 — search UX + gallery navigation (0.6.22 / 29)
 
-- [x] FV-5 Search results survive opening a hit: back from the viewer restores
-      the query, results and scroll position; leaving search still clears it.
-      (`openingViewer` guard in `SearchScreen`)
-- [x] FV-6 Search hits draw amber rectangles at the matched OCR lines without
-      opening the text tab (`LineOverlay(showAll = false)`; existing
-      `OcrHighlight` reverse lookup).
+- [x] FV-5 Search results survive opening a hit: back from the viewer restores  
+  the query, results and scroll position; leaving search still clears it.  
+  (`openingViewer` guard in `SearchScreen`)
+- [x] FV-6 Search hits draw amber rectangles at the matched OCR lines without  
+  opening the text tab (`LineOverlay(showAll = false)`; existing  
+  `OcrHighlight` reverse lookup).
 - [x] FV-7 Compact search bar (40 dp pill, `statusBarsPadding`, smaller icons).
-- [x] FV-8 Tap on the photo dismisses the OCR text/info panels; taps inside the
-      panels are consumed.
-- [x] FT-7 "Link" button in search viewers browses adjacent photos; back
-      returns to the search hit, then to the search results.
+- [x] FV-8 Tap on the photo dismisses the OCR text/info panels; taps inside the  
+  panels are consumed.
+- [x] FT-7 "Link" button in search viewers browses adjacent photos; back  
+  returns to the search hit, then to the search results.
 - [x] FT-8 Fast-scroll thumb (1.5 s linger, draggable; `FastScrollTest`).
-- [x] FT-9 Double-tap the Gallery tab + pull-to-refresh both sync; explicit
-      sync reports "already up to date" (`PullToSync`, `sync_up_to_date`).
+- [x] FT-9 Double-tap the Gallery tab + pull-to-refresh both sync; explicit  
+  sync reports "already up to date" (`PullToSync`, `sync_up_to_date`).
 - [x] FT-10 Redundant current-year header removed — yearly gap is spacing only.
 
 ## Round 5 — viewer jump fix + month hint (0.7.0 / 30)
 
-- [x] FV-9 Tapping a photo opens *that* photo again. The pager jump request was
-      a `Pair` destructured in the wrong order, so every open jumped to page 1;
-      it is now a named `PagerJump(seq, page)` (`DetailViewModel`/`DetailScreen`).
-- [x] FT-11 Fast-scroll thumb shows the month under the thumb
-      (`MonthSections.sectionAtItem`, tested in `MonthSectionsTest`).
-- [x] Version bump rule recorded in `AGENTS.md`: fix → patch, feature → minor,
-      `versionCode` always +1.
+- [x] FV-9 Tapping a photo opens *that* photo again. The pager jump request was  
+  a `Pair` destructured in the wrong order, so every open jumped to page 1;  
+  it is now a named `PagerJump(seq, page)` (`DetailViewModel`/`DetailScreen`).
+- [x] FT-11 Fast-scroll thumb shows the month under the thumb  
+  (`MonthSections.sectionAtItem`, tested in `MonthSectionsTest`).
+- [x] Version bump rule recorded in `AGENTS.md`: fix → patch, feature → minor,  
+  `versionCode` always +1.
 
 ## Round 6 — compression UX + dense-grid scrolling (0.8.0 / 31)
 
-- [x] FV-10 Compression no longer asks for the system write consent when
-      MANAGE_MEDIA is granted; the estimate dialog links to the grant page
-      otherwise (`GalleryViewModel.confirmCompressSelection`).
-- [x] FV-11 Back in selection mode clears the selection instead of exiting the
-      app (`BackHandler` in `GalleryScreen`).
-- [x] FT-12 Pull down from the photo in the viewer to return to the list
-      (`ViewerDismiss` + gesture, tested).
-- [x] FT-13 Compression progress in the top bar (`done/total`), selection
-      released before the batch so the grid stays scrollable; photo taken date
-      preserved; compression date shown in the info panel.
-- [x] FT-14 "Keep original backup" checkbox in the estimate dialog, off by
-      default (`Compressor(keepOriginal = ...)`).
-- [x] FT-15 Dense-grid scrolling: thumbnails decode at cell width and reuse a
-      remembered request, with a placeholder tint (16 columns stays smooth).
+- [x] FV-10 Compression no longer asks for the system write consent when  
+  MANAGE_MEDIA is granted; the estimate dialog links to the grant page  
+  otherwise (`GalleryViewModel.confirmCompressSelection`).
+- [x] FV-11 Back in selection mode clears the selection instead of exiting the  
+  app (`BackHandler` in `GalleryScreen`).
+- [x] FT-12 Pull down from the photo in the viewer to return to the list  
+  (`ViewerDismiss` + gesture, tested).
+- [x] FT-13 Compression progress in the top bar (`done/total`), selection  
+  released before the batch so the grid stays scrollable; photo taken date  
+  preserved; compression date shown in the info panel.
+- [x] FT-14 "Keep original backup" checkbox in the estimate dialog, off by  
+  default (`Compressor(keepOriginal = ...)`).
+- [x] FT-15 Dense-grid scrolling: thumbnails decode at cell width and reuse a  
+  remembered request, with a placeholder tint (16 columns stays smooth).
 - [x] FV-12 Sync result snackbar dismisses after ~1 s.
 
 ## Round 7 — reliable compression + batch share/export + swipe select (0.9.0 / 32)
 
-- [x] FV-13 Compression actually overwrites the latest camera photo again.
-      `MANAGE_MEDIA` reports granted on this ROM but MediaStore still denies
-      the write, so the batch now probes real write access (`canWrite`, an
-      `rw` open) and asks for system consent only when the probe fails. The
-      encoder starts at the estimated dimension instead of re-encoding the
-      full 4624 px original (~55 s/photo before), a failed write deletes its
-      backup, and the refreshed row stores the bytes/dimensions actually
-      written so the grid no longer shows the pre-compression size (and the
-      indexer keeps OCR state).
-- [x] FV-14 Long-press swipe selection starts on the touched photo: grid item
-      offsets are relative to the padded content area, so the Scaffold top
-      padding is added back before hit-testing. Dragging over further cells
-      adds them; starting on a selected cell deselects as it paints.
-      (`SelectionSwipe` + `SelectionSwipeTest`.)
-- [x] FT-16 Batch share from the selection bar (`ACTION_SEND_MULTIPLE`, MIME
-      chosen from the selection; offline, no `INTERNET`).
-- [x] FT-17 Batch export to a folder picked with the SAF
-      `ACTION_OPEN_DOCUMENT_TREE` picker; duplicate names get ` (n)` suffixes
-      (`BatchExport`, verified on device: 2 photos copied byte-identically).
+- [x] FV-13 Compression actually overwrites the latest camera photo again.  
+  `MANAGE_MEDIA` reports granted on this ROM but MediaStore still denies  
+  the write, so the batch now probes real write access (`canWrite`, an  
+  `rw` open) and asks for system consent only when the probe fails. The  
+  encoder starts at the estimated dimension instead of re-encoding the  
+  full 4624 px original (~55 s/photo before), a failed write deletes its  
+  backup, and the refreshed row stores the bytes/dimensions actually  
+  written so the grid no longer shows the pre-compression size (and the  
+  indexer keeps OCR state).
+- [x] FV-14 Long-press swipe selection starts on the touched photo: grid item  
+  offsets are relative to the padded content area, so the Scaffold top  
+  padding is added back before hit-testing. Dragging over further cells  
+  adds them; starting on a selected cell deselects as it paints.  
+  (`SelectionSwipe` + `SelectionSwipeTest`.)
+- [x] FT-16 Batch share from the selection bar (`ACTION_SEND_MULTIPLE`, MIME  
+  chosen from the selection; offline, no `INTERNET`).
+- [x] FT-17 Batch export to a folder picked with the SAF  
+  `ACTION_OPEN_DOCUMENT_TREE` picker; duplicate names get ` (n)` suffixes  
+  (`BatchExport`, verified on device: 2 photos copied byte-identically).
 
 ## Round 10 — OCR rules, selection UX, automation, floating dock (0.12.0 / 38)
 
-- [x] FT-18 `OCR_TEXT` rule condition (minimum lines / characters, conjunctive)
-      with OCR stats from `ocr_lines`; editor hints that scenic photos are
-      skipped (`RuleModels`, `RuleEngine`, `OcrLineDao.statsForAll`, tested).
-- [x] FT-19 Scheduled compression: WorkManager periodic job runs only COMPRESS
-      actions, requires charging/battery/storage and skips already-compressed
-      photos (`AutoCompressScheduler`, `AutoCompressWorker`); Settings offers
-      auto OCR, scheduled compression, interval and "run once now".
-- [x] FT-20 Selection bar: deselect-all first, "show selected only", overflow
-      menu for share/export/album/archive/delete; dock hidden in selection.
+- [x] FT-18 `OCR_TEXT` rule condition (minimum lines / characters, conjunctive)  
+  with OCR stats from `ocr_lines`; editor hints that scenic photos are  
+  skipped (`RuleModels`, `RuleEngine`, `OcrLineDao.statsForAll`, tested).
+- [x] FT-19 Scheduled compression: WorkManager periodic job runs only COMPRESS  
+  actions, requires charging/battery/storage and skips already-compressed  
+  photos (`AutoCompressScheduler`, `AutoCompressWorker`); Settings offers  
+  auto OCR, scheduled compression, interval and "run once now".
+- [x] FT-20 Selection bar: deselect-all first, "show selected only", overflow  
+  menu for share/export/album/archive/delete; dock hidden in selection.
 - [x] FV-15 Swipe-to-select deselects photos that are already selected.
-- [x] FT-21 Automatic OCR after indexing with a cancellable progress chip;
-      manual compression batch is cancellable too; top-right OCR button gone.
+- [x] FT-21 Automatic OCR after indexing with a cancellable progress chip;  
+  manual compression batch is cancellable too; top-right OCR button gone.
 - [x] FT-22 Long-press hint Toast on every icon action (`HintIconButton`).
-- [x] FT-23 OCR text tab: tap copies immediately, long-press uses the native
-      `SelectionContainer` handles across lines; hint text removed.
+- [x] FT-23 OCR text tab: tap copies immediately, long-press uses the native  
+  `SelectionContainer` handles across lines; hint text removed.
 - [x] FT-24 Compress button in the detail viewer with inline progress.
 - [x] FT-25 Floating translucent iOS 26-style dock, inset from the edges.
 - [x] FT-26 Offline semantic-search research recorded in `docs/IDEAS.md`.
 
 ## Round 11 — long-press accuracy, one-time grant, gallery dates (0.13.0 / 47)
 
-- [x] FV-16 Long press near a photo's bottom edge now selects that photo:
-      the initial hit test uses the recorded down position instead of the
-      drifted long-press position. (`SelectionSwipe.startCell`, tested)
-- [x] FV-17 Pull-to-sync no longer reports a phantom "updated 1": no-op
-      re-queries of compressed boundary rows are dropped before counting.
-      (`mergeIndexedPhoto`/`normalizedFresh`, tested)
-- [x] FT-27 Compression estimate offers the one-time "modify media" grant
-      whenever a real write probe fails, even when `canManageMedia` lies.
-      (`ManageMediaPolicy.shouldOfferOneTimeGrant`, tested)
-- [x] FT-28 Compressed photos keep their original `DATE_TAKEN`/`DATE_ADDED`
-      in MediaStore, so they stay in their original place in the system gallery.
-      (`preservedDateTakenMs`, tested)
+- [x] FV-16 Long press near a photo's bottom edge now selects that photo:  
+  the initial hit test uses the recorded down position instead of the  
+  drifted long-press position. (`SelectionSwipe.startCell`, tested)
+- [x] FV-17 Pull-to-sync no longer reports a phantom "updated 1": no-op  
+  re-queries of compressed boundary rows are dropped before counting.  
+  (`mergeIndexedPhoto`/`normalizedFresh`, tested)
+- [x] FT-27 Compression estimate offers the one-time "modify media" grant  
+  whenever a real write probe fails, even when `canManageMedia` lies.  
+  (`ManageMediaPolicy.shouldOfferOneTimeGrant`, tested)
+- [x] FT-28 Compressed photos keep their original `DATE_TAKEN`/`DATE_ADDED`  
+  in MediaStore, so they stay in their original place in the system gallery.  
+  (`preservedDateTakenMs`, tested)
 - [x] Version bumped to 0.13.0 / 47 (was manually edited to 0.12.8 / 46).
 
 ## Round 12 — silent write grant + visible toasts (0.13.1 / 48)
 
-- [x] FV-18 Compression write grant works in one go: `ACCESS_MEDIA_LOCATION`
-      is requested with the media reads, the estimate's Grant button completes
-      the setup, and one batch `createWriteRequest()` covers the whole
-      selection. (`ManageMediaPolicyTest`)
-- [x] FV-19 Gallery snackbars and long-press hint toasts are no longer covered
-      by the floating dock. (`HintToastPlacementTest`)
+- [x] FV-18 Compression write grant works in one go: `ACCESS_MEDIA_LOCATION`  
+  is requested with the media reads, the estimate's Grant button completes  
+  the setup, and one batch `createWriteRequest()` covers the whole  
+  selection. (`ManageMediaPolicyTest`)
+- [x] FV-19 Gallery snackbars and long-press hint toasts are no longer covered  
+  by the floating dock. (`HintToastPlacementTest`)
 - [x] Version bumped to 0.13.1 / 48.
 
 ## Round 13 — bottom-edge long press regression (0.13.2 / 49)
 
-- [x] FV-20 Long press near a photo's bottom edge stays on that photo: early
-      drag drift is absorbed by the platform touch slop, while a real drag still
-      paints the next row. (`SelectionSwipe.cellAfterDrift`, tested)
+- [x] FV-20 Long press near a photo's bottom edge stays on that photo: early  
+  drag drift is absorbed by the platform touch slop, while a real drag still  
+  paints the next row. (`SelectionSwipe.cellAfterDrift`, tested)
 - [x] Version bumped to 0.13.2 / 49.
 
 ## Round 14 — delete removal + system archive album (0.14.1 / 51)
 
-- [ ] FV-21 Install the build and verify on-device: no delete action anywhere,
-      legacy rules with DELETE open safely, archiving creates/syncs the
-      `archived` (or `pg-archived`) system album and unarchive restores the
-      photo. Check this box after verification, then commit this round.
+- [x] FV-21 Install the build and verify on-device: no delete action anywhere,  
+  legacy rules with DELETE open safely, archiving creates/syncs the  
+  `archived` (or `pg-archived`) system album and unarchive restores the  
+  photo. Check this box after verification, then commit this round.
 - [x] Version bumped to 0.14.1 / 51 (patch bump for the viewer crash-safety fix).
 
 ## Round 15 — parallel OCR workers (0.15.2 / 54)
 
-- [ ] FV-22 Verify on-device that a 10k+ photo OCR scan is roughly 4x faster,
-      progress stays accurate, cancellation still stops promptly, and no crash
-      occurs. Check this box after verification, then commit this round.
-- [ ] FV-23 Verify archiving moves photos into the system `archived` (or
-      `pg-archived`) album and unarchive restores the original folder. Check
-      this box after verification.
-- [x] Version bumped to 0.15.2 / 54 (patch bump for the second CursorWindow
-      path and the MediaStore item-URI archive fix).
+- [ ] FV-22 Verify on-device that a 10k+ photo OCR scan is roughly 4x faster,  
+  progress stays accurate, cancellation still stops promptly, and no crash  
+  occurs. Check this box after verification, then commit this round.
+- [ ] FV-23 Verify archiving moves photos into the system `archived` (or  
+  `pg-archived`) album and unarchive restores the original folder. Check  
+  this box after verification.
+- [x] Version bumped to 0.15.2 / 54 (patch bump for the second CursorWindow  
+  path and the MediaStore item-URI archive fix).
+
 
 ## Round 16 — compression date restore (0.15.3 / 55)
 
-- [ ] FV-24 Verify on-device that compressing a photo from the batch selection
-      and from the single-photo viewer keeps its original `DATE_TAKEN` (and
-      `DATE_ADDED`) in the system gallery, including photos without EXIF.
-      Check this box after verification.
-- [x] `Compressor` now restores `DATE_TAKEN`/`DATE_ADDED` independently,
-      verifies the row and falls back to the `IS_PENDING` handshake; the
-      single-photo path requests the same write consent as the batch path
-      (`mediaDatesRestored`, tested).
+- [x] FV-24 Verify on-device that compressing a photo from the batch selection  
+  and from the single-photo viewer keeps its original `DATE_TAKEN` (and  
+  `DATE_ADDED`) in the system gallery, including photos without EXIF.  
+  Check this box after verification.
+- [x] `Compressor` now restores `DATE_TAKEN`/`DATE_ADDED` independently,  
+  verifies the row and falls back to the `IS_PENDING` handshake; the  
+  single-photo path requests the same write consent as the batch path  
+  (`mediaDatesRestored`, tested).
 - [x] Version bumped to 0.15.3 / 55 (patch bump for the date-restore regression).
 
 ## Round 17 — compression date restore via media re-scan (0.15.5 / 57)
 
-- [ ] FV-25 Verify on-device that compressing a photo (batch selection and the
-      single-photo viewer) keeps its original `DATE_TAKEN` in the system gallery
-      for both camera photos with EXIF and screenshots without EXIF. Check this
-      box after verification.
-- [x] `Compressor` now always rewrites the WebP's capture-date tags to the
-      preserved instant in **device-local time plus the matching offset**, then
-      triggers `MediaScannerConnection.scanFile(...)` so MediaProvider
-      re-derives `DATE_TAKEN`; the result is re-read and verified at second
-      precision (`mediaDatesRestored`, `exifDateLocal`, tested). Local time is
-      what makes this work on scanners that ignore `OffsetTimeOriginal`.
-- [x] Removed the ineffective direct `DATE_TAKEN`/`DATE_ADDED` updates and the
-      `IS_PENDING` retry (logcat: `Ignoring mutation of datetaken/date_added`).
-- [x] The media-scan wait is suspending and bounded (2 s), so cancelling a batch
-      is no longer stuck behind a latch.
+- [x] FV-25 Verify on-device that compressing a photo (batch selection and the  
+  single-photo viewer) keeps its original `DATE_TAKEN` in the system gallery  
+  for both camera photos with EXIF and screenshots without EXIF. Check this  
+  box after verification.
+- [x] `Compressor` now always rewrites the WebP's capture-date tags to the  
+  preserved instant in **device-local time plus the matching offset**, then  
+  triggers `MediaScannerConnection.scanFile(...)` so MediaProvider  
+  re-derives `DATE_TAKEN`; the result is re-read and verified at second  
+  precision (`mediaDatesRestored`, `exifDateLocal`, tested). Local time is  
+  what makes this work on scanners that ignore `OffsetTimeOriginal`.
+- [x] Removed the ineffective direct `DATE_TAKEN`/`DATE_ADDED` updates and the  
+  `IS_PENDING` retry (logcat: `Ignoring mutation of datetaken/date_added`).
+- [x] The media-scan wait is suspending and bounded (2 s), so cancelling a batch  
+  is no longer stuck behind a latch.
 - [x] Version bumped to 0.15.5 / 57 (patch bump for the scan-based date restore).
 
 ## Round 18 — zoomed search-hit highlight (0.15.6 / 58)
 
-- [ ] FV-26 Verify on-device that search-hit/OCR highlight rectangles stay on
-      the matched text while pinch-zooming, panning and pulling the viewer down.
-      Check this box after verification.
-- [x] `LineOverlay` moved inside `ViewerPage` and shares the image's
-      `graphicsLayer` transform, so zoom/pan keeps the boxes aligned.
+- [x] FV-26 Verify on-device that search-hit/OCR highlight rectangles stay on  
+  the matched text while pinch-zooming, panning and pulling the viewer down.  
+  Check this box after verification.
+- [x] `LineOverlay` moved inside `ViewerPage` and shares the image's  
+  `graphicsLayer` transform, so zoom/pan keeps the boxes aligned.
 - [x] Version bumped to 0.15.6 / 58 (patch bump for the drifting overlay).
 
 ## Round 19 — gallery position survives back navigation (0.15.7 / 59)
 
-- [ ] FV-27 Verify on-device that back from a photo detail and back from search
-      return to the previous grid position, and that double-tapping the Gallery
-      tab still jumps to the newest photos. Check this box after verification.
-- [x] The double-tap "jump to latest" counter is now consumed once
-      (`shouldJumpToLatest`, `rememberSaveable`); re-entering the gallery no
-      longer re-runs it and resets the scroll position.
+- [x] FV-27 Verify on-device that back from a photo detail and back from search  
+  return to the previous grid position, and that double-tapping the Gallery  
+  tab still jumps to the newest photos. Check this box after verification.
+- [x] The double-tap "jump to latest" counter is now consumed once  
+  (`shouldJumpToLatest`, `rememberSaveable`); re-entering the gallery no  
+  longer re-runs it and resets the scroll position.
 - [x] Version bumped to 0.15.7 / 59 (patch bump for the navigation regression).
 
 ## Round 20 — quieter selection bar (0.16.0 / 60)
 
-- [ ] FT-29 Verify on-device that the selection bar shows compress/OCR/overflow
-      only and that "apply rules" is inside the overflow menu. Check this box
-      after verification.
-- [x] Apply-rules (`PlayArrow`) moved from the selection bar into the overflow
-      menu with share/export/album/archive.
+- [ ] FT-29 Verify on-device that the selection bar shows compress/OCR/overflow  
+  only and that "apply rules" is inside the overflow menu. Check this box  
+  after verification.
+- [x] Apply-rules (`PlayArrow`) moved from the selection bar into the overflow  
+  menu with share/export/album/archive.
 - [x] Version bumped to 0.16.0 / 60 (feature → minor bump).
 
 ## Round 21 — selectable album chooser (0.17.0 / 61)
 
-- [ ] FT-30 Verify on-device that tapping an album name toggles it, the list
-      scrolls, a typed existing name selects that album, and a typed new name
-      creates one. Check this box after verification.
-- [x] Whole album rows are toggleable; typed names resolve to existing albums
-      case-insensitively (`matchingAlbumId`, `AlbumChooserTest`).
+- [ ] FT-30 Verify on-device that tapping an album name toggles it, the list  
+  scrolls, a typed existing name selects that album, and a typed new name  
+  creates one. Check this box after verification.
+- [x] Whole album rows are toggleable; typed names resolve to existing albums  
+  case-insensitively (`matchingAlbumId`, `AlbumChooserTest`).
 - [x] Version bumped to 0.17.0 / 61 (feature → minor bump).
 
 ## Round 22 — parallel + cancellable compression (0.18.0 / 62)
 
-- [ ] FT-31 Verify on-device that a multi-photo compression batch is faster,
-      progress stays accurate, and Cancel stops within the current photo
-      (backup retained when the write already happened). Check this box after
-      verification.
-- [x] Batch compression uses a small worker pool sized from cores/RAM
-      (`CompressionMath.parallelWorkers`, tested).
-- [x] `Compressor` checks for cancellation between every heavy stage and the
-      media scan is suspending/bounded, so cancel is responsive.
+- [ ] FT-31 Verify on-device that a multi-photo compression batch is faster,  
+  progress stays accurate, and Cancel stops within the current photo  
+  (backup retained when the write already happened). Check this box after  
+  verification.
+- [x] Batch compression uses a small worker pool sized from cores/RAM  
+  (`CompressionMath.parallelWorkers`, tested).
+- [x] `Compressor` checks for cancellation between every heavy stage and the  
+  media scan is suspending/bounded, so cancel is responsive.
 - [x] Version bumped to 0.18.0 / 62 (feature → minor bump).
 
 ## Round 23 — automatic backup purge removed (0.18.1 / 63)
 
-- [x] FV-28 Install the build and verify on-device that compression no longer
-      silently deletes kept originals after 30 days, and that the Settings
-      screen no longer offers a retention slider. Verified on 0.19.0; the fix
-      itself shipped in 0.18.1 / 63.
-- [x] Removed `BackupPurge`, its rule/scheduled callers, the
-      `backupPurgeDays` setting and its four-locale strings. Kept originals now
-      stay until the user explicitly discards them (`docs/FIXES.md` B34).
+- [x] FV-28 Install the build and verify on-device that compression no longer  
+  silently deletes kept originals after 30 days, and that the Settings  
+  screen no longer offers a retention slider. Verified on 0.19.0; the fix  
+  itself shipped in 0.18.1 / 63.
+- [x] Removed `BackupPurge`, its rule/scheduled callers, the  
+  `backupPurgeDays` setting and its four-locale strings. Kept originals now  
+  stay until the user explicitly discards them (`docs/FIXES.md` B34).
 - [x] Version bumped to 0.18.1 / 63 (fix → patch bump).
 
 ## Round 24 — visible originals album + restore (0.19.0 / 64)
 
-- [x] FV-29 Install the build and verify on-device that compression creates a
-      visible `PocketGallery Originals` system album by default, that the
-      opt-in "remove original directly" tick leaves no original copy, and that
-      Restore/Discard from the viewer work without touching other photos.
-      Album, opt-in removal, Restore and Discard were verified on 0.19.0; the
-      capture-date defect was verified fixed on 0.19.1 (FV-30).
-- [x] Published pre-compression originals as indexed MediaStore images in a
-      dedicated system album, linked from the compressed rows (DB v7).
-- [x] Changed the batch estimate to keep originals by default, with an explicit
-      "remove original directly" tick and immediate/post-discard saving figures.
-- [x] Added confirmed restore/discard actions in the viewer; hid Compress for
-      original rows and made re-compression of a compressed photo a no-op.
+- [x] FV-29 Install the build and verify on-device that compression creates a  
+  visible `PocketGallery Originals` system album by default, that the  
+  opt-in "remove original directly" tick leaves no original copy, and that  
+  Restore/Discard from the viewer work without touching other photos.  
+  Album, opt-in removal, Restore and Discard were verified on 0.19.0; the  
+  capture-date defect was verified fixed on 0.19.1 (FV-30).
+- [x] Published pre-compression originals as indexed MediaStore images in a  
+  dedicated system album, linked from the compressed rows (DB v7).
+- [x] Changed the batch estimate to keep originals by default, with an explicit  
+  "remove original directly" tick and immediate/post-discard saving figures.
+- [x] Added confirmed restore/discard actions in the viewer; hid Compress for  
+  original rows and made re-compression of a compressed photo a no-op.
 - [x] Version bumped to 0.19.0 / 64 (feature → minor bump).
 
 ## Round 25 — original copy capture date (0.19.1 / 65)
 
-- [x] FV-30 Install the build and verify on-device that an original published
-      into `PocketGallery Originals` shows the photo's capture date (not the
-      compression time), including a screenshot with no EXIF date. Verified on
-      `Screenshot_2026-11-30-11-03-24-243_com.eastmoney.android.berlin.jpg`:
-      MediaStore `datetaken`, Room `dateTakenMs` and the file's EXIF
-      `DateTimeOriginal` all read 11:03:24, while `date_added` remains the
-      12:05:27 compression time. Checks done, this round committed.
-- [x] Stamped the capture date into the published original so MediaProvider
-      cannot replace it with the publish time when the pending row is shown.
-- [x] Preserved that date in the indexer and repaired originals published by
-      0.19.0 from the linked compressed photo's baseline (`IndexedPhotoMergeTest`).
+- [x] FV-30 Install the build and verify on-device that an original published  
+  into `PocketGallery Originals` shows the photo's capture date (not the  
+  compression time), including a screenshot with no EXIF date. Verified on  
+  `Screenshot_2026-11-30-11-03-24-243_com.eastmoney.android.berlin.jpg`:  
+  MediaStore `datetaken`, Room `dateTakenMs` and the file's EXIF  
+  `DateTimeOriginal` all read 11:03:24, while `date_added` remains the  
+  12:05:27 compression time. Checks done, this round committed.
+- [x] Stamped the capture date into the published original so MediaProvider  
+  cannot replace it with the publish time when the pending row is shown.
+- [x] Preserved that date in the indexer and repaired originals published by  
+  0.19.0 from the linked compressed photo's baseline (`IndexedPhotoMergeTest`).
 - [x] Version bumped to 0.19.1 / 65 (fix → patch bump).
 
 ## UX refactor — F45 remove the Albums section (0.33.0 / 108)
 
-- [ ] F45 Verify on-device that the bottom dock has only Gallery and Settings,
-      that the selection overflow has no "Add to album", and that search no
-      longer mentions albums. Check this box after verification.
-- [x] Removed the Albums tab/screens/chooser, the add-to-album action and the
-      custom-album repository/UI code; kept bucket indexing and the tables for
-      F52; cleaned the orphaned album strings in all four locales
-      (`docs/FEATURES.md` F45).
+- [x] F45 Verify on-device that the bottom dock has only Gallery and Settings,  
+  that the selection overflow has no "Add to album", and that search no  
+  longer mentions albums. Check this box after verification.
+- [x] Removed the Albums tab/screens/chooser, the add-to-album action and the  
+  custom-album repository/UI code; kept bucket indexing and the tables for  
+  F52; cleaned the orphaned album strings in all four locales  
+  (`docs/FEATURES.md` F45).
 - [x] Version bumped to 0.33.0 / 108 (feature removal → minor bump).
-
 
 ## UX refactor — F46 app frame, library chrome and Compress hub shell (0.34.0 / 110)
 
-- [ ] F46 Verify on-device: bottom bar has Photos / Compress / Search; gear
-      opens pushed Settings with back; Photos has Select + gear and one slim
-      status strip; selection shows contextual top bar and bottom Compress /
-      OCR / More; Compress hub runs an eligible batch, shows progress/cancel
-      and done state; no Archive or All/Archived chips remain. Check this box
-      after verification.
-- [x] Replaced floating dock/pushed search with opaque three-item bottom nav,
-      pushed Settings, simplified Photos chrome and status strip; added
-      Compress hub shell + `CompressViewModel`; removed archive UI/actions and
-      old selection-only/rules-overflow controls; eligibility-based estimator
-      (`docs/FEATURES.md` F46).
+- [x] F46 Verify on-device: bottom bar has Photos / Compress / Search; gear  
+  opens pushed Settings with back; Photos has Select + gear and one slim  
+  status strip; selection shows contextual top bar and bottom Compress /  
+  OCR / More; Compress hub runs an eligible batch, shows progress/cancel  
+  and done state; no Archive or All/Archived chips remain. Check this box  
+  after verification.
+- [x] Replaced floating dock/pushed search with opaque three-item bottom nav,  
+  pushed Settings, simplified Photos chrome and status strip; added  
+  Compress hub shell + `CompressViewModel`; removed archive UI/actions and  
+  old selection-only/rules-overflow controls; eligibility-based estimator  
+  (`docs/FEATURES.md` F46).
 - [x] Version bumped to 0.34.0 / 110 (feature → minor bump).
-
 
 ## UX refactor — F47 selection gesture reliability (0.35.0 / 111)
 
-- [ ] F47 Verify on-device: pausing mid-scroll never selects; stationary
-      long-press selects the down cell and paints; re-tapping a selected
-      photo deselects instantly; release of a paint gesture never toggles;
-      tapping a photo right after painting opens it. Check this box after
-      verification.
-- [x] Replaced competing gallery gesture detectors/swallow-timer with the
-      pure `SelectionGesture` state machine and single pointer layer;
-      added `SelectionGestureTest` (`docs/FEATURES.md` F47).
-- [x] Version bumped to 0.35.0 / 111 (fix/refactor → minor because selection
-      enters with zero selected and chrome changes shipped together).
-
+- [ ] F47 Verify on-device: pausing mid-scroll never selects; stationary  
+  long-press selects the down cell and paints; re-tapping a selected  
+  photo deselects instantly; release of a paint gesture never toggles;  
+  tapping a photo right after painting opens it. Check this box after  
+  verification.
+- [x] Replaced competing gallery gesture detectors/swallow-timer with the  
+  pure `SelectionGesture` state machine and single pointer layer;  
+  added `SelectionGestureTest` (`docs/FEATURES.md` F47).
+- [x] Version bumped to 0.35.0 / 111 (fix/refactor → minor because selection  
+  enters with zero selected and chrome changes shipped together).
 
 ## UX refactor — F48 viewer backdrop, chrome and OCR sheet (0.36.0 / 112)
 
-- [ ] F48 Verify on-device: no black surround on normal photos; blurred
-      backdrop legible; bottom bar has three labeled actions; overflow shows
-      Details + adjacent; tapping photo/Back closes the sheet; OCR text
-      selects smoothly across lines, Copy all works, empty OCR recognizes
-      with a spinner, no confidence percentages; details sheet shows info;
-      restore prompt still works. Check this box after verification.
-- [x] Replaced black viewer scaffold with blurred/neutral backdrop, fixed
-      labeled action bar, overflow menu, single shared sheet for Details and
-      OCR, single selectable OCR document; removed hint toasts/action-order UI
-      from viewer and fixed `ocrCurrent()` to run OCR instead of compression
-      (`docs/FEATURES.md` F48).
+- [x] F48 Verify on-device: no black surround on normal photos; blurred  
+  backdrop legible; bottom bar has three labeled actions; overflow shows  
+  Details + adjacent; tapping photo/Back closes the sheet; OCR text  
+  selects smoothly across lines, Copy all works, empty OCR recognizes  
+  with a spinner, no confidence percentages; details sheet shows info;  
+  restore prompt still works. Check this box after verification.
+- [x] Replaced black viewer scaffold with blurred/neutral backdrop, fixed  
+  labeled action bar, overflow menu, single shared sheet for Details and  
+  OCR, single selectable OCR document; removed hint toasts/action-order UI  
+  from viewer and fixed `ocrCurrent()` to run OCR instead of compression  
+  (`docs/FEATURES.md` F48).
 - [x] Version bumped to 0.36.0 / 112 (feature → minor bump).
-
 
 ## UX refactor — F49 Settings redesign, cron removal, Rules retirement (0.37.0 / 113)
 
-- [ ] F49 Verify on-device: Settings is a grouped scroll with Library /
-      Indexing / Compression / Appearance & language / Permissions / Advanced
-      / About; Ignored folders opens its own sub-screen; Rescan and Rebuild
-      confirm first and Rebuild shows progress; no Rules entry or Apply rules;
-      no auto-compress/scheduled controls; viewer order gone. Check this box
-      after verification.
-- [x] Rebuilt Settings as grouped lazy sections with folders sub-screen;
-      deleted cron scheduler/worker/keys and legacy WorkManager work; retired
-      Rules UI/RuleRunner/WriteScope and removed retired strings in all four
-      locales (`docs/FEATURES.md` F49).
+- [x] F49 Verify on-device: Settings is a grouped scroll with Library /  
+  Indexing / Compression / Appearance & language / Permissions / Advanced  
+  / About; Ignored folders opens its own sub-screen; Rescan and Rebuild  
+  confirm first and Rebuild shows progress; no Rules entry or Apply rules;  
+  no auto-compress/scheduled controls; viewer order gone. Check this box  
+  after verification.
+- [x] Rebuilt Settings as grouped lazy sections with folders sub-screen;  
+  deleted cron scheduler/worker/keys and legacy WorkManager work; retired  
+  Rules UI/RuleRunner/WriteScope and removed retired strings in all four  
+  locales (`docs/FEATURES.md` F49).
 - [x] Version bumped to 0.37.0 / 113 (feature → minor bump).
-
 
 ## UX refactor — F50 Compress hub and Release originals (0.38.0 / 114)
 
-- [ ] F50 Verify on-device: hub shows eligible count, Now/After, target,
-      progress with cancel, done state and Originals card; compressing keeps
-      originals and frees no bytes; Originals count/bytes update; Release
-      originals asks one confirmation with count+bytes, deletes only backup
-      copies, frees the stated space, photos still open and Restore is gone;
-      Cancel leaves originals untouched; Settings shows the same card and
-      confirmation; no discard-original control remains. Check this box after
-      verification.
-- [x] Completed hub summary/progress/done/Originals card; made original
-      retention unconditional; added in-app Release originals with one
-      confirmation in hub and Settings; updated estimate/copy/tests
-      (`docs/FEATURES.md` F50).
+- [x] F50 Verify on-device: hub shows eligible count, Now/After, target,  
+  progress with cancel, done state and Originals card; compressing keeps  
+  originals and frees no bytes; Originals count/bytes update; Release  
+  originals asks one confirmation with count+bytes, deletes only backup  
+  copies, frees the stated space, photos still open and Restore is gone;  
+  Cancel leaves originals untouched; Settings shows the same card and  
+  confirmation; no discard-original control remains. Check this box after  
+  verification.
+- [x] Completed hub summary/progress/done/Originals card; made original  
+  retention unconditional; added in-app Release originals with one  
+  confirmation in hub and Settings; updated estimate/copy/tests  
+  (`docs/FEATURES.md` F50).
 - [x] Version bumped to 0.38.0 / 114 (feature → minor bump).
-
 
 ## UX refactor — F51 Search destination polish (0.39.0 / 115)
 
-- [ ] F51 Verify on-device: Search tab opens with field at the bottom and no
-      keyboard; tapping field opens keyboard and field rises above it; clear
-      works; IME search records history; results show summary + 48dp tabs and
-      slim indexing strip and live updates; returning from viewer preserves
-      query; similar grid Sensitivity collapses/expands and updates folding;
-      viewer pager no longer has a slider. Check this box after verification.
-- [x] Redesigned root Search screen with bottom anchored field + IME insets,
-      idle/history/results/empty states, summary and full-width tabs;
-      moved sensitivity control to similar results and removed viewer slider
-      (`docs/FEATURES.md` F51).
+- [x] F51 Verify on-device: Search tab opens with field at the bottom and no  
+  keyboard; tapping field opens keyboard and field rises above it; clear  
+  works; IME search records history; results show summary + 48dp tabs and  
+  slim indexing strip and live updates; returning from viewer preserves  
+  query; similar grid Sensitivity collapses/expands and updates folding;  
+  viewer pager no longer has a slider. Check this box after verification.
+- [x] Redesigned root Search screen with bottom anchored field + IME insets,  
+  idle/history/results/empty states, summary and full-width tabs;  
+  moved sensitivity control to similar results and removed viewer slider  
+  (`docs/FEATURES.md` F51).
 - [x] Version bumped to 0.39.0 / 115 (feature → minor bump).
-
 
 ## UX refactor — F52 data cleanup, migration and locale parity (0.39.1 / 116)
 
-- [ ] F52 Verify on-device: upgrading over 0.39.0 preserves photos, OCR,
-      embeddings and originals; no crash in Room migration; no archive or
-      rules paths; locale parity test green. Check this box after verification.
-- [x] Room v10 migration drops albums/album_members/rules and recreates photos
-      without archived/originalRelativePath; deleted retired entities/DAOs/
-      engines/scan/HintIconButton/dock helpers and tests; bucket names now come
-      from photo rows; added four-locale parity test (`docs/FEATURES.md` F52).
+- [x] F52 Verify on-device: upgrading over 0.39.0 preserves photos, OCR,  
+  embeddings and originals; no crash in Room migration; no archive or  
+  rules paths; locale parity test green. Check this box after verification.
+- [x] Room v10 migration drops albums/album_members/rules and recreates photos  
+  without archived/originalRelativePath; deleted retired entities/DAOs/  
+  engines/scan/HintIconButton/dock helpers and tests; bucket names now come  
+  from photo rows; added four-locale parity test (`docs/FEATURES.md` F52).
 - [x] Version bumped to 0.39.1 / 116 (cleanup refactor → patch bump).

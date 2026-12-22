@@ -2,11 +2,13 @@ package com.pocketgallery.ui.compress
 
 import android.app.Activity
 import android.app.Application
+import androidx.compose.animation.animateColorAsState
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -31,20 +33,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Compress
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -217,24 +214,11 @@ fun CompressScreen(
                     }
                     item { SectionLabel(stringResource(R.string.compress_section_options)) }
                     item {
-                        ThresholdCard(
-                            minChars = state.minChars,
-                            recommendedCount = state.recommended.size,
-                            onPick = vm::setMinChars,
-                        )
-                    }
-                    item {
-                        MonthGroupsCard(
-                            groups = state.months,
-                            targetKb = state.targetKb,
-                            onCompress = vm::requestCompressMonth,
-                        )
-                    }
-                    item {
-                        FolderGroupsCard(
-                            groups = state.folders,
-                            targetKb = state.targetKb,
-                            onCompress = vm::requestCompressFolder,
+                        BatchOptionsCard(
+                            state = state,
+                            onPickThreshold = vm::setMinChars,
+                            onCompressMonth = vm::requestCompressMonth,
+                            onCompressFolder = vm::requestCompressFolder,
                         )
                     }
                     item { SectionLabel(stringResource(R.string.compress_section_storage)) }
@@ -826,209 +810,246 @@ private fun AllDoneCard() {
     }
 }
 
-/** Minimum recognized-character threshold for the recommended batch. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** How the user wants to slice the eligible batch: one mode at a time. */
+private enum class BatchMode { TEXT, MONTH, FOLDER }
+
+/**
+ * One organized card for choosing what to compress: a segmented switch
+ * between text amount, month and folder, with only the active mode's controls
+ * (threshold chips or the month/folder list) shown below it. This replaces
+ * the three stacked collapsible cards so the options never compete or repeat.
+ */
 @Composable
-private fun ThresholdCard(
+private fun BatchOptionsCard(
+    state: CompressHubState,
+    onPickThreshold: (Int) -> Unit,
+    onCompressMonth: (String) -> Unit,
+    onCompressFolder: (String) -> Unit,
+) {
+    var modeName by rememberSaveable { mutableStateOf(BatchMode.TEXT.name) }
+    val mode = BatchMode.valueOf(modeName)
+    val scheme = MaterialTheme.colorScheme
+    val pattern = stringResource(R.string.month_pattern)
+    SettingsCard {
+        Column(Modifier.fillMaxWidth()) {
+            BatchModeSelector(
+                mode = mode,
+                onMode = { modeName = it.name },
+                modifier = Modifier.padding(12.dp),
+            )
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(scheme.surfaceVariant),
+            )
+            when (mode) {
+                BatchMode.TEXT -> ThresholdContent(
+                    minChars = state.minChars,
+                    recommendedCount = state.recommended.size,
+                    onPick = onPickThreshold,
+                )
+                BatchMode.MONTH -> {
+                    val photos = state.months.sumOf { it.photos.size }
+                    BatchListHeader(
+                        stringResource(
+                            R.string.compress_options_group_summary,
+                            Format.count(state.months.size),
+                            Format.count(photos),
+                        ),
+                    )
+                    state.months.forEach { group ->
+                        GroupRow(
+                            primary = String.format(pattern, group.year, group.month),
+                            secondary = null,
+                            photos = group.photos,
+                            targetKb = state.targetKb,
+                            onCompress = { onCompressMonth(group.key) },
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                }
+                BatchMode.FOLDER -> {
+                    val photos = state.folders.sumOf { it.photos.size }
+                    BatchListHeader(
+                        stringResource(
+                            R.string.compress_options_group_summary,
+                            Format.count(state.folders.size),
+                            Format.count(photos),
+                        ),
+                    )
+                    state.folders.forEach { group ->
+                        GroupRow(
+                            primary = group.folder,
+                            secondary = group.path,
+                            photos = group.photos,
+                            targetKb = state.targetKb,
+                            onCompress = { onCompressFolder(group.key) },
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                }
+            }
+        }
+    }
+}
+
+/** Three-way segmented switch: text amount · by month · by folder. */
+@Composable
+private fun BatchModeSelector(
+    mode: BatchMode,
+    onMode: (BatchMode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(scheme.surfaceVariant.copy(alpha = 0.65f))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        BatchMode.entries.forEach { m ->
+            val selected = m == mode
+            val bg by animateColorAsState(
+                if (selected) scheme.surface else Color.Transparent,
+                label = "batchModeBg",
+            )
+            val fg by animateColorAsState(
+                if (selected) scheme.primary else scheme.onSurfaceVariant,
+                label = "batchModeFg",
+            )
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(bg)
+                    .clickable { onMode(m) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(
+                        when (m) {
+                            BatchMode.TEXT -> R.string.compress_mode_text
+                            BatchMode.MONTH -> R.string.compress_mode_month
+                            BatchMode.FOLDER -> R.string.compress_mode_folder
+                        },
+                    ),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    ),
+                    color = fg,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** Text-amount mode: threshold value, explanation, crisp chips and result. */
+@Composable
+private fun ThresholdContent(
     minChars: Int,
     recommendedCount: Int,
     onPick: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    SettingsCard {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.compress_options_chars_title),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                stringResource(R.string.compress_chars_value, Format.count(minChars)),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = scheme.primary,
+            )
+        }
+        Text(
+            stringResource(R.string.compress_options_chars_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconTile(
-                    icon = Icons.Default.TextFields,
-                    tint = scheme.onSurfaceVariant,
-                    background = scheme.surfaceVariant,
-                )
-                Text(
-                    stringResource(R.string.compress_options_chars_title),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
+            CompressCandidates.CHAR_CHOICES.forEach { choice ->
+                ThresholdChip(
+                    label = stringResource(
+                        R.string.compress_chars_choice,
+                        Format.count(choice),
                     ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 13.dp),
-                )
-                Text(
-                    stringResource(R.string.compress_chars_value, Format.count(minChars)),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = scheme.primary,
+                    selected = minChars == choice,
+                    onClick = { onPick(choice) },
                 )
             }
-            Text(
-                stringResource(R.string.compress_options_chars_note),
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            Spacer(Modifier.height(10.dp))
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                CompressCandidates.CHAR_CHOICES.forEach { choice ->
-                    FilterChip(
-                        selected = minChars == choice,
-                        onClick = { onPick(choice) },
-                        label = {
-                            Text(
-                                stringResource(
-                                    R.string.compress_chars_choice,
-                                    Format.count(choice),
-                                ),
-                            )
-                        },
-                    )
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                stringResource(R.string.compress_options_chars_result, Format.count(recommendedCount)),
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant,
-            )
         }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(R.string.compress_options_chars_result, Format.count(recommendedCount)),
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant,
+        )
     }
 }
 
 @Composable
-private fun MonthGroupsCard(
-    groups: List<CompressGroup>,
-    targetKb: Int,
-    onCompress: (String) -> Unit,
+private fun ThresholdChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
 ) {
-    val pattern = stringResource(R.string.month_pattern)
-    GroupSection(
-        icon = Icons.Default.DateRange,
-        title = stringResource(R.string.compress_options_month_title),
-        summary = stringResource(
-            R.string.compress_options_group_summary,
-            Format.count(groups.size),
-            Format.count(groups.sumOf { it.photos.size }),
-        ),
-        expandedKey = "months",
-        targetKb = targetKb,
-        groups = groups,
-        rowTitle = { String.format(pattern, it.year, it.month) },
-        rowPath = { null },
-        onCompress = onCompress,
-    )
-}
-
-@Composable
-private fun FolderGroupsCard(
-    groups: List<CompressGroup>,
-    targetKb: Int,
-    onCompress: (String) -> Unit,
-) {
-    GroupSection(
-        icon = Icons.Default.Folder,
-        title = stringResource(R.string.compress_options_folder_title),
-        summary = stringResource(
-            R.string.compress_options_group_summary,
-            Format.count(groups.size),
-            Format.count(groups.sumOf { it.photos.size }),
-        ),
-        expandedKey = "folders",
-        targetKb = targetKb,
-        groups = groups,
-        rowTitle = { it.folder },
-        rowPath = { it.path },
-        onCompress = onCompress,
-    )
-}
-
-/**
- * Collapsible group card: a settings-style header (icon tile, title, summary,
- * chevron) and, when expanded, inset-divided rows each with a compact tonal
- * Compress pill. Expansion is remembered per key across tab switches.
- */
-@Composable
-private fun GroupSection(
-    icon: ImageVector,
-    title: String,
-    summary: String,
-    expandedKey: String,
-    targetKb: Int,
-    groups: List<CompressGroup>,
-    rowTitle: (CompressGroup) -> String,
-    rowPath: (CompressGroup) -> String?,
-    onCompress: (String) -> Unit,
-) {
-    var expanded by rememberSaveable(expandedKey) { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
-    SettingsCard {
-        Column(Modifier.fillMaxWidth()) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable { expanded = !expanded }
-                    .heightIn(min = 62.dp)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconTile(
-                    icon = icon,
-                    tint = scheme.onSurfaceVariant,
-                    background = scheme.surfaceVariant,
-                )
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .padding(start = 13.dp, end = 8.dp),
-                ) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                    )
-                    Text(
-                        summary,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-                Icon(
-                    if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                    contentDescription = null,
-                    tint = scheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            if (expanded) {
-                groups.forEach { group ->
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(start = 65.dp)
-                            .height(1.dp)
-                            .background(scheme.surfaceVariant),
-                    )
-                    GroupRow(
-                        primary = rowTitle(group),
-                        secondary = rowPath(group),
-                        photos = group.photos,
-                        targetKb = targetKb,
-                        onCompress = { onCompress(group.key) },
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-            }
-        }
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        Modifier
+            .height(34.dp)
+            .clip(shape)
+            .background(if (selected) scheme.primaryContainer else Color.Transparent)
+            .border(
+                width = 1.dp,
+                color = if (selected) Color.Transparent else scheme.outline.copy(alpha = 0.55f),
+                shape = shape,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 13.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            ),
+            color = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
+            maxLines = 1,
+        )
     }
+}
+
+@Composable
+private fun BatchListHeader(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+    )
 }
 
 @Composable
@@ -1041,57 +1062,66 @@ private fun GroupRow(
 ) {
     val estimate = remember(photos, targetKb) { CompressEstimator.of(photos, targetKb) }
     val scheme = MaterialTheme.colorScheme
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                primary,
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (!secondary.isNullOrBlank()) {
+    Column(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp)
+                .height(1.dp)
+                .background(scheme.surfaceVariant),
+        )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    secondary,
-                    style = MaterialTheme.typography.labelSmall,
+                    primary,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!secondary.isNullOrBlank()) {
+                    Text(
+                        secondary,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 1.dp),
+                    )
+                }
+                Text(
+                    stringResource(
+                        R.string.compress_group_meta,
+                        Format.count(estimate.count),
+                        Format.bytes(estimate.currentBytes),
+                        Format.bytes(estimate.targetCeilingBytes),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 1.dp),
+                    modifier = Modifier.padding(top = 2.dp),
                 )
             }
-            Text(
-                stringResource(
-                    R.string.compress_group_meta,
-                    Format.count(estimate.count),
-                    Format.bytes(estimate.currentBytes),
-                    Format.bytes(estimate.targetCeilingBytes),
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-        }
-        Spacer(Modifier.width(10.dp))
-        FilledTonalButton(
-            onClick = onCompress,
-            modifier = Modifier.height(38.dp),
-            shape = RoundedCornerShape(19.dp),
-            contentPadding = PaddingValues(horizontal = 14.dp),
-        ) {
-            Text(
-                stringResource(R.string.action_compress),
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-            )
+            Spacer(Modifier.width(10.dp))
+            FilledTonalButton(
+                onClick = onCompress,
+                modifier = Modifier.height(38.dp),
+                shape = RoundedCornerShape(19.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp),
+            ) {
+                Text(
+                    stringResource(R.string.action_compress),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                )
+            }
         }
     }
 }

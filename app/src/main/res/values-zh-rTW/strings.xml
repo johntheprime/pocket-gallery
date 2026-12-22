@@ -304,4 +304,9 @@
     <string name="compress_hub_background_note">執行期間可以切換到其他分頁。</string>
     <string name="compress_handpick_title">手動挑選照片</string>
     <string name="compress_handpick_subtitle">開啟照片頁並進入選取模式，由你挑選要壓縮的照片</string>
+
+    <!-- Compress batch mode segments -->
+    <string name="compress_mode_text">文字量</string>
+    <string name="compress_mode_month">按月</string>
+    <string name="compress_mode_folder">按資料夾</string>
 </resources>

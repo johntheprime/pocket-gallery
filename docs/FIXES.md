@@ -1,18 +1,15 @@
 
 
-## B32 — Opaque layer and gap around the floating dock (1.2.2 / 127)
+## B33 — Compress options overlapped and were loosely grouped (1.2.3 / 128)
 
-**Symptom.** The dock sat in an opaque bottom band; content stopped above it
-instead of scrolling behind the translucent capsule.
+**Symptom.** "By text amount", "By month" and "By folder" competed as three
+similar collapsible cards, the same decision was presented three times, and
+the threshold chips row clipped its last chip.
 
-**Cause.** The dock lived in the Scaffold `bottomBar` slot and content was
-padded by the bottomBar height. That reserved strip shows the Scaffold
-background, so the dock's glass never overlays content. The pre-Dec-12 0.12.5
-fix had already solved this by overlaying the dock over full-size content, but
-the F53 rewrite reintroduced bottomBar hosting.
+**Cause.** Each capability had been appended as its own card; wide Material
+`FilterChip`s exceeded the card width.
 
-**Fix.** Host the dock in a `Box` aligned `BottomCenter` outside any Scaffold
-bar; make the capsule more transparent; have Gallery, Compress and Search add
-`DockMetrics.ContentClearance` to their own scrollable bottom padding (Search
-also keeps its field above the capsule while the dock is visible). Verified on
-device (Photos, Compress, Search).
+**Fix.** One Batch options card with a Text · Month · Folder segmented switch
+showing only the active mode; compact custom threshold chips fit five across;
+month/folder rows sit directly in the card with consistent dividers. Verified
+in the prototype and build gate.

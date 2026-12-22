@@ -304,4 +304,9 @@
     <string name="compress_hub_background_note">You can switch tabs while it runs.</string>
     <string name="compress_handpick_title">Hand-pick photos</string>
     <string name="compress_handpick_subtitle">Opens Photos in selection mode so you choose exactly what to compress</string>
+
+    <!-- Compress batch mode segments -->
+    <string name="compress_mode_text">Text</string>
+    <string name="compress_mode_month">Month</string>
+    <string name="compress_mode_folder">Folder</string>
 </resources>

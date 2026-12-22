@@ -8,7 +8,7 @@ keystore.properties     storeFile=pocketgallery.keystore  (relative to this dir)
                         storePassword=…
                         keyAlias=pocketgallery
                         keyPassword=…
-pocketgallery.keystore  the keystore itself (generated 2026-11-14)
+pocketgallery.keystore  the keystore itself (rotated 2026-12-23)
 ```
 
 `app/build.gradle.kts` resolves `storeFile` relative to the properties file's

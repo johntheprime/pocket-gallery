@@ -4,15 +4,18 @@ package com.pocketgallery.ui.gallery
  * One pointer-layer selection state machine for the photo grid.
  *
  * States: IDLE → PRESSED (finger down on a cell) → either
- *  - SCROLLING: moved past touch slop before the long-press timeout; the
- *    gesture is no longer ours and can never select anything, or
- *  - PAINTING: stationary long press; selects (or deselects) the down cell and
- *    paints across the span while dragging, or
- *  - Tap: released while still within slop and before the timeout.
+ *  - SCROLLING: the gesture became a drag that belongs to the grid — any
+ *    movement past touch slop outside selection mode, or a vertically
+ *    dominant drag in selection mode; it can never select anything, or
+ *  - PAINTING: a horizontal-dominant drag in selection mode (selects or
+ *    deselects from the down cell and paints across the span), or a
+ *    stationary long press outside selection mode, or
+ *  - Tap: released while still within slop (outside selection mode) — in
+ *    selection mode a tap just picks/toggles the touched photo.
  *
  * Keeping this pure makes the gesture contract unit-testable and removes the
- * temporal "swallow the next tap for 250 ms" hack: a paint gesture's release
- * is consumed by the same state machine and can never be dispatched as a tap.
+ * "swallow the next tap" hack: a paint gesture's release is consumed by the
+ * same state machine and can never be dispatched as a tap.
  */
 class SelectionGesture(private val touchSlopPx: Float) {
 
@@ -26,6 +29,18 @@ class SelectionGesture(private val touchSlopPx: Float) {
         data class Paint(val ids: List<Long>, val add: Boolean) : Event
     }
 
+    /** What a move event means for the caller. */
+    sealed interface MoveResult {
+        /** Still within touch slop; keep waiting. */
+        data object None : MoveResult
+
+        /** The grid should scroll this gesture; never consume it. */
+        data object Scroll : MoveResult
+
+        /** Selection mode horizontal drag: paint these ids now (state is now PAINTING). */
+        data class StartPaint(val ids: List<Long>, val add: Boolean) : MoveResult
+    }
+
     var state: State = State.IDLE
         private set
 
@@ -34,60 +49,78 @@ class SelectionGesture(private val touchSlopPx: Float) {
     private var downCell: SelectionSwipe.Cell? = null
     private var paintAdd = false
     private var lastPaintIndex = -1
+    private var selectMode = false
 
     /**
      * New gesture; [cells] are the visible photo cells at down time.
      *
-     * [paintImmediately] is used in explicit selection mode: touching a photo
-     * starts painting at once (select or deselect the touched cell), so batch
-     * selection is a simple swipe and a tap is a simple pick — no long press.
-     * A down over a header/gap still stays PRESSED so the grid can scroll or
-     * the header can toggle its group. Returns the initial paint event when
-     * painting started immediately.
+     * Nothing is painted on touch-down. In [selectMode] a tap (release within
+     * slop) picks the touched photo, a left/right drag selects from the
+     * touched cell (see [onMove]), and an up/down drag is a scroll. Outside
+     * selection mode a long press starts selection painting.
      */
     fun onDown(
         x: Float,
         y: Float,
         cells: List<SelectionSwipe.Cell>,
-        paintImmediately: Boolean = false,
+        selectMode: Boolean = false,
         selection: Set<Long> = emptySet(),
-    ): Event.Paint? {
+    ) {
         downX = x
         downY = y
         downCell = SelectionSwipe.cellAt(cells, x, y)
         paintAdd = false
         lastPaintIndex = -1
-        if (paintImmediately) {
-            val cell = downCell
-            if (cell != null) {
-                paintAdd = SelectionSwipe.selectMode(selection, cell.photoId)
-                lastPaintIndex = cell.index
-                state = State.PAINTING
-                return Event.Paint(listOf(cell.photoId), paintAdd)
-            }
-        }
+        this.selectMode = selectMode
         state = State.PRESSED
-        return null
     }
 
-    /** Returns true when the pointer left the touch slop and became a scroll. */
-    fun onMove(x: Float, y: Float): Boolean {
-        if (state != State.PRESSED) return false
-        return if (distance(x, y) > touchSlopPx) {
-            state = State.SCROLLING
-            true
-        } else {
-            false
+    /**
+     * Pointer moved. Returns [MoveResult.Scroll] once the gesture belongs to
+     * the grid (vertical movement, or any movement outside selection mode),
+     * or [MoveResult.StartPaint] when a left/right-dominant selection-mode
+     * drag starts painting from the down cell. Staying within slop returns
+     * [MoveResult.None].
+     */
+    fun onMove(
+        x: Float,
+        y: Float,
+        cells: List<SelectionSwipe.Cell>,
+        selection: Set<Long> = emptySet(),
+    ): MoveResult {
+        if (state != State.PRESSED) return MoveResult.None
+        val dx = x - downX
+        val dy = y - downY
+        val distance = kotlin.math.sqrt(dx * dx + dy * dy)
+        if (distance <= touchSlopPx) return MoveResult.None
+        if (selectMode) {
+            val cell = downCell
+            val horizontal = kotlin.math.abs(dx) > kotlin.math.abs(dy)
+            if (cell != null && horizontal) {
+                paintAdd = SelectionSwipe.selectMode(selection, cell.photoId)
+                val hit = SelectionSwipe.cellAt(cells, x, y)
+                val through = hit ?: cell
+                lastPaintIndex = through.index
+                val ids = SelectionSwipe.idsInSpan(cells, cell.index, through.index)
+                    .ifEmpty { listOf(cell.photoId) }
+                state = State.PAINTING
+                return MoveResult.StartPaint(ids, paintAdd)
+            }
         }
+        state = State.SCROLLING
+        return MoveResult.Scroll
     }
 
     /**
      * Long-press timeout elapsed while still pressed. Returns the initial
-     * paint selection, or null when the down landed on a header/gap or the
-     * gesture already became a scroll.
+     * paint selection outside selection mode, or null when the down landed on
+     * a header/gap, when the gesture already became a scroll, or in explicit
+     * selection mode (where a tap picks and a horizontal drag paints, so
+     * holding still must never block a later scroll).
      */
     fun onLongPress(selection: Set<Long>): Event.Paint? {
         if (state != State.PRESSED) return null
+        if (selectMode) return null
         val cell = downCell ?: run {
             state = State.SCROLLING
             return null
@@ -128,25 +161,21 @@ class SelectionGesture(private val touchSlopPx: Float) {
 
     /**
      * Pointer up. Returns a [Event.Tap] only for a short press released
-     * within slop before the long-press timeout; a paint release or a scroll
-     * is never a tap.
+     * within slop; a paint release or a scroll is never a tap. In selection
+     * mode the caller turns this tap into a pick/toggle.
      */
     fun onUp(x: Float, y: Float): Event.Tap? {
         val wasPressed = state == State.PRESSED
         val cell = downCell
         state = State.IDLE
         if (!wasPressed) return null
-        if (distance(x, y) > touchSlopPx) return null
+        val dx = x - downX
+        val dy = y - downY
+        if (kotlin.math.sqrt(dx * dx + dy * dy) > touchSlopPx) return null
         return Event.Tap(cell?.photoId)
     }
 
     fun onCancel() {
         state = State.IDLE
-    }
-
-    private fun distance(x: Float, y: Float): Float {
-        val dx = x - downX
-        val dy = y - downY
-        return kotlin.math.sqrt(dx * dx + dy * dy)
     }
 }

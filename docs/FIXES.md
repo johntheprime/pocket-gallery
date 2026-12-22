@@ -1,15 +1,17 @@
 
 
-## B33 — Compress options overlapped and were loosely grouped (1.2.3 / 128)
+## B34 — Grid cannot scroll after selecting photos (1.4.1 / 131)
 
-**Symptom.** "By text amount", "By month" and "By folder" competed as three
-similar collapsible cards, the same decision was presented three times, and
-the threshold chips row clipped its last chip.
+**Symptom.** In selection mode, touching any photo painted immediately, so an
+up/down drag selected a column instead of scrolling; only headers/gaps could
+drag to scroll.
 
-**Cause.** Each capability had been appended as its own card; wide Material
-`FilterChip`s exceeded the card width.
+**Cause.** `SelectionGesture.onDown(paintImmediately = true)` switched to
+PAINTING on pointer-down in selection mode, and PAINTING consumed every move
+event, leaving `LazyVerticalGrid` no drag to scroll.
 
-**Fix.** One Batch options card with a Text · Month · Folder segmented switch
-showing only the active mode; compact custom threshold chips fit five across;
-month/folder rows sit directly in the card with consistent dividers. Verified
-in the prototype and build gate.
+**Fix.** Defer the decision to the first movement past slop: in selection mode
+left/right-dominant drags start painting (`MoveResult.StartPaint`), while
+up/down-dominant drags become `MoveResult.Scroll` and are never consumed so
+the grid scrolls. Taps still pick; long presses never block scrolling.
+Verified by unit tests and on device.

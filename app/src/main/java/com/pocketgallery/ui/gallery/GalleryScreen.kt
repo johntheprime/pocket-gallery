@@ -547,18 +547,13 @@ fun GalleryScreen(
                                 )
                                 val gesture = SelectionGesture(touchSlopPx)
                                 val currentState = vm.state.value
-                                val initialPaint = gesture.onDown(
+                                gesture.onDown(
                                     down.position.x,
                                     down.position.y,
                                     photoCellsNow(topPad, startPad),
-                                    paintImmediately = currentState.selectMode,
+                                    selectMode = currentState.selectMode,
                                     selection = currentState.selection,
                                 )
-                                if (initialPaint != null) {
-                                    initialPaint.ids.forEach {
-                                        vm.setSelected(it, initialPaint.add)
-                                    }
-                                }
                                 var deadline = SystemClock.uptimeMillis() +
                                     viewConfiguration.longPressTimeoutMillis
                                 while (true) {
@@ -612,10 +607,30 @@ fun GalleryScreen(
                                     }
                                     when (gesture.state) {
                                         SelectionGesture.State.PRESSED -> {
-                                            // Moving past slop before the timeout is a scroll;
-                                            // never select or swallow it.
-                                            if (gesture.onMove(change.position.x, change.position.y)) {
-                                                break
+                                            // Outside selection mode any past-slop move is a
+                                            // scroll. In selection mode a left/right-dominant
+                                            // drag starts painting from the touched cell while an
+                                            // up/down-dominant drag is handed to the grid to
+                                            // scroll — never select or swallow a scroll.
+                                            when (
+                                                val move = gesture.onMove(
+                                                    change.position.x,
+                                                    change.position.y,
+                                                    photoCellsNow(
+                                                        topPadState.value,
+                                                        startPadState.value,
+                                                    ),
+                                                    vm.state.value.selection,
+                                                )
+                                            ) {
+                                                SelectionGesture.MoveResult.None -> Unit
+                                                SelectionGesture.MoveResult.Scroll -> break
+                                                is SelectionGesture.MoveResult.StartPaint -> {
+                                                    change.consume()
+                                                    move.ids.forEach {
+                                                        vm.setSelected(it, move.add)
+                                                    }
+                                                }
                                             }
                                         }
                                         SelectionGesture.State.PAINTING -> {

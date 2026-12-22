@@ -60,6 +60,8 @@ class SettingsStore(private val context: Context) {
         val SEARCH_HISTORY = stringPreferencesKey("search_history")
         val THEME_STYLE = stringPreferencesKey("theme_style")
         val VIEWER_GUIDE_SEEN = booleanPreferencesKey("viewer_guide_seen")
+        val DOCK_TRANSPARENCY = intPreferencesKey("dock_transparency_percent")
+        val DOCK_ITEM_STYLE = stringPreferencesKey("dock_item_style")
     }
 
     val blocklist: Flow<Set<String>> =
@@ -201,6 +203,27 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setThemeStyle(styleKey: String) {
         context.dataStore.edit { it[Keys.THEME_STYLE] = styleKey }
+    }
+
+    /** Floating dock translucency and item display mode. */
+    val dock: Flow<DockSettings> =
+        context.dataStore.data.map { prefs ->
+            DockSettings(
+                transparencyPercent = DockSettings.sanitizeTransparency(
+                    prefs[Keys.DOCK_TRANSPARENCY] ?: DockSettings.DEFAULT_TRANSPARENCY,
+                ),
+                itemStyle = DockItemStyle.fromKey(prefs[Keys.DOCK_ITEM_STYLE]),
+            )
+        }
+
+    suspend fun setDockTransparencyPercent(percent: Int) {
+        context.dataStore.edit {
+            it[Keys.DOCK_TRANSPARENCY] = DockSettings.sanitizeTransparency(percent)
+        }
+    }
+
+    suspend fun setDockItemStyle(style: DockItemStyle) {
+        context.dataStore.edit { it[Keys.DOCK_ITEM_STYLE] = style.key }
     }
 
     /** First-run photo viewer tips (pull down to close, OCR selection, zoom). */

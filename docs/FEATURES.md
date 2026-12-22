@@ -1,5 +1,33 @@
 
 
+## F67 — Dock transparency and item display settings (1.5.0 / 132)
+
+**Request.** Add an Advanced setting for the floating dock's semitransparent
+degree (50% default) and let the dock show symbol + text, symbol only, or text
+only; match the dock color to the active theme.
+
+**Change.**
+- Added `DockSettings` / `DockItemStyle` in `data/settings/DockSettings.kt`,
+  persisted in `SettingsStore` (`dock_transparency_percent`,
+  `dock_item_style`) with sanitization and an `ICON_AND_LABEL` default.
+- Transparency is 0–100% in 5% steps, default 50%; the vertical glass gradient
+  maps it to 0.62 → 0.48 alpha at the default (slightly more solid than a raw
+  half blend for label readability) and fades to clear at 100%.
+- `LiquidDock` now tints its glass from the active `MaterialTheme.colorScheme`
+  (`surfaceVariant`/`primary`) and border (`outlineVariant`), and renders the
+  three item styles with matching widths and selected pills.
+- Settings → Advanced gains a dock transparency slider and a three-way dock
+  item selector; strings added in all four locales.
+- Version bumped to 1.5.0 (132) with first-release notes in
+  `.github/release-notes/v1.5.0.md`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL
+(`DockSettingsTest`, `LocaleParityTest` green). On-device verification pending.
+
+**Commit.** `PENDING`
+
+---
+
 ## F66 — Selection mode: horizontal drag selects, vertical drag scrolls (1.4.1 / 131)
 
 **Request.** After selecting some photos the grid could not be scrolled;

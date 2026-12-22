@@ -64,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -77,6 +78,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.settings.DockItemStyle
+import com.pocketgallery.data.settings.DockSettings
 import com.pocketgallery.ui.common.DockMetrics
 import com.pocketgallery.ui.compress.CompressScreen
 import com.pocketgallery.ui.detail.DetailScreen
@@ -88,9 +91,9 @@ import com.pocketgallery.ui.theme.PocketGalleryTheme
 import com.pocketgallery.ui.theme.ThemeStyle
 
 /**
- * Manual navigation: three opaque root destinations (Photos · Compress ·
- * Search) in a standard bottom navigation bar, with Settings and the viewer
- * pushed on top. No floating dock, no hide-on-scroll.
+ * Manual navigation: three root destinations (Photos · Compress · Search)
+ * with a compact floating dock overlaid on root screens, and Settings / the
+ * viewer pushed on top.
  */
 class MainActivity : ComponentActivity() {
 
@@ -104,6 +107,7 @@ class MainActivity : ComponentActivity() {
         LocaleManager.init(this)
         setContent {
             val styleKey by Container.settings.themeStyle.collectAsState(initial = "meadow")
+            val dockSettings by Container.settings.dock.collectAsState(initial = DockSettings())
             val language = LocaleManager.language
             val baseContext = LocalContext.current
             val localized = remember(language) { LocaleManager.contextFor(baseContext, language) }
@@ -114,7 +118,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 PocketGalleryTheme(style = ThemeStyle.fromKey(styleKey)) {
                     PermissionGate(app = application) {
-                        MainTabs(application)
+                        MainTabs(application, dockSettings)
                     }
                 }
             }
@@ -144,7 +148,7 @@ private sealed interface Route {
 }
 
 @Composable
-private fun MainTabs(app: android.app.Application) {
+private fun MainTabs(app: android.app.Application, dockSettings: DockSettings) {
     var tab by remember { mutableStateOf(Tab.Photos) }
     var selectionMode by remember { mutableStateOf(false) }
     val backStack = remember { androidx.compose.runtime.mutableStateListOf<Route>(Route.Root) }
@@ -289,6 +293,7 @@ private fun MainTabs(app: android.app.Application) {
         ) {
             LiquidDock(
                 tab = tab,
+                settings = dockSettings,
                 onSelect = { t ->
                     val now = System.currentTimeMillis()
                     if (t == Tab.Photos) {
@@ -328,28 +333,34 @@ private fun MainTabs(app: android.app.Application) {
  * macOS-like floating dock: a compact translucent glass capsule sized to its
  * three tabs, centred near the bottom edge and overlaid on content (no
  * full-width bar and no opaque layer behind it, so lists scroll behind the
- * glass). Tabs sit close together so both thumbs reach all three. Hidden while
- * selecting (the selection bar takes over), while the keyboard is up, and on
- * pushed screens.
+ * glass). Its translucency and item presentation (symbol + text, symbol only,
+ * text only) follow Settings → Advanced, and the glass tint follows the active
+ * theme color scheme. Hidden while selecting (the selection bar takes over),
+ * while the keyboard is up, and on pushed screens.
  */
 @Composable
 private fun LiquidDock(
     tab: Tab,
+    settings: DockSettings,
     onSelect: (Tab) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val dark = isSystemInDarkTheme()
     val shape = RoundedCornerShape(30.dp)
+    val topAlpha = DockSettings.glassTopAlpha(settings.transparencyPercent)
+    val bottomAlpha = DockSettings.glassBottomAlpha(settings.transparencyPercent)
+    val glassTop = lerp(scheme.surfaceVariant, scheme.primary, 0.10f)
+    val glassBottom = lerp(scheme.surface, scheme.surfaceVariant, 0.55f)
     val glass = Brush.verticalGradient(
         listOf(
-            scheme.surface.copy(alpha = if (dark) 0.62f else 0.78f),
-            scheme.surface.copy(alpha = if (dark) 0.48f else 0.60f),
+            glassTop.copy(alpha = topAlpha),
+            glassBottom.copy(alpha = bottomAlpha),
         ),
     )
     val rim = Brush.verticalGradient(
         listOf(
             Color.White.copy(alpha = if (dark) 0.24f else 0.78f),
-            Color.White.copy(alpha = if (dark) 0.05f else 0.16f),
+            scheme.outlineVariant.copy(alpha = if (dark) 0.30f else 0.45f),
         ),
     )
     Row(
@@ -393,40 +404,92 @@ private fun LiquidDock(
                 Tab.Compress -> Icons.Default.Compress
                 Tab.Search -> Icons.Default.Search
             }
-            Column(
-                Modifier
-                    .width(72.dp)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(25.dp))
-                    .clickable { onSelect(t) },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Box(
+            when (settings.itemStyle) {
+                DockItemStyle.ICON_AND_LABEL -> Column(
                     Modifier
-                        .width(44.dp)
-                        .height(26.dp)
-                        .background(pillColor, RoundedCornerShape(50)),
-                    contentAlignment = Alignment.Center,
+                        .width(72.dp)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(25.dp))
+                        .clickable { onSelect(t) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon(
-                        icon,
-                        contentDescription = label,
-                        tint = contentColor,
-                        modifier = Modifier.size(19.dp),
+                    Box(
+                        Modifier
+                            .width(44.dp)
+                            .height(26.dp)
+                            .background(pillColor, RoundedCornerShape(50)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            icon,
+                            contentDescription = label,
+                            tint = contentColor,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.5.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            letterSpacing = 0.1.sp,
+                        ),
+                        color = contentColor,
+                        maxLines = 1,
                     )
                 }
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.5.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        letterSpacing = 0.1.sp,
-                    ),
-                    color = contentColor,
-                    maxLines = 1,
-                )
+                DockItemStyle.ICON_ONLY -> Box(
+                    Modifier
+                        .width(56.dp)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(25.dp))
+                        .clickable { onSelect(t) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .width(44.dp)
+                            .height(32.dp)
+                            .background(pillColor, RoundedCornerShape(50)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            icon,
+                            contentDescription = label,
+                            tint = contentColor,
+                            modifier = Modifier.size(21.dp),
+                        )
+                    }
+                }
+                DockItemStyle.LABEL_ONLY -> Box(
+                    Modifier
+                        .width(68.dp)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(25.dp))
+                        .clickable { onSelect(t) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .width(62.dp)
+                            .height(34.dp)
+                            .background(pillColor, RoundedCornerShape(50)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 12.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                letterSpacing = 0.1.sp,
+                            ),
+                            color = contentColor,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
         }
     }

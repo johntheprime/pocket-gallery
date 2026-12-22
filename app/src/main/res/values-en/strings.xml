@@ -309,4 +309,14 @@
     <string name="compress_mode_text">Text</string>
     <string name="compress_mode_month">Month</string>
     <string name="compress_mode_folder">Folder</string>
+
+    <!-- Floating dock appearance -->
+    <string name="settings_dock_transparency_title">Dock transparency</string>
+    <string name="settings_dock_transparency_caption">Lower is more solid; 50% is the balanced glass default.</string>
+    <string name="settings_dock_transparency_value">%1$d%%</string>
+    <string name="settings_dock_display_title">Dock items</string>
+    <string name="settings_dock_display_caption">Show symbols, labels, or both in the floating dock.</string>
+    <string name="settings_dock_display_both">Symbol + text</string>
+    <string name="settings_dock_display_icon">Symbol only</string>
+    <string name="settings_dock_display_label">Text only</string>
 </resources>

@@ -9,8 +9,8 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release bu
 
 - install → user verifies → check the box.
 
-**Status: 1.0.0 / versionCode 123 — major release for the three-door UI/UX
-refactor (F46–F58). Built and installed; F53–F58 on-device checks remain open.**
+**Status: 1.5.0 / versionCode 132 — floating dock transparency and item
+display settings (F67).**
 
 ## Fixes
 
@@ -479,3 +479,12 @@ refactor (F46–F58). Built and installed; F53–F58 on-device checks remain ope
   Compress options switch cleanly between Text / Month / Folder; no gear on
   Compress or Search; copied OCR text has no fake line breaks; selection mode
   scrolls vertically after picking photos.
+
+## 1.5.0 — F67
+
+- [x] F67: Settings → Advanced dock transparency slider (0–100%, 5% steps,
+  50% default) and dock item selector (symbol + text / symbol only / text
+  only); dock glass tint follows the active theme.
+- [ ] F67 Verify on-device: slider changes dock translucency immediately after
+  returning; each item mode lays out cleanly; dock color matches each theme
+  preset and dynamic color.

@@ -22,7 +22,7 @@ PocketGallery 能读懂截图、小票和文档里的文字，找出视觉上相
 
 ## 状态
 
-当前发行版本：**1.4.1**。各条目的实现、测试、构建与提交跟踪见 [docs/TODO.md](docs/TODO.md)，修复记录见 [docs/FIXES.md](docs/FIXES.md)。
+当前发行版本：**1.5.0**。各条目的实现、测试、构建与提交跟踪见 [docs/TODO.md](docs/TODO.md)，修复记录见 [docs/FIXES.md](docs/FIXES.md)。
 
 ## 发布
 

@@ -309,4 +309,14 @@
     <string name="compress_mode_text">文字量</string>
     <string name="compress_mode_month">按月</string>
     <string name="compress_mode_folder">按文件夹</string>
+
+    <!-- Floating dock appearance -->
+    <string name="settings_dock_transparency_title">悬浮栏透明度</string>
+    <string name="settings_dock_transparency_caption">数值越低越不透明；50% 为默认的均衡玻璃效果。</string>
+    <string name="settings_dock_transparency_value">%1$d%%</string>
+    <string name="settings_dock_display_title">悬浮栏项目</string>
+    <string name="settings_dock_display_caption">选择悬浮栏显示图标、文字或两者都显示。</string>
+    <string name="settings_dock_display_both">图标 + 文字</string>
+    <string name="settings_dock_display_icon">仅图标</string>
+    <string name="settings_dock_display_label">仅文字</string>
 </resources>

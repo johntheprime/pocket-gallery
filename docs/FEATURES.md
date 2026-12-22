@@ -1048,3 +1048,19 @@ compressed).
 - Compress and originals counts use grouped digits (`Format.count`, e.g.
   21,210 / 27,660) and GB values use `,` grouping with 1 decimal at >=10 GB
   (52.4 GB). Advanced settings also exposes a shortcut to the extra styles.
+
+**Commit.** `081aff1`
+
+## F57 — Localized sheets/dialogs after in-app switch (0.42.2 / 121)
+
+- Modal bottom sheets and dialog windows use their own window context, which
+  did not inherit the CompositionLocal localized context after switching
+  language in-session (style sheet still showed the old language). Both
+  Settings sheets now wrap their content in the localized context/config, and
+  MainActivity syncs the Activity resources configuration on language change
+  so system dialogs follow immediately.
+- Added grouped counts / GB formatting follow-ups (Format.count) and verified
+  device: search field sits 22 px above the IME, compress hub shows 21,210 /
+  27,660 and 52.4 GB, language switch applies instantly, Originals screen lists
+  backups grouped by month with Restore/Delete actions.
+

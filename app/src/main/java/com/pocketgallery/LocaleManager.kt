@@ -1,5 +1,6 @@
 package com.pocketgallery
 
+import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Configuration
@@ -48,6 +49,15 @@ object LocaleManager {
         config.setLocale(locale)
         val localized = context.createConfigurationContext(config)
         return LocalizedContext(context, localized)
+    }
+
+    /** Keep Activity-backed dialog/window contexts in sync after an in-app switch. */
+    fun applyActivityConfiguration(activity: Activity, selection: AppLanguage) {
+        val locale = selection.locale ?: systemLocale()
+        val config = Configuration(activity.resources.configuration)
+        config.setLocale(locale)
+        @Suppress("DEPRECATION")
+        activity.resources.updateConfiguration(config, activity.resources.displayMetrics)
     }
 
     private fun applyDefault(selection: AppLanguage) {

@@ -941,6 +941,25 @@ is recreated (or the system gallery re-scans it).
 
 ---
 
+## 2026-12-22 — Added GitHub Actions release workflow and 1.0.0 What's New
+
+**Change (CI/docs only, no version bump).** Added
+`.github/workflows/release.yml`: tag pushes (`v<versionName>`) and manual
+dispatch verify the tag against `app/build.gradle.kts`, restore the signing
+keystore/properties from repository secrets, run unit tests, build and verify
+the signed release APK, and publish it as a GitHub release. The release body
+is read from `.github/release-notes/v<versionName>.md`; the first release notes
+cover the 1.0.0 feature set. Refreshed the README project description in
+English and Chinese and documented the signing secrets in `secrets/README.md`.
+
+**Verified.** `actionlint .github/workflows/release.yml` exits 0 and
+`./gradlew testDebugUnitTest assembleDebug lintDebug` passes (BUILD
+SUCCESSFUL). Live release run awaits `KEYSTORE_BASE64` and
+`KEYSTORE_PROPERTIES` repository secrets and the `v1.0.0` tag. Commit
+`PENDING`.
+
+---
+
 ## 2026-12-22 — setup-android still failed after switching to newline packages
 
 **Symptom.** CI still failed in "Setup Android SDK": sdkmanager looked for one

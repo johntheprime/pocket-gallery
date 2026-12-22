@@ -27,4 +27,4 @@ Signed release 1.2.2 / 127 installed on device: Photos grid scrolls behind the
 translucent dock with no opaque band; Search field sits above the dock; the
 Compress list's last card clears the dock by ~14dp.
 
-**Commit.** `PENDING`
+**Commit.** `e7ce24d`

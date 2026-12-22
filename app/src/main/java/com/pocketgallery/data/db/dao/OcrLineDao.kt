@@ -29,6 +29,13 @@ interface OcrLineDao {
     )
     suspend fun statsForAll(): List<OcrStatsRow>
 
+    /** Live per-photo OCR line/character stats for default compression picks. */
+    @Query(
+        "SELECT photoId, COUNT(*) AS lineCount, COALESCE(SUM(LENGTH(text)), 0) AS charCount " +
+            "FROM ocr_lines GROUP BY photoId",
+    )
+    fun observeStats(): Flow<List<OcrStatsRow>>
+
     data class OcrStatsRow(val photoId: Long, val lineCount: Int, val charCount: Int)
 
     @Insert

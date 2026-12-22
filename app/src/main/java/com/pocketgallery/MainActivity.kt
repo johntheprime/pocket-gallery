@@ -74,6 +74,7 @@ import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.ui.compress.CompressScreen
 import com.pocketgallery.ui.detail.DetailScreen
 import com.pocketgallery.ui.gallery.GalleryScreen
+import com.pocketgallery.ui.originals.OriginalsScreen
 import com.pocketgallery.ui.search.SearchScreen
 import com.pocketgallery.ui.settings.SettingsScreen
 import com.pocketgallery.ui.theme.PocketGalleryTheme
@@ -130,6 +131,7 @@ private sealed interface Route {
         val sessionId: Long = 0L,
     ) : Route
     data object Settings : Route
+    data object Originals : Route
 }
 
 @Composable
@@ -242,6 +244,7 @@ private fun MainTabs(app: android.app.Application) {
                                 enterSelectionTick += 1
                             },
                             onOpenPhotos = { tab = Tab.Photos },
+                            onOpenOriginals = { backStack.add(Route.Originals) },
                             modifier = Modifier.fillMaxSize(),
                         )
                         Tab.Search -> saveableState.SaveableStateProvider("search") {
@@ -267,6 +270,14 @@ private fun MainTabs(app: android.app.Application) {
                 }
                 is Route.Settings -> saveableState.SaveableStateProvider("settings") {
                     SettingsScreen(
+                        app = app,
+                        onBack = { backStack.removeLastOrNull() },
+                        onOpenOriginals = { backStack.add(Route.Originals) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                is Route.Originals -> saveableState.SaveableStateProvider("originals") {
+                    OriginalsScreen(
                         app = app,
                         onBack = { backStack.removeLastOrNull() },
                         modifier = Modifier.fillMaxSize(),

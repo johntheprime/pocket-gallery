@@ -994,4 +994,42 @@ pull-to-close).
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL
 (`OcrSelectionTest`). On-device check pending.
 
+**Commit.** `7839277`
+
+
+## F55 — Text-heavy default compression and originals manager
+
+**Request.** Default compression picks photos with substantial OCR text unless
+the user asks for all; let selection pick whole months/years; let users view
+kept originals, select/delete them by month, year, app/folder or place, and
+restore in batch (no-op for originals that cannot be restored or are not
+compressed).
+
+**Change.**
+- `CompressCandidates` (with `CompressCandidatesTest`) filters eligible images
+  and marks text-heavy photos (`>= 2` OCR lines and `>= 16` characters) as the
+  default batch; `OcrLineDao.observeStats()` feeds live stats into
+  `CompressViewModel`. The hub shows the recommended count / Now / After and
+  offers `Compress recommended` as primary plus `Compress all` for every
+  eligible photo and `Choose photos`; the estimate dialog now remembers the
+  chosen batch ids.
+- New Originals manager (`ui/originals`, pushed from the Compress hub card and
+  Settings safety card): pairs backup copies with their compressed targets via
+  `OriginalEntry`/`OriginalGroups`, groups by month / year / folder (app or
+  folder path shown) with tappable group headers, Select all / Clear, 3-column
+  thumbnail grid, and a bottom bar with Restore (n) / Delete (n).
+  `OriginalsViewModel` plans restores (`restorable` = linked + target still
+  compressed), asks for one MediaStore write consent for the restoreable
+  target ids, restores sequentially with progress, skips non-compressed or
+  unlinked originals without error, and reports restored/skipped/failed.
+  Delete asks one explicit confirmation and removes only selected backup
+  copies (compressed photos stay), reporting freed bytes. `OriginalEntriesTest`
+  covers restorability and all three groupings.
+- Compress hub Originals card and Settings safety card now open the Originals
+  screen; new strings in all four locales for recommended compression and the
+  originals manager.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL
+(`CompressCandidatesTest`, `OriginalEntriesTest`, `LocaleParityTest`).
+
 **Commit.** PENDING

@@ -116,6 +116,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 fun SettingsScreen(
     app: Application,
     onBack: () -> Unit,
+    onOpenOriginals: () -> Unit = {},
     modifier: Modifier = Modifier,
     vm: SettingsViewModel = viewModel(factory = VMFactory.of { SettingsViewModel(app) }),
 ) {
@@ -295,7 +296,11 @@ fun SettingsScreen(
                 }
             }
             item {
-                SafetyCard(originals = originals, onRelease = { releaseConfirm = true })
+                SafetyCard(
+                    originals = originals,
+                    onRelease = { releaseConfirm = true },
+                    onOpenOriginals = onOpenOriginals,
+                )
             }
 
             item { SectionLabel(stringResource(R.string.settings_section_appearance)) }
@@ -813,6 +818,7 @@ private fun StyleDots(style: ThemeStyle, size: Int = 9) {
 private fun SafetyCard(
     originals: OriginalsSummary,
     onRelease: () -> Unit,
+    onOpenOriginals: () -> Unit,
 ) {
     Surface(
         modifier = Modifier
@@ -874,7 +880,13 @@ private fun SafetyCard(
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(top = 12.dp),
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(6.dp))
+                TextButton(
+                    onClick = onOpenOriginals,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.compress_originals_view))
+                }
                 Button(
                     onClick = onRelease,
                     modifier = Modifier

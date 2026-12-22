@@ -248,4 +248,28 @@
     <string name="viewer_guide_zoom_body">双击或双指缩放；放大后可拖动查看</string>
     <string name="viewer_guide_action">知道了</string>
     <string name="detail_load_failed">无法加载这张照片</string>
+
+    <!-- Compression defaults and originals manager -->
+    <string name="compress_hub_recommended_title">有 %1$d 张文字照片建议压缩</string>
+    <string name="compress_hub_recommended_note">默认优先压缩文字较多的照片；其余可压缩照片可在下方选择“压缩全部”。</string>
+    <string name="compress_hub_compress_recommended">压缩推荐的 %1$d 张</string>
+    <string name="compress_hub_compress_all">压缩全部 %1$d 张</string>
+    <string name="compress_hub_no_text_note">还没有文字较多的照片，可先压缩全部可压缩照片。</string>
+    <string name="compress_originals_view">查看原图</string>
+    <string name="originals_summary_meta">%1$d 张原图 · %2$s</string>
+    <string name="originals_group_month">按月</string>
+    <string name="originals_group_year">按年</string>
+    <string name="originals_group_folder">按文件夹</string>
+    <string name="originals_group_meta">%1$d 张 · %2$s</string>
+    <string name="originals_restore_selected">恢复原图（%1$d）</string>
+    <string name="originals_delete_selected">删除原图（%1$d）</string>
+    <string name="originals_restore_none">所选原图无法恢复（未压缩或已失效），已跳过 %1$d 张</string>
+    <string name="originals_restore_done">已恢复 %1$d 张 · 跳过 %2$d 张 · 失败 %3$d 张</string>
+    <string name="originals_write_denied">未授予修改权限，已取消恢复</string>
+    <string name="originals_delete_confirm_title">删除选中的原图？</string>
+    <string name="originals_delete_confirm_body">将删除 %1$d 张原图备份（%2$s）。压缩后的照片会保留，此操作无法撤销，之后将无法恢复这些原图。</string>
+    <string name="originals_delete_confirm">删除原图</string>
+    <string name="originals_delete_done">已删除 %1$d 张原图 · 腾出 %2$s</string>
+    <string name="originals_working">正在处理 %1$d / %2$d</string>
+    <string name="action_clear_selection">清空选择</string>
 </resources>

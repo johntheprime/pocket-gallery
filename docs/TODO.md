@@ -458,3 +458,24 @@ refactor (F46–F58). Built and installed; F53–F58 on-device checks remain ope
   compression progress can be cancelled; pushed Compress from Settings returns
   to Settings; README links open the prototype; `polish` loads the UI/UX
   playbook reference.
+
+## 1.2.1–1.4.1 — F61–F66 (current round)
+
+- [x] F61: compression target slider under Settings → Advanced (40–500 KB,
+  10 KB steps, snapped and persisted); Compress reflects it live.
+- [x] F62: dock overlays content with no opaque bottom layer; translucent
+  capsule; Gallery / Compress / Search reserve dock clearance.
+- [x] F63: Compress batch options unified into one card with a
+  Text · Month · Folder segmented switch; compact threshold chips;
+  month/folder rows inside the card.
+- [x] F64: Settings orb removed from Compress and Search; Search's empty top
+  row reclaimed.
+- [x] F65: OCR copy (selection + all) joins soft-wrapped lines (space for
+  Latin, none for CJK) and keeps real line breaks via line-box geometry.
+- [x] F66: selection mode tap picks, horizontal drag paints, vertical drag
+  scrolls (works after selecting photos).
+- [ ] F61–F66 Verify on-device: Advanced slider changes the target and the
+  Compress numbers; dock shows no opaque band and photos scroll behind it;
+  Compress options switch cleanly between Text / Month / Folder; no gear on
+  Compress or Search; copied OCR text has no fake line breaks; selection mode
+  scrolls vertically after picking photos.

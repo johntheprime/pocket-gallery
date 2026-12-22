@@ -15,7 +15,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +34,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import android.os.SystemClock
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
@@ -178,24 +178,8 @@ fun GalleryScreen(
     // Item under the thumb while dragging; -1 = follow the first visible item.
     var fastScrollHintItem by remember { mutableIntStateOf(-1) }
 
-    // Swipe-to-select: a long press starts painting photos, and dragging over
-    // further cells adds (or removes) them without lifting the finger.
+    // One pointer layer owns taps, long-press selection and painting.
     val haptics = LocalHapticFeedback.current
-    val liveSelection = rememberUpdatedState(state.selection)
-    var swipeSelectMode by remember { mutableStateOf<Boolean?>(null) }
-    var lastSwipeIndex by remember { mutableIntStateOf(-1) }
-    // The long press starts selection in the parent gesture detector; the
-    // cell's clickable would still treat the release as a tap and toggle the
-    // same photo off. Swallow that tap for the rest of this gesture.
-    val swallowTap = remember { mutableStateOf(false) }
-    // The drag detector reports the pointer position when the long-press timer
-    // expires, which can have drifted downward while the finger settled. Keep
-    // the real down position so a press near a cell's bottom edge still
-    // selects that photo instead of the one in the row below.
-    val pressDown = remember { mutableStateOf<Offset?>(null) }
-    // Anchor for the early move events: settling drift must not paint the row
-    // below the photo the long press started on.
-    val swipeAnchor = remember { mutableStateOf<Pair<Offset, SelectionSwipe.Cell>?>(null) }
 
     /** Visible grid items that are photos (headers and year gaps are skipped). */
     fun photoCellsNow(topPad: Int, startPad: Int): List<SelectionSwipe.Cell> =
@@ -489,86 +473,80 @@ fun GalleryScreen(
                         .pointerInput(Unit) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
-                                pressDown.value = down.position
-                                // Drain this gesture so a later press cannot reuse a stale down.
-                                while (awaitPointerEvent().changes.any { it.pressed }) {
-                                    // keep observing until every finger lifts
+                                val gesture = SelectionGesture(touchSlopPx)
+                                gesture.onDown(
+                                    down.position.x,
+                                    down.position.y,
+                                    photoCellsNow(contentTopPx, contentStartPx),
+                                )
+                                var deadline = SystemClock.uptimeMillis() +
+                                    viewConfiguration.longPressTimeoutMillis
+                                while (true) {
+                                    val remaining = deadline - SystemClock.uptimeMillis()
+                                    val event = if (
+                                        gesture.state == SelectionGesture.State.PRESSED &&
+                                        remaining > 0
+                                    ) {
+                                        withTimeoutOrNull(remaining) { awaitPointerEvent() }
+                                    } else {
+                                        awaitPointerEvent()
+                                    }
+                                    if (event == null) {
+                                        // Long-press timeout: start painting the down cell.
+                                        val paint = gesture.onLongPress(vm.state.value.selection)
+                                        if (paint != null) {
+                                            haptics.performHapticFeedback(
+                                                HapticFeedbackType.LongPress,
+                                            )
+                                            paint.ids.forEach { vm.setSelected(it, paint.add) }
+                                        }
+                                        continue
+                                    }
+                                    val change = event.changes.firstOrNull { it.id == down.id }
+                                        ?: continue
+                                    if (!change.pressed) {
+                                        val painted =
+                                            gesture.state == SelectionGesture.State.PAINTING
+                                        val tap = gesture.onUp(change.position.x, change.position.y)
+                                        if (painted) {
+                                            change.consume()
+                                        } else {
+                                            val photoId = tap?.photoId
+                                            if (photoId != null) {
+                                                if (vm.state.value.selectMode) {
+                                                    vm.toggleSelected(photoId)
+                                                } else {
+                                                    val list = vm.photos.value
+                                                    val idx = list.indexOfFirst { it.id == photoId }
+                                                    if (idx >= 0) {
+                                                        onOpenViewer(list.map { it.id }, idx)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        break
+                                    }
+                                    when (gesture.state) {
+                                        SelectionGesture.State.PRESSED -> {
+                                            // Moving past slop before the timeout is a scroll;
+                                            // never select or swallow it.
+                                            if (gesture.onMove(change.position.x, change.position.y)) {
+                                                break
+                                            }
+                                        }
+                                        SelectionGesture.State.PAINTING -> {
+                                            change.consume()
+                                            val paint = gesture.onDrag(
+                                                photoCellsNow(contentTopPx, contentStartPx),
+                                                change.position.x,
+                                                change.position.y,
+                                            )
+                                            paint?.ids?.forEach { vm.setSelected(it, paint.add) }
+                                        }
+                                        else -> break
+                                    }
                                 }
                             }
-                        }
-                        .pointerInput(Unit) {
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = { offset ->
-                                    val cells = photoCellsNow(contentTopPx, contentStartPx)
-                                    val down = pressDown.value
-                                    val hit = if (down == null) {
-                                        SelectionSwipe.cellAt(cells, offset.x, offset.y)
-                                    } else {
-                                        SelectionSwipe.startCell(
-                                            cells, down.x, down.y, offset.x, offset.y,
-                                        )
-                                    } ?: return@detectDragGesturesAfterLongPress
-                                    val anchorPoint = down ?: Offset(offset.x, offset.y)
-                                    swipeAnchor.value = anchorPoint to hit
-                                    val add = SelectionSwipe.selectMode(
-                                        liveSelection.value, hit.photoId,
-                                    )
-                                    swipeSelectMode = add
-                                    lastSwipeIndex = hit.index
-                                    swallowTap.value = true
-                                    vm.setSelected(hit.photoId, add)
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                },
-                                onDrag = { change, _ ->
-                                    val mode = swipeSelectMode
-                                    if (mode != null) {
-                                        change.consume()
-                                        val cells = photoCellsNow(contentTopPx, contentStartPx)
-                                        val anchor = swipeAnchor.value
-                                        val hit = if (anchor != null) {
-                                            SelectionSwipe.cellAfterDrift(
-                                                cells,
-                                                start = anchor.second,
-                                                downX = anchor.first.x,
-                                                downY = anchor.first.y,
-                                                x = change.position.x,
-                                                y = change.position.y,
-                                                slopPx = touchSlopPx,
-                                            )
-                                        } else {
-                                            SelectionSwipe.cellAt(
-                                                cells, change.position.x, change.position.y,
-                                            )
-                                        }
-                                        if (hit != null) {
-                                            val ids = if (lastSwipeIndex >= 0) {
-                                                SelectionSwipe.idsInSpan(
-                                                    cells, lastSwipeIndex, hit.index,
-                                                )
-                                            } else {
-                                                listOf(hit.photoId)
-                                            }
-                                            ids.forEach { vm.setSelected(it, mode) }
-                                            lastSwipeIndex = hit.index
-                                        }
-                                    }
-                                },
-                                onDragEnd = {
-                                    swipeSelectMode = null
-                                    swipeAnchor.value = null
-                                    lastSwipeIndex = -1
-                                    scope.launch {
-                                        delay(250)
-                                        swallowTap.value = false
-                                    }
-                                },
-                                onDragCancel = {
-                                    swipeSelectMode = null
-                                    swipeAnchor.value = null
-                                    lastSwipeIndex = -1
-                                    swallowTap.value = false
-                                },
-                            )
                         },
                     contentPadding = padding,
                 ) {
@@ -598,16 +576,9 @@ fun GalleryScreen(
                             PhotoCell(
                                 photo = photo,
                                 selected = photo.id in state.selection,
-                                onClick = {
-                                    if (swallowTap.value) return@PhotoCell
-                                    if (state.selectMode) {
-                                        vm.toggleSelected(photo.id)
-                                    } else {
-                                        val index = visible.indexOfFirst { it.id == photo.id }
-                                        onOpenViewer(visible.map { it.id }, index)
-                                    }
-                                },
+                                onClick = {},
                                 onLongClick = null,
+                                clickable = false,
                                 thumbSizePx = thumbSizePx,
                             )
                         }

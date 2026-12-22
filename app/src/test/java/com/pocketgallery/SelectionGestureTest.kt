@@ -1,0 +1,108 @@
+package com.pocketgallery
+
+import com.pocketgallery.ui.gallery.SelectionGesture
+import com.pocketgallery.ui.gallery.SelectionSwipe
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SelectionGestureTest {
+
+    private val cells = listOf(
+        SelectionSwipe.Cell(2, 10L, top = 0, left = 0, bottom = 100, right = 100),
+        SelectionSwipe.Cell(3, 11L, top = 0, left = 100, bottom = 100, right = 200),
+        SelectionSwipe.Cell(4, 12L, top = 100, left = 0, bottom = 200, right = 100),
+        SelectionSwipe.Cell(5, 13L, top = 100, left = 100, bottom = 200, right = 200),
+    )
+
+    @Test
+    fun `short tap within slop returns the down cell as a tap`() {
+        val g = SelectionGesture(touchSlopPx = 12f)
+        g.onDown(50f, 50f, cells)
+        assertEquals(SelectionGesture.State.PRESSED, g.state)
+        assertFalse(g.onMove(54f, 55f))
+        val tap = g.onUp(54f, 55f)
+        assertEquals(10L, tap?.photoId)
+        assertEquals(SelectionGesture.State.IDLE, g.state)
+    }
+
+    @Test
+    fun `moving past slop becomes scroll and can never select or tap even after a pause`() {
+        val g = SelectionGesture(touchSlopPx = 12f)
+        g.onDown(50f, 50f, cells)
+        assertTrue(g.onMove(50f, 80f))
+        assertEquals(SelectionGesture.State.SCROLLING, g.state)
+        // A stationary pointer after scrolling never arms selection.
+        assertNull(g.onLongPress(emptySet()))
+        assertNull(g.onUp(50f, 80f))
+        assertEquals(SelectionGesture.State.IDLE, g.state)
+    }
+
+    @Test
+    fun `stationary long press selects the down cell and release is never a tap`() {
+        val g = SelectionGesture(touchSlopPx = 12f)
+        g.onDown(50f, 96f, cells)
+        // Small settling drift still selects the originally pressed cell.
+        assertFalse(g.onMove(50f, 104f))
+        val paint = g.onLongPress(emptySet())
+        assertEquals(listOf(10L), paint?.ids)
+        assertEquals(true, paint?.add)
+        assertEquals(SelectionGesture.State.PAINTING, g.state)
+        assertNull(g.onUp(50f, 104f))
+        assertEquals(SelectionGesture.State.IDLE, g.state)
+    }
+
+    @Test
+    fun `long press on a selected cell starts deselection paint`() {
+        val g = SelectionGesture(touchSlopPx = 12f)
+        g.onDown(150f, 50f, cells)
+        val paint = g.onLongPress(setOf(11L, 12L))
+        assertEquals(listOf(11L), paint?.ids)
+        assertEquals(false, paint?.add)
+    }
+
+    @Test
+    fun `dragging while painting returns the span of ids`() {
+        val g = SelectionGesture(touchSlopPx = 12f)
+        g.onDown(50f, 50f, cells)
+        g.onLongPress(emptySet())
+        val span = g.onDrag(cells, 150f, 150f)
+        assertEquals(listOf(10L, 11L, 12L, 13L), span?.ids)
+        assertTrue(span?.add == true)
+    }
+
+    @Test
+    fun `a fresh tap immediately after a paint gesture works`() {
+        val g = SelectionGesture(touchSlopPx = 12f)
+        g.onDown(50f, 50f, cells)
+        g.onLongPress(emptySet())
+        assertNull(g.onUp(50f, 50f)) // release of the paint gesture
+        g.onDown(150f, 50f, cells)
+        val tap = g.onUp(150f, 50f)
+        assertEquals(11L, tap?.photoId)
+    }
+
+    @Test
+    fun `tap on header is not a photo tap and long press there does nothing`() {
+        val g = SelectionGesture(touchSlopPx = 12f)
+        g.onDown(500f, 500f, cells)
+        assertNull(g.onLongPress(emptySet()))
+        g.onDown(500f, 500f, cells)
+        val tap = g.onUp(500f, 500f)
+        assertNotNull(tap)
+        assertNull(tap?.photoId)
+    }
+
+    @Test
+    fun `cancel resets any state`() {
+        val g = SelectionGesture(touchSlopPx = 12f)
+        g.onDown(50f, 50f, cells)
+        g.onLongPress(emptySet())
+        g.onCancel()
+        assertEquals(SelectionGesture.State.IDLE, g.state)
+        assertNull(g.onLongPress(emptySet()))
+    }
+}

@@ -311,3 +311,19 @@ installed. Checked boxes await your on-device check.**
       F52; cleaned the orphaned album strings in all four locales
       (`docs/FEATURES.md` F45).
 - [x] Version bumped to 0.33.0 / 108 (feature removal → minor bump).
+
+
+## UX refactor — F46 app frame, library chrome and Compress hub shell (0.34.0 / 110)
+
+- [ ] F46 Verify on-device: bottom bar has Photos / Compress / Search; gear
+      opens pushed Settings with back; Photos has Select + gear and one slim
+      status strip; selection shows contextual top bar and bottom Compress /
+      OCR / More; Compress hub runs an eligible batch, shows progress/cancel
+      and done state; no Archive or All/Archived chips remain. Check this box
+      after verification.
+- [x] Replaced floating dock/pushed search with opaque three-item bottom nav,
+      pushed Settings, simplified Photos chrome and status strip; added
+      Compress hub shell + `CompressViewModel`; removed archive UI/actions and
+      old selection-only/rules-overflow controls; eligibility-based estimator
+      (`docs/FEATURES.md` F46).
+- [x] Version bumped to 0.34.0 / 110 (feature → minor bump).

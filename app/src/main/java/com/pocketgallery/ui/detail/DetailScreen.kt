@@ -38,7 +38,6 @@ import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.TextSnippet
-import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -120,14 +119,11 @@ fun DetailScreen(
     photoIds: List<Long>,
     startIndex: Int,
     highlightQuery: String? = null,
-    filterArchived: Boolean = false,
-    /** Album / search viewers must not archive-unarchive photos out of view. */
-    archiveToggleDisabled: Boolean = false,
     onBack: () -> Unit,
     vm: DetailViewModel = viewModel(
-        key = "detail-${photoIds.hashCode()}-$startIndex-$filterArchived-$archiveToggleDisabled",
+        key = "detail-${photoIds.hashCode()}-$startIndex",
         factory = VMFactory.of {
-            DetailViewModel(app, photoIds, startIndex, highlightQuery, filterArchived)
+            DetailViewModel(app, photoIds, startIndex, highlightQuery)
         },
     ),
 ) {
@@ -444,26 +440,8 @@ fun DetailScreen(
                                     }
                                 }
 
-                                ViewerAction.ARCHIVE -> {
-                                    if (!archiveToggleDisabled) {
-                                        HintIconButton(
-                                            icon = if (current.archived) {
-                                                Icons.Default.Unarchive
-                                            } else {
-                                                Icons.Default.Archive
-                                            },
-                                            hint = stringResource(
-                                                if (current.archived) {
-                                                    R.string.action_unarchive
-                                                } else {
-                                                    R.string.action_archive
-                                                },
-                                            ),
-                                            onClick = { vm.setArchived(current.id, !current.archived) },
-                                            tint = Color.White,
-                                        )
-                                    }
-                                }
+                                // Archive is no longer an app concept (F46).
+                                ViewerAction.ARCHIVE -> Unit
 
                                 ViewerAction.INFO -> HintIconButton(
                                     icon = Icons.Default.Info,

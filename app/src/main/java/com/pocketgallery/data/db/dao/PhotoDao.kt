@@ -13,11 +13,12 @@ interface PhotoDao {
     fun observePhotosChanged(): Flow<Long?>
 
     /**
-     * Grid source: non-archived ids, newest first. Full rows are reloaded in
-     * chunks by the repository — a 10k-row `SELECT *` overflows CursorWindow.
+     * Grid source: every library photo (original copies excluded), newest
+     * first. Full rows are reloaded in chunks by the repository — a 10k-row
+     * `SELECT *` overflows CursorWindow.
      */
     @Query(
-        "SELECT id FROM photos WHERE archived = 0 AND backupOfPhotoId IS NULL " +
+        "SELECT id FROM photos WHERE backupOfPhotoId IS NULL " +
             "ORDER BY dateTakenMs DESC, id DESC",
     )
     fun observeGalleryIds(): Flow<List<Long>>

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -39,27 +40,25 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Compress
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.DocumentScanner
-import androidx.compose.material.icons.filled.FilterAlt
-import androidx.compose.material.icons.filled.FilterAltOff
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SaveAlt
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -100,6 +99,7 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -114,8 +114,6 @@ import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.data.rules.RuleEngine
 import com.pocketgallery.ui.common.HintIconButton
 import com.pocketgallery.ui.common.VMFactory
-import com.pocketgallery.ui.theme.DockBottomClearance
-import com.pocketgallery.ui.theme.withDockClearance
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -137,21 +135,20 @@ internal fun shouldJumpToLatest(tick: Long, handledTick: Long): Boolean =
 @Composable
 fun GalleryScreen(
     app: Application,
-    onOpenViewer: (photoIds: List<Long>, startIndex: Int, archived: Boolean) -> Unit,
-    onOpenSearch: () -> Unit,
-    onBottomBarVisible: (Boolean) -> Unit = {},
-    /** Selection mode hides the app's floating tab dock. */
+    onOpenViewer: (photoIds: List<Long>, startIndex: Int) -> Unit,
+    onOpenSettings: () -> Unit,
+    /** Selection mode hides the app's bottom navigation bar. */
     onSelectionModeChanged: (Boolean) -> Unit = {},
-    /** Incremented by the Gallery tab's double-tap to return to newest photos. */
+    /** Incremented by the Photos tab's double-tap to return to newest photos. */
     jumpToLatestTick: Long = 0L,
+    /** Incremented by Compress → Choose photos to enter selection mode. */
+    enterSelectionTick: Long = 0L,
     modifier: Modifier = Modifier,
     vm: GalleryViewModel = viewModel(factory = VMFactory.of { GalleryViewModel(app) }),
 ) {
     val state by vm.state.collectAsState()
     val photos by vm.photos.collectAsState()
-    val archived by vm.archived.collectAsState()
     val columns by vm.gridColumns.collectAsState()
-    val pendingPlans by vm.pendingPlans.collectAsState()
     val writeRequest by vm.writeRequest.collectAsState()
     val compressEstimate by vm.compressEstimate.collectAsState()
     val compressProgress by vm.compressProgress.collectAsState()
@@ -180,7 +177,6 @@ fun GalleryScreen(
     var fastScrollToken by remember { mutableIntStateOf(0) }
     // Item under the thumb while dragging; -1 = follow the first visible item.
     var fastScrollHintItem by remember { mutableIntStateOf(-1) }
-    var lastAllPhotosTapMs by remember { mutableLongStateOf(0L) }
 
     // Swipe-to-select: a long press starts painting photos, and dragging over
     // further cells adds (or removes) them without lifting the finger.
@@ -222,10 +218,18 @@ fun GalleryScreen(
     // month/scroll position. Also used by double-tapping "All photos" below.
     fun requestJumpToLatest() {
         vm.clearSelection()
-        vm.setShowArchived(false)
         fastScrollHintItem = -1
         scope.launch { gridState.animateScrollToItem(0) }
         vm.sync()
+    }
+
+    // Compress → "Choose photos" asks the gallery to enter selection mode.
+    var handledEnterTick by rememberSaveable { mutableLongStateOf(0L) }
+    LaunchedEffect(enterSelectionTick) {
+        if (enterSelectionTick > handledEnterTick) {
+            handledEnterTick = enterSelectionTick
+            vm.enterSelection()
+        }
     }
 
     // One-shot: remember which tick was already handled. Without this, every
@@ -240,39 +244,16 @@ fun GalleryScreen(
         }
     }
 
-    // Auto-hide the bottom bar while scrolling down, restore on scroll up.
-    LaunchedEffect(gridState) {
-        var previousIndex = gridState.firstVisibleItemIndex
-        var previousOffset = gridState.firstVisibleItemScrollOffset
-        snapshotFlow {
-            gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
-        }.collect { (index, offset) ->
-            if (index == 0 && offset == 0) {
-                // Always restore at the very top.
-                onBottomBarVisible(true)
-            } else when (ScrollDirection.of(previousIndex, previousOffset, index, offset)) {
-                ScrollDirection.DOWN -> onBottomBarVisible(false)
-                ScrollDirection.UP -> onBottomBarVisible(true)
-            }
-            previousIndex = index
-            previousOffset = offset
-        }
-    }
-    // Restore the bar when leaving the gallery (tab switch, viewer, scan).
-    DisposableEffect(Unit) {
-        onDispose { onBottomBarVisible(true) }
-    }
-
     // Selection mode owns the back gesture: the first back clears the
-    // selection instead of closing the app (reported).
-    BackHandler(enabled = state.selection.isNotEmpty()) {
+    // selection instead of closing the app.
+    BackHandler(enabled = state.selectMode) {
         vm.clearSelection()
     }
 
-    // Hide the floating tab dock while photos are selected (the selection bar
-    // replaces it). Also restored when the gallery leaves composition.
-    LaunchedEffect(state.selection.isNotEmpty()) {
-        onSelectionModeChanged(state.selection.isNotEmpty())
+    // Hide the app's bottom navigation while selection mode owns the bottom
+    // area (the selection action bar replaces it).
+    LaunchedEffect(state.selectMode) {
+        onSelectionModeChanged(state.selectMode)
     }
     DisposableEffect(Unit) {
         onDispose { onSelectionModeChanged(false) }
@@ -311,14 +292,8 @@ fun GalleryScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val allVisible = if (state.showArchived) archived else photos
-    // "Show selected only" is a temporary view over the current filter; it
-    // falls back automatically when the selection is cleared.
-    val visible = if (state.selectionOnly && state.selection.isNotEmpty()) {
-        allVisible.filter { it.id in state.selection }
-    } else {
-        allVisible
-    }
+    // Archive is gone: the grid always shows every library photo.
+    val visible = photos
     val sections = remember(visible) { MonthSections.group(visible) }
     // Decode thumbnails at the actual cell width: at 16 columns this is a few
     // hundred px instead of full-size decodes, which is what kept scrolling
@@ -384,123 +359,86 @@ fun GalleryScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            // Minimal one-row bar: filters on the left, actions on the right.
-            // Opaque so scrolled grid content cannot show through.
             Surface(color = MaterialTheme.colorScheme.surface) {
-                // Fixed-height row: progress updates must not resize the top bar
-                // (which would shove the grid up and down while tasks run).
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .height(48.dp)
-                        .padding(start = 10.dp, end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    FilterChip(
-                        selected = !state.showArchived,
-                        onClick = {
-                            val now = System.currentTimeMillis()
-                            if (now - lastAllPhotosTapMs <= 400L) {
-                                lastAllPhotosTapMs = 0L
-                                requestJumpToLatest()
-                            } else {
-                                lastAllPhotosTapMs = now
-                                vm.setShowArchived(false)
+                Column {
+                    if (state.selectMode) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .height(56.dp)
+                                .padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconButton(onClick = vm::clearSelection) {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = stringResource(R.string.action_cancel),
+                                )
                             }
-                        },
-                        label = {
                             Text(
-                                stringResource(R.string.filter_show_all),
-                                style = MaterialTheme.typography.labelMedium,
+                                text = if (state.selection.isNotEmpty()) {
+                                    stringResource(R.string.selection_count, state.selection.size)
+                                } else {
+                                    stringResource(R.string.selection_title)
+                                },
+                                style = MaterialTheme.typography.titleLarge,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(start = 4.dp),
                                 maxLines = 1,
-                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                        },
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    FilterChip(
-                        selected = state.showArchived,
-                        onClick = { vm.setShowArchived(true) },
-                        label = {
+                            TextButton(onClick = { vm.selectAll(visible.map { it.id }) }) {
+                                Text(stringResource(R.string.action_select_all))
+                            }
+                        }
+                    } else {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .height(56.dp)
+                                .padding(start = 16.dp, end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(
-                                stringResource(R.string.filter_show_archived),
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1,
-                                softWrap = false,
+                                stringResource(R.string.tab_photos),
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
                             )
-                        },
-                    )
-                    // Weighted task area keeps Search anchored on the right and
-                    // gives the chips a single non-wrapping line.
-                    Row(
-                        Modifier
-                            .weight(1f)
-                            .padding(horizontal = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(
-                            4.dp,
-                            Alignment.End,
-                        ),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        // OCR and compression run automatically; the top bar
-                        // shows compact cancellable progress chips (no extra
-                        // scan button).
-                        ocrProgress?.let { progress ->
-                            TaskChip(
-                                label = stringResource(R.string.task_ocr),
-                                percent = taskProgressPercent(progress.done, progress.total),
-                                onCancel = vm::cancelOcr,
-                                description = "${progress.done}/${progress.total}",
-                            )
-                        }
-                        embedProgress?.let { progress ->
-                            TaskChip(
-                                label = stringResource(R.string.task_embed_short),
-                                indeterminate = true,
-                                onClick = { showEmbedDialog = true },
-                                description = stringResource(
-                                    R.string.task_embed_pending,
-                                    progress.pending,
-                                ),
-                            )
-                        }
-                        compressProgress?.let { progress ->
-                            TaskChip(
-                                label = stringResource(R.string.task_compress),
-                                percent = taskProgressPercent(
-                                    progress.done,
-                                    progress.total,
-                                ),
-                                onCancel = vm::cancelCompression,
-                                description = "${progress.done}/${progress.total}",
-                            )
+                            TextButton(onClick = { vm.enterSelection() }) {
+                                Text(stringResource(R.string.action_select))
+                            }
+                            IconButton(onClick = onOpenSettings) {
+                                Icon(
+                                    Icons.Default.Settings,
+                                    contentDescription = stringResource(R.string.tab_settings),
+                                )
+                            }
                         }
                     }
-                    HintIconButton(
-                        icon = Icons.Default.Search,
-                        hint = stringResource(R.string.action_search),
-                        onClick = onOpenSearch,
+                    StatusStrip(
+                        syncing = state.syncing,
+                        ocr = ocrProgress,
+                        embed = embedProgress,
+                        compress = compressProgress,
+                        onEmbedClick = { showEmbedDialog = true },
+                        onCancelOcr = vm::cancelOcr,
+                        onCancelEmbed = vm::cancelEmbedding,
+                        onCancelCompress = vm::cancelCompression,
                     )
-                    Spacer(Modifier.width(8.dp))
                 }
             }
         },
-        // The floating dock is drawn above this Scaffold, so lift messages clear
-        // of it instead of letting the translucent pill cover the text.
-        snackbarHost = {
-            SnackbarHost(snackbar, modifier = Modifier.padding(bottom = DockBottomClearance))
-        },
+        snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            if (state.selection.isNotEmpty()) {
+            if (state.selectMode) {
                 SelectionBar(
                     count = state.selection.size,
-                    showArchived = state.showArchived,
-                    selectionOnly = state.selectionOnly,
-                    onToggleSelectionOnly = { vm.setSelectionOnly(!state.selectionOnly) },
-                    onOcr = vm::ocrSelection,
                     onCompress = vm::compressSelection,
-                    onRules = vm::prepareSelectionRules,
+                    onOcr = vm::ocrSelection,
                     onShare = {
                         val chosen = visible.filter { it.id in state.selection }
                         if (chosen.isNotEmpty()) {
@@ -513,10 +451,6 @@ fun GalleryScreen(
                         }
                     },
                     onExport = { exportLauncher.launch(null) },
-                    onArchive = {
-                        if (state.showArchived) vm.requestUnarchiveSelected() else vm.requestArchiveSelected()
-                    },
-                    onClear = vm::clearSelection,
                 )
             }
         },
@@ -535,9 +469,7 @@ fun GalleryScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    stringResource(
-                        if (state.showArchived) R.string.grid_empty_archived else R.string.grid_empty,
-                    ),
+                    stringResource(R.string.grid_empty),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -638,7 +570,7 @@ fun GalleryScreen(
                                 },
                             )
                         },
-                    contentPadding = padding.withDockClearance(),
+                    contentPadding = padding,
                 ) {
                     sections.forEach { section ->
                         // Yearly gap: spacing only — no year text. The month header
@@ -668,11 +600,11 @@ fun GalleryScreen(
                                 selected = photo.id in state.selection,
                                 onClick = {
                                     if (swallowTap.value) return@PhotoCell
-                                    if (state.selection.isEmpty()) {
-                                        val index = visible.indexOfFirst { it.id == photo.id }
-                                        onOpenViewer(visible.map { it.id }, index, state.showArchived)
-                                    } else {
+                                    if (state.selectMode) {
                                         vm.toggleSelected(photo.id)
+                                    } else {
+                                        val index = visible.indexOfFirst { it.id == photo.id }
+                                        onOpenViewer(visible.map { it.id }, index)
                                     }
                                 },
                                 onLongClick = null,
@@ -782,31 +714,6 @@ fun GalleryScreen(
         )
     }
 
-    pendingPlans?.let { plans ->
-        AlertDialog(
-            onDismissRequest = vm::cancelSelectionRules,
-            title = { Text(stringResource(R.string.rule_dry_run_title)) },
-            text = {
-                Column {
-                    Text(
-                        stringResource(R.string.rule_dry_run_summary, plans.size),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = vm::confirmSelectionRules) {
-                    Text(stringResource(R.string.rule_dry_run_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = vm::cancelSelectionRules) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
-    }
-
     compressEstimate?.let { estimate ->
         AlertDialog(
             onDismissRequest = vm::cancelCompressSelection,
@@ -910,74 +817,55 @@ private fun formatBytes(bytes: Long): String {
 @Composable
 private fun SelectionBar(
     count: Int,
-    showArchived: Boolean,
-    selectionOnly: Boolean,
-    onToggleSelectionOnly: () -> Unit,
-    onOcr: () -> Unit,
     onCompress: () -> Unit,
-    onRules: () -> Unit,
+    onOcr: () -> Unit,
     onShare: () -> Unit,
     onExport: () -> Unit,
-    onArchive: () -> Unit,
-    onClear: () -> Unit,
 ) {
     var more by remember { mutableStateOf(false) }
-    Surface(tonalElevation = 3.dp) {
+    Surface(tonalElevation = 3.dp, color = MaterialTheme.colorScheme.surface) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 2.dp, vertical = 2.dp),
+                .navigationBarsPadding()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Deselect-all is first now (it used to be the last, hidden action).
-            HintIconButton(
-                icon = Icons.Default.Close,
-                hint = stringResource(R.string.action_deselect_all),
-                onClick = onClear,
-            )
-            Text(
-                stringResource(R.string.selection_count, count),
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(end = 4.dp),
-            )
-            Spacer(Modifier.weight(1f))
-            HintIconButton(
-                icon = if (selectionOnly) Icons.Default.FilterAlt else Icons.Default.FilterAltOff,
-                hint = stringResource(
-                    if (selectionOnly) R.string.selection_show_all_photos else R.string.selection_show_only,
-                ),
-                onClick = onToggleSelectionOnly,
-                tint = if (selectionOnly) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-            HintIconButton(
-                icon = Icons.Default.Compress,
-                hint = stringResource(R.string.action_compress_selected),
+            Button(
                 onClick = onCompress,
-            )
-            HintIconButton(
-                icon = Icons.Default.DocumentScanner,
-                hint = stringResource(R.string.action_ocr_selected),
+                enabled = count > 0,
+                shape = RoundedCornerShape(50),
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(Icons.Default.Compress, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.action_compress))
+            }
+            FilledTonalButton(
                 onClick = onOcr,
-            )
-            Box {
-                HintIconButton(
-                    icon = Icons.Default.MoreVert,
-                    hint = stringResource(R.string.action_more),
-                    onClick = { more = true },
+                enabled = count > 0,
+                shape = RoundedCornerShape(50),
+            ) {
+                Icon(
+                    Icons.Default.DocumentScanner,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
                 )
-                DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-                    // Running rules changes the selection in bulk, so it lives
-                    // in the overflow with the other less-frequent actions
-                    // instead of competing with compress/OCR in the bar.
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_apply_rules)) },
-                        leadingIcon = { Icon(Icons.Default.PlayArrow, null) },
-                        onClick = { more = false; onRules() },
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.task_ocr))
+            }
+            Box {
+                IconButton(
+                    onClick = { more = true },
+                    enabled = count > 0,
+                ) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.action_more),
                     )
+                }
+                DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_share)) },
                         leadingIcon = { Icon(Icons.Default.Share, null) },
@@ -988,21 +876,69 @@ private fun SelectionBar(
                         leadingIcon = { Icon(Icons.Default.SaveAlt, null) },
                         onClick = { more = false; onExport() },
                     )
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                stringResource(
-                                    if (showArchived) R.string.action_unarchive else R.string.action_archive,
-                                ),
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                if (showArchived) Icons.Default.Unarchive else Icons.Default.Archive,
-                                null,
-                            )
-                        },
-                        onClick = { more = false; onArchive() },
+                }
+            }
+        }
+    }
+}
+
+/** One slim opaque strip for background work; nothing at all when idle. */
+@Composable
+private fun StatusStrip(
+    syncing: Boolean,
+    ocr: GalleryViewModel.OcrProgress?,
+    embed: GalleryViewModel.EmbedProgress?,
+    compress: GalleryViewModel.CompressProgress?,
+    onEmbedClick: () -> Unit,
+    onCancelOcr: () -> Unit,
+    onCancelEmbed: () -> Unit,
+    onCancelCompress: () -> Unit,
+) {
+    if (!syncing && ocr == null && embed == null && compress == null) return
+    Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(30.dp)
+                .then(
+                    if (embed != null) Modifier.clickable(onClick = onEmbedClick) else Modifier,
+                )
+                .padding(start = 16.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(12.dp),
+                strokeWidth = 2.dp,
+            )
+            Spacer(Modifier.width(8.dp))
+            val label = when {
+                syncing -> stringResource(R.string.syncing)
+                ocr != null -> stringResource(R.string.task_ocr) + " " + ocr.done + "/" + ocr.total
+                embed != null -> stringResource(R.string.task_embed_pending, embed.pending)
+                compress != null -> stringResource(R.string.task_compress) + " " +
+                    compress.done + "/" + compress.total
+                else -> ""
+            }
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val cancel: (() -> Unit)? = when {
+                ocr != null -> onCancelOcr
+                compress != null -> onCancelCompress
+                embed != null -> onCancelEmbed
+                else -> null
+            }
+            if (cancel != null) {
+                IconButton(onClick = cancel, modifier = Modifier.size(30.dp)) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = stringResource(R.string.action_cancel),
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             }

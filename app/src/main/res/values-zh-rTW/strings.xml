@@ -257,4 +257,23 @@
     <string name="similar_threshold_hint">原因：基於離線圖片語意向量（CLIP）餘弦相似度匹配。提高閾值可減少不相關結果，降低可顯示更多結果。</string>
     <string name="settings_similar_threshold_title">相似照片預設閾值</string>
     <string name="settings_similar_threshold_summary">「找相似」預設最低視覺相似度（%1$d%%）。越高結果越少但更接近；也可在相似結果頁臨時調整。</string>
+    <string name="tab_photos">照片</string>
+    <string name="tab_compress">壓縮</string>
+    <string name="tab_search">搜尋</string>
+    <string name="action_select">選擇</string>
+    <string name="selection_title">選擇照片</string>
+    <string name="compress_nothing_eligible">沒有可壓縮的照片</string>
+    <string name="compress_hub_title">有 %1$d 張照片可壓縮</string>
+    <string name="compress_hub_safety">壓縮後會用更小的副本替換圖庫中的照片。原始檔案會完整保留——壓縮過程中不會刪除任何內容。</string>
+    <string name="compress_hub_compressing">正在壓縮 %1$d / %2$d</string>
+    <string name="compress_hub_done">已壓縮 %1$d 張照片</string>
+    <string name="compress_hub_open_photos">開啟照片</string>
+    <string name="compress_hub_now">目前</string>
+    <string name="compress_hub_after">壓縮後</string>
+    <string name="compress_hub_target">目標為每張 %1$d KB</string>
+    <string name="compress_choose_photos">選擇照片</string>
+    <string name="compress_hub_all_done">已全部整理</string>
+    <string name="compress_hub_all_done_body">所有照片都已壓縮，或已小於目標大小。</string>
+    <string name="compress_hub_release">釋放原圖 · 可騰出 %1$s</string>
+    <string name="compress_hub_release_confirm_title">釋放原圖？</string>
 </resources>

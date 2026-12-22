@@ -18,9 +18,11 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -110,6 +112,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.decode.VideoFrameDecoder
 import coil.request.ImageRequest
 import com.pocketgallery.R
+import com.pocketgallery.ui.common.DockMetrics
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.ui.common.Format
@@ -497,6 +500,17 @@ fun GalleryScreen(
         val topPadState = rememberUpdatedState(contentTopPx)
         val startPadState = rememberUpdatedState(contentStartPx)
         val openViewerState = rememberUpdatedState(onOpenViewer)
+        // The dock overlays the grid (no opaque bottom bar), so the last rows
+        // reserve clearance for the capsule. In selection mode the dock is
+        // hidden and the selection bar handles its own insets via padding.
+        val layoutDirection = LocalLayoutDirection.current
+        val gridContentPadding = PaddingValues(
+            start = padding.calculateStartPadding(layoutDirection),
+            top = padding.calculateTopPadding(),
+            end = padding.calculateEndPadding(layoutDirection),
+            bottom = padding.calculateBottomPadding() +
+                if (state.selectMode) 0.dp else DockMetrics.ContentClearance,
+        )
         if (visible.isEmpty()) {
             Box(
                 Modifier.fillMaxSize().padding(padding),
@@ -618,7 +632,7 @@ fun GalleryScreen(
                                 }
                             }
                         },
-                    contentPadding = padding,
+                    contentPadding = gridContentPadding,
                 ) {
                     sections.forEach { section ->
                         if (section.firstOfYear) {

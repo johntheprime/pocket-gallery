@@ -33,16 +33,12 @@ data class CompressionSettings(
     val qualityFloor: Int = 40,
 )
 
-/** Background automation (round 10): auto OCR + scheduled rule-based compression. */
+/** Background automation: auto OCR + semantic image indexing. */
 data class AutomationSettings(
-    /** Start the OCR scan automatically after indexing (cancellable from the top bar). */
+    /** Start the OCR scan automatically after indexing (cancellable from the strip). */
     val autoOcr: Boolean = true,
     /** Start semantic image indexing automatically after indexing (cancellable). */
     val autoEmbedIndex: Boolean = true,
-    /** Run matching COMPRESS rules on a schedule (never destructive actions). */
-    val autoCompress: Boolean = false,
-    /** How often the scheduled compression runs. */
-    val autoCompressIntervalDays: Int = 1,
 )
 
 class SettingsStore(private val context: Context) {
@@ -56,11 +52,8 @@ class SettingsStore(private val context: Context) {
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
         val AUTO_OCR = booleanPreferencesKey("auto_ocr")
         val AUTO_EMBED_INDEX = booleanPreferencesKey("auto_embed_index")
-        val AUTO_COMPRESS = booleanPreferencesKey("auto_compress")
-        val AUTO_COMPRESS_DAYS = intPreferencesKey("auto_compress_interval_days")
         val ARCHIVE_ALBUM_NAME = stringPreferencesKey("archive_album_name")
         val ORIGINALS_ALBUM_NAME = stringPreferencesKey("originals_album_name")
-        val VIEWER_ACTION_ORDER = stringPreferencesKey("viewer_action_order")
         val SIMILAR_MIN_SCORE_PERCENT = intPreferencesKey("similar_min_score_percent")
         val EMBEDDING_INDEX_FINGERPRINT = stringPreferencesKey("embedding_index_fingerprint")
         val SEARCH_HISTORY = stringPreferencesKey("search_history")
@@ -131,9 +124,6 @@ class SettingsStore(private val context: Context) {
             AutomationSettings(
                 autoOcr = prefs[Keys.AUTO_OCR] ?: true,
                 autoEmbedIndex = prefs[Keys.AUTO_EMBED_INDEX] ?: true,
-                autoCompress = prefs[Keys.AUTO_COMPRESS] ?: false,
-                autoCompressIntervalDays =
-                    (prefs[Keys.AUTO_COMPRESS_DAYS] ?: 1).coerceIn(1, 30),
             )
         }
 
@@ -145,14 +135,6 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setAutoEmbedIndex(enabled: Boolean) {
         context.dataStore.edit { it[Keys.AUTO_EMBED_INDEX] = enabled }
-    }
-
-    suspend fun setAutoCompress(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.AUTO_COMPRESS] = enabled }
-    }
-
-    suspend fun setAutoCompressIntervalDays(days: Int) {
-        context.dataStore.edit { it[Keys.AUTO_COMPRESS_DAYS] = days.coerceIn(1, 30) }
     }
 
     /** Default minimum similarity score (%) for "Find similar" results. */
@@ -230,14 +212,4 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it[Keys.ORIGINALS_ALBUM_NAME] = name }
     }
 
-    /** Order of the viewer's bottom buttons; unknown/duplicate ids are ignored. */
-    val viewerActionOrder: Flow<List<ViewerAction>> =
-        context.dataStore.data.map { prefs ->
-            ViewerAction.sanitize(prefs[Keys.VIEWER_ACTION_ORDER]?.split(',') ?: emptyList())
-        }
-
-    suspend fun setViewerActionOrder(order: List<ViewerAction>) {
-        val ids = ViewerAction.sanitize(order.map { it.id }).joinToString(",") { it.id }
-        context.dataStore.edit { it[Keys.VIEWER_ACTION_ORDER] = ids }
-    }
 }

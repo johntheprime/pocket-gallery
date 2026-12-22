@@ -357,3 +357,18 @@ installed. Checked boxes await your on-device check.**
       from viewer and fixed `ocrCurrent()` to run OCR instead of compression
       (`docs/FEATURES.md` F48).
 - [x] Version bumped to 0.36.0 / 112 (feature → minor bump).
+
+
+## UX refactor — F49 Settings redesign, cron removal, Rules retirement (0.37.0 / 113)
+
+- [ ] F49 Verify on-device: Settings is a grouped scroll with Library /
+      Indexing / Compression / Appearance & language / Permissions / Advanced
+      / About; Ignored folders opens its own sub-screen; Rescan and Rebuild
+      confirm first and Rebuild shows progress; no Rules entry or Apply rules;
+      no auto-compress/scheduled controls; viewer order gone. Check this box
+      after verification.
+- [x] Rebuilt Settings as grouped lazy sections with folders sub-screen;
+      deleted cron scheduler/worker/keys and legacy WorkManager work; retired
+      Rules UI/RuleRunner/WriteScope and removed retired strings in all four
+      locales (`docs/FEATURES.md` F49).
+- [x] Version bumped to 0.37.0 / 113 (feature → minor bump).

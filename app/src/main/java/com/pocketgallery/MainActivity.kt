@@ -46,8 +46,6 @@ import androidx.core.content.ContextCompat
 import com.pocketgallery.ui.compress.CompressScreen
 import com.pocketgallery.ui.detail.DetailScreen
 import com.pocketgallery.ui.gallery.GalleryScreen
-import com.pocketgallery.ui.rules.RuleEditorScreen
-import com.pocketgallery.ui.rules.RulesScreen
 import com.pocketgallery.ui.search.SearchScreen
 import com.pocketgallery.ui.settings.SettingsScreen
 import com.pocketgallery.ui.theme.PocketGalleryTheme
@@ -88,8 +86,6 @@ private sealed interface Route {
         val query: String? = null,
     ) : Route
     data object Settings : Route
-    data object Rules : Route
-    data class RuleEditor(val ruleId: Long?) : Route
 }
 
 @Composable
@@ -214,23 +210,6 @@ private fun MainTabs(app: android.app.Application) {
                 is Route.Settings -> saveableState.SaveableStateProvider("settings") {
                     SettingsScreen(
                         app = app,
-                        onOpenRules = { backStack.add(Route.Rules) },
-                        onBack = { backStack.removeLastOrNull() },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                is Route.Rules -> saveableState.SaveableStateProvider("rules") {
-                    RulesScreen(
-                        app = app,
-                        onEditRule = { id -> backStack.add(Route.RuleEditor(id)) },
-                        onBack = { backStack.removeLastOrNull() },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                is Route.RuleEditor -> saveableState.SaveableStateProvider("rule-editor-${route.ruleId}") {
-                    RuleEditorScreen(
-                        app = app,
-                        ruleId = route.ruleId,
                         onBack = { backStack.removeLastOrNull() },
                         modifier = Modifier.fillMaxSize(),
                     )

@@ -9,8 +9,8 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release bu
 
 - install → user verifies → check the box.
 
-**Status: 1.5.0 / versionCode 132 — floating dock transparency and item
-display settings (F67).**
+**Status: 1.6.0 / versionCode 133 — image-only sync and fixed empty-gallery
+hint (F68 / B35).**
 
 ## Fixes
 
@@ -488,3 +488,14 @@ display settings (F67).**
 - [ ] F67 Verify on-device: slider changes dock translucency immediately after
   returning; each item mode lays out cleanly; dock color matches each theme
   preset and dynamic color.
+
+## 1.6.0 — F68 / B35
+
+- [x] F68: MediaStore sync indexes images only; legacy video rows removed by
+  Room migration 10 → 11 and the deletion pass; `READ_MEDIA_VIDEO` removed;
+  permission strings updated across all locales.
+- [x] B35: empty-gallery hint now points at double-tapping the Photos tab or
+  Settings → Sync now in all four locales.
+- [ ] F68 Verify on-device: existing video rows disappear after upgrade;
+  syncing never adds videos; no video permission is requested; empty-gallery
+  hint shows the new sync paths.

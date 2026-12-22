@@ -7,9 +7,9 @@
 
     <!-- Permissions -->
     <string name="perm_title">Photo access needed</string>
-    <string name="perm_body">PocketGallery needs to read photos and videos to build a local index. Everything runs on-device; the app has no network permission at all.</string>
+    <string name="perm_body">PocketGallery needs to read photos to build a local index. Everything runs on-device; the app has no network permission at all.</string>
     <string name="perm_grant">Grant access</string>
-    <string name="perm_denied">Permission denied. Please allow photo and video access in system settings.</string>
+    <string name="perm_denied">Permission denied. Please allow photo access in system settings.</string>
 
     <!-- Sync -->
     <string name="syncing">Syncing…</string>
@@ -19,7 +19,7 @@
 
     <!-- Grid / selection -->
     <string name="month_pattern">%2$d/%1$d</string>
-    <string name="grid_empty">No photos yet — tap “Sync” to build the index</string>
+    <string name="grid_empty">No photos yet — double-tap the Photos tab or open Settings → Sync now to build the index</string>
     <string name="selection_count">%1$s selected</string>
     <string name="action_select_all">Select all</string>
     <string name="action_cancel">Cancel</string>

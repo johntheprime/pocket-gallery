@@ -170,6 +170,13 @@ object DbMigrations {
         }
     }
 
+    /** v11 drops legacy read-only video rows; the app syncs images only. */
+    private val MIGRATION_10_11 = object : Migration(10, 11) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("DELETE FROM photos WHERE isVideo = 1")
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
@@ -180,10 +187,11 @@ object DbMigrations {
         MIGRATION_7_8,
         MIGRATION_8_9,
         MIGRATION_9_10,
+        MIGRATION_10_11,
     )
 }
 
-/** Schema v10 (F52 drops albums/rules/archive columns). */
+/** Schema v11 (F68 drops legacy video rows). */
 @Database(
     entities = [
         PhotoEntity::class,
@@ -193,7 +201,7 @@ object DbMigrations {
         PhotoEmbeddingEntity::class,
         EmbeddingFailureEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

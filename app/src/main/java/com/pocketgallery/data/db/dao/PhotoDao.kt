@@ -18,7 +18,7 @@ interface PhotoDao {
      * `SELECT *` overflows CursorWindow.
      */
     @Query(
-        "SELECT id FROM photos WHERE backupOfPhotoId IS NULL " +
+        "SELECT id FROM photos WHERE backupOfPhotoId IS NULL AND NOT isVideo " +
             "ORDER BY dateTakenMs DESC, id DESC",
     )
     fun observeGalleryIds(): Flow<List<Long>>
@@ -37,7 +37,7 @@ interface PhotoDao {
      * Lightweight projection for deletion detection. Even this projection is
      * paged: 10k long paths can still exhaust one CursorWindow.
      */
-    @Query("SELECT id, relativePath FROM photos ORDER BY id LIMIT :limit OFFSET :offset")
+    @Query("SELECT id, relativePath, isVideo FROM photos ORDER BY id LIMIT :limit OFFSET :offset")
     suspend fun idAndPaths(limit: Int, offset: Int): List<PathRef>
 
     @Query("SELECT DISTINCT bucketId, bucketName FROM photos ORDER BY bucketName COLLATE NOCASE")
@@ -47,7 +47,7 @@ interface PhotoDao {
     data class BucketRef(val bucketId: String, val bucketName: String)
 
     /** Projection POJO for [idAndPaths]. */
-    data class PathRef(val id: Long, val relativePath: String)
+    data class PathRef(val id: Long, val relativePath: String, val isVideo: Boolean = false)
 
     /**
      * OCR scan queue ids. A 10k-photo `SELECT *` overflows CursorWindow, so all

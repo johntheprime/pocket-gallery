@@ -1,5 +1,33 @@
 
 
+## F68 — Skip videos during sync and fix the empty-gallery hint (1.6.0 / 133)
+
+**Request.** Stop syncing videos into the app because nothing uses them, and
+fix the empty-gallery sync hint, which still pointed at a removed top-right
+Sync button.
+
+**Change.**
+- `MediaStoreRow.mediaSelection()` and the incremental query in
+  `MediaStoreIndexer` now select images only (`media_type=?`, `"1"`); the
+  deletion pass always drops legacy video rows even if the image projection is
+  empty or failed.
+- Room migration 10 → 11 deletes existing `photos` rows with `isVideo = 1`;
+  `PhotoDao.observeGalleryIds()` also excludes videos as defense in depth.
+- Removed `READ_MEDIA_VIDEO` from the manifest and permission request;
+  permission strings in all four locales now say photos only.
+- `grid_empty` in all four locales now tells the user to double-tap the Photos
+  tab or use Settings → Sync now.
+- Added `MediaStoreRowTest.mediaSelectionOnlyQueriesImages`; version bumped to
+  1.6.0 (133).
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL (`MediaStoreRowTest`, `LocaleParityTest` green). On-device
+verification pending.
+
+**Commit.** `PENDING`
+
+---
+
 ## F67 — Dock transparency and item display settings (1.5.0 / 132)
 
 **Request.** Add an Advanced setting for the floating dock's semitransparent

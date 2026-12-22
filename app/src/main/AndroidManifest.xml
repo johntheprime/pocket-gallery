@@ -5,9 +5,9 @@
     <!-- Deliberately NO android.permission.INTERNET — this app is offline by
          design (docs/CONTEXT.md §2). ML Kit uses the bundled (on-device) model. -->
 
-    <!-- Gallery read: granular media permissions (Android 13+). -->
+    <!-- Gallery read: granular media permissions (Android 13+). Videos are
+         intentionally not synced, so no READ_MEDIA_VIDEO is requested. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
 
     <!-- Same purpose on Android 12 (minSdk 31 < 33). -->
     <uses-permission

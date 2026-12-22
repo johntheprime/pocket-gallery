@@ -7,9 +7,9 @@
 
     <!-- Permissions -->
     <string name="perm_title">需要访问照片</string>
-    <string name="perm_body">口袋图库需要读取照片和视频来建立本地索引。全部处理都在手机本地完成，应用没有任何联网权限。</string>
+    <string name="perm_body">口袋图库需要读取照片来建立本地索引。全部处理都在手机本地完成，应用没有任何联网权限。</string>
     <string name="perm_grant">授予权限</string>
-    <string name="perm_denied">权限被拒绝，请在系统设置中允许访问照片和视频。</string>
+    <string name="perm_denied">权限被拒绝，请在系统设置中允许访问照片。</string>
 
     <!-- Sync -->
     <string name="syncing">正在同步…</string>
@@ -19,7 +19,7 @@
 
     <!-- Grid / selection -->
     <string name="month_pattern">%1$d年%2$d月</string>
-    <string name="grid_empty">没有照片，点右上角“同步”建立索引</string>
+    <string name="grid_empty">没有照片——双击“照片”标签，或在“设置”中点击“立即同步”来建立索引</string>
     <string name="selection_count">已选 %1$s 项</string>
     <string name="action_select_all">全选</string>
     <string name="action_cancel">取消</string>

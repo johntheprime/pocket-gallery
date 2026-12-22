@@ -956,7 +956,7 @@ English and Chinese and documented the signing secrets in `secrets/README.md`.
 `./gradlew testDebugUnitTest assembleDebug lintDebug` passes (BUILD
 SUCCESSFUL). Live release run awaits `KEYSTORE_BASE64` and
 `KEYSTORE_PROPERTIES` repository secrets and the `v1.0.0` tag. Commit
-`PENDING`.
+`7b90bcb`.
 
 ---
 

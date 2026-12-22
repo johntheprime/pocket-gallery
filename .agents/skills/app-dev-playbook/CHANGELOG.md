@@ -9,6 +9,11 @@ Semantic versioning for this playbook:
 Every edit to `SKILL.md` or any file in `references/` must bump `version` in
 `SKILL.md` frontmatter and add an entry here.
 
+## 0.2.0 — 2026-12-22
+
+- Clarified that docs-only and other non-code changes (docs, CI, tooling,
+  chore) skip the code/APK build, device install, and version bump.
+
 ## 0.1.0 — 2026-12-20
 
 - Initial versioned import of the App Development Playbook.

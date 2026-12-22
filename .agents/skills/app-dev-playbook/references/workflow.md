@@ -1,6 +1,6 @@
 # Per-request workflow
 
-Every user request is one delivery unit. Follow the steps in order for features, fixes, refactors, and other code changes; skip only the steps that do not apply (for example, a docs-only request skips the code build and version bump, but still verifies the docs and records the change if notable).
+Every user request is one delivery unit. Follow the steps in order for features, fixes, refactors, and other code changes; skip only the steps that do not apply (for example, a docs-only or other non-code request skips the code build, APK build, device install, and version bump, but still verifies the docs and records the change if notable).
 
 ## 0. Orient
 
@@ -35,6 +35,7 @@ Every user request is one delivery unit. Follow the steps in order for features,
 - Fix failures before committing; never weaken or delete a meaningful test to make a build green unless the behaviour was intentionally removed.
 - Only report a result from observed output. Record the exact command and outcome in the ledger.
 - If the change touches release/signing behavior, build scripts, or CI, run the release build check as well as the normal gate.
+- Docs-only and other non-code changes (docs, CI, tooling, chore) skip the code/APK build and device install; verify docs/links/config instead.
 
 ## 4. Record
 
@@ -53,7 +54,7 @@ Every user request is one delivery unit. Follow the steps in order for features,
 
 ## 6. Finish
 
-- If the project requires device installation after feature/fix commits and a phone/device is available, install the new build before finishing (docs-only excluded). Follow the exact debug/release procedure and signing rules from `AGENTS.md`; the user tests manually unless asked otherwise. If no device is available, report that installation was skipped and why.
+- If the project requires device installation after feature/fix commits and a phone/device is available, install the new build before finishing (docs-only and other non-code changes excluded). Follow the exact debug/release procedure and signing rules from `AGENTS.md`; the user tests manually unless asked otherwise. If no device is available, report that installation was skipped and why.
 - Do not take device screenshots unless the project explicitly permits it; never screenshot a release build.
 - Leave the working tree clean except for intentional untracked local files that are gitignored.
 - Report what changed, the exact verification outcome, the version/feature/fix IDs, and any follow-up the user needs to do (for example, manual testing or unavailable device).

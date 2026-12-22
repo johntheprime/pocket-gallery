@@ -14,7 +14,7 @@ The project profile (`AGENTS.md`) owns the exact commands. The matrix below guid
 | Timers/alarms/notifications | Tests for scheduling/id uniqueness/restore rules where possible; device permission and delivery behavior manually. |
 | Gestures, rendering, PDF/PNG export, audio, keyboard/IME, dialogs | Device-level verification or Robolectric approximations where meaningful. Do not trust a blank/broken render from a test environment that cannot draw text; note what needs real-device testing. |
 | Bug fix | Regression test when feasible; if not feasible (device/system-only), record the manual verification in the fix row. |
-| Docs-only | Link/path/reference check; no code build needed. |
+| Docs-only or other non-code (docs/CI/tooling/chore) | Link/path/reference/config check; no code build, APK build, or device install needed. |
 
 Test hygiene:
 
@@ -41,7 +41,7 @@ check as well when touching release/signing, build scripts, dependencies, or CI.
 
 ## Device install and manual QA
 
-- If the project requires it (see `AGENTS.md`), install the new build on a connected device/phone after every feature/fix commit when a device is available. Docs-only commits are excluded.
+- If the project requires it (see `AGENTS.md`), install the new build on a connected device/phone after every feature/fix commit when a device is available. Docs-only and other non-code commits are excluded; no APK build or device install is needed for them.
 - Use the project's device helper commands from `AGENTS.md` (for example `connect`, then `install-debug` or `install-release`). Use `install-release` when the phone already has a release-signed build; debug and release signatures cannot upgrade over each other.
 - The user normally tests manually and reports issues; do not claim manual UI/gesture/notification verification you did not perform.
 - Screenshots: never capture a release build. Some projects forbid device screenshots entirely; check `AGENTS.md` before capturing anything. If allowed, use a side-by-side debug build with a distinct `applicationId` suffix so the user's release install stays untouched.

@@ -82,6 +82,7 @@ import com.pocketgallery.R
 import com.pocketgallery.data.compress.OriginalsSummary
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.ui.common.AppAlertDialog
+import com.pocketgallery.ui.common.DockMetrics
 import com.pocketgallery.ui.common.Format
 import com.pocketgallery.ui.common.SectionLabel
 import com.pocketgallery.ui.common.SettingsCard
@@ -157,7 +158,7 @@ fun CompressScreen(
     val done = running == null && finished != null && candidates.isEmpty()
     // As a tab the page must clear the floating dock; pushed from Settings
     // there is no dock and only a normal bottom margin is needed.
-    val bottomClearance = if (onOpenSettings != null) 116.dp else 32.dp
+    val bottomClearance = if (onOpenSettings != null) DockMetrics.ContentClearance else 32.dp
 
     Scaffold(
         modifier = modifier,

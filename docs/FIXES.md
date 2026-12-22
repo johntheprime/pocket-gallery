@@ -1,14 +1,18 @@
 
 
-## B31 — Compression target no longer adjustable (1.2.1 / 126)
+## B32 — Opaque layer and gap around the floating dock (1.2.2 / 127)
 
-**Symptom.** There was no way in the app to change the compression target.
+**Symptom.** The dock sat in an opaque bottom band; content stopped above it
+instead of scrolling behind the translucent capsule.
 
-**Cause.** The F59 Settings restructure removed the Compression section
-(including its slider) in favour of a link to the Compress page, but the
-Compress page never exposed the target.
+**Cause.** The dock lived in the Scaffold `bottomBar` slot and content was
+padded by the bottomBar height. That reserved strip shows the Scaffold
+background, so the dock's glass never overlays content. The pre-Dec-12 0.12.5
+fix had already solved this by overlaying the dock over full-size content, but
+the F53 rewrite reintroduced bottomBar hosting.
 
-**Fix.** Restored the target slider under Settings → Advanced as
-`CompressionTargetRow` (40–500 KB, 10 KB steps, snapped and persisted on
-release), reusing the localized `settings_compress_*` strings; Compress reads
-the persisted value reactively. Verified on device and in the prototype.
+**Fix.** Host the dock in a `Box` aligned `BottomCenter` outside any Scaffold
+bar; make the capsule more transparent; have Gallery, Compress and Search add
+`DockMetrics.ContentClearance` to their own scrollable bottom padding (Search
+also keeps its field above the capsule while the dock is visible). Verified on
+device (Photos, Compress, Search).

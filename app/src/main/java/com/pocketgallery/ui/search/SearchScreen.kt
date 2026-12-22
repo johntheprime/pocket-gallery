@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -62,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.ui.common.DockMetrics
 import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.gallery.PhotoCell
 import kotlin.math.roundToInt
@@ -79,6 +81,7 @@ fun SearchScreen(
     onOpenViewer: (photos: List<PhotoEntity>, startIndex: Int, query: String?) -> Unit,
     onBack: (() -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null,
+    dockVisible: Boolean = true,
     modifier: Modifier = Modifier,
     vm: SearchViewModel = viewModel(factory = VMFactory.of { SearchViewModel(app) }),
 ) {
@@ -105,15 +108,30 @@ fun SearchScreen(
         modifier = modifier.imePadding(),
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.background) {
-                SearchField(
-                    query = query,
-                    onQueryChange = vm::setQuery,
-                    onSearch = {
-                        keyboard?.hide()
-                        vm.recordQuery()
-                    },
-                    focusRequester = focus,
-                )
+                Column(
+                    Modifier.then(
+                        if (dockVisible) {
+                            // Keep the field above the floating dock capsule;
+                            // with the keyboard up the dock is hidden and
+                            // imePadding lifts this bar above the IME.
+                            Modifier
+                                .navigationBarsPadding()
+                                .padding(bottom = DockMetrics.ContentClearance)
+                        } else {
+                            Modifier
+                        },
+                    ),
+                ) {
+                    SearchField(
+                        query = query,
+                        onQueryChange = vm::setQuery,
+                        onSearch = {
+                            keyboard?.hide()
+                            vm.recordQuery()
+                        },
+                        focusRequester = focus,
+                    )
+                }
             }
         },
     ) { padding ->

@@ -11,7 +11,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -72,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.ui.common.DockMetrics
 import com.pocketgallery.ui.compress.CompressScreen
 import com.pocketgallery.ui.detail.DetailScreen
 import com.pocketgallery.ui.gallery.GalleryScreen
@@ -181,43 +187,7 @@ private fun MainTabs(app: android.app.Application) {
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
     val showDock = route is Route.Root && !selectionMode && !imeVisible
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = {
-            if (showDock) {
-                LiquidDock(
-                    tab = tab,
-                    onSelect = { t ->
-                        val now = System.currentTimeMillis()
-                        if (t == Tab.Photos) {
-                            if (tab == Tab.Photos &&
-                                route is Route.Root &&
-                                now - lastPhotosTapMs <= 400L
-                            ) {
-                                jumpToLatestTick += 1
-                                lastPhotosTapMs = 0L
-                            } else {
-                                lastPhotosTapMs = now
-                            }
-                        } else {
-                            lastPhotosTapMs = 0L
-                        }
-                        tab = t
-                        selectionMode = false
-                        backStack.clear()
-                        backStack.add(Route.Root)
-                    },
-                )
-            }
-        },
-    ) { padding ->
-        Box(
-            Modifier
-                .fillMaxSize()
-                .padding(bottom = if (showDock) padding.calculateBottomPadding() else 0.dp),
-        ) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             when (route) {
                 is Route.Root -> saveableState.SaveableStateProvider("tab-${tab.name}") {
                     when (tab) {
@@ -268,6 +238,7 @@ private fun MainTabs(app: android.app.Application) {
                                 },
                                 onBack = null,
                                 onOpenSettings = { backStack.add(Route.Settings) },
+                                dockVisible = showDock,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
@@ -309,6 +280,38 @@ private fun MainTabs(app: android.app.Application) {
                 }
                 is Route.Viewer -> Unit // handled above
             }
+        // The dock floats over screen content (no opaque bottom layer): the
+        // translucent capsule shows the list scrolling behind it, and each
+        // root tab reserves its own bottom content clearance for the dock.
+        AnimatedVisibility(
+            visible = showDock,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = fadeIn() + slideInVertically { it / 2 },
+            exit = fadeOut() + slideOutVertically { it / 2 },
+        ) {
+            LiquidDock(
+                tab = tab,
+                onSelect = { t ->
+                    val now = System.currentTimeMillis()
+                    if (t == Tab.Photos) {
+                        if (tab == Tab.Photos &&
+                            route is Route.Root &&
+                            now - lastPhotosTapMs <= 400L
+                        ) {
+                            jumpToLatestTick += 1
+                            lastPhotosTapMs = 0L
+                        } else {
+                            lastPhotosTapMs = now
+                        }
+                    } else {
+                        lastPhotosTapMs = 0L
+                    }
+                    tab = t
+                    selectionMode = false
+                    backStack.clear()
+                    backStack.add(Route.Root)
+                },
+            )
         }
     }
 
@@ -325,10 +328,11 @@ private fun MainTabs(app: android.app.Application) {
 
 /**
  * macOS-like floating dock: a compact translucent glass capsule sized to its
- * three tabs and centered just above the gesture bar (no full-width bar and no
- * extra bottom gap). Tabs sit close together so both thumbs reach all three.
- * Hidden while selecting (the selection bar takes over), while the keyboard is
- * up, and on pushed screens.
+ * three tabs, centred near the bottom edge and overlaid on content (no
+ * full-width bar and no opaque layer behind it, so lists scroll behind the
+ * glass). Tabs sit close together so both thumbs reach all three. Hidden while
+ * selecting (the selection bar takes over), while the keyboard is up, and on
+ * pushed screens.
  */
 @Composable
 private fun LiquidDock(
@@ -340,97 +344,91 @@ private fun LiquidDock(
     val shape = RoundedCornerShape(30.dp)
     val glass = Brush.verticalGradient(
         listOf(
-            scheme.surface.copy(alpha = if (dark) 0.86f else 0.92f),
-            scheme.surface.copy(alpha = if (dark) 0.72f else 0.78f),
+            scheme.surface.copy(alpha = if (dark) 0.62f else 0.78f),
+            scheme.surface.copy(alpha = if (dark) 0.48f else 0.60f),
         ),
     )
     val rim = Brush.verticalGradient(
         listOf(
-            Color.White.copy(alpha = if (dark) 0.22f else 0.72f),
-            Color.White.copy(alpha = if (dark) 0.04f else 0.12f),
+            Color.White.copy(alpha = if (dark) 0.24f else 0.78f),
+            Color.White.copy(alpha = if (dark) 0.05f else 0.16f),
         ),
     )
-    Box(
+    Row(
         Modifier
-            .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(bottom = 6.dp),
-        contentAlignment = Alignment.Center,
+            .padding(bottom = DockMetrics.BottomMargin)
+            .shadow(
+                elevation = 18.dp,
+                shape = shape,
+                clip = false,
+                ambientColor = Color.Black.copy(alpha = 0.22f),
+                spotColor = Color.Black.copy(alpha = 0.26f),
+            )
+            .clip(shape)
+            .background(glass, shape)
+            .border(1.dp, rim, shape)
+            .height(DockMetrics.Height)
+            .padding(horizontal = 5.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Row(
-            Modifier
-                .shadow(
-                    elevation = 18.dp,
-                    shape = shape,
-                    clip = false,
-                    ambientColor = Color.Black.copy(alpha = 0.22f),
-                    spotColor = Color.Black.copy(alpha = 0.26f),
-                )
-                .clip(shape)
-                .background(glass, shape)
-                .border(1.dp, rim, shape)
-                .height(58.dp)
-                .padding(horizontal = 5.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Tab.entries.forEach { t ->
-                val selected = tab == t
-                val contentColor by animateColorAsState(
-                    if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
-                    label = "dockContent",
-                )
-                val pillColor by animateColorAsState(
-                    if (selected) scheme.primaryContainer.copy(alpha = 0.88f) else Color.Transparent,
-                    label = "dockPill",
-                )
-                val label = stringResource(
-                    when (t) {
-                        Tab.Photos -> R.string.tab_photos
-                        Tab.Compress -> R.string.tab_compress
-                        Tab.Search -> R.string.tab_search
-                    },
-                )
-                val icon: ImageVector = when (t) {
-                    Tab.Photos -> Icons.Default.PhotoLibrary
-                    Tab.Compress -> Icons.Default.Compress
-                    Tab.Search -> Icons.Default.Search
-                }
-                Column(
+        Tab.entries.forEach { t ->
+            val selected = tab == t
+            val contentColor by animateColorAsState(
+                if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                label = "dockContent",
+            )
+            val pillColor by animateColorAsState(
+                if (selected) scheme.primaryContainer.copy(alpha = 0.88f) else Color.Transparent,
+                label = "dockPill",
+            )
+            val label = stringResource(
+                when (t) {
+                    Tab.Photos -> R.string.tab_photos
+                    Tab.Compress -> R.string.tab_compress
+                    Tab.Search -> R.string.tab_search
+                },
+            )
+            val icon: ImageVector = when (t) {
+                Tab.Photos -> Icons.Default.PhotoLibrary
+                Tab.Compress -> Icons.Default.Compress
+                Tab.Search -> Icons.Default.Search
+            }
+            Column(
+                Modifier
+                    .width(72.dp)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(25.dp))
+                    .clickable { onSelect(t) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Box(
                     Modifier
-                        .width(72.dp)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(25.dp))
-                        .clickable { onSelect(t) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                        .width(44.dp)
+                        .height(26.dp)
+                        .background(pillColor, RoundedCornerShape(50)),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(
-                        Modifier
-                            .width(44.dp)
-                            .height(26.dp)
-                            .background(pillColor, RoundedCornerShape(50)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            icon,
-                            contentDescription = label,
-                            tint = contentColor,
-                            modifier = Modifier.size(19.dp),
-                        )
-                    }
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 10.5.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            letterSpacing = 0.1.sp,
-                        ),
-                        color = contentColor,
-                        maxLines = 1,
+                    Icon(
+                        icon,
+                        contentDescription = label,
+                        tint = contentColor,
+                        modifier = Modifier.size(19.dp),
                     )
                 }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.5.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        letterSpacing = 0.1.sp,
+                    ),
+                    color = contentColor,
+                    maxLines = 1,
+                )
             }
         }
     }

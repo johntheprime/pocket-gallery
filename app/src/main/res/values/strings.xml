@@ -233,4 +233,19 @@
     <string name="style_ocean">海蓝</string>
     <string name="style_sunset">暖霞</string>
     <string name="style_ink">墨色</string>
+
+    <!-- Viewer guide and direct OCR selection -->
+    <string name="viewer_loading">正在加载照片…</string>
+    <string name="viewer_text_guide">长按照片上的文字开始选择，拖动可扩展范围</string>
+    <string name="viewer_copy_selected">复制所选（%1$d）</string>
+    <string name="viewer_done">完成</string>
+    <string name="viewer_guide_title">照片查看小贴士</string>
+    <string name="viewer_guide_pull_title">下拉关闭</string>
+    <string name="viewer_guide_pull_body">在照片上向下拖动即可返回图库</string>
+    <string name="viewer_guide_ocr_title">选择照片文字</string>
+    <string name="viewer_guide_ocr_body">点底部“文字”，长按照片上的文字并拖动选择</string>
+    <string name="viewer_guide_zoom_title">缩放与平移</string>
+    <string name="viewer_guide_zoom_body">双击或双指缩放；放大后可拖动查看</string>
+    <string name="viewer_guide_action">知道了</string>
+    <string name="detail_load_failed">无法加载这张照片</string>
 </resources>

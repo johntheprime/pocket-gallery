@@ -233,4 +233,19 @@
     <string name="style_ocean">Ocean</string>
     <string name="style_sunset">Sunset</string>
     <string name="style_ink">Ink</string>
+
+    <!-- Viewer guide and direct OCR selection -->
+    <string name="viewer_loading">Loading photo…</string>
+    <string name="viewer_text_guide">Long-press text on the photo to select, drag to extend</string>
+    <string name="viewer_copy_selected">Copy selection (%1$d)</string>
+    <string name="viewer_done">Done</string>
+    <string name="viewer_guide_title">Photo viewer tips</string>
+    <string name="viewer_guide_pull_title">Pull down to close</string>
+    <string name="viewer_guide_pull_body">Drag down on the photo to return to the grid</string>
+    <string name="viewer_guide_ocr_title">Select text in photos</string>
+    <string name="viewer_guide_ocr_body">Tap Text below, then long-press text on the photo and drag to select</string>
+    <string name="viewer_guide_zoom_title">Zoom and pan</string>
+    <string name="viewer_guide_zoom_body">Double-tap or pinch to zoom; drag to pan when zoomed</string>
+    <string name="viewer_guide_action">Got it</string>
+    <string name="detail_load_failed">Couldn\'t load this photo</string>
 </resources>

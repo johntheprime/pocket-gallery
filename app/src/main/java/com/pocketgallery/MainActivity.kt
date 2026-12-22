@@ -43,6 +43,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -61,11 +62,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.ui.compress.CompressScreen
 import com.pocketgallery.ui.detail.DetailScreen
 import com.pocketgallery.ui.gallery.GalleryScreen
@@ -119,6 +124,10 @@ private sealed interface Route {
         val startIndex: Int,
         /** Search query the viewer was opened from (line highlight); null elsewhere. */
         val query: String? = null,
+        /** Photos the caller already had on screen; lets the viewer paint immediately. */
+        val initialPhotos: List<PhotoEntity> = emptyList(),
+        /** Unique per open: a fresh ViewModelStore is cleared when the viewer closes. */
+        val sessionId: Long = 0L,
     ) : Route
     data object Settings : Route
 }
@@ -135,17 +144,31 @@ private fun MainTabs(app: android.app.Application) {
     var lastPhotosTapMs by remember { mutableLongStateOf(0L) }
     // Bumped when Compress → "Choose photos" jumps into selection mode.
     var enterSelectionTick by remember { mutableLongStateOf(0L) }
+    var viewerSession by remember { mutableLongStateOf(0L) }
     val saveableState = rememberSaveableStateHolder()
 
-    // The viewer is immersive — it renders alone, without the bottom bar.
+    // The viewer is immersive — it renders alone, without the bottom bar, with
+    // a fresh ViewModelStore so reopening never reuses stale/empty state.
     if (route is Route.Viewer) {
-        DetailScreen(
-            app = app,
-            photoIds = route.photoIds,
-            startIndex = route.startIndex,
-            highlightQuery = route.query,
-            onBack = { backStack.removeLastOrNull() },
-        )
+        val store = remember(route.sessionId) { ViewModelStore() }
+        DisposableEffect(store) {
+            onDispose { store.clear() }
+        }
+        val owner = remember(store) {
+            object : ViewModelStoreOwner {
+                override val viewModelStore: ViewModelStore = store
+            }
+        }
+        CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+            DetailScreen(
+                app = app,
+                photoIds = route.photoIds,
+                startIndex = route.startIndex,
+                initialPhotos = route.initialPhotos,
+                highlightQuery = route.query,
+                onBack = { backStack.removeLastOrNull() },
+            )
+        }
         return
     }
 
@@ -195,8 +218,16 @@ private fun MainTabs(app: android.app.Application) {
                     when (tab) {
                         Tab.Photos -> GalleryScreen(
                             app = app,
-                            onOpenViewer = { ids, index ->
-                                backStack.add(Route.Viewer(ids, index))
+                            onOpenViewer = { photos, index ->
+                                viewerSession += 1
+                                backStack.add(
+                                    Route.Viewer(
+                                        photoIds = photos.map { it.id },
+                                        startIndex = index,
+                                        initialPhotos = photos,
+                                        sessionId = viewerSession,
+                                    ),
+                                )
                             },
                             onOpenSettings = { backStack.add(Route.Settings) },
                             onSelectionModeChanged = { selectionMode = it },
@@ -216,8 +247,17 @@ private fun MainTabs(app: android.app.Application) {
                         Tab.Search -> saveableState.SaveableStateProvider("search") {
                             SearchScreen(
                                 app = app,
-                                onOpenViewer = { ids, index, query ->
-                                    backStack.add(Route.Viewer(ids, index, query))
+                                onOpenViewer = { photos, index, query ->
+                                    viewerSession += 1
+                                    backStack.add(
+                                        Route.Viewer(
+                                            photoIds = photos.map { it.id },
+                                            startIndex = index,
+                                            query = query,
+                                            initialPhotos = photos,
+                                            sessionId = viewerSession,
+                                        ),
+                                    )
                                 },
                                 onBack = null,
                                 modifier = Modifier.fillMaxSize(),

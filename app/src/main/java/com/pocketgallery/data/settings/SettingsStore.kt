@@ -56,6 +56,7 @@ class SettingsStore(private val context: Context) {
         val EMBEDDING_INDEX_FINGERPRINT = stringPreferencesKey("embedding_index_fingerprint")
         val SEARCH_HISTORY = stringPreferencesKey("search_history")
         val THEME_STYLE = stringPreferencesKey("theme_style")
+        val VIEWER_GUIDE_SEEN = booleanPreferencesKey("viewer_guide_seen")
     }
 
     val blocklist: Flow<Set<String>> =
@@ -192,6 +193,14 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setThemeStyle(styleKey: String) {
         context.dataStore.edit { it[Keys.THEME_STYLE] = styleKey }
+    }
+
+    /** First-run photo viewer tips (pull down to close, OCR selection, zoom). */
+    val viewerGuideSeen: Flow<Boolean> =
+        context.dataStore.data.map { prefs -> prefs[Keys.VIEWER_GUIDE_SEEN] ?: false }
+
+    suspend fun setViewerGuideSeen(seen: Boolean) {
+        context.dataStore.edit { it[Keys.VIEWER_GUIDE_SEEN] = seen }
     }
 
     /** The originals-album directory name in use, resolved on first compress. */

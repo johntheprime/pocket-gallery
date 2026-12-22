@@ -59,6 +59,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketgallery.R
+import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.gallery.PhotoCell
 import kotlin.math.roundToInt
@@ -73,7 +74,7 @@ import kotlin.math.roundToInt
 @Composable
 fun SearchScreen(
     app: Application,
-    onOpenViewer: (photoIds: List<Long>, startIndex: Int, query: String?) -> Unit,
+    onOpenViewer: (photos: List<PhotoEntity>, startIndex: Int, query: String?) -> Unit,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     vm: SearchViewModel = viewModel(factory = VMFactory.of { SearchViewModel(app) }),
@@ -167,7 +168,7 @@ fun SearchScreen(
                     val open: (Int) -> Unit = { index ->
                         openingViewer = true
                         vm.recordQuery()
-                        onOpenViewer(all.map { it.id }, index, query)
+                        onOpenViewer(all, index, query)
                     }
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(columns),

@@ -52,8 +52,8 @@ Rules for keeping it clean:
 - Keep decisions, roadmap phases, and an ID index for old section references when consolidating reviews. Completed plans can stay as historical sections.
 - When a fix resolves a finding, update both the finding status and the `FIX.md` row.
 
-## Docs-only changes
+## Docs-only and other non-code changes
 
-- Docs-only requests do not bump `versionName`/`versionCode` and do not require a code build; verify links, paths, and table formatting instead.
+- Docs-only and other non-code requests (docs, CI, tooling, chore) do not bump `versionName`/`versionCode`, do not require a code/APK build, and do not require a device install; verify links, paths, config, and table formatting instead.
 - Record notable documentation/CI/tooling changes as a row in `FIX.md` (no version bump) using the normal ledger format, unless the change is trivial typo cleanup.
 - Still follow the one-commit-per-request and hash follow-up convention.

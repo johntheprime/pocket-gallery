@@ -227,4 +227,7 @@
     <string name="compress_release_confirm">释放原图</string>
     <string name="compress_release_hint">仅确认一次 · 压缩后的照片保留</string>
     <string name="compress_release_done">已释放 %1$d 张原图 · 腾出 %2$s</string>
+    <string name="search_idle_title">搜索照片里的内容</string>
+    <string name="similar_sensitivity_title">灵敏度</string>
+    <string name="similar_sensitivity_hint">折叠低于 %1$d%% 的分组；提高可减少结果但更接近。</string>
 </resources>

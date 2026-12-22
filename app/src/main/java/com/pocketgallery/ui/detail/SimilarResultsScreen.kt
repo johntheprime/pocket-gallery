@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -22,10 +23,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,6 +56,7 @@ fun SimilarResultsScreen(
     columns: Int,
     onOpen: (Long) -> Unit,
     onBack: () -> Unit,
+    onThresholdChange: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val bands = remember(rows) {
@@ -60,6 +65,10 @@ fun SimilarResultsScreen(
     // Explicit expand/collapse taps override the default fold state. Keyed by
     // band start so a threshold change only re-folds untouched bands.
     var overrides by remember { mutableStateOf<Map<Int, Boolean>>(emptyMap()) }
+    var sensitivityOpen by remember { mutableStateOf(false) }
+    var sliderValue by remember(thresholdPercent) {
+        mutableFloatStateOf(thresholdPercent.toFloat())
+    }
 
     Scaffold(
         modifier = modifier,
@@ -95,6 +104,58 @@ fun SimilarResultsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+            item(key = "sensitivity", span = { GridItemSpan(maxLineSpan) }) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { sensitivityOpen = !sensitivityOpen },
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                stringResource(R.string.similar_sensitivity_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                "$thresholdPercent%",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Icon(
+                                if (sensitivityOpen) Icons.Default.KeyboardArrowUp
+                                else Icons.Default.KeyboardArrowDown,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                    if (sensitivityOpen) {
+                        Slider(
+                            value = sliderValue,
+                            onValueChange = { sliderValue = it },
+                            onValueChangeFinished = {
+                                onThresholdChange(sliderValue.toInt())
+                            },
+                            valueRange = 50f..99f,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            stringResource(
+                                R.string.similar_sensitivity_hint,
+                                sliderValue.toInt(),
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             for (band in bands) {

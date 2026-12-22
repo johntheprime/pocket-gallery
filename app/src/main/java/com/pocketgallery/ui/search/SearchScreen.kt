@@ -5,13 +5,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -23,10 +27,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,7 +41,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,8 +64,10 @@ import com.pocketgallery.ui.gallery.PhotoCell
 import kotlin.math.roundToInt
 
 /**
- * Full-text search (OCR text + filenames + system album names). Results keep FTS
- * coverage and open the shared viewer on the tapped row.
+ * Search root destination (F51): the field is anchored at the bottom above
+ * the navigation bar, rises with the keyboard, and does not pop the keyboard
+ * on tab entry. Results keep FTS + semantic groups, live updates while
+ * indexing, recent history and the shared viewer handoff.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -81,8 +86,8 @@ fun SearchScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
     // Opening a result must not clear the session: coming back from the viewer
-    // restores the same query and results. Any other leave (back, tab switch)
-    // starts the next visit blank.
+    // restores the same query and results. Any other leave (tab switch) starts
+    // the next visit blank.
     var openingViewer by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
@@ -92,223 +97,220 @@ fun SearchScreen(
         }
     }
 
-
     Scaffold(
-        modifier = modifier,
-        topBar = {
-            // Compact one-line search bar: back chevron + slim rounded field,
-            // pinned below the status bar. Opaque, so scrolled results cannot
-            // show through behind the field.
-            Surface(color = MaterialTheme.colorScheme.surface) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(start = if (onBack != null) 2.dp else 12.dp, end = 10.dp, top = 2.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
-                            Icon(
-                                Icons.Default.ArrowBack,
-                                stringResource(R.string.action_cancel),
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.weight(1f).height(40.dp),
-                    ) {
-                        Row(
-                            Modifier.padding(horizontal = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                Icons.Default.Search,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Box(Modifier.weight(1f).padding(start = 6.dp)) {
-                                // foundation BasicTextField has no placeholder
-                                // slot — draw one behind the field.
-                                if (query.isEmpty()) {
-                                    Text(
-                                        stringResource(R.string.search_hint),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        maxLines = 1,
-                                    )
-                                }
-                                BasicTextField(
-                                    value = query,
-                                    onValueChange = vm::setQuery,
-                                    singleLine = true,
-                                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    ),
-                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                    keyboardActions = KeyboardActions(
-                                        onSearch = {
-                                            keyboard?.hide()
-                                            vm.recordQuery()
-                                        },
-                                    ),
-                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .focusRequester(focus),
-                                )
-                            }
-                            if (query.isNotEmpty()) {
-                                IconButton(
-                                    onClick = { vm.setQuery("") },
-                                    modifier = Modifier.size(24.dp),
-                                ) {
-                                    Icon(
-                                        Icons.Default.Close,
-                                        stringResource(R.string.action_cancel),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+        modifier = modifier.imePadding(),
+        bottomBar = {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 3.dp,
+            ) {
+                SearchField(
+                    query = query,
+                    onQueryChange = vm::setQuery,
+                    onSearch = {
+                        keyboard?.hide()
+                        vm.recordQuery()
+                    },
+                    focusRequester = focus,
+                )
             }
         },
     ) { padding ->
-        when {
-            query.isBlank() -> if (history.isEmpty()) {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    if (indexing.active) {
-                        IndexingNotice()
-                    }
-                    Hint(
-                        text = stringResource(R.string.search_hint),
-                        modifier = Modifier.fillMaxWidth().weight(1f).padding(24.dp),
-                    )
-                }
-            } else {
-                SearchHistoryList(
-                    entries = history,
-                    onPick = vm::setQuery,
-                    onRemove = vm::removeHistoryQuery,
-                    onClearAll = vm::clearHistory,
-                    indexing = indexing.active,
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                )
-            }
-            results.isEmpty -> if (indexing.active) {
-                Hint(
-                    text = stringResource(R.string.search_indexing_hint),
-                    modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
-                )
-            } else {
-                Hint(
-                    text = stringResource(R.string.search_no_results, query),
-                    modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
-                )
-            }
-            else -> {
-                // One pager over the whole result set: exact matches first,
-                // semantic-only hits after them. The two groups are folded into
-                // a single list with a one-tap switch, so a long semantic tail
-                // cannot bury the text matches (or the other way round).
-                val all = results.all
-                val hasExact = results.exact.isNotEmpty()
-                val hasRelated = results.related.isNotEmpty()
-                var showRelated by rememberSaveable(query) { mutableStateOf(!hasExact) }
-                val activeRelated = hasRelated && (showRelated || !hasExact)
-                val open: (Int) -> Unit = { index ->
-                    // Carry the query: the viewer highlights the matched OCR
-                    // lines (reverse lookup). Mark this as a viewer push so the
-                    // session survives the trip.
-                    openingViewer = true
-                    vm.recordQuery()
-                    onOpenViewer(all.map { it.id }, index, query)
-                }
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(columns),
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = padding,
-                    verticalArrangement = Arrangement.spacedBy(0.dp),
-                ) {
-                    item(
-                        key = "count",
-                        span = { GridItemSpan(maxLineSpan) },
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .statusBarsPadding(),
+        ) {
+            when {
+                query.isBlank() -> if (history.isEmpty()) {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text(
-                            stringResource(R.string.search_results, all.size),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 4.dp),
+                        if (indexing.active) {
+                            IndexingNotice(Modifier.padding(top = 10.dp))
+                        }
+                        IdleHint(
+                            modifier = Modifier.fillMaxWidth().weight(1f).padding(24.dp),
                         )
                     }
+                } else {
+                    SearchHistoryList(
+                        entries = history,
+                        onPick = vm::setQuery,
+                        onRemove = vm::removeHistoryQuery,
+                        onClearAll = vm::clearHistory,
+                        indexing = indexing.active,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                results.isEmpty -> {
                     if (indexing.active) {
-                        item(key = "indexing", span = { GridItemSpan(maxLineSpan) }) {
-                            IndexingNotice()
-                        }
-                    }
-                    if (hasExact && hasRelated) {
-                        item(key = "section-toggle", span = { GridItemSpan(maxLineSpan) }) {
-                            SectionToggle(
-                                exactCount = results.exact.size,
-                                relatedCount = results.related.size,
-                                showRelated = activeRelated,
-                                onChange = { showRelated = it },
-                            )
-                        }
-                    }
-                    if (activeRelated) {
-                        item(key = "hdr-related", span = { GridItemSpan(maxLineSpan) }) {
-                            SectionHeader(
-                                title = stringResource(
-                                    R.string.search_section_related,
-                                    results.related.size,
-                                ),
-                                hint = stringResource(R.string.search_section_related_hint),
-                            )
-                        }
-                        itemsIndexed(
-                            results.related,
-                            key = { _, entry -> "r-${entry.photo.id}" },
-                        ) { index, entry ->
-                            PhotoCell(
-                                photo = entry.photo,
-                                selected = false,
-                                scorePercent = (entry.score * 100).roundToInt(),
-                                // Offset by the exact section so the pager
-                                // opens on the tapped photo.
-                                onClick = { open(results.exact.size + index) },
+                        Column(Modifier.fillMaxSize()) {
+                            IndexingNotice(Modifier.padding(top = 10.dp))
+                            Hint(
+                                text = stringResource(R.string.search_indexing_hint),
+                                modifier = Modifier.fillMaxWidth().weight(1f).padding(24.dp),
                             )
                         }
                     } else {
-                        item(key = "hdr-exact", span = { GridItemSpan(maxLineSpan) }) {
-                            SectionHeader(
-                                title = stringResource(
-                                    R.string.search_section_exact,
-                                    results.exact.size,
-                                ),
+                        Hint(
+                            text = stringResource(R.string.search_no_results, query),
+                            modifier = Modifier.fillMaxSize().padding(24.dp),
+                        )
+                    }
+                }
+                else -> {
+                    val all = results.all
+                    val hasExact = results.exact.isNotEmpty()
+                    val hasRelated = results.related.isNotEmpty()
+                    var showRelated by rememberSaveable(query) { mutableStateOf(!hasExact) }
+                    val activeRelated = hasRelated && (showRelated || !hasExact)
+                    val open: (Int) -> Unit = { index ->
+                        openingViewer = true
+                        vm.recordQuery()
+                        onOpenViewer(all.map { it.id }, index, query)
+                    }
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(columns),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(0.dp),
+                    ) {
+                        item(key = "summary", span = { GridItemSpan(maxLineSpan) }) {
+                            Text(
+                                stringResource(R.string.search_results, all.size),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 4.dp),
                             )
                         }
-                        itemsIndexed(
-                            results.exact,
-                            key = { _, photo -> "e-${photo.id}" },
-                        ) { index, photo ->
-                            PhotoCell(
-                                photo = photo,
-                                selected = false,
-                                onClick = { open(index) },
-                            )
+                        if (indexing.active) {
+                            item(key = "indexing", span = { GridItemSpan(maxLineSpan) }) {
+                                IndexingNotice(Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                            }
+                        }
+                        if (hasExact && hasRelated) {
+                            item(key = "section-toggle", span = { GridItemSpan(maxLineSpan) }) {
+                                SectionToggle(
+                                    exactCount = results.exact.size,
+                                    relatedCount = results.related.size,
+                                    showRelated = activeRelated,
+                                    onChange = { showRelated = it },
+                                )
+                            }
+                        }
+                        if (activeRelated) {
+                            item(key = "hdr-related", span = { GridItemSpan(maxLineSpan) }) {
+                                SectionHeader(
+                                    title = stringResource(
+                                        R.string.search_section_related,
+                                        results.related.size,
+                                    ),
+                                    hint = stringResource(R.string.search_section_related_hint),
+                                )
+                            }
+                            itemsIndexed(
+                                results.related,
+                                key = { _, entry -> "r-${entry.photo.id}" },
+                            ) { index, entry ->
+                                PhotoCell(
+                                    photo = entry.photo,
+                                    selected = false,
+                                    scorePercent = (entry.score * 100).roundToInt(),
+                                    onClick = { open(results.exact.size + index) },
+                                )
+                            }
+                        } else {
+                            item(key = "hdr-exact", span = { GridItemSpan(maxLineSpan) }) {
+                                SectionHeader(
+                                    title = stringResource(
+                                        R.string.search_section_exact,
+                                        results.exact.size,
+                                    ),
+                                )
+                            }
+                            itemsIndexed(
+                                results.exact,
+                                key = { _, photo -> "e-${photo.id}" },
+                            ) { index, photo ->
+                                PhotoCell(
+                                    photo = photo,
+                                    selected = false,
+                                    onClick = { open(index) },
+                                )
+                            }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun SearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    focusRequester: FocusRequester,
+) {
+    Surface(
+        shape = RoundedCornerShape(26.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .height(48.dp),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Default.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.weight(1f)) {
+                if (query.isEmpty()) {
+                    Text(
+                        stringResource(R.string.search_hint),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                    )
+                }
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester),
+                )
+            }
+            if (query.isNotEmpty()) {
+                IconButton(
+                    onClick = { onQueryChange("") },
+                    modifier = Modifier.size(32.dp),
+                ) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = stringResource(R.string.action_cancel),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
         }
@@ -327,7 +329,9 @@ private fun SearchHistoryList(
 ) {
     LazyColumn(modifier) {
         if (indexing) {
-            item(key = "indexing") { IndexingNotice() }
+            item(key = "indexing") {
+                IndexingNotice(Modifier.padding(top = 10.dp))
+            }
         }
         item(key = "history-header") {
             Row(
@@ -386,7 +390,7 @@ private fun SearchHistoryList(
     }
 }
 
-/** Two tabs in one row: text matches on the left, semantic hits on the right. */
+/** Two tabs in one full-width row: text matches left, semantic hits right. */
 @Composable
 private fun SectionToggle(
     exactCount: Int,
@@ -397,7 +401,7 @@ private fun SectionToggle(
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 6.dp),
+            .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         SectionTab(
@@ -423,14 +427,14 @@ private fun SectionTab(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(24.dp),
         color = if (selected) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
             MaterialTheme.colorScheme.surfaceVariant
         },
         modifier = modifier
-            .height(36.dp)
+            .height(48.dp)
             .clickable(onClick = onClick),
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -454,7 +458,7 @@ private fun SectionHeader(title: String, hint: String? = null) {
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 6.dp),
+            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 6.dp),
     ) {
         Text(
             text = title,
@@ -471,26 +475,62 @@ private fun SectionHeader(title: String, hint: String? = null) {
     }
 }
 
-/** Compact notice shown while indexing keeps adding to the search index. */
+/** Slim opaque indexing strip shared by idle/history/results states. */
 @Composable
 private fun IndexingNotice(modifier: Modifier = Modifier) {
-    Text(
-        text = stringResource(R.string.search_indexing_banner),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
-    )
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.search_indexing_banner),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun IdleHint(modifier: Modifier = Modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(
+                Icons.Default.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(40.dp),
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                stringResource(R.string.search_idle_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.search_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 @Composable
 private fun Hint(text: String, modifier: Modifier = Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

@@ -227,4 +227,7 @@
     <string name="compress_release_confirm">釋放原圖</string>
     <string name="compress_release_hint">僅確認一次 · 壓縮後的照片保留</string>
     <string name="compress_release_done">已釋放 %1$d 張原圖 · 騰出 %2$s</string>
+    <string name="search_idle_title">搜尋照片裡的內容</string>
+    <string name="similar_sensitivity_title">靈敏度</string>
+    <string name="similar_sensitivity_hint">摺疊低於 %1$d%% 的分組；提高可減少結果但更接近。</string>
 </resources>

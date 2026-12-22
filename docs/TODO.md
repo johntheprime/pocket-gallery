@@ -389,3 +389,18 @@ installed. Checked boxes await your on-device check.**
       confirmation in hub and Settings; updated estimate/copy/tests
       (`docs/FEATURES.md` F50).
 - [x] Version bumped to 0.38.0 / 114 (feature → minor bump).
+
+
+## UX refactor — F51 Search destination polish (0.39.0 / 115)
+
+- [ ] F51 Verify on-device: Search tab opens with field at the bottom and no
+      keyboard; tapping field opens keyboard and field rises above it; clear
+      works; IME search records history; results show summary + 48dp tabs and
+      slim indexing strip and live updates; returning from viewer preserves
+      query; similar grid Sensitivity collapses/expands and updates folding;
+      viewer pager no longer has a slider. Check this box after verification.
+- [x] Redesigned root Search screen with bottom anchored field + IME insets,
+      idle/history/results/empty states, summary and full-width tabs;
+      moved sensitivity control to similar results and removed viewer slider
+      (`docs/FEATURES.md` F51).
+- [x] Version bumped to 0.39.0 / 115 (feature → minor bump).

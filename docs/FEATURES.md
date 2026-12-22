@@ -1076,3 +1076,4 @@ compressed).
   language switching now works instantly in both directions while sheets and
   dialogs stay in the selected language.
 
+**Commit.** `90a6d32`

@@ -45,13 +45,13 @@ Background and decisions: [docs/CONTEXT.md](docs/CONTEXT.md). Chinese README:
 
 ## Status
 
-Current release: **1.1.0**. See [docs/TODO.md](docs/TODO.md) for the per-item
+Current release: **1.2.0**. See [docs/TODO.md](docs/TODO.md) for the per-item
 build/commit trail and [docs/FIXES.md](docs/FIXES.md) for the fix log.
 
 ## Releases
 
 Signed APKs are published by [`.github/workflows/release.yml`](.github/workflows/release.yml).
-Push a tag matching `versionName` (for example `v1.1.0`) or run the workflow
+Push a tag matching `versionName` (for example `v1.2.0`) or run the workflow
 manually; release notes live in `.github/release-notes/v<version>.md`.
 Signing secrets are documented in [secrets/README.md](secrets/README.md).
 

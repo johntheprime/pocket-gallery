@@ -145,31 +145,57 @@ html[data-theme="dark"] .dock{border-color:rgba(255,255,255,.14);box-shadow:0 16
 .dock-tab.on{color:var(--on-primary-container);font-weight:650}
 .dock-tab.on .di{background:var(--primary-container)}
 /* compress hub */
-.hub-pad{padding:8px 16px 110px;display:flex;flex-direction:column;gap:12px}
-.hero{background:var(--surface-2);border-radius:22px;padding:16px}
-.hero h3{margin:0 0 6px;font-size:20px;font-weight:650;letter-spacing:-.3px}
-.hero p{margin:0;font-size:13px;line-height:1.45;color:var(--on-surface-2)}
-.size-row{display:flex;justify-content:space-between;margin:16px 0 8px}
-.size-row .lbl{font-size:11.5px;color:var(--on-surface-2);margin-bottom:2px}
-.size-row .val{font-size:16px;font-weight:600}
-.size-row .val.accent{color:var(--primary)}
+.hub{padding:0 0 116px;display:flex;flex-direction:column}
+.hub .card + .card{margin-top:10px}
 .tiny{font-size:11.5px;line-height:1.45;color:var(--on-surface-2)}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}
+.hub-card{padding:16px}
+.hhead{display:flex;align-items:center;gap:12px}
+.ctile{width:42px;height:42px;border-radius:13px;background:var(--surface-2);color:var(--on-surface-2);display:grid;place-items:center;flex:none}
+.ctile.accent{background:var(--primary-container);color:var(--on-primary-container)}
+.hub-card h3{margin:0;font-size:17px;font-weight:650;letter-spacing:-.2px;line-height:1.25}
+.hub-card .hsub{font-size:11.5px;line-height:1.45;color:var(--on-surface-2);margin:2px 0 0}
+.hub-card .hmain{flex:1;min-width:0}
+.stats{margin-top:14px;border-radius:16px;background:var(--surface-2);padding:12px 14px}
+.stats .sr{display:flex;justify-content:space-between;gap:12px}
+.stats .sl{font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--on-surface-2)}
+.stats .sv{font-size:20px;font-weight:650;letter-spacing:-.3px;margin-top:2px}
+.stats .sv.accent{color:var(--primary);text-align:right}
+.stats .sf{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
+.stats .sf .tiny{margin:0}
+.stats .saves{font-size:11.5px;font-weight:650;color:var(--primary);white-space:nowrap}
+.hub-card .btn{margin-top:14px}
+.hub-card .btn + .btn{margin-top:8px}
+.hub-card .safety{margin-top:12px}
+.hub-card .text-btn{display:flex;margin:6px auto 0}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 0;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;height:34px;padding:0 13px;border-radius:10px;border:1px solid var(--outline);background:transparent;color:var(--on-surface);font-size:12.5px;font-weight:550;cursor:pointer}
 .chip.on{background:var(--primary-container);border-color:transparent;color:var(--on-primary-container);font-weight:650}
-.group-hdr{display:flex;align-items:center;gap:8px;padding:16px;cursor:pointer;user-select:none}
-.group-hdr h4{margin:0;font-size:15px;font-weight:600}
-.group-hdr .gsub{font-size:12px;color:var(--on-surface-2);margin-top:1px}
-.group-hdr .grow{flex:1}
-.grow-row{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-top:1px solid var(--surface-2)}
+.opt-head{display:flex;align-items:center;gap:13px}
+.opt-head .ot{flex:1;font-size:15px;font-weight:500}
+.opt-head .ov{font-size:12.5px;font-weight:650;color:var(--primary);white-space:nowrap}
+.group-hdr{display:flex;align-items:center;gap:13px;padding:12px 16px;cursor:pointer;user-select:none;min-height:62px}
+.group-hdr h4{margin:0;font-size:15px;font-weight:500}
+.group-hdr .gsub{font-size:12px;color:var(--on-surface-2);margin-top:2px}
+.group-hdr .grow{flex:1;min-width:0}
+.group-hdr .chev{color:var(--on-surface-3);flex:none}
+.grow-row{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;border-top:1px solid var(--surface-2)}
 .grow-row .gm{flex:1;min-width:0}
-.grow-row .gt{font-size:13.5px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.grow-row .gs{font-size:11px;color:var(--on-surface-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.progress-card{padding:16px}
-.progress-card .pt{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;margin-bottom:12px}
-.pbar{height:6px;border-radius:3px;background:var(--surface-3);overflow:hidden;margin-bottom:12px}
+.grow-row .gt{font-size:14px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grow-row .gp{font-size:10.5px;color:var(--on-surface-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.grow-row .gs{font-size:11px;color:var(--on-surface-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.gbtn{flex:none;height:38px;padding:0 14px;border-radius:19px;border:0;background:var(--secondary-container);color:var(--on-secondary-container);font-size:13px;font-weight:650;cursor:pointer}
+.gbtn:active{transform:scale(.96)}
+.progress-card .pt{display:flex;align-items:center;gap:12px}
+.progress-card .pt h3{margin:0;font-size:17px;font-weight:650}
+.progress-card .pct{font-size:12px;color:var(--on-surface-2);margin-top:2px}
+.pbar{height:6px;border-radius:3px;background:var(--surface-3);overflow:hidden;margin:16px 0}
 .pbar i{display:block;height:100%;background:var(--primary);border-radius:3px;transition:width .18s}
+.progress-card .center{text-align:center;margin-top:10px}
+.orig-actions{padding:14px 16px;border-top:1px solid var(--surface-2)}
+.orig-actions .tiny{line-height:1.45}
+.btn.danger-outline{background:transparent;border:1px solid color-mix(in srgb, var(--error) 50%, transparent);color:var(--error);height:44px;font-size:13.5px;margin-top:12px}
+.btn.tonal{background:var(--secondary-container);color:var(--on-secondary-container)}
 /* search */
 .search-body{flex:1;overflow-y:auto;scrollbar-width:none}
 .search-body::-webkit-scrollbar{display:none}
@@ -288,7 +314,7 @@ html[data-theme="dark"] .toast{background:#E4EFE9;color:#16201B}
       <div class="brand-mark" id="brandMark"></div>
       <div>
         <div class="brand-title">PocketGallery</div>
-        <div class="brand-sub">Interactive UX prototype · mirrors the shipped app (1.1.0) · synthetic data only</div>
+        <div class="brand-sub">Interactive UX prototype · mirrors the shipped app (1.2.0) · synthetic data only</div>
       </div>
     </div>
     <div class="tools">
@@ -325,6 +351,7 @@ const fmtBytes = (b) => {
 };
 const IC = {
   photos:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-5 4 4 2.5-2.5L20 18"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>',
   compress:'<path d="M8 4v5H3M16 4v5h5M8 20v-5H3M16 20v-5h5"/><path d="M9 12h6M12 9v6"/>',
   search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   settings:'<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4L18 18M18 6l-1.6 1.6M7.6 16.4L6 18"/>',
@@ -438,7 +465,9 @@ const eligible = () => S.photos.filter(p => !p.compressed && p.sizeKb > 100);
 const recommended = () => eligible().filter(p => (p.ocr || '').length >= S.compress.chars);
 const estimate = (list) => {
   const imgs = list.filter(p => !p.compressed && p.sizeKb > 100);
-  return { count: imgs.length, current: imgs.reduce((a,p) => a + p.sizeKb * 1024, 0), ceiling: imgs.length * 100 * 1024 };
+  const current = imgs.reduce((a,p) => a + p.sizeKb * 1024, 0);
+  const ceiling = imgs.length * 100 * 1024;
+  return { count: imgs.length, current, ceiling, saved: Math.max(0, current - ceiling) };
 };
 const monthGroups = () => {
   const map = new Map();
@@ -689,84 +718,105 @@ function compressScreen(pushed) {
   const running = c.running;
   const months = monthGroups();
   const folders = folderGroups();
-  const rowOpt = (key, label, sub) => `
-    <div class="grow-row">
-      <div class="gm"><div class="gt">${esc(label)}</div><div class="gs">${esc(sub)}</div></div>
-      <button class="text-btn" onclick="requestGroup('${key}')">Compress</button>
+  const target = S.settings.target || 100;
+  const SAFETY = 'Smaller copies replace them in your library. Full-quality originals are kept in PocketGallery Originals — compressing alone frees 0 bytes until you release them.';
+  const statsHtml = (e) => `<div class="stats">
+      <div class="sr">
+        <div><div class="sl">Now</div><div class="sv">${fmtBytes(e.current)}</div></div>
+        <div><div class="sl" style="text-align:right">After</div><div class="sv accent">≤ ${fmtBytes(e.ceiling)}</div></div>
+      </div>
+      <div class="sf"><span class="tiny">Target ${target} KB per photo</span>${e.saved > 0 ? `<span class="saves">Saves ${fmtBytes(e.saved)}</span>` : ''}</div>
     </div>`;
-  const hero = () => {
-    if (running) {
-      const pct = running.total ? Math.round(running.done / running.total * 100) : 0;
-      return `<div class="card progress-card">
-        <div class="pt"><span class="spinner"></span>${running.cancelling ? 'Stopping…' : `Compressing ${fmtCount(running.done)} of ${fmtCount(running.total)}`}</div>
-        <div class="pbar"><i style="width:${pct}%"></i></div>
-        <button class="pill outline" ${running.cancelling ? 'disabled' : ''} onclick="cancelCompress()">${running.cancelling ? 'Stopping…' : 'Cancel'}</button>
-      </div>`;
-    }
-    if (c.finished != null && !cand.length) {
-      return `<div class="card card-pad">
-        <div style="color:var(--primary);margin-bottom:6px">${ic('check', 28)}</div>
-        <div style="font-size:15px;font-weight:600">Compressed ${fmtCount(c.finished)} photos</div>
-        <div class="tiny" style="margin:4px 0 12px">Smaller copies replace them in your library. Full-quality originals are kept in PocketGallery Originals — compressing alone frees 0 bytes until you release them.</div>
-        <button class="btn" onclick="gotoRoot('photos')">Open Photos</button>
-      </div>`;
-    }
-    if (!cand.length) {
-      return `<div class="card card-pad"><div style="font-size:15px;font-weight:600">All caught up</div><div class="tiny" style="margin-top:4px">Every photo is already compressed or below the target size.</div></div>`;
-    }
-    return `<div class="hero">
-        <h3>${rec.length ? `${fmtCount(st.count)} text-heavy photos recommended` : `${fmtCount(st.count)} photos can be compressed`}</h3>
-        <p>${rec.length ? `Photos with at least ${fmtCount(c.chars)} recognized characters are compressed first; you can still compress every eligible photo below.` : `No photos reach the ${fmtCount(c.chars)}-character threshold yet — you can compress all eligible photos first.`}</p>
-        <div class="size-row"><div><div class="lbl">Now</div><div class="val">${fmtBytes(st.current)}</div></div><div style="text-align:right"><div class="lbl">After</div><div class="val accent">≤ ${fmtBytes(st.ceiling)}</div></div></div>
-        <div class="tiny">Target ${S.settings.target || 100} KB per photo</div>
-        <div class="tiny" style="margin-top:8px">Smaller copies replace them in your library. Full-quality originals are kept in PocketGallery Originals — compressing alone frees 0 bytes until you release them.</div>
+  const section = (title, body) => `<div class="section-label">${title}</div>${body}`;
+  const progressCard = () => {
+    const pct = running.total ? Math.round(running.done / running.total * 100) : 0;
+    return `<div class="card hub-card progress-card">
+      <div class="pt">
+        <span class="ctile accent">${ic('compress', 22)}</span>
+        <div class="hmain"><h3>${running.cancelling ? 'Stopping…' : `Compressing ${fmtCount(running.done)} of ${fmtCount(running.total)}`}</h3>${running.cancelling ? '' : `<div class="pct">${pct}%</div>`}</div>
+        ${running.cancelling ? '' : '<span class="spinner"></span>'}
       </div>
-      ${rec.length
-        ? `<button class="btn" onclick="requestCompress('recommended')">${ic('compress', 18)} Compress ${fmtCount(st.count)} recommended</button>
-           <button class="btn outline" onclick="requestCompress('all')">Compress all ${fmtCount(cand.length)}</button>`
-        : `<button class="btn" onclick="requestCompress('all')">${ic('compress', 18)} Compress ${fmtCount(st.count)} photos</button>`}
-      <button class="text-btn" style="align-self:center" onclick="choosePhotos()">Choose photos</button>`;
+      <div class="pbar"><i style="width:${pct}%"></i></div>
+      <button class="btn outline" ${running.cancelling ? 'disabled' : ''} onclick="cancelCompress()">${running.cancelling ? 'Stopping…' : 'Cancel'}</button>
+      <div class="tiny center">You can switch tabs while it runs.</div>
+    </div>`;
   };
-  const optChars = `
-    <div class="card card-pad">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2px">
-        <b style="font-size:15px">By text amount</b>
-        <span style="font-size:12.5px;font-weight:650;color:var(--primary)">≥ ${fmtCount(c.chars)} characters</span>
+  const doneCard = () => `<div class="card hub-card">
+      <div class="hhead">
+        <span class="ctile accent">${ic('check', 24)}</span>
+        <div class="hmain"><h3>Compressed ${fmtCount(c.finished)} photos</h3></div>
       </div>
-      <div class="tiny">Recommended photos need at least this many recognized characters.</div>
-      <div class="chips" style="margin-top:10px">
+      <div class="tiny safety">${SAFETY}</div>
+      ${originalCount() ? `<button class="btn tonal" onclick="openOriginals()">View originals</button>` : ''}
+      <button class="text-btn center" onclick="gotoRoot('photos')">Open Photos</button>
+    </div>`;
+  const allDoneCard = () => `<div class="card hub-card">
+      <div class="hhead">
+        <span class="ctile accent">${ic('check', 24)}</span>
+        <div class="hmain"><h3>All caught up</h3><div class="hsub">Every photo is already compressed or below the target size.</div></div>
+      </div>
+    </div>`;
+  const overviewCard = () => `<div class="card hub-card">
+      <div class="hhead">
+        <span class="ctile accent">${ic('compress', 22)}</span>
+        <div class="hmain">
+          <h3>${rec.length ? `${fmtCount(st.count)} text-heavy photos recommended` : `${fmtCount(st.count)} photos can be compressed`}</h3>
+          <div class="hsub">${rec.length ? `Photos with at least ${fmtCount(c.chars)} recognized characters are compressed first; you can still compress all eligible photos.` : `No photos reach the ${fmtCount(c.chars)}-character threshold yet — you can compress all eligible photos first.`}</div>
+        </div>
+      </div>
+      ${statsHtml(st)}
+      <button class="btn" onclick="${rec.length ? "requestCompress('recommended')" : "requestCompress('all')"}">${ic('compress', 18)} ${rec.length ? `Compress ${fmtCount(st.count)} recommended` : `Compress ${fmtCount(st.count)} photos`}</button>
+      ${rec.length && cand.length > st.count ? `<button class="btn outline" onclick="requestCompress('all')">Compress all ${fmtCount(cand.length)}</button>` : ''}
+      <div class="tiny safety">${SAFETY}</div>
+    </div>`;
+  const charsCard = () => `<div class="card hub-card">
+      <div class="opt-head">
+        <span class="tile">${ic('text', 20)}</span>
+        <span class="ot">By text amount</span>
+        <span class="ov">≥ ${fmtCount(c.chars)} characters</span>
+      </div>
+      <div class="tiny" style="margin-top:8px">Recommended photos need at least this many recognized characters.</div>
+      <div class="chips">
         ${[20,50,100,200,500].map(n => `<button class="chip ${c.chars===n?'on':''}" onclick="setChars(${n})">${fmtCount(n)}+</button>`).join('')}
       </div>
-      <div class="tiny">${fmtCount(rec.length)} recommended photos at this threshold</div>
+      <div class="tiny" style="margin-top:6px">${fmtCount(rec.length)} recommended photos at this threshold</div>
     </div>`;
-  const groupCard = (key, title, groups, rowFn) => {
+  const groupRow = (key, title, sub, photos) => {
+    const e = estimate(photos);
+    return `<div class="grow-row">
+      <div class="gm"><div class="gt">${esc(title)}</div>${sub ? `<div class="gp">${esc(sub)}</div>` : ''}<div class="gs">${fmtCount(e.count)} photos · ${fmtBytes(e.current)} → ≤ ${fmtBytes(e.ceiling)}</div></div>
+      <button class="gbtn" onclick="requestGroup('${key}')">Compress</button>
+    </div>`;
+  };
+  const groupCard = (key, title, icon, groups, rowFn) => {
     const open = c.expanded[key];
     return `<div class="card">
       <div class="group-hdr" onclick="toggleExpanded('${key}')">
+        <span class="tile">${ic(icon, 20)}</span>
         <div class="grow"><h4>${title}</h4><div class="gsub">${groups.length} groups · ${fmtCount(groups.reduce((a,g)=>a+g.photos.length,0))} photos</div></div>
-        ${ic(open ? 'chevU' : 'chevD', 20)}
+        <span class="chev">${ic(open ? 'chevU' : 'chevD', 20)}</span>
       </div>
       ${open ? groups.map(rowFn).join('') : ''}
     </div>`;
   };
-  const monthsCard = groupCard('months', 'By month', months, g => {
-    const e = estimate(g.photos);
-    return rowOpt(`month:${g.key}`, `${String(g.month).padStart(2,'0')}/${g.year}`, `DCIM/Camera · ${fmtCount(e.count)} photos · ${fmtBytes(e.current)} → ≤ ${fmtBytes(e.ceiling)}`);
-  });
-  const foldersCard = groupCard('folders', 'By folder', folders, g => {
-    const e = estimate(g.photos);
-    return rowOpt(`folder:${g.key}`, g.folder, `${g.path} · ${fmtCount(e.count)} photos · ${fmtBytes(e.current)} → ≤ ${fmtBytes(e.ceiling)}`);
-  });
-  const origCard = () => `
-    <div class="card card-pad">
-      <div style="display:flex;align-items:center;justify-content:space-between">
-        <b style="font-size:15px">Kept originals</b>
-        <button class="text-btn" onclick="openOriginals()">View originals</button>
+  const origCard = () => `<div class="card">
+      <div class="row ${originalCount() ? '' : 'static'}" ${originalCount() ? 'onclick="openOriginals()"' : ''}>
+        <span class="tile">${ic('restore', 20)}</span>
+        <div class="row-main"><div class="row-title">Kept originals</div><div class="row-sub">${originalCount() ? `${fmtCount(originalCount())} originals · ${fmtBytes(originalBytes())} in PocketGallery Originals` : 'No originals kept yet — they appear here after the first compression'}</div></div>
+        ${originalCount() ? `<span class="chev">${ic('chevR', 20)}</span>` : ''}
       </div>
-      ${originalCount() ? `<div style="font-size:13px;margin-top:2px">${fmtCount(originalCount())} originals · ${fmtBytes(originalBytes())} in PocketGallery Originals</div>` : `<div style="font-size:13px;color:var(--on-surface-2)">No originals kept yet — they appear here after the first compression</div>`}
-      <div class="tiny" style="margin-top:6px">Compression keeps full-quality originals in the PocketGallery Originals system album. Compressing alone frees 0 bytes; releasing originals reclaims that space.</div>
-      ${originalCount() ? `<button class="btn sm danger" style="margin-top:12px" onclick="askReleaseOriginals()">Release originals · frees ${fmtBytes(originalBytes())}</button>
-      <div class="tiny" style="margin-top:4px">One confirmation · compressed photos stay</div>` : ''}
+      ${originalCount() ? `<div class="orig-actions">
+        <div class="tiny">Compression keeps full-quality originals in the PocketGallery Originals system album. Compressing alone frees 0 bytes; releasing originals reclaims that space.</div>
+        <button class="btn danger-outline" onclick="askReleaseOriginals()">Release originals · frees ${fmtBytes(originalBytes())}</button>
+        <div class="tiny" style="text-align:center;margin-top:6px">One confirmation · compressed photos stay</div>
+      </div>` : ''}
+    </div>`;
+  const handPickCard = () => `<div class="card">
+      <div class="row" onclick="choosePhotos()">
+        <span class="tile">${ic('photos', 20)}</span>
+        <div class="row-main"><div class="row-title">Hand-pick photos</div><div class="row-sub">Opens Photos in selection mode so you choose exactly what to compress</div></div>
+        <span class="chev">${ic('chevR', 20)}</span>
+      </div>
     </div>`;
   const topBar = pushed ? `
     <div class="topbar" style="padding-left:4px;gap:2px">
@@ -777,14 +827,26 @@ function compressScreen(pushed) {
       <div class="title">Compress</div>
       <button class="orb" onclick="openSettings()" aria-label="Settings">${ic('settings', 20)}</button>
     </div>`;
+  let body;
+  if (running) {
+    body = section('Progress', progressCard());
+  } else if (c.finished != null && !cand.length) {
+    body = section('Overview', doneCard());
+  } else if (!cand.length) {
+    body = section('Overview', allDoneCard()) + section('Storage &amp; originals', origCard());
+  } else {
+    body = section('Overview', overviewCard())
+      + section('Batch options',
+        charsCard()
+        + groupCard('months', 'By month', 'calendar', months, g => groupRow(`month:${g.key}`, `${String(g.month).padStart(2,'0')}/${g.year}`, '', g.photos))
+        + groupCard('folders', 'By folder', 'folder', folders, g => groupRow(`folder:${g.key}`, g.folder, g.path, g.photos)))
+      + section('Storage &amp; originals', origCard())
+      + section('Hand-pick', handPickCard());
+  }
   return `<div class="page">
     <div class="statusbar"><span>9:41</span><span class="sb-icons">${ic('search', 14)}${ic('photos', 14)}</span></div>
     ${topBar}
-    <div class="scroll"><div class="hub-pad">
-      ${hero()}
-      ${!running && cand.length ? optChars + monthsCard + foldersCard : ''}
-      ${running ? '' : origCard()}
-    </div></div>
+    <div class="scroll" id="compressScroll"><div class="hub">${body}</div></div>
     ${pushed ? '' : `<div class="dock-wrap"><div class="dock">${dockTab('compress')}</div></div>`}
   </div>`;
 }
@@ -1016,7 +1078,7 @@ function settingsScreen() {
       <div class="section-label">About</div>
       <div class="card">
         <div class="card-pad" style="display:grid;grid-template-columns:96px 1fr;gap:8px;font-size:12px">
-          <span style="color:var(--on-surface-2)">Version</span><span>PocketGallery 1.1.0 (versionCode 124)</span>
+          <span style="color:var(--on-surface-2)">Version</span><span>PocketGallery 1.2.0 (versionCode 125)</span>
           <span style="color:var(--on-surface-2)">Build</span><span>Prototype · Interactive</span>
           <span style="color:var(--on-surface-2)">Author</span><span>John</span>
           <span style="color:var(--on-surface-2)">Project</span><span style="overflow-wrap:anywhere">github.com/johntheprime/pocket-gallery</span>

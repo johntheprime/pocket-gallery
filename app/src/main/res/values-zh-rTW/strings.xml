@@ -167,7 +167,6 @@
     <string name="compress_hub_now">目前</string>
     <string name="compress_hub_after">壓縮後</string>
     <string name="compress_hub_target">目標為每張 %1$d KB</string>
-    <string name="compress_choose_photos">選擇照片</string>
     <string name="compress_hub_all_done">已全部整理</string>
     <string name="compress_hub_all_done_body">所有照片都已壓縮，或已小於目標大小。</string>
     <string name="compress_hub_release">釋放原圖 · 可騰出 %1$s</string>
@@ -247,7 +246,7 @@
 
     <!-- Compression defaults and originals manager -->
     <string name="compress_hub_recommended_title">有 %1$s 張文字照片建議壓縮</string>
-    <string name="compress_hub_recommended_note">預設優先壓縮至少辨識到 %1$s 個字元的照片；其餘可壓縮照片可在下方選擇「壓縮全部」。</string>
+    <string name="compress_hub_recommended_note">預設優先壓縮至少辨識到 %1$s 個字元的照片；仍可壓縮全部可壓縮照片。</string>
     <string name="compress_hub_compress_recommended">壓縮推薦的 %1$s 張</string>
     <string name="compress_hub_compress_all">壓縮全部 %1$s 張</string>
     <string name="compress_hub_no_text_note">尚未有達到 %1$s 字門檻的照片，可先壓縮全部可壓縮照片。</string>
@@ -294,4 +293,15 @@
     <string name="viewer_info_swipe_hint">左右滑動照片，資訊會跟著目前照片更新</string>
     <string name="text_tab">文字</string>
     <string name="ocr_copy_all">全部複製</string>
+
+    <!-- Compress hub layout sections -->
+    <string name="compress_section_overview">概覽</string>
+    <string name="compress_section_progress">進度</string>
+    <string name="compress_section_options">批次選項</string>
+    <string name="compress_section_storage">儲存與原圖</string>
+    <string name="compress_section_handpick">手動選取</string>
+    <string name="compress_hub_saves">可省 %1$s</string>
+    <string name="compress_hub_background_note">執行期間可以切換到其他分頁。</string>
+    <string name="compress_handpick_title">手動挑選照片</string>
+    <string name="compress_handpick_subtitle">開啟照片頁並進入選取模式，由你挑選要壓縮的照片</string>
 </resources>

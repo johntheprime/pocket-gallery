@@ -1133,3 +1133,50 @@ add a reusable UI/UX playbook reference triggered by `polish`.
 `SelectionGestureTest`, `ViewerTrailTest`, `LocaleParityTest`).
 
 **Commit.** `8b08916`
+
+## F60 — Professional Compress page and slip-free navigation (1.2.0 / 125)
+
+**Request.** Redesign the Compress page, which had become a pile of controls
+added over time on top of the original hub, make it professional, and stop it
+from slipping easily into the Photos gallery.
+
+**Change.**
+- `CompressScreen` rewritten around four sections using the shared Settings
+  design language (`SectionLabel`, `SettingsCard`, `SettingsRow`, icon tiles,
+  inset dividers):
+  - **Overview**: summary card with icon tile, title, note, a Now / After
+    stats block with target and expected *Saves*, the primary *Compress
+    recommended* action and a secondary *Compress all* only when it differs.
+  - **Batch options**: text-amount card (value, note, threshold chips,
+    resulting recommended count) plus collapsible By month and By folder cards
+    whose rows show title/path, counts and before → after sizes with a compact
+    tonal Compress pill.
+  - **Storage & originals**: one row into the originals manager; when
+    originals exist the explanation and a quiet outlined Release action sit
+    inside the card.
+  - **Hand-pick**: a deliberate, separately labelled row at the bottom whose
+    subtitle states it opens Photos in selection mode.
+- Slip protection: removed the full-width "Choose photos" text button that sat
+  directly under the primary Compress button; the finished state now offers a
+  tonal *View originals* and a quiet text *Open Photos* instead of a filled
+  primary button in the old Compress slot; tab content clears the floating
+  dock by 116dp (32dp when pushed from Settings) so bottom cards and the
+  dock's Photos tab no longer overlap.
+- Running state: a single progress card with percent, progress bar, Cancel
+  and a note that other tabs can be used while it runs; compact done and
+  all-caught-up cards.
+- Strings in all four locales for the new sections/savings/progress note and
+  hand-pick copy; removed unused `compress_choose_photos`; updated the
+  recommended-batch note and prototype parity (new Compress layout, states and
+  1.2.0 label); README release references updated; added v1.2.0 release notes.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL
+(54 test classes including `LocaleParityTest`). Signed release 1.2.0 / 125
+installed on <phone-ip>:5555: verified tab and pushed variants, section
+layout and dock clearance, threshold change (18,570 → 15,700 at 200+), month
+expansion and group rows, estimate dialog, hand-pick opens Photos in
+selection mode, Back from pushed Compress returns to Settings, English and
+Simplified Chinese layouts. Prototype exercised in headless Chrome with no JS
+errors; screenshots of top, options, bottom, and running states reviewed.
+
+**Commit.** `PENDING`

@@ -167,7 +167,6 @@
     <string name="compress_hub_now">Now</string>
     <string name="compress_hub_after">After</string>
     <string name="compress_hub_target">Target %1$d KB per photo</string>
-    <string name="compress_choose_photos">Choose photos</string>
     <string name="compress_hub_all_done">All caught up</string>
     <string name="compress_hub_all_done_body">Every photo is already compressed or below the target size.</string>
     <string name="compress_hub_release">Release originals · frees %1$s</string>
@@ -247,7 +246,7 @@
 
     <!-- Compression defaults and originals manager -->
     <string name="compress_hub_recommended_title">%1$s text-heavy photos recommended</string>
-    <string name="compress_hub_recommended_note">Photos with at least %1$s recognized characters are compressed first; you can still compress every eligible photo below.</string>
+    <string name="compress_hub_recommended_note">Photos with at least %1$s recognized characters are compressed first; you can still compress all eligible photos.</string>
     <string name="compress_hub_compress_recommended">Compress %1$s recommended</string>
     <string name="compress_hub_compress_all">Compress all %1$s</string>
     <string name="compress_hub_no_text_note">No photos reach the %1$s-character threshold yet — you can compress all eligible photos first.</string>
@@ -294,4 +293,15 @@
     <string name="viewer_info_swipe_hint">Swipe the photo to see info for the next one</string>
     <string name="text_tab">Text</string>
     <string name="ocr_copy_all">Copy all</string>
+
+    <!-- Compress hub layout sections -->
+    <string name="compress_section_overview">Overview</string>
+    <string name="compress_section_progress">Progress</string>
+    <string name="compress_section_options">Batch options</string>
+    <string name="compress_section_storage">Storage &amp; originals</string>
+    <string name="compress_section_handpick">Hand-pick</string>
+    <string name="compress_hub_saves">Saves %1$s</string>
+    <string name="compress_hub_background_note">You can switch tabs while it runs.</string>
+    <string name="compress_handpick_title">Hand-pick photos</string>
+    <string name="compress_handpick_subtitle">Opens Photos in selection mode so you choose exactly what to compress</string>
 </resources>

@@ -5,6 +5,8 @@ import android.app.Application
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,18 +18,26 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Compress
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -41,23 +51,30 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketgallery.R
-import com.pocketgallery.ui.common.Format
 import com.pocketgallery.ui.common.AppAlertDialog
+import com.pocketgallery.ui.common.Format
 import com.pocketgallery.ui.common.VMFactory
+import com.pocketgallery.ui.gallery.CompressEstimator
 
 /**
- * Compress hub (F46 shell, completed in F50): one honest summary, one primary
- * action, progress with cancel and a done state. The bottom navigation lives
- * in MainActivity, so the hub only pads for its own top bar.
+ * Compress hub: one honest summary of the default text-heavy batch, extra
+ * slices by month / folder / recognized-character threshold, cancelable
+ * progress and the kept-originals card. Pushed from Settings with a back
+ * arrow; as a tab it carries the Settings orb instead.
  */
 @Composable
 fun CompressScreen(
@@ -65,6 +82,8 @@ fun CompressScreen(
     onChoosePhotos: () -> Unit,
     onOpenPhotos: () -> Unit,
     onOpenOriginals: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
+    onOpenSettings: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     vm: CompressViewModel = viewModel(factory = VMFactory.of { CompressViewModel(app) }),
 ) {
@@ -108,14 +127,42 @@ fun CompressScreen(
                         .fillMaxWidth()
                         .statusBarsPadding()
                         .height(56.dp)
-                        .padding(horizontal = 16.dp),
+                        .padding(start = if (onBack != null) 4.dp else 16.dp, end = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (onBack != null) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                Icons.Default.ArrowBack,
+                                contentDescription = stringResource(R.string.action_back),
+                            )
+                        }
+                    }
                     Text(
                         stringResource(R.string.tab_compress),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
                     )
+                    if (onOpenSettings != null) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f),
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onOpenSettings),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Default.Settings,
+                                    contentDescription = stringResource(R.string.tab_settings),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    }
                 }
             }
         },
@@ -147,11 +194,15 @@ fun CompressScreen(
                                     )
                                     Spacer(Modifier.size(10.dp))
                                     Text(
-                                        stringResource(
-                                            R.string.compress_hub_compressing,
-                                            Format.count(p.done),
-                                            Format.count(p.total),
-                                        ),
+                                        if (p.cancelling) {
+                                            stringResource(R.string.compress_stopping)
+                                        } else {
+                                            stringResource(
+                                                R.string.compress_hub_compressing,
+                                                Format.count(p.done),
+                                                Format.count(p.total),
+                                            )
+                                        },
                                         style = MaterialTheme.typography.titleMedium,
                                         modifier = Modifier.weight(1f),
                                     )
@@ -162,8 +213,16 @@ fun CompressScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 Spacer(Modifier.height(12.dp))
-                                OutlinedButton(onClick = vm::cancelCompression) {
-                                    Text(stringResource(R.string.action_cancel))
+                                OutlinedButton(
+                                    onClick = vm::cancelCompression,
+                                    enabled = !p.cancelling,
+                                ) {
+                                    Text(
+                                        stringResource(
+                                            if (p.cancelling) R.string.compress_stopping
+                                            else R.string.action_cancel,
+                                        ),
+                                    )
                                 }
                             }
                         }
@@ -201,10 +260,7 @@ fun CompressScreen(
                     candidates.isNotEmpty() -> {
                         val recommended = state.recommended
                         val offered = if (recommended.isNotEmpty()) recommended else candidates
-                        val estimate = com.pocketgallery.ui.gallery.CompressEstimator.of(
-                            offered,
-                            state.targetKb,
-                        )
+                        val estimate = CompressEstimator.of(offered, state.targetKb)
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(
@@ -230,9 +286,15 @@ fun CompressScreen(
                                 Spacer(Modifier.height(6.dp))
                                 Text(
                                     if (recommended.isNotEmpty()) {
-                                        stringResource(R.string.compress_hub_recommended_note)
+                                        stringResource(
+                                            R.string.compress_hub_recommended_note,
+                                            Format.count(state.minChars),
+                                        )
                                     } else {
-                                        stringResource(R.string.compress_hub_no_text_note)
+                                        stringResource(
+                                            R.string.compress_hub_no_text_note,
+                                            Format.count(state.minChars),
+                                        )
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -357,6 +419,31 @@ fun CompressScreen(
                     }
                 }
             }
+
+            if (progress == null && state.candidates.isNotEmpty()) {
+                item {
+                    CharsThresholdCard(
+                        minChars = state.minChars,
+                        recommendedCount = state.recommended.size,
+                        onPick = vm::setMinChars,
+                    )
+                }
+                item {
+                    MonthGroupsCard(
+                        groups = state.months,
+                        targetKb = state.targetKb,
+                        onCompress = vm::requestCompressMonth,
+                    )
+                }
+                item {
+                    FolderGroupsCard(
+                        groups = state.folders,
+                        targetKb = state.targetKb,
+                        onCompress = vm::requestCompressFolder,
+                    )
+                }
+            }
+
             if (progress == null) {
                 item {
                     OriginalsCard(
@@ -452,6 +539,215 @@ fun CompressScreen(
                 }
             },
         )
+    }
+}
+
+/** Minimum recognized-character threshold for the recommended batch. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CharsThresholdCard(
+    minChars: Int,
+    recommendedCount: Int,
+    onPick: (Int) -> Unit,
+) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.compress_options_chars_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    stringResource(R.string.compress_chars_value, Format.count(minChars)),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                stringResource(R.string.compress_options_chars_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CompressCandidates.CHAR_CHOICES.forEach { choice ->
+                    FilterChip(
+                        selected = minChars == choice,
+                        onClick = { onPick(choice) },
+                        label = {
+                            Text(
+                                stringResource(
+                                    R.string.compress_chars_choice,
+                                    Format.count(choice),
+                                ),
+                            )
+                        },
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.compress_options_chars_result, Format.count(recommendedCount)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MonthGroupsCard(
+    groups: List<CompressGroup>,
+    targetKb: Int,
+    onCompress: (String) -> Unit,
+) {
+    GroupCard(
+        title = stringResource(R.string.compress_options_month_title),
+        summary = stringResource(
+            R.string.compress_options_group_summary,
+            Format.count(groups.size),
+            Format.count(groups.sumOf { it.photos.size }),
+        ),
+        expandedKey = "months",
+    ) {
+        val pattern = stringResource(R.string.month_pattern)
+        groups.forEach { group ->
+            GroupRow(
+                primary = String.format(pattern, group.year, group.month),
+                secondary = group.path,
+                photos = group.photos,
+                targetKb = targetKb,
+                onCompress = { onCompress(group.key) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FolderGroupsCard(
+    groups: List<CompressGroup>,
+    targetKb: Int,
+    onCompress: (String) -> Unit,
+) {
+    GroupCard(
+        title = stringResource(R.string.compress_options_folder_title),
+        summary = stringResource(
+            R.string.compress_options_group_summary,
+            Format.count(groups.size),
+            Format.count(groups.sumOf { it.photos.size }),
+        ),
+        expandedKey = "folders",
+    ) {
+        groups.forEach { group ->
+            GroupRow(
+                primary = group.folder,
+                secondary = group.path,
+                photos = group.photos,
+                targetKb = targetKb,
+                onCompress = { onCompress(group.key) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun GroupCard(
+    title: String,
+    summary: String,
+    expandedKey: String,
+    content: @Composable () -> Unit,
+) {
+    var expanded by rememberSaveable(expandedKey) { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (expanded) {
+                content()
+                Spacer(Modifier.height(6.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupRow(
+    primary: String,
+    secondary: String,
+    photos: List<com.pocketgallery.data.db.entity.PhotoEntity>,
+    targetKb: Int,
+    onCompress: () -> Unit,
+) {
+    val estimate = remember(photos, targetKb) { CompressEstimator.of(photos, targetKb) }
+    Column {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp)
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    primary,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    secondary,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    stringResource(
+                        R.string.compress_group_meta,
+                        Format.count(estimate.count),
+                        Format.bytes(estimate.currentBytes),
+                        Format.bytes(estimate.targetCeilingBytes),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(onClick = onCompress) {
+                Text(stringResource(R.string.action_compress))
+            }
+        }
     }
 }
 

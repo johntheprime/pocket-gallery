@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -110,16 +111,17 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Settings — grouped cards in the prototype's visual language: muted section
- * labels, soft icon tiles, inset dividers, tinted safety card. Language and
- * style open polished bottom sheets; language applies in-process without an
- * Activity recreate.
+ * labels, soft icon tiles and inset dividers. Appearance & language sit at the
+ * top; compression controls live on the Compress page, linked from one row
+ * that returns here on back. Language and style open polished bottom sheets
+ * and apply in-process without an Activity recreate.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     app: Application,
     onBack: () -> Unit,
-    onOpenOriginals: () -> Unit = {},
+    onOpenCompress: () -> Unit = {},
     modifier: Modifier = Modifier,
     vm: SettingsViewModel = viewModel(factory = VMFactory.of { SettingsViewModel(app) }),
 ) {
@@ -135,7 +137,6 @@ fun SettingsScreen(
     var showFolders by rememberSaveable { mutableStateOf(false) }
     var rescanConfirm by remember { mutableStateOf(false) }
     var rebuildConfirm by remember { mutableStateOf(false) }
-    var releaseConfirm by remember { mutableStateOf(false) }
     var advancedExpanded by rememberSaveable { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner) {
@@ -194,6 +195,41 @@ fun SettingsScreen(
                 .padding(padding),
             contentPadding = PaddingValues(top = 2.dp, bottom = 28.dp),
         ) {
+            item { SectionLabel(stringResource(R.string.settings_section_appearance)) }
+            item {
+                SettingsCard {
+                    val languageLabel = stringResource(
+                        AppLanguage.fromTag(state.languageTag).labelRes(),
+                    )
+                    SettingsRow(
+                        icon = Icons.Default.Language,
+                        title = stringResource(R.string.settings_language),
+                        trailing = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TrailingValue(languageLabel)
+                                TrailingChevron()
+                            }
+                        },
+                        onClick = { languageSheet = true },
+                    )
+                    val style = ThemeStyle.fromKey(state.styleKey)
+                    SettingsRow(
+                        icon = Icons.Default.Palette,
+                        title = stringResource(R.string.settings_style_title),
+                        subtitle = stringResource(R.string.settings_style_summary),
+                        trailing = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                StyleDots(style)
+                                Spacer(Modifier.size(8.dp))
+                                TrailingChevron()
+                            }
+                        },
+                        onClick = { styleSheet = true },
+                        dividerAbove = true,
+                    )
+                }
+            }
+
             item { SectionLabel(stringResource(R.string.settings_section_library)) }
             item {
                 SettingsCard {
@@ -266,82 +302,16 @@ fun SettingsScreen(
             item { SectionLabel(stringResource(R.string.settings_section_compression)) }
             item {
                 SettingsCard {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                stringResource(R.string.settings_compress_title),
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Medium,
-                                ),
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                Format.kb(state.compression.targetKb.toLong()),
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                ),
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                        var targetKb by remember(state.compression.targetKb) {
-                            mutableFloatStateOf(state.compression.targetKb.toFloat())
-                        }
-                        Slider(
-                            value = targetKb,
-                            onValueChange = { targetKb = it },
-                            onValueChangeFinished = { vm.setCompressionTargetKb(targetKb.toInt()) },
-                            valueRange = 40f..500f,
-                            steps = 45,
-                            modifier = Modifier.padding(vertical = 2.dp),
-                        )
-                        Text(
-                            stringResource(R.string.settings_compress_caption),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-            item {
-                SafetyCard(
-                    originals = originals,
-                    onRelease = { releaseConfirm = true },
-                    onOpenOriginals = onOpenOriginals,
-                )
-            }
-
-            item { SectionLabel(stringResource(R.string.settings_section_appearance)) }
-            item {
-                SettingsCard {
-                    val languageLabel = stringResource(
-                        AppLanguage.fromTag(state.languageTag).labelRes(),
-                    )
                     SettingsRow(
-                        icon = Icons.Default.Language,
-                        title = stringResource(R.string.settings_language),
-                        trailing = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                TrailingValue(languageLabel)
-                                TrailingChevron()
-                            }
-                        },
-                        onClick = { languageSheet = true },
-                    )
-                    val style = ThemeStyle.fromKey(state.styleKey)
-                    SettingsRow(
-                        icon = Icons.Default.Palette,
-                        title = stringResource(R.string.settings_style_title),
-                        subtitle = stringResource(R.string.settings_style_summary),
-                        trailing = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                StyleDots(style)
-                                Spacer(Modifier.size(8.dp))
-                                TrailingChevron()
-                            }
-                        },
-                        onClick = { styleSheet = true },
-                        dividerAbove = true,
+                        icon = Icons.Default.Compress,
+                        title = stringResource(R.string.settings_compress_link_title),
+                        subtitle = stringResource(
+                            R.string.settings_compress_link_summary,
+                            state.compression.targetKb,
+                            Format.count(originals.count),
+                        ),
+                        trailing = { TrailingChevron() },
+                        onClick = onOpenCompress,
                     )
                 }
             }
@@ -416,14 +386,6 @@ fun SettingsScreen(
                             },
                             onClick = { rebuildConfirm = true },
                             enabled = !rebuilding,
-                            dividerAbove = true,
-                        )
-                        SettingsRow(
-                            icon = Icons.Default.Palette,
-                            title = stringResource(R.string.settings_style_more),
-                            subtitle = stringResource(R.string.settings_style_summary),
-                            trailing = { TrailingChevron() },
-                            onClick = { styleSheet = true },
                             dividerAbove = true,
                         )
                     }
@@ -576,46 +538,6 @@ fun SettingsScreen(
                 }
             }
         }
-    }
-
-    if (releaseConfirm) {
-        AppAlertDialog(
-            onDismissRequest = { releaseConfirm = false },
-            title = { Text(stringResource(R.string.compress_release_title)) },
-            text = {
-                Column {
-                    Text(
-                        stringResource(
-                            R.string.compress_release_body,
-                            Format.count(originals.count),
-                            Format.bytes(originals.bytes),
-                        ),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        stringResource(R.string.compress_release_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    releaseConfirm = false
-                    vm.releaseOriginals()
-                }) {
-                    Text(
-                        stringResource(R.string.compress_release_confirm),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { releaseConfirm = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
     }
 
     if (rescanConfirm) {
@@ -836,119 +758,6 @@ private fun StyleDots(style: ThemeStyle, size: Int = 9) {
                 .background(scheme.surfaceVariant, CircleShape)
                 .border(1.dp, scheme.outlineVariant, CircleShape),
         )
-    }
-}
-
-@Composable
-private fun SafetyCard(
-    originals: OriginalsSummary,
-    onRelease: () -> Unit,
-    onOpenOriginals: () -> Unit,
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-        shadowElevation = 0.dp,
-        tonalElevation = 0.dp,
-    ) {
-        Column(Modifier.padding(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(34.dp)
-                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(11.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Default.VerifiedUser,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(19.dp),
-                    )
-                }
-                Text(
-                    stringResource(R.string.settings_safety_title),
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(start = 10.dp),
-                )
-            }
-            Text(
-                stringResource(R.string.settings_safety_body),
-                style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 10.dp),
-            )
-            if (originals.count > 0) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp)
-                        .height(1.dp)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-                )
-                Text(
-                    stringResource(
-                        R.string.compress_originals_meta,
-                        Format.count(originals.count),
-                        Format.bytes(originals.bytes),
-                    ),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(top = 12.dp),
-                )
-                Spacer(Modifier.height(6.dp))
-                TextButton(
-                    onClick = onOpenOriginals,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.compress_originals_view))
-                }
-                Button(
-                    onClick = onRelease,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    ),
-                ) {
-                    Text(
-                        stringResource(
-                            R.string.compress_hub_release,
-                            Format.bytes(originals.bytes),
-                        ),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-                Text(
-                    stringResource(R.string.compress_release_hint),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-            } else {
-                Text(
-                    stringResource(R.string.compress_originals_empty),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-        }
     }
 }
 

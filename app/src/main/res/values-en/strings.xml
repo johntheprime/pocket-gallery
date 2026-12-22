@@ -42,7 +42,7 @@
     <string name="search_history_remove">Remove %1$s from recent searches</string>
     <string name="action_compress_selected">Compress selected</string>
     <string name="selection_ocr_done">OCR done: %1$d ok · %2$d failed</string>
-    <string name="selection_compress_done">Compressed: %1$d ok · %2$d failed</string>
+    <string name="selection_compress_done">Compressed: %1$s ok · %2$s failed</string>
     <string name="selection_write_denied">Write access was not granted; compression cancelled</string>
     <string name="selection_write_failed">Could not request write access: %1$s</string>
     <string name="manage_media_grant">Grant</string>
@@ -69,8 +69,8 @@
     <string name="detail_dimensions">Dimensions</string>
     <string name="detail_path">Path</string>
     <string name="detail_readonly_video">Videos are read-only: view only — never OCR&#8217;d or compressed</string>
-    <string name="action_view_adjacent">View adjacent photos</string>
-    <string name="action_back_to_result">Back to search photo</string>
+    <string name="action_view_adjacent">Link neighbor photos</string>
+    <string name="action_back_to_result">Back to previous list</string>
 
     <!-- OCR (phase 3) -->
     <string name="scan_title">OCR</string>
@@ -84,10 +84,8 @@
     <string name="notif_channel_scan">Background OCR</string>
     <string name="notif_scan_title">Recognizing photos…</string>
     <string name="notif_scan_done">OCR finished</string>
-    <string name="text_tab">Text</string>
     <string name="ocr_this_photo">OCR this photo</string>
     <string name="ocr_copied">Copied</string>
-    <string name="ocr_copy_all">Copy all</string>
 
     <!-- Rules (phase 4) -->
 
@@ -212,8 +210,6 @@
     <string name="compress_release_hint">One confirmation · compressed photos stay</string>
     <string name="compress_release_done">Released %1$s originals · freed %2$s</string>
     <string name="search_idle_title">Search inside your photos</string>
-    <string name="similar_sensitivity_title">Sensitivity</string>
-    <string name="similar_sensitivity_hint">Fold bands below %1$d%%. Raise for fewer, closer matches.</string>
 
     <!-- UX polish: style presets, fast language, friendly sizes -->
     <string name="settings_compress_caption">Smaller targets free more space. Quality never drops below 40, so text stays readable.</string>
@@ -236,14 +232,14 @@
 
     <!-- Viewer guide and direct OCR selection -->
     <string name="viewer_loading">Loading photo…</string>
-    <string name="viewer_text_guide">Long-press text on the photo to select, drag to extend</string>
+    <string name="viewer_text_guide">Long-press text on the photo to select from that spot; drag to extend</string>
     <string name="viewer_copy_selected">Copy selection (%1$d)</string>
     <string name="viewer_done">Done</string>
     <string name="viewer_guide_title">Photo viewer tips</string>
     <string name="viewer_guide_pull_title">Pull down to close</string>
     <string name="viewer_guide_pull_body">Drag down on the photo to return to the grid</string>
     <string name="viewer_guide_ocr_title">Select text in photos</string>
-    <string name="viewer_guide_ocr_body">Tap Text below, then long-press text on the photo and drag to select</string>
+    <string name="viewer_guide_ocr_body">Long-press any text on the photo, then drag to select; release to copy</string>
     <string name="viewer_guide_zoom_title">Zoom and pan</string>
     <string name="viewer_guide_zoom_body">Double-tap or pinch to zoom; drag to pan when zoomed</string>
     <string name="viewer_guide_action">Got it</string>
@@ -251,10 +247,10 @@
 
     <!-- Compression defaults and originals manager -->
     <string name="compress_hub_recommended_title">%1$s text-heavy photos recommended</string>
-    <string name="compress_hub_recommended_note">Compresses photos with plenty of text first. You can still compress every eligible photo below.</string>
+    <string name="compress_hub_recommended_note">Photos with at least %1$s recognized characters are compressed first; you can still compress every eligible photo below.</string>
     <string name="compress_hub_compress_recommended">Compress %1$s recommended</string>
     <string name="compress_hub_compress_all">Compress all %1$s</string>
-    <string name="compress_hub_no_text_note">No text-heavy photos found yet — you can compress all eligible photos first.</string>
+    <string name="compress_hub_no_text_note">No photos reach the %1$s-character threshold yet — you can compress all eligible photos first.</string>
     <string name="compress_originals_view">View originals</string>
     <string name="originals_summary_meta">%1$d originals · %2$s</string>
     <string name="originals_group_month">Month</string>
@@ -272,4 +268,30 @@
     <string name="originals_delete_done">Deleted %1$s originals · freed %2$s</string>
     <string name="originals_working">Working %1$s / %2$s</string>
     <string name="action_clear_selection">Clear</string>
+
+    <!-- Compression options, viewer info/link, similarity wording -->
+    <string name="action_back">Back</string>
+    <string name="action_close">Close</string>
+    <string name="compress_stopping">Stopping…</string>
+    <string name="compress_options_chars_title">By text amount</string>
+    <string name="compress_chars_value">≥ %1$s characters</string>
+    <string name="compress_options_chars_note">Recommended photos need at least this many recognized characters.</string>
+    <string name="compress_chars_choice">%1$s+</string>
+    <string name="compress_options_chars_result">%1$s recommended photos at this threshold</string>
+    <string name="compress_options_month_title">By month</string>
+    <string name="compress_options_folder_title">By folder</string>
+    <string name="compress_options_group_summary">%1$s groups · %2$s photos</string>
+    <string name="compress_group_meta">%1$s photos · %2$s → ≤ %3$s</string>
+    <string name="selection_compress_cancelled_count">Compression cancelled · %1$s photos were compressed</string>
+    <string name="settings_compress_link_title">Compression &amp; originals</string>
+    <string name="settings_compress_link_summary">Target %1$d KB · %2$s originals kept</string>
+    <string name="similar_similarity_title">Similarity</string>
+    <string name="similar_similarity_hint">Bands below %1$d%% start folded. Raise it for closer matches.</string>
+    <string name="viewer_neighbors_chip">Neighbors</string>
+    <string name="detail_recognize_text">Recognize text</string>
+    <string name="selection_hint">Tap photos or drag across them — drag a month header to scroll</string>
+    <string name="viewer_ocr_selecting">Selected %1$s characters</string>
+    <string name="viewer_info_swipe_hint">Swipe the photo to see info for the next one</string>
+    <string name="text_tab">Text</string>
+    <string name="ocr_copy_all">Copy all</string>
 </resources>

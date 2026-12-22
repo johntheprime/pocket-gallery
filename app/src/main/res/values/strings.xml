@@ -42,7 +42,7 @@
     <string name="search_history_remove">从最近搜索中移除 %1$s</string>
     <string name="action_compress_selected">压缩选中项</string>
     <string name="selection_ocr_done">OCR 完成：%1$d 成功 · %2$d 失败</string>
-    <string name="selection_compress_done">压缩完成：%1$d 成功 · %2$d 失败</string>
+    <string name="selection_compress_done">压缩完成：%1$s 成功 · %2$s 失败</string>
     <string name="selection_write_denied">未授予修改权限，已取消压缩</string>
     <string name="selection_write_failed">无法请求修改权限：%1$s</string>
     <string name="manage_media_grant">去授予</string>
@@ -69,8 +69,8 @@
     <string name="detail_dimensions">尺寸</string>
     <string name="detail_path">路径</string>
     <string name="detail_readonly_video">视频为只读：仅可查看，不会参与识别和压缩</string>
-    <string name="action_view_adjacent">查看相邻照片</string>
-    <string name="action_back_to_result">返回搜索照片</string>
+    <string name="action_view_adjacent">关联相邻照片</string>
+    <string name="action_back_to_result">返回上一组照片</string>
 
     <!-- OCR (phase 3) -->
     <string name="scan_title">识别</string>
@@ -84,10 +84,8 @@
     <string name="notif_channel_scan">后台识别</string>
     <string name="notif_scan_title">正在识别照片…</string>
     <string name="notif_scan_done">识别完成</string>
-    <string name="text_tab">文字</string>
     <string name="ocr_this_photo">识别本图</string>
     <string name="ocr_copied">已复制</string>
-    <string name="ocr_copy_all">复制全部</string>
 
     <!-- Rules (phase 4) -->
 
@@ -212,8 +210,6 @@
     <string name="compress_release_hint">仅确认一次 · 压缩后的照片保留</string>
     <string name="compress_release_done">已释放 %1$s 张原图 · 腾出 %2$s</string>
     <string name="search_idle_title">搜索照片里的内容</string>
-    <string name="similar_sensitivity_title">灵敏度</string>
-    <string name="similar_sensitivity_hint">折叠低于 %1$d%% 的分组；提高可减少结果但更接近。</string>
 
     <!-- UX polish: style presets, fast language, friendly sizes -->
     <string name="settings_compress_caption">数值越小越省空间；质量下限 40，保证文字可读。</string>
@@ -236,14 +232,14 @@
 
     <!-- Viewer guide and direct OCR selection -->
     <string name="viewer_loading">正在加载照片…</string>
-    <string name="viewer_text_guide">长按照片上的文字开始选择，拖动可扩展范围</string>
+    <string name="viewer_text_guide">长按照片上的文字，从按下的位置开始选择；拖动可扩展范围</string>
     <string name="viewer_copy_selected">复制所选（%1$d）</string>
     <string name="viewer_done">完成</string>
     <string name="viewer_guide_title">照片查看小贴士</string>
     <string name="viewer_guide_pull_title">下拉关闭</string>
     <string name="viewer_guide_pull_body">在照片上向下拖动即可返回图库</string>
     <string name="viewer_guide_ocr_title">选择照片文字</string>
-    <string name="viewer_guide_ocr_body">点底部“文字”，长按照片上的文字并拖动选择</string>
+    <string name="viewer_guide_ocr_body">无需切换模式：直接长按照片上的文字，拖动选择，松手即可复制</string>
     <string name="viewer_guide_zoom_title">缩放与平移</string>
     <string name="viewer_guide_zoom_body">双击或双指缩放；放大后可拖动查看</string>
     <string name="viewer_guide_action">知道了</string>
@@ -251,10 +247,10 @@
 
     <!-- Compression defaults and originals manager -->
     <string name="compress_hub_recommended_title">有 %1$s 张文字照片建议压缩</string>
-    <string name="compress_hub_recommended_note">默认优先压缩文字较多的照片；其余可压缩照片可在下方选择“压缩全部”。</string>
+    <string name="compress_hub_recommended_note">默认优先压缩至少识别到 %1$s 个字符的照片；其余可压缩照片可在下方选择“压缩全部”。</string>
     <string name="compress_hub_compress_recommended">压缩推荐的 %1$s 张</string>
     <string name="compress_hub_compress_all">压缩全部 %1$s 张</string>
-    <string name="compress_hub_no_text_note">还没有文字较多的照片，可先压缩全部可压缩照片。</string>
+    <string name="compress_hub_no_text_note">还没有达到 %1$s 字阈值的照片，可先压缩全部可压缩照片。</string>
     <string name="compress_originals_view">查看原图</string>
     <string name="originals_summary_meta">%1$d 张原图 · %2$s</string>
     <string name="originals_group_month">按月</string>
@@ -272,4 +268,30 @@
     <string name="originals_delete_done">已删除 %1$s 张原图 · 腾出 %2$s</string>
     <string name="originals_working">正在处理 %1$s / %2$s</string>
     <string name="action_clear_selection">清空选择</string>
+
+    <!-- Compression options, viewer info/link, similarity wording -->
+    <string name="action_back">返回</string>
+    <string name="action_close">关闭</string>
+    <string name="compress_stopping">正在停止…</string>
+    <string name="compress_options_chars_title">按文字量</string>
+    <string name="compress_chars_value">至少 %1$s 字</string>
+    <string name="compress_options_chars_note">推荐压缩的照片至少需要识别到这么多字符。</string>
+    <string name="compress_chars_choice">%1$s+</string>
+    <string name="compress_options_chars_result">此阈值下有 %1$s 张推荐照片</string>
+    <string name="compress_options_month_title">按月压缩</string>
+    <string name="compress_options_folder_title">按文件夹压缩</string>
+    <string name="compress_options_group_summary">%1$s 个分组 · %2$s 张照片</string>
+    <string name="compress_group_meta">%1$s 张 · %2$s → ≤ %3$s</string>
+    <string name="selection_compress_cancelled_count">已取消压缩，已完成 %1$s 张</string>
+    <string name="settings_compress_link_title">压缩与原图</string>
+    <string name="settings_compress_link_summary">目标 %1$d KB · 已保留 %2$s 张原图</string>
+    <string name="similar_similarity_title">相似度</string>
+    <string name="similar_similarity_hint">低于 %1$d%% 的分组默认折叠；调高可只关注更相似的结果。</string>
+    <string name="viewer_neighbors_chip">相邻照片</string>
+    <string name="detail_recognize_text">识别文字</string>
+    <string name="selection_hint">点按或滑动选择照片；在月份标题上拖动可滚动</string>
+    <string name="viewer_ocr_selecting">已选 %1$s 个字符</string>
+    <string name="viewer_info_swipe_hint">左右滑动照片，信息会跟着当前照片更新</string>
+    <string name="text_tab">文字</string>
+    <string name="ocr_copy_all">全部复制</string>
 </resources>

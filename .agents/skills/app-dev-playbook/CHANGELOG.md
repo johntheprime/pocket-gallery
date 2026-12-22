@@ -9,6 +9,12 @@ Semantic versioning for this playbook:
 Every edit to `SKILL.md` or any file in `references/` must bump `version` in
 `SKILL.md` frontmatter and add an entry here.
 
+## 0.3.0 — 2026-12-22
+
+- Added `references/ui-ux.md`: a project-agnostic UI/UX design and
+  improvement guide with the one-word trigger **`polish`** (request decoding,
+  screen review heuristics, visual rules of thumb, process, anti-patterns).
+
 ## 0.2.0 — 2026-12-22
 
 - Clarified that docs-only and other non-code changes (docs, CI, tooling,

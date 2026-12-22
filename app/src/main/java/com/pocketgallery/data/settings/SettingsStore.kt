@@ -30,6 +30,8 @@ data class CompressionSettings(
     val targetKb: Int = 100,
     /** Quality floor — readability beats hitting the target (docs/CONTEXT.md §2). */
     val qualityFloor: Int = 40,
+    /** Recommended batch: minimum recognized characters per photo. */
+    val minChars: Int = 100,
 )
 
 /** Background automation: auto OCR + semantic image indexing. */
@@ -47,6 +49,7 @@ class SettingsStore(private val context: Context) {
         val INDEX_MAX_ID = longPreferencesKey("index_max_id")
         val INDEX_MAX_MODIFIED = longPreferencesKey("index_max_modified_sec")
         val COMPRESS_TARGET_KB = intPreferencesKey("compress_target_kb")
+        val COMPRESS_MIN_CHARS = intPreferencesKey("compress_min_chars")
         val PENDING_OCR_TOTAL = longPreferencesKey("pending_ocr_scan_total")
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
         val AUTO_OCR = booleanPreferencesKey("auto_ocr")
@@ -89,11 +92,16 @@ class SettingsStore(private val context: Context) {
         context.dataStore.data.map { prefs ->
             CompressionSettings(
                 targetKb = prefs[Keys.COMPRESS_TARGET_KB] ?: 100,
+                minChars = prefs[Keys.COMPRESS_MIN_CHARS] ?: 100,
             )
         }
 
     suspend fun setCompressionTargetKb(kb: Int) {
         context.dataStore.edit { it[Keys.COMPRESS_TARGET_KB] = kb.coerceAtLeast(20) }
+    }
+
+    suspend fun setCompressionMinChars(chars: Int) {
+        context.dataStore.edit { it[Keys.COMPRESS_MIN_CHARS] = chars.coerceIn(0, 2000) }
     }
 
     /**

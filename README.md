@@ -1,42 +1,57 @@
 # PocketGallery
 
-**Local-first photo management. Search the text inside your photos and the
-photos that look like them — in one private, on-device search.**
+**Your photos, searchable by the words inside them — and by the moments they
+look like.** A private, local-first gallery for Android.
 
-PocketGallery is an Android photo manager that combines offline OCR, visual
-similarity and safe compression in one calm app. No account, no cloud, no
-`INTERNET` permission — your library stays on your phone.
+PocketGallery reads the text in your screenshots, receipts and documents,
+finds visually similar shots, and shrinks heavy photos without ever losing the
+original. No account, no cloud, no `INTERNET` permission — OCR, embeddings and
+compression all run on your phone.
 
-Full background, decisions and research context: [docs/CONTEXT.md](docs/CONTEXT.md).
-Build order / roadmap: [PLAN.md](PLAN.md).
-Chinese README: [中文](README-zh.md).
+**Try it before installing:** open the
+[interactive UX prototype](docs/ux-prototype.html) in a browser — tap through
+Photos, Compress, Search, the viewer and Settings with synthetic data.
 
-## What it does
+Background and decisions: [docs/CONTEXT.md](docs/CONTEXT.md). Chinese README:
+[中文](README-zh.md).
 
-1. **Search inside your photos** — Offline OCR finds the text in screenshots,
-   receipts, notes and documents. No manual tagging.
-2. **Find visually similar photos** — On-device embeddings surface related
-   shots and lookalikes, so you can explore by what a photo looks like.
-3. **One search, both signals** — Text matches and visual similarity meet in
-   the same result set, ready when you are.
-4. **Compress without the fear** — Shrink photos while keeping full-quality
-   originals in `PocketGallery Originals`. Restore any time; release originals
-   only after one explicit confirmation.
-5. **Private by design** — No `INTERNET` permission, bundled OCR models and
-   on-device embeddings. Nothing is uploaded, ever.
-6. **Built for real libraries** — Month-grouped browsing, fast scroll,
-   multi-select, three calm spaces (Photos, Compress, Search), instant language
-   switching and light/dark themes.
+## What you can do
+
+- **Search the text inside your photos.** Offline OCR indexes screenshots,
+  receipts, notes and documents, so the receipt from last month is one query
+  away. No tags to maintain.
+- **Find photos that look alike.** On-device image embeddings group similar
+  shots, so "more like this" works without a single word of metadata.
+- **Search once, get two answers.** Text matches and semantically related
+  photos arrive side by side, ranked and ready to open.
+- **Follow a thread of photos.** Open a photo, find similar ones grouped by
+  confidence, then *link neighbor photos* to wander the surrounding library —
+  and keep linking from there. Every hop is remembered by Back.
+- **Select text straight from the picture.** Long-press the text itself on a
+  photo and drag to extend the selection; Copy takes the exact characters.
+- **Compress on your terms.** Start with the recommended text-heavy batch,
+  compress everything eligible, or slice by month, folder or minimum text
+  amount. Every run shows progress and can be cancelled mid-way.
+- **Never lose the original.** Compression keeps full-quality copies in
+  *PocketGallery Originals*. Browse them by month, year or folder, restore a
+  batch, or release them once — with one explicit confirmation — to actually
+  reclaim the space.
+- **Made to be lived in.** Month-grouped library with fast scroll, tap-or-drag
+  multi-select, a compact floating dock, a photo viewer that gives the picture
+  the stage, instant language switching (English / 简体中文 / 繁體中文),
+  five style presets and light/dark themes.
+- **Private by design.** No `INTERNET` permission, bundled OCR models and
+  on-device embeddings. Nothing is uploaded, ever.
 
 ## Status
 
-Current release: **1.0.0**. See [docs/TODO.md](docs/TODO.md) for the per-item
+Current release: **1.1.0**. See [docs/TODO.md](docs/TODO.md) for the per-item
 build/commit trail and [docs/FIXES.md](docs/FIXES.md) for the fix log.
 
 ## Releases
 
 Signed APKs are published by [`.github/workflows/release.yml`](.github/workflows/release.yml).
-Push a tag matching `versionName` (for example `v1.0.0`) or run the workflow
+Push a tag matching `versionName` (for example `v1.1.0`) or run the workflow
 manually; release notes live in `.github/release-notes/v<version>.md`.
 Signing secrets are documented in [secrets/README.md](secrets/README.md).
 
@@ -63,14 +78,14 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"  
 
 ```
 app/          the app (Kotlin + Compose M3 + Room, single module)
-docs/         CONTEXT.md (all background/decisions), PLAN.md lives at root
+docs/         background, ledgers and the interactive UX prototype
 scripts/      adb-wireless.sh (Wi-Fi ADB), build-release.sh (signed release)
 secrets/      keystore material, gitignored except README
 ```
 
 ## Conventions
 
-- Kotlin + Jetpack Compose (Material 3, Material You dynamic color + dark) + Room.
+- Kotlin + Jetpack Compose (Material 3, style presets + dark mode) + Room.
 - UI localized in English, Simplified Chinese, Traditional Chinese and default
   Chinese (`values/`).
 - One commit per topic; `./gradlew testDebugUnitTest assembleDebug` before every

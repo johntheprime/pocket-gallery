@@ -18,6 +18,7 @@ import com.pocketgallery.data.ocr.ParallelBatch
 import com.pocketgallery.data.settings.GridDensity
 import com.pocketgallery.embedding.EmbeddingIndexWorker
 import com.pocketgallery.ocr.OcrScanWorker
+import com.pocketgallery.ui.common.Format
 import com.pocketgallery.ui.common.ManageMediaPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -200,23 +201,25 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         selectMode.value = true
     }
 
+    /**
+     * Tap while selecting: toggles the photo but keeps selection mode active
+     * even when the last photo is deselected, so the user can keep picking
+     * (or drag a new batch) without re-entering the mode.
+     */
     fun toggleSelected(id: Long) {
-        if (!selectMode.value) selectMode.value = true
-        val next = selection.value.let { if (id in it) it - id else it + id }
-        selection.value = next
-        if (next.isEmpty()) selectMode.value = false
+        selectMode.value = true
+        selection.value = selection.value.let { if (id in it) it - id else it + id }
     }
 
     /** Explicit state, used by swipe-to-select (add or remove while painting). */
     fun setSelected(id: Long, selected: Boolean) {
-        val next = if (selected) selection.value + id else selection.value - id
-        selection.value = next
-        selectMode.value = if (next.isEmpty()) false else true
+        selection.value = if (selected) selection.value + id else selection.value - id
+        if (selected) selectMode.value = true
     }
 
     fun selectAll(ids: List<Long>) {
         selection.value = ids.toSet()
-        selectMode.value = ids.isNotEmpty()
+        selectMode.value = true
     }
 
     /**
@@ -225,9 +228,8 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun toggleGroupSelection(ids: List<Long>) {
         if (ids.isEmpty()) return
-        val next = SelectionSwipe.toggledGroup(selection.value, ids)
-        selection.value = next
-        selectMode.value = next.isNotEmpty()
+        selection.value = SelectionSwipe.toggledGroup(selection.value, ids)
+        selectMode.value = true
     }
 
     fun clearSelection() {
@@ -426,7 +428,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 message.value = R.string.selection_compress_done to
-                    listOf<Any>(ok.get(), failed.get())
+                    listOf<Any>(Format.count(ok.get()), Format.count(failed.get()))
                 token.value += 1
             } catch (e: CancellationException) {
                 message.value = R.string.selection_compress_cancelled to emptyList()

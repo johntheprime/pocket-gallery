@@ -45,22 +45,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Compress
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material.icons.filled.ZoomIn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -76,6 +76,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -106,7 +107,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -119,8 +119,8 @@ import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.model.OcrStatus
 import com.pocketgallery.data.ocr.BoxNormalizer
-import com.pocketgallery.ui.common.Format
 import com.pocketgallery.ui.common.AppAlertDialog
+import com.pocketgallery.ui.common.Format
 import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.gallery.photoUri
 import kotlinx.coroutines.withTimeoutOrNull
@@ -136,8 +136,10 @@ private val ViewerAccent = Color(0xFF9BE3C6)
 /**
  * Full-screen viewer: blurred photo backdrop, photo fitted between the top and
  * bottom chrome (never under the controls), pull-down to close, and direct
- * OCR text selection by long-press + drag on the photo when Text mode is on.
- * First opening shows a one-time tips overlay.
+ * character-precise OCR selection by long-pressing text on the photo (no text
+ * mode). Bottom bar order: Find similar / Compress·Restore / Photo info last.
+ * Photo info is a persistent panel: the photo can still be swiped while it is
+ * open and its content follows the current photo.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -174,9 +176,9 @@ fun DetailScreen(
     var detailsOpen by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var restoreTarget by remember { mutableStateOf<Pair<Long, Long>?>(null) }
-    var textMode by remember { mutableStateOf(false) }
-    var ocrSelection by remember { mutableStateOf<Set<Long>>(emptySet()) }
-    var ocrAnchorId by remember { mutableStateOf<Long?>(null) }
+    // Direct OCR selection: word picked at long-press + focus character under drag.
+    var ocrWord by remember { mutableStateOf<OcrTextSpan?>(null) }
+    var ocrFocus by remember { mutableStateOf<OcrPos?>(null) }
 
     val photos = state.photos
 
@@ -215,31 +217,24 @@ fun DetailScreen(
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }.collect {
             vm.setIndex(it)
-            detailsOpen = false
-            textMode = false
-            ocrSelection = emptySet()
-            ocrAnchorId = null
+            ocrWord = null
+            ocrFocus = null
         }
     }
 
     val leaveViewer: () -> Unit = {
-        when {
-            similarMode && !similarGrid -> vm.showSimilarGrid()
-            similarMode || neighborsMode -> vm.exitNeighbors()
-            else -> onBack()
+        if (similarMode && !similarGrid) {
+            vm.showSimilarGrid()
+        } else if (!vm.exitNeighbors()) {
+            onBack()
         }
     }
     BackHandler {
         when {
             state.guideVisible -> vm.dismissViewerGuide()
-            textMode -> {
-                textMode = false
-                ocrSelection = emptySet()
-                ocrAnchorId = null
-            }
-            ocrSelection.isNotEmpty() -> {
-                ocrSelection = emptySet()
-                ocrAnchorId = null
+            ocrWord != null -> {
+                ocrWord = null
+                ocrFocus = null
             }
             detailsOpen -> detailsOpen = false
             else -> leaveViewer()
@@ -247,12 +242,13 @@ fun DetailScreen(
     }
 
     if (similarMode && similarGrid) {
+        BackHandler { if (!vm.exitNeighbors()) onBack() }
         SimilarResultsScreen(
             rows = similarResults,
             thresholdPercent = (similarThreshold * 100).roundToInt(),
             columns = gridColumns,
             onOpen = vm::openSimilarResult,
-            onBack = { vm.exitNeighbors() },
+            onBack = { if (!vm.exitNeighbors()) onBack() },
             onThresholdChange = { percent -> vm.updateSimilarThreshold(percent / 100f) },
         )
         return
@@ -283,12 +279,39 @@ fun DetailScreen(
 
     val pageIndex = pagerState.currentPage
     val shown = photos.getOrNull(pageIndex)
+    val rotation = lines.firstOrNull()?.displayRotation ?: 0
+    val displayed = remember(lines, shown?.width, shown?.height) {
+        BoxNormalizer.displayedSize(shown?.width ?: 0, shown?.height ?: 0, rotation)
+    }
     val ocrBoxes = remember(lines, shown?.width, shown?.height) {
         OcrSelection.boxes(lines, shown?.width ?: 0, shown?.height ?: 0)
     }
+    val ocrSpan = remember(ocrWord, ocrFocus, ocrBoxes) {
+        val word = ocrWord ?: return@remember null
+        val focus = ocrFocus ?: return@remember word
+        OcrSelection.dragSpan(ocrBoxes, word, focus)
+    }
+    val selectedRects = remember(ocrSpan, ocrBoxes) {
+        ocrSpan?.let { OcrSelection.rects(ocrBoxes, it) } ?: emptyList()
+    }
     val clipboard = LocalClipboardManager.current
-    val selectedText = remember(ocrSelection, ocrBoxes) {
-        OcrSelection.text(ocrBoxes, ocrSelection)
+    val selectedText = remember(ocrSpan, ocrBoxes) {
+        ocrSpan?.let { OcrSelection.text(ocrBoxes, it) } ?: ""
+    }
+    val shownStatus = shown?.let { OcrStatus.from(it.ocrStatus) }
+    val canRecognize = shown != null && !shown.isVideo && lines.isEmpty() && !ocrRunning &&
+        shownStatus != OcrStatus.DONE && shownStatus != OcrStatus.WATERMARK_ONLY &&
+        shownStatus != OcrStatus.RUNNING
+
+    val copyText: (String) -> Unit = { text ->
+        if (text.isNotEmpty()) {
+            clipboard.setText(AnnotatedString(text))
+            Toast.makeText(
+                context,
+                context.resources.getString(R.string.ocr_copied),
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
     }
 
     Box(Modifier.fillMaxSize().background(ViewerBackdrop)) {
@@ -323,88 +346,67 @@ fun DetailScreen(
                     pageIndex = pageIndex,
                     similarMode = similarMode,
                     score = shown?.let { similarScores[it.id] },
-                    hasSearchQuery = highlightQuery != null,
                     neighborsMode = neighborsMode,
                     menuOpen = menuOpen,
+                    canRecognize = canRecognize,
+                    ocrRunning = ocrRunning,
                     onMenuOpen = { menuOpen = true },
                     onMenuDismiss = { menuOpen = false },
                     onBack = leaveViewer,
+                    onToggleNeighbors = {
+                        menuOpen = false
+                        if (neighborsMode) {
+                            if (!vm.exitNeighbors()) onBack()
+                        } else {
+                            vm.enterNeighbors()
+                        }
+                    },
                     onDetails = {
                         menuOpen = false
-                        detailsOpen = true
+                        ocrWord = null
+                        ocrFocus = null
+                        detailsOpen = !detailsOpen
                     },
-                    onAdjacent = {
+                    onRecognize = {
                         menuOpen = false
-                        if (neighborsMode) vm.exitNeighbors() else vm.enterNeighbors()
+                        vm.ocrCurrent()
                     },
                 )
             },
             bottomBar = {
-                if (shown != null && !detailsOpen) {
-                    if (textMode && !shown.isVideo) {
-                        OcrTextBar(
-                            lines = lines,
-                            selectedCount = ocrBoxes.count { it.id in ocrSelection },
-                            ocrRunning = ocrRunning,
-                            onCopySelected = {
-                                if (selectedText.isNotEmpty()) {
-                                    clipboard.setText(AnnotatedString(selectedText))
-                                    Toast.makeText(
-                                        context,
-                                        context.resources.getString(R.string.ocr_copied),
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                }
-                            },
-                            onCopyAll = {
-                                val text = OcrClipboard.allLines(lines.map { it.text })
-                                if (text.isNotEmpty()) {
-                                    clipboard.setText(AnnotatedString(text))
-                                    Toast.makeText(
-                                        context,
-                                        context.resources.getString(R.string.ocr_copied),
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                }
-                            },
-                            onRecognize = vm::ocrCurrent,
+                if (shown != null) {
+                    when {
+                        ocrSpan != null && !shown.isVideo -> OcrSelectionBar(
+                            selectedCount = selectedText.length,
+                            hasSelection = selectedText.isNotEmpty(),
+                            onCopySelected = { copyText(selectedText) },
+                            onCopyAll = { copyText(OcrClipboard.allLines(lines.map { it.text })) },
                             onDone = {
-                                textMode = false
-                                ocrSelection = emptySet()
-                                ocrAnchorId = null
+                                ocrWord = null
+                                ocrFocus = null
                             },
                         )
-                    } else {
-                        ViewerActionBar(
+                        detailsOpen -> InfoPanel(
+                            photo = shown,
+                            canSwipe = photos.size > 1,
+                            onClose = { detailsOpen = false },
+                        )
+                        else -> ViewerActionBar(
                             shown = shown,
                             similarMode = similarMode,
-                            textMode = textMode,
                             compressing = compressing,
                             onFindSimilar = {
                                 if (similarMode) vm.showSimilarGrid() else vm.findSimilar()
                             },
-                            onDetails = { detailsOpen = true },
-                            onText = {
-                                if (textMode) {
-                                    textMode = false
-                                    ocrSelection = emptySet()
-                                    ocrAnchorId = null
-                                } else {
-                                    detailsOpen = false
-                                    textMode = true
-                                    ocrSelection = emptySet()
-                                    ocrAnchorId = null
-                                    val status = OcrStatus.from(shown.ocrStatus)
-                                    if (lines.isEmpty() && !ocrRunning && !shown.isVideo &&
-                                        status != OcrStatus.DONE && status != OcrStatus.WATERMARK_ONLY &&
-                                        status != OcrStatus.RUNNING
-                                    ) {
-                                        vm.ocrCurrent()
-                                    }
-                                }
+                            onInfo = {
+                                ocrWord = null
+                                ocrFocus = null
+                                detailsOpen = true
                             },
                             onCompress = vm::compressCurrent,
-                            onRestore = { backupId, targetId -> restoreTarget = backupId to targetId },
+                            onRestore = { backupId, targetId ->
+                                restoreTarget = backupId to targetId
+                            },
                         )
                     }
                 }
@@ -437,7 +439,6 @@ fun DetailScreen(
                 } else {
                     HorizontalPager(
                         state = pagerState,
-                        userScrollEnabled = !textMode,
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(horizontal = 2.dp, vertical = 6.dp),
@@ -448,49 +449,38 @@ fun DetailScreen(
                         val showSearchHits = highlightQuery != null && matchedLines.isNotEmpty()
                         ViewerPage(
                             photo = photo,
-                            textMode = isCurrent && textMode && !photo.isVideo,
-                            lines = if (isCurrent) lines else emptyList(),
-                            selectedLineIds = if (isCurrent) ocrSelection else emptySet(),
-                            onTap = { if (detailsOpen) detailsOpen = false },
-                            onPullBack = leaveViewer,
-                            onOcrSelectStart = { id ->
-                                ocrAnchorId = id
-                                ocrSelection = setOf(id)
-                            },
-                            onOcrSelectExtend = { id ->
-                                val anchor = ocrAnchorId
-                                if (anchor != null) {
-                                    ocrSelection = OcrSelection.rangeIds(ocrBoxes, anchor, id)
+                            boxes = if (isCurrent) ocrBoxes else emptyList(),
+                            selectedRects = if (isCurrent) selectedRects else emptyList(),
+                            displayedWidth = if (isCurrent) displayed.first else 0,
+                            displayedHeight = if (isCurrent) displayed.second else 0,
+                            onTap = {
+                                if (ocrWord != null) {
+                                    ocrWord = null
+                                    ocrFocus = null
+                                } else if (detailsOpen) {
+                                    detailsOpen = false
                                 }
                             },
-                            onOcrClear = {
-                                ocrAnchorId = null
-                                ocrSelection = emptySet()
+                            onPullBack = leaveViewer,
+                            onOcrSelectStart = { pos ->
+                                val word = OcrSelection.wordAt(ocrBoxes, pos)
+                                if (word != null) {
+                                    ocrWord = word
+                                    ocrFocus = null
+                                    detailsOpen = false
+                                }
                             },
-                            showSearchHits = isCurrent && !textMode && showSearchHits,
+                            onOcrSelectExtend = { pos -> ocrFocus = pos },
+                            onOcrClear = {
+                                ocrWord = null
+                                ocrFocus = null
+                            },
+                            showSearchHits = isCurrent && ocrWord == null && showSearchHits,
                             overlayLines = lines,
                             overlayMatches = matchedLines,
                         )
                     }
                 }
-            }
-        }
-
-        // Shared Photo info sheet.
-        if (detailsOpen && shown != null) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .pointerInput(detailsOpen) {
-                        detectTapGestures { detailsOpen = false }
-                    },
-            )
-            Column(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth(),
-            ) {
-                DetailsSheet(photo = shown)
             }
         }
 
@@ -533,14 +523,16 @@ private fun ViewerTopBar(
     pageIndex: Int,
     similarMode: Boolean,
     score: Float?,
-    hasSearchQuery: Boolean,
     neighborsMode: Boolean,
     menuOpen: Boolean,
+    canRecognize: Boolean,
+    ocrRunning: Boolean,
     onMenuOpen: () -> Unit,
     onMenuDismiss: () -> Unit,
     onBack: () -> Unit,
+    onToggleNeighbors: () -> Unit,
     onDetails: () -> Unit,
-    onAdjacent: () -> Unit,
+    onRecognize: () -> Unit,
 ) {
     Box(
         Modifier
@@ -562,7 +554,7 @@ private fun ViewerTopBar(
             ViewerOrb(onClick = onBack) {
                 Icon(
                     Icons.Default.ArrowBack,
-                    contentDescription = stringResource(R.string.action_cancel),
+                    contentDescription = stringResource(R.string.action_back),
                     tint = Color.White,
                     modifier = Modifier.size(21.dp),
                 )
@@ -576,20 +568,26 @@ private fun ViewerTopBar(
                 )
             }
             if (similarMode && score != null) {
-                Spacer(Modifier.width(10.dp))
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = ViewerAccent.copy(alpha = 0.22f),
-                ) {
-                    Text(
-                        stringResource(R.string.similar_chip, (score * 100).roundToInt()),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = ViewerAccent,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                    )
-                }
+                Spacer(Modifier.width(8.dp))
+                ViewerChip(stringResource(R.string.similar_chip, (score * 100).roundToInt()))
+            }
+            if (neighborsMode) {
+                Spacer(Modifier.width(6.dp))
+                ViewerChip(stringResource(R.string.viewer_neighbors_chip))
             }
             Spacer(Modifier.weight(1f))
+            ViewerOrb(onClick = onToggleNeighbors) {
+                Icon(
+                    Icons.Default.Link,
+                    contentDescription = stringResource(
+                        if (neighborsMode) R.string.action_back_to_result
+                        else R.string.action_view_adjacent,
+                    ),
+                    tint = if (neighborsMode) ViewerAccent else Color.White,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(Modifier.width(6.dp))
             Box {
                 ViewerOrb(onClick = onMenuOpen) {
                     Icon(
@@ -605,23 +603,39 @@ private fun ViewerTopBar(
                         leadingIcon = { Icon(Icons.Default.Info, null) },
                         onClick = onDetails,
                     )
-                    if (hasSearchQuery) {
+                    if (canRecognize) {
                         DropdownMenuItem(
-                            text = {
-                                Text(
-                                    stringResource(
-                                        if (neighborsMode) R.string.action_back_to_result
-                                        else R.string.action_view_adjacent,
-                                    ),
-                                )
-                            },
-                            leadingIcon = { Icon(Icons.Default.ImageSearch, null) },
-                            onClick = onAdjacent,
+                            text = { Text(stringResource(R.string.detail_recognize_text)) },
+                            leadingIcon = { Icon(Icons.Default.TextSnippet, null) },
+                            onClick = onRecognize,
+                        )
+                    } else if (ocrRunning) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.viewer_text_recognizing)) },
+                            leadingIcon = { Icon(Icons.Default.TextSnippet, null) },
+                            onClick = {},
+                            enabled = false,
                         )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ViewerChip(text: String) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = ViewerAccent.copy(alpha = 0.22f),
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelMedium,
+            color = ViewerAccent,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            maxLines = 1,
+        )
     }
 }
 
@@ -639,15 +653,14 @@ private fun ViewerOrb(onClick: () -> Unit, content: @Composable () -> Unit) {
     }
 }
 
+/** Bottom actions in order: Find similar, Compress/Restore, Photo info last. */
 @Composable
 private fun ViewerActionBar(
     shown: PhotoEntity,
     similarMode: Boolean,
-    textMode: Boolean,
     compressing: Boolean,
     onFindSimilar: () -> Unit,
-    onDetails: () -> Unit,
-    onText: () -> Unit,
+    onInfo: () -> Unit,
     onCompress: () -> Unit,
     onRestore: (backupId: Long, targetId: Long) -> Unit,
 ) {
@@ -668,21 +681,7 @@ private fun ViewerActionBar(
                 onClick = onFindSimilar,
                 modifier = Modifier.weight(1f),
             )
-            if (shown.isVideo) {
-                ViewerActionButton(
-                    icon = Icons.Default.Info,
-                    label = stringResource(R.string.detail_info),
-                    onClick = onDetails,
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                ViewerActionButton(
-                    icon = Icons.Default.TextSnippet,
-                    label = stringResource(R.string.text_tab),
-                    active = textMode,
-                    onClick = onText,
-                    modifier = Modifier.weight(1f),
-                )
+            if (!shown.isVideo) {
                 if (compressing) {
                     Column(
                         Modifier
@@ -724,6 +723,12 @@ private fun ViewerActionBar(
                     )
                 }
             }
+            ViewerActionButton(
+                icon = Icons.Default.Info,
+                label = stringResource(R.string.detail_info),
+                onClick = onInfo,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -760,14 +765,13 @@ private fun ViewerActionButton(
     }
 }
 
+/** Bar shown while characters are selected: copy selection/all or finish. */
 @Composable
-private fun OcrTextBar(
-    lines: List<OcrLineEntity>,
+private fun OcrSelectionBar(
     selectedCount: Int,
-    ocrRunning: Boolean,
+    hasSelection: Boolean,
     onCopySelected: () -> Unit,
     onCopyAll: () -> Unit,
-    onRecognize: () -> Unit,
     onDone: () -> Unit,
 ) {
     Surface(color = ViewerChrome) {
@@ -775,107 +779,74 @@ private fun OcrTextBar(
             Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 6.dp),
         ) {
-            if (lines.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.viewer_text_guide),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.82f),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 6.dp),
-                    textAlign = TextAlign.Center,
-                )
-            }
+            Text(
+                text = if (hasSelection) {
+                    stringResource(R.string.viewer_ocr_selecting, Format.count(selectedCount))
+                } else {
+                    stringResource(R.string.viewer_text_guide)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.82f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 4.dp),
+            )
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                when {
-                    ocrRunning -> {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = ViewerAccent,
-                        )
-                        Text(
-                            stringResource(R.string.viewer_text_recognizing),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(onClick = onDone) {
-                            Text(stringResource(R.string.viewer_done), color = ViewerAccent)
-                        }
-                    }
-                    lines.isEmpty() -> {
-                        Text(
-                            stringResource(R.string.viewer_text_empty_body),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.82f),
-                            modifier = Modifier.weight(1f),
-                        )
-                        FilledTonalButton(onClick = onRecognize) {
-                            Icon(
-                                Icons.Default.TextSnippet,
-                                contentDescription = null,
-                                modifier = Modifier.size(17.dp),
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text(stringResource(R.string.ocr_this_photo))
-                        }
-                        TextButton(onClick = onDone) {
-                            Text(stringResource(R.string.viewer_done), color = ViewerAccent)
-                        }
-                    }
-                    else -> {
-                        ViewerActionButton(
-                            icon = Icons.Default.TextSnippet,
-                            label = stringResource(R.string.viewer_copy_selected, selectedCount),
-                            enabled = selectedCount > 0,
-                            onClick = onCopySelected,
-                            modifier = Modifier.weight(1f),
-                        )
-                        ViewerActionButton(
-                            icon = Icons.Default.Check,
-                            label = stringResource(R.string.ocr_copy_all),
-                            onClick = onCopyAll,
-                            modifier = Modifier.weight(1f),
-                        )
-                        ViewerActionButton(
-                            icon = Icons.Default.Close,
-                            label = stringResource(R.string.viewer_done),
-                            active = true,
-                            onClick = onDone,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
+                ViewerActionButton(
+                    icon = Icons.Default.ContentCopy,
+                    label = stringResource(R.string.viewer_copy_selected, selectedCount),
+                    enabled = hasSelection,
+                    onClick = onCopySelected,
+                    modifier = Modifier.weight(1f),
+                )
+                ViewerActionButton(
+                    icon = Icons.Default.SelectAll,
+                    label = stringResource(R.string.ocr_copy_all),
+                    onClick = onCopyAll,
+                    modifier = Modifier.weight(1f),
+                )
+                ViewerActionButton(
+                    icon = Icons.Default.Close,
+                    label = stringResource(R.string.viewer_done),
+                    active = true,
+                    onClick = onDone,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
 }
 
+/**
+ * Persistent photo info panel in the bottom bar slot. The pager lives above
+ * it, so the user can swipe to the next photo while the panel stays open and
+ * its content follows the current photo.
+ */
 @Composable
-private fun DetailsSheet(photo: PhotoEntity) {
-    val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.72f).dp
-    val contentMax = (LocalConfiguration.current.screenHeightDp * 0.52f).dp
+private fun InfoPanel(
+    photo: PhotoEntity,
+    canSwipe: Boolean,
+    onClose: () -> Unit,
+) {
+    val screenH = LocalConfiguration.current.screenHeightDp
+    val contentMax = (screenH * 0.34f).dp
     Surface(
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 6.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(max = maxHeight)
-            .pointerInput(Unit) { detectTapGestures { } },
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(bottom = 8.dp),
+                .padding(bottom = 6.dp),
         ) {
             Box(
                 Modifier
@@ -891,7 +862,7 @@ private fun DetailsSheet(photo: PhotoEntity) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 8.dp, top = 6.dp),
+                    .padding(start = 16.dp, end = 4.dp, top = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -899,16 +870,32 @@ private fun DetailsSheet(photo: PhotoEntity) {
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
+                IconButton(onClick = onClose) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = stringResource(R.string.action_close),
+                    )
+                }
             }
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = contentMax)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                InfoSheetContent(photo)
+            key(photo.id) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = contentMax)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    InfoSheetContent(photo)
+                }
+            }
+            if (canSwipe) {
+                Text(
+                    stringResource(R.string.viewer_info_swipe_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                )
             }
         }
     }
@@ -1008,13 +995,15 @@ private fun GuideTip(
 @Composable
 private fun ViewerPage(
     photo: PhotoEntity,
-    textMode: Boolean,
-    lines: List<OcrLineEntity>,
-    selectedLineIds: Set<Long>,
+    /** Non-empty only while a selection is being made / shown on this page. */
+    boxes: List<OcrLineBox>,
+    selectedRects: List<OcrRect>,
+    displayedWidth: Int,
+    displayedHeight: Int,
     onTap: () -> Unit,
     onPullBack: () -> Unit,
-    onOcrSelectStart: (Long) -> Unit,
-    onOcrSelectExtend: (Long) -> Unit,
+    onOcrSelectStart: (OcrPos) -> Unit,
+    onOcrSelectExtend: (OcrPos) -> Unit,
     onOcrClear: () -> Unit,
     showSearchHits: Boolean = false,
     overlayLines: List<OcrLineEntity> = emptyList(),
@@ -1024,14 +1013,7 @@ private fun ViewerPage(
     var offset by remember(photo.id) { mutableStateOf(Offset.Zero) }
     var pull by remember(photo.id) { mutableFloatStateOf(0f) }
     val thresholdPx = with(LocalDensity.current) { ViewerDismiss.THRESHOLD_DP.dp.toPx() }
-    // Direct text selection is computed at 1x; reset any zoom/pan when entering.
-    LaunchedEffect(textMode) {
-        if (textMode) {
-            scale = ViewerZoom.MIN
-            offset = Offset.Zero
-            pull = 0f
-        }
-    }
+    val haptics = LocalHapticFeedback.current
 
     val builder = ImageRequest.Builder(LocalContext.current)
         .data(photoUri(photo))
@@ -1039,28 +1021,24 @@ private fun ViewerPage(
         .crossfade(true)
     if (photo.isVideo) builder.decoderFactory(VideoFrameDecoder.Factory())
 
-    val boxes = remember(lines, photo.width, photo.height) {
-        OcrSelection.boxes(lines, photo.width, photo.height)
-    }
-    val rotation = lines.firstOrNull()?.displayRotation ?: 0
-    val (displayedW, displayedH) = remember(lines, photo.width, photo.height) {
-        BoxNormalizer.displayedSize(photo.width, photo.height, rotation)
-    }
-    val haptics = LocalHapticFeedback.current
-
-    val gestureModifier = if (textMode) {
-        Modifier.pointerInput(photo.id, boxes, displayedW, displayedH) {
-            fun hitAt(position: Offset): Long? {
+    // Direct long-press text selection: inner-most pointer handler so it sees
+    // events before pull/pager; consumes only while a selection drag is active,
+    // so ordinary swipes, pull-to-close and zoom keep working.
+    val selectionModifier = if (boxes.isNotEmpty() && !photo.isVideo &&
+        displayedWidth > 0 && displayedHeight > 0
+    ) {
+        Modifier.pointerInput(photo.id, boxes, displayedWidth, displayedHeight) {
+            fun hitAt(position: Offset): OcrPos? {
                 val fit = OcrSelection.fit(
                     size.width.toFloat(),
                     size.height.toFloat(),
-                    displayedW,
-                    displayedH,
+                    displayedWidth,
+                    displayedHeight,
                 ) ?: return null
                 if (position.x < fit.left || position.x > fit.left + fit.width ||
                     position.y < fit.top || position.y > fit.top + fit.height
                 ) return null
-                return OcrSelection.hit(
+                return OcrSelection.locate(
                     boxes,
                     (position.x - fit.left) / fit.width,
                     (position.y - fit.top) / fit.height,
@@ -1068,19 +1046,7 @@ private fun ViewerPage(
             }
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
-                down.consume()
-                val startHit = hitAt(down.position)
-                if (startHit == null) {
-                    var pressed = true
-                    while (pressed) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        pressed = change.pressed
-                        change.consume()
-                    }
-                    onOcrClear()
-                    return@awaitEachGesture
-                }
+                if (scale > ViewerZoom.MIN) return@awaitEachGesture
                 var selecting = false
                 var deadline = SystemClock.uptimeMillis() + viewConfiguration.longPressTimeoutMillis
                 while (true) {
@@ -1091,34 +1057,31 @@ private fun ViewerPage(
                         awaitPointerEvent()
                     }
                     if (event == null) {
+                        // Long press: pick the word under the original down point.
+                        val pos = hitAt(down.position)
+                        if (pos == null) {
+                            onOcrClear()
+                            return@awaitEachGesture
+                        }
                         selecting = true
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onOcrSelectStart(startHit)
+                        onOcrSelectStart(pos)
                         continue
                     }
                     val change = event.changes.firstOrNull { it.id == down.id } ?: continue
-                    if (!change.pressed) {
-                        if (!selecting) onOcrClear()
-                        break
-                    }
+                    if (!change.pressed) break
                     if (selecting) {
                         change.consume()
                         hitAt(change.position)?.let { onOcrSelectExtend(it) }
                     } else {
                         val dx = change.position.x - down.position.x
                         val dy = change.position.y - down.position.y
-                        if (dx * dx + dy * dy >
+                        if (change.isConsumed ||
+                            dx * dx + dy * dy >
                             viewConfiguration.touchSlop * viewConfiguration.touchSlop
                         ) {
-                            change.consume()
-                            while (true) {
-                                val e = awaitPointerEvent()
-                                val c = e.changes.firstOrNull { it.id == down.id } ?: break
-                                c.consume()
-                                if (!c.pressed) break
-                            }
-                            onOcrClear()
-                            break
+                            // A real drag: let pager/pull/zoom own it.
+                            return@awaitEachGesture
                         }
                     }
                 }
@@ -1126,60 +1089,63 @@ private fun ViewerPage(
         }
     } else {
         Modifier
-            .pointerInput(photo.id) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    do {
-                        val event = awaitPointerEvent()
-                        if (event.changes.count { it.pressed } >= 2) {
-                            val zoom = event.calculateZoom()
-                            if (zoom != 1f) {
-                                scale = ViewerZoom.clamp(scale * zoom)
-                                if (scale <= ViewerZoom.MIN) offset = Offset.Zero
-                                event.changes.forEach { it.consume() }
-                            }
-                            if (scale > ViewerZoom.MIN) {
-                                offset += event.calculatePan()
-                                event.changes.forEach { it.consume() }
-                            }
+    }
+
+    val gestureModifier = Modifier
+        .pointerInput(photo.id) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                do {
+                    val event = awaitPointerEvent()
+                    if (event.changes.count { it.pressed } >= 2) {
+                        val zoom = event.calculateZoom()
+                        if (zoom != 1f) {
+                            scale = ViewerZoom.clamp(scale * zoom)
+                            if (scale <= ViewerZoom.MIN) offset = Offset.Zero
+                            event.changes.forEach { it.consume() }
                         }
-                    } while (event.changes.any { it.pressed })
-                }
-            }
-            .pointerInput(photo.id, scale > ViewerZoom.MIN) {
-                if (scale > ViewerZoom.MIN) {
-                    detectDragGestures { change, drag ->
-                        offset += drag
-                        change.consume()
+                        if (scale > ViewerZoom.MIN) {
+                            offset += event.calculatePan()
+                            event.changes.forEach { it.consume() }
+                        }
                     }
+                } while (event.changes.any { it.pressed })
+            }
+        }
+        .pointerInput(photo.id, scale > ViewerZoom.MIN) {
+            if (scale > ViewerZoom.MIN) {
+                detectDragGestures { change, drag ->
+                    offset += drag
+                    change.consume()
                 }
             }
-            .pointerInput(photo.id, scale > ViewerZoom.MIN) {
-                if (scale <= ViewerZoom.MIN) {
-                    detectVerticalDragGestures(
-                        onVerticalDrag = { change, drag ->
-                            pull = (pull + drag).coerceAtLeast(0f)
-                            if (pull > 0f) change.consume()
-                        },
-                        onDragEnd = {
-                            val dismiss = ViewerDismiss.shouldDismiss(pull, thresholdPx)
-                            pull = 0f
-                            if (dismiss) onPullBack()
-                        },
-                        onDragCancel = { pull = 0f },
-                    )
-                }
-            }
-            .pointerInput(photo.id) {
-                detectTapGestures(
-                    onTap = { onTap() },
-                    onDoubleTap = {
-                        scale = ViewerZoom.nextDoubleTap(scale)
-                        if (scale <= ViewerZoom.MIN) offset = Offset.Zero
+        }
+        .pointerInput(photo.id, scale > ViewerZoom.MIN) {
+            if (scale <= ViewerZoom.MIN) {
+                detectVerticalDragGestures(
+                    onVerticalDrag = { change, drag ->
+                        pull = (pull + drag).coerceAtLeast(0f)
+                        if (pull > 0f) change.consume()
                     },
+                    onDragEnd = {
+                        val dismiss = ViewerDismiss.shouldDismiss(pull, thresholdPx)
+                        pull = 0f
+                        if (dismiss) onPullBack()
+                    },
+                    onDragCancel = { pull = 0f },
                 )
             }
-    }
+        }
+        .pointerInput(photo.id) {
+            detectTapGestures(
+                onTap = { onTap() },
+                onDoubleTap = {
+                    scale = ViewerZoom.nextDoubleTap(scale)
+                    if (scale <= ViewerZoom.MIN) offset = Offset.Zero
+                },
+            )
+        }
+        .then(selectionModifier)
 
     Box(Modifier.fillMaxSize().then(gestureModifier)) {
         val viewerTransform: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
@@ -1197,15 +1163,16 @@ private fun ViewerPage(
                 .fillMaxSize()
                 .graphicsLayer(viewerTransform),
         )
-        if (textMode) {
+        if (selectedRects.isNotEmpty() || boxes.isNotEmpty()) {
             OcrTextLayer(
                 boxes = boxes,
-                selectedIds = selectedLineIds,
-                displayedWidth = displayedW,
-                displayedHeight = displayedH,
+                selectedRects = selectedRects,
+                displayedWidth = displayedWidth,
+                displayedHeight = displayedHeight,
                 modifier = Modifier.fillMaxSize(),
             )
-        } else if (showSearchHits) {
+        }
+        if (showSearchHits && selectedRects.isEmpty()) {
             LineOverlay(
                 photo = photo,
                 lines = overlayLines,
@@ -1218,51 +1185,60 @@ private fun ViewerPage(
     }
 }
 
-/** Draws OCR line boxes for direct selection on the photo. */
+/**
+ * Draws OCR hints and the exact selected character rectangles on top of the
+ * image, using the same ContentScale.Fit placement as the photo.
+ */
 @Composable
 private fun OcrTextLayer(
     boxes: List<OcrLineBox>,
-    selectedIds: Set<Long>,
+    selectedRects: List<OcrRect>,
     displayedWidth: Int,
     displayedHeight: Int,
     modifier: Modifier = Modifier,
 ) {
     Canvas(modifier) {
-        if (boxes.isEmpty()) return@Canvas
+        if (boxes.isEmpty() && selectedRects.isEmpty()) return@Canvas
         val fit = OcrSelection.fit(
             size.width,
             size.height,
             displayedWidth,
             displayedHeight,
         ) ?: return@Canvas
-        for (box in boxes) {
-            val left = fit.left + box.left * fit.width
-            val top = fit.top + box.top * fit.height
-            val w = (box.right - box.left) * fit.width
-            val h = (box.bottom - box.top) * fit.height
-            if (w <= 0f || h <= 0f) continue
-            val selected = box.id in selectedIds
-            if (selected) {
+        if (selectedRects.isNotEmpty()) {
+            // Faint outlines on every recognized line show what else is selectable.
+            for (box in boxes) {
+                val left = fit.left + box.left * fit.width
+                val top = fit.top + box.top * fit.height
+                val w = (box.right - box.left) * fit.width
+                val h = (box.bottom - box.top) * fit.height
+                if (w <= 0f || h <= 0f) continue
                 drawRoundRect(
-                    color = ViewerAccent.copy(alpha = 0.26f),
+                    color = Color.White.copy(alpha = 0.30f),
                     topLeft = Offset(left, top),
                     size = Size(w, h),
-                    cornerRadius = CornerRadius(6f, 6f),
+                    cornerRadius = CornerRadius(5f, 5f),
+                    style = Stroke(width = 1.5f),
+                )
+            }
+            for (rect in selectedRects) {
+                val left = fit.left + rect.left * fit.width
+                val top = fit.top + rect.top * fit.height
+                val w = (rect.right - rect.left) * fit.width
+                val h = (rect.bottom - rect.top) * fit.height
+                if (w <= 0f || h <= 0f) continue
+                drawRoundRect(
+                    color = ViewerAccent.copy(alpha = 0.28f),
+                    topLeft = Offset(left, top),
+                    size = Size(w, h),
+                    cornerRadius = CornerRadius(5f, 5f),
                 )
                 drawRoundRect(
                     color = ViewerAccent,
                     topLeft = Offset(left, top),
                     size = Size(w, h),
-                    cornerRadius = CornerRadius(6f, 6f),
-                    style = Stroke(width = 2.5f),
-                )
-            } else {
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.42f),
-                    topLeft = Offset(left, top),
-                    size = Size(w, h),
-                    cornerRadius = CornerRadius(6f, 6f),
-                    style = Stroke(width = 1.5f),
+                    cornerRadius = CornerRadius(5f, 5f),
+                    style = Stroke(width = 2f),
                 )
             }
         }

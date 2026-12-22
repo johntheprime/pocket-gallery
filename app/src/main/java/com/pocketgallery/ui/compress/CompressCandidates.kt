@@ -11,18 +11,23 @@ data class TextStats(
 /**
  * Picks default compression candidates: photos with enough recognized text to
  * be worth compressing first, unless the user explicitly chooses all eligible
- * photos. Pure so the threshold and eligibility stay unit-tested.
+ * photos or narrows/extends the batch by month, folder or character count.
+ * Pure so the threshold and eligibility stay unit-tested.
  */
 object CompressCandidates {
 
-    /** Minimum recognized lines and characters for a text-heavy photo. */
-    const val MIN_TEXT_LINES = 2
-    const val MIN_TEXT_CHARS = 16
+    /**
+     * Suggested default: at least 100 recognized characters. That catches
+     * screenshots, notes, receipts and documents with real copy while leaving
+     * photos with a stray sign or caption out of the default batch.
+     */
+    const val DEFAULT_MIN_CHARS = 100
 
-    fun isTextHeavy(stats: TextStats?): Boolean =
-        stats != null &&
-            stats.lineCount >= MIN_TEXT_LINES &&
-            stats.charCount >= MIN_TEXT_CHARS
+    /** Character-count choices offered in the Compress hub. */
+    val CHAR_CHOICES = listOf(20, 50, 100, 200, 500)
+
+    fun isTextHeavy(stats: TextStats?, minChars: Int = DEFAULT_MIN_CHARS): Boolean =
+        stats != null && stats.charCount >= minChars.coerceAtLeast(1)
 
     /** Images still uncompressed and larger than the target size. */
     fun eligible(photos: List<PhotoEntity>, targetKb: Int): List<PhotoEntity> {
@@ -31,11 +36,12 @@ object CompressCandidates {
             .filter { it.compressedAtMs == null && it.sizeBytes > targetBytes }
     }
 
-    /** Eligible photos whose OCR text density reaches the default threshold. */
+    /** Eligible photos whose OCR text reaches the chosen character threshold. */
     fun recommended(
         photos: List<PhotoEntity>,
         targetKb: Int,
         stats: Map<Long, TextStats>,
+        minChars: Int = DEFAULT_MIN_CHARS,
     ): List<PhotoEntity> =
-        eligible(photos, targetKb).filter { isTextHeavy(stats[it.id]) }
+        eligible(photos, targetKb).filter { isTextHeavy(stats[it.id], minChars) }
 }

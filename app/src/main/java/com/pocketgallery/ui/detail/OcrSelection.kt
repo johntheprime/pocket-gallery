@@ -23,10 +23,27 @@ data class OcrImageFit(
     val height: Float,
 )
 
+/** A character position inside one OCR line (`char` is a 0-based string index). */
+data class OcrPos(val lineId: Long, val char: Int)
+
+/** Ordered selection: [start] inclusive, [end] exclusive (char index, reading order). */
+data class OcrTextSpan(val start: OcrPos, val end: OcrPos)
+
+/** Highlight rectangle of the selected part of one line (normalized image space). */
+data class OcrRect(
+    val lineId: Long,
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+)
+
 /**
- * Pure OCR selection geometry: boxes in displayed-image space, touch hit
- * testing, contiguous reading-order range and selected text join. Kept free of
- * Compose so the interaction rules are unit-tested on the JVM.
+ * Pure OCR text-selection geometry. Selection is character-precise: a
+ * long-press picks the word under the finger, dragging follows the touched
+ * character across lines, and the highlight/copy text reflect the exact
+ * characters selected instead of whole lines. Kept free of Compose so the
+ * interaction rules are unit-tested on the JVM.
  */
 object OcrSelection {
 
@@ -88,49 +105,206 @@ object OcrSelection {
         )
     }
 
-    /** Line under a normalized point (within [margin]); null outside text. */
-    fun hit(
+    /** Approximate advance weight: CJK/full-width glyphs take twice a Latin char. */
+    fun charWeight(c: Char): Float = when {
+        Character.isWhitespace(c) -> 0.5f
+        c.code >= 0x2E80 -> 2f
+        else -> 1f
+    }
+
+    fun isWordChar(c: Char): Boolean = c.isLetterOrDigit() || c == '_'
+
+    private fun totalWeight(text: String): Float {
+        var total = 0f
+        for (c in text) total += charWeight(c)
+        return total
+    }
+
+    /** Character index (0..last) under a normalized x within this line's box. */
+    fun charAt(box: OcrLineBox, xNorm: Float): Int {
+        val text = box.text
+        if (text.isEmpty()) return 0
+        val span = box.right - box.left
+        val frac = if (span <= 0f) 0f else ((xNorm - box.left) / span).coerceIn(0f, 0.9999f)
+        val total = totalWeight(text)
+        if (total <= 0f) return (frac * text.length).toInt().coerceIn(0, text.lastIndex)
+        val target = frac * total
+        var acc = 0f
+        for (i in text.indices) {
+            acc += charWeight(text[i])
+            if (target < acc) return i
+        }
+        return text.lastIndex
+    }
+
+    /** Normalized x of the boundary before [char] (0..length) in this line. */
+    fun charX(box: OcrLineBox, char: Int): Float {
+        val n = box.text.length
+        if (n == 0) return box.left
+        val idx = char.coerceIn(0, n)
+        val total = totalWeight(box.text)
+        val frac = if (total <= 0f) {
+            idx.toFloat() / n
+        } else {
+            var acc = 0f
+            for (i in 0 until idx) acc += charWeight(box.text[i])
+            acc / total
+        }
+        return box.left + (box.right - box.left) * frac
+    }
+
+    /**
+     * Exact character position under a normalized image point, or null when
+     * the point is not on/within [margin] of recognized text. The touched
+     * line is the one whose box is closest to the finger, so touching the
+     * lower edge of a line never jumps to the next one.
+     */
+    fun locate(
         boxes: List<OcrLineBox>,
         xNorm: Float,
         yNorm: Float,
         margin: Float = HIT_MARGIN,
-    ): Long? {
+    ): OcrPos? {
         if (boxes.isEmpty()) return null
         if (xNorm < -margin || xNorm > 1f + margin || yNorm < -margin || yNorm > 1f + margin) {
             return null
         }
-        val hits = boxes.filter { box ->
-            xNorm >= box.left - margin && xNorm <= box.right + margin &&
-                yNorm >= box.top - margin && yNorm <= box.bottom + margin
+        val box = boxes
+            .filter { b ->
+                xNorm >= b.left - margin && xNorm <= b.right + margin &&
+                    yNorm >= b.top - margin && yNorm <= b.bottom + margin &&
+                    b.text.isNotEmpty()
+            }
+            .minByOrNull { b ->
+                val dy = when {
+                    yNorm < b.top -> b.top - yNorm
+                    yNorm > b.bottom -> yNorm - b.bottom
+                    else -> 0f
+                }
+                val dx = when {
+                    xNorm < b.left -> b.left - xNorm
+                    xNorm > b.right -> xNorm - b.right
+                    else -> 0f
+                }
+                // Vertical proximity dominates so a touch near a line's lower
+                // edge stays on that line instead of its neighbor.
+                dy * dy * 4f + dx * dx
+            } ?: return null
+        return OcrPos(box.id, charAt(box, xNorm))
+    }
+
+    /** Word around [pos], or the single punctuation/space character. */
+    fun wordAt(boxes: List<OcrLineBox>, pos: OcrPos): OcrTextSpan? {
+        val box = boxes.firstOrNull { it.id == pos.lineId } ?: return null
+        val text = box.text
+        if (text.isEmpty()) return null
+        val i = pos.char.coerceIn(0, text.lastIndex)
+        if (!isWordChar(text[i])) {
+            return OcrTextSpan(OcrPos(pos.lineId, i), OcrPos(pos.lineId, i + 1))
         }
-        return hits.minByOrNull { box ->
-            val cx = (box.left + box.right) / 2f
-            val cy = (box.top + box.bottom) / 2f
-            val dx = cx - xNorm
-            val dy = cy - yNorm
-            dx * dx + dy * dy
-        }?.id
+        var start = i
+        var end = i + 1
+        while (start > 0 && isWordChar(text[start - 1])) start--
+        while (end < text.length && isWordChar(text[end])) end++
+        return OcrTextSpan(OcrPos(pos.lineId, start), OcrPos(pos.lineId, end))
     }
 
-    /** Contiguous reading-order line ids between anchor and focus (inclusive). */
-    fun rangeIds(
+    private fun ordered(boxes: List<OcrLineBox>): List<OcrLineBox> =
+        boxes.sortedWith(compareBy({ it.lineIndex }, { it.id }))
+
+    private fun comparePos(ordered: List<OcrLineBox>, a: OcrPos, b: OcrPos): Int {
+        val ai = ordered.indexOfFirst { it.id == a.lineId }
+        val bi = ordered.indexOfFirst { it.id == b.lineId }
+        if (ai != bi) return ai.compareTo(bi)
+        if (ai < 0) return 0
+        return a.char.compareTo(b.char)
+    }
+
+    private fun clampPos(ordered: List<OcrLineBox>, pos: OcrPos): OcrPos {
+        val box = ordered.firstOrNull { it.id == pos.lineId } ?: return pos
+        if (box.text.isEmpty()) return OcrPos(pos.lineId, 0)
+        return OcrPos(pos.lineId, pos.char.coerceIn(0, box.text.lastIndex))
+    }
+
+    /** Position just after the character at [pos] (capped at the line end). */
+    private fun afterChar(ordered: List<OcrLineBox>, pos: OcrPos): OcrPos {
+        val box = ordered.firstOrNull { it.id == pos.lineId } ?: return pos
+        val next = (pos.char + 1).coerceAtMost(box.text.length)
+        return OcrPos(pos.lineId, next)
+    }
+
+    /**
+     * Extend a word selection to the touched character: dragging forward grows
+     * from the word start, dragging backward grows to the left while keeping
+     * the original word selected, and staying inside keeps the word.
+     */
+    fun dragSpan(
         boxes: List<OcrLineBox>,
-        anchorId: Long,
-        focusId: Long?,
-    ): Set<Long> {
-        val ordered = boxes.sortedWith(compareBy({ it.lineIndex }, { it.id }))
-        val anchor = ordered.indexOfFirst { it.id == anchorId }
-        if (anchor < 0) return emptySet()
-        val focus = if (focusId == null) anchor else ordered.indexOfFirst { it.id == focusId }
-        if (focus < 0) return setOf(anchorId)
-        val from = min(anchor, focus)
-        val to = maxOf(anchor, focus)
-        return ordered.subList(from, to + 1).map { it.id }.toSet()
+        word: OcrTextSpan,
+        focus: OcrPos,
+    ): OcrTextSpan {
+        val ordered = ordered(boxes)
+        val f = clampPos(ordered, focus)
+        return when {
+            comparePos(ordered, f, word.end) >= 0 ->
+                OcrTextSpan(word.start, afterChar(ordered, f))
+            comparePos(ordered, f, word.start) < 0 ->
+                OcrTextSpan(f, word.end)
+            else -> word
+        }
     }
 
-    /** Selected text in reading order, one line per row. */
-    fun text(boxes: List<OcrLineBox>, selectedIds: Set<Long>): String =
-        boxes.filter { it.id in selectedIds }
-            .sortedWith(compareBy({ it.lineIndex }, { it.id }))
-            .joinToString("\n") { it.text }
+    /** Selected text in reading order; partial first/last lines, full middle lines. */
+    fun text(boxes: List<OcrLineBox>, span: OcrTextSpan): String {
+        val ordered = ordered(boxes)
+        val startIdx = ordered.indexOfFirst { it.id == span.start.lineId }
+        val endIdx = ordered.indexOfFirst { it.id == span.end.lineId }
+        if (startIdx < 0 || endIdx < 0) return ""
+        if (startIdx == endIdx) {
+            val b = ordered[startIdx]
+            val len = b.text.length
+            val s = span.start.char.coerceIn(0, len)
+            val e = span.end.char.coerceIn(s, len)
+            return b.text.substring(s, e)
+        }
+        val parts = ArrayList<String>()
+        val first = ordered[startIdx]
+        parts.add(first.text.substring(span.start.char.coerceIn(0, first.text.length)))
+        for (i in startIdx + 1 until endIdx) parts.add(ordered[i].text)
+        val last = ordered[endIdx]
+        val endChar = span.end.char.coerceIn(0, last.text.length)
+        if (endChar > 0) parts.add(last.text.substring(0, endChar))
+        return parts.joinToString("\n")
+    }
+
+    /** Highlight rectangles for the selected character ranges. */
+    fun rects(boxes: List<OcrLineBox>, span: OcrTextSpan): List<OcrRect> {
+        val ordered = ordered(boxes)
+        val startIdx = ordered.indexOfFirst { it.id == span.start.lineId }
+        val endIdx = ordered.indexOfFirst { it.id == span.end.lineId }
+        if (startIdx < 0 || endIdx < 0) return emptyList()
+        val out = ArrayList<OcrRect>()
+        fun add(box: OcrLineBox, from: Int, to: Int) {
+            val len = box.text.length
+            val f = from.coerceIn(0, len)
+            val t = to.coerceIn(f, len)
+            if (t <= f) return
+            val left = charX(box, f)
+            val right = charX(box, t)
+            if (right > left) {
+                out.add(OcrRect(box.id, left, box.top, right, box.bottom))
+            }
+        }
+        if (startIdx == endIdx) {
+            val b = ordered[startIdx]
+            add(b, span.start.char, span.end.char)
+            return out
+        }
+        val first = ordered[startIdx]
+        add(first, span.start.char, first.text.length)
+        for (i in startIdx + 1 until endIdx) add(ordered[i], 0, ordered[i].text.length)
+        val last = ordered[endIdx]
+        add(last, 0, span.end.char)
+        return out
+    }
 }

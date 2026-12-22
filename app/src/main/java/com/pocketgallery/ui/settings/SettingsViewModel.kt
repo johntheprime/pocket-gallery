@@ -101,11 +101,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val originals: StateFlow<OriginalsSummary> = repo.observeOriginalsSummary()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OriginalsSummary())
 
-    /** One confirmed release from Settings; deletes only backup originals. */
-    fun releaseOriginals() {
-        viewModelScope.launch { Container.originals.discardAll() }
-    }
-
     /** True while the Advanced "Rebuild semantic index" work is queued/running. */
     val rebuilding: StateFlow<Boolean> = WorkManager.getInstance(app)
         .getWorkInfosForUniqueWorkFlow(EmbeddingIndexWorker.UNIQUE_WORK)

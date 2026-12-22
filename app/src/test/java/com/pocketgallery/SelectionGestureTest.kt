@@ -115,4 +115,52 @@ class SelectionGestureTest {
         assertEquals(SelectionGesture.State.IDLE, g.state)
         assertNull(g.onLongPress(emptySet()))
     }
+
+    @Test
+    fun `selection mode down paints the touched cell immediately`() {
+        val g = SelectionGesture(touchSlopPx = 12f)
+        val paint = g.onDown(50f, 50f, cells, paintImmediately = true, selection = emptySet())
+        assertEquals(listOf(10L), paint?.ids)
+        assertEquals(true, paint?.add)
+        assertEquals(SelectionGesture.State.PAINTING, g.state)
+        // Release never becomes a second tap-toggle.
+        assertNull(g.onUp(50f, 50f))
+    }
+
+    @Test
+    fun `selection mode swipe paints across cells without long press`() {
+        val g = SelectionGesture(touchSlopPx = 12f)
+        g.onDown(50f, 50f, cells, paintImmediately = true, selection = emptySet())
+        val span = g.onDrag(cells, 150f, 150f)
+        assertEquals(listOf(10L, 11L, 12L, 13L), span?.ids)
+        assertTrue(span?.add == true)
+        assertNull(g.onUp(150f, 150f))
+    }
+
+    @Test
+    fun `selection mode down on a selected cell deselects and paints removal`() {
+        val g = SelectionGesture(touchSlopPx = 12f)
+        val paint = g.onDown(150f, 50f, cells, paintImmediately = true, selection = setOf(10L, 11L))
+        assertEquals(listOf(11L), paint?.ids)
+        assertEquals(false, paint?.add)
+        val span = g.onDrag(cells, 50f, 50f)
+        assertEquals(listOf(10L, 11L), span?.ids)
+        assertEquals(false, span?.add)
+    }
+
+    @Test
+    fun `selection mode down on a header keeps tap and scroll available`() {
+        val g = SelectionGesture(touchSlopPx = 12f)
+        assertNull(g.onDown(500f, 500f, cells, paintImmediately = true, selection = setOf(10L)))
+        assertEquals(SelectionGesture.State.PRESSED, g.state)
+        // Moving is a scroll, never a paint.
+        assertTrue(g.onMove(500f, 530f))
+        assertEquals(SelectionGesture.State.SCROLLING, g.state)
+        // A stationary release on the header reports a header tap.
+        val g2 = SelectionGesture(touchSlopPx = 12f)
+        g2.onDown(500f, 500f, cells, paintImmediately = true, selection = setOf(10L))
+        val tap = g2.onUp(500f, 500f)
+        assertNotNull(tap)
+        assertNull(tap?.photoId)
+    }
 }

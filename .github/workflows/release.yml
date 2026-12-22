@@ -1,0 +1,126 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag matching versionName (for example v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools platforms;android-34 build-tools;34.0.0
+      - name: Resolve release tag
+        id: release
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="$REF_NAME"
+          fi
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Release tag must look like v1.2.3 (got '$TAG')."
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - name: Check tag matches app version
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -n 's/^        versionName = "\(.*\)"$/\1/p' app/build.gradle.kts)"
+          CODE="$(sed -n 's/^        versionCode = \([0-9]*\)$/\1/p' app/build.gradle.kts)"
+          [ -n "$VERSION" ] && [ -n "$CODE" ] || {
+            echo "::error::Could not parse versionName/versionCode from app/build.gradle.kts."
+            exit 1
+          }
+          [ "$TAG" = "v$VERSION" ] || {
+            echo "::error::Tag $TAG does not match versionName $VERSION."
+            exit 1
+          }
+          echo "version=$VERSION" >> "$GITHUB_ENV"
+          echo "version_code=$CODE" >> "$GITHUB_ENV"
+      - name: Restore signing material
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PROPERTIES: ${{ secrets.KEYSTORE_PROPERTIES }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PROPERTIES" ]; then
+            echo "::error::Missing KEYSTORE_BASE64 or KEYSTORE_PROPERTIES repository secret."
+            echo "See secrets/README.md for the exact values."
+            exit 1
+          fi
+          mkdir -p secrets
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > secrets/pocketgallery.keystore
+          printf '%s\n' "$KEYSTORE_PROPERTIES" > secrets/keystore.properties
+          STORE_FILE="$(sed -n 's/^[[:space:]]*storeFile[[:space:]]*=[[:space:]]*//p' secrets/keystore.properties | tail -n 1)"
+          [ -n "$STORE_FILE" ] || {
+            echo "::error::KEYSTORE_PROPERTIES must define storeFile."
+            exit 1
+          }
+          case "$STORE_FILE" in
+            /*) echo "::error::storeFile must be relative to secrets/ (use pocketgallery.keystore)."; exit 1 ;;
+          esac
+          [ -f "secrets/$STORE_FILE" ] || {
+            echo "::error::Signing file secrets/$STORE_FILE was not found."
+            exit 1
+          }
+      - name: Test and build signed release
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleRelease --stacktrace
+      - name: Verify signed APK
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/release/app-release.apk
+          [ -f "$APK" ] || { echo "::error::$APK is missing."; exit 1; }
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          APKSIGNER="$(find "$SDK/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1)"
+          [ -n "$APKSIGNER" ] || { echo "::error::apksigner not found."; exit 1; }
+          "$APKSIGNER" verify --print-certs "$APK"
+      - name: Prepare release asset
+        run: |
+          set -euo pipefail
+          cp app/build/outputs/apk/release/app-release.apk "pocket-gallery-${version}.apk"
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          NOTES=".github/release-notes/${TAG}.md"
+          [ -f "$NOTES" ] || {
+            echo "::error::Missing release notes: $NOTES"
+            exit 1
+          }
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists."
+            exit 1
+          fi
+          gh release create "$TAG" "pocket-gallery-${version}.apk" \
+            --title "PocketGallery ${version}" \
+            --notes-file "$NOTES"

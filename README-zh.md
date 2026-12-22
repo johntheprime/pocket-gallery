@@ -1,6 +1,8 @@
 # PocketGallery
 
-一款完全离线运行的 Android 相册应用，把图库管理、OCR 文字识别、基于规则的图片压缩集成在一个 App 里，无需任何网络权限，所有处理都在本地完成。
+**本地优先的照片管理。在照片文字中搜索，同时发现相似的画面——一次私密的端侧搜索完成。**
+
+PocketGallery 是一款 Android 相册管理应用，把离线 OCR、视觉相似搜索与安全压缩融为一体。无需账号、无需云端，也没有 `INTERNET` 权限——照片始终留在你的手机上。
 
 设计决策与背景：[docs/CONTEXT.md](docs/CONTEXT.md)。
 构建顺序与路线图：[PLAN.md](PLAN.md)。
@@ -8,15 +10,20 @@
 
 ## 功能
 
-1. **图库** — 按月分组的照片网格，支持多选、可逆的归档（同步到系统相簿）、按文件夹屏蔽。应用内不提供删除照片功能，避免永久丢失。
-2. **OCR** — 使用打包的 ML Kit 中文识别模型，完全离线。手动点击“扫描”开始识别，带激进的水印过滤，避免日期水印污染索引；单张照片的文本标签页支持点击高亮边框。
-3. **压缩** — WebP 质量阶梯配合降采样，压缩到 100 KB 左右（可配置），质量下限 40，压缩前先备份原图。
-4. **规则** — 构建器式规则编辑，条件包括大小、日期、风格、相簿、文件夹，动作包括 OCR、压缩、加入相簿、归档；规则累积匹配，仅支持手动“立即执行”，应用前有干运行预览。
-5. **Root（可选）** — 静默操作的 `su` 回退，以及实验性的 MIUI-Paddle OCR 引擎；没有 Root 也能完整使用。
+1. **搜照片里的文字** — 离线 OCR 识别截图、收据、笔记和文档中的文字，无需手动打标签。
+2. **找相似的画面** — 端侧向量模型发现相关照片与相似画面，按“看起来像什么”探索图库。
+3. **一次搜索，两种线索** — 文字匹配与视觉相似度汇聚在同一组结果中，随时可用。
+4. **放心压缩** — 压缩照片的同时把原图保存在 `PocketGallery Originals`，随时恢复；只有明确确认“释放原图”后才会删除备份。
+5. **隐私优先** — 没有 `INTERNET` 权限，OCR 模型与向量模型全部内置并本地运行，任何内容都不会上传。
+6. **为真实图库打造** — 按月浏览、快速滚动、多选，三个清晰入口（照片 / 压缩 / 搜索），语言即时切换，浅色与深色主题。
 
 ## 状态
 
-各条目的实现、测试、构建与提交跟踪见 [docs/TODO.md](docs/TODO.md)，当前发行版本也列在其中。最近的 UI 与第 0–3 阶段修复记录在 [docs/FIXES.md](docs/FIXES.md)；待办功能请求在 [docs/FEATURES.md](docs/FEATURES.md)。
+当前发行版本：**1.0.0**。各条目的实现、测试、构建与提交跟踪见 [docs/TODO.md](docs/TODO.md)，修复记录见 [docs/FIXES.md](docs/FIXES.md)。
+
+## 发布
+
+签名 APK 由 [`.github/workflows/release.yml`](.github/workflows/release.yml) 发布。推送与 `versionName` 匹配的标签（例如 `v1.0.0`）或手动运行工作流；发行说明位于 `.github/release-notes/v<version>.md`。签名密钥说明见 [secrets/README.md](secrets/README.md)。
 
 ## 构建
 
@@ -48,10 +55,10 @@ secrets/      密钥材料，被 git 忽略，README 除外
 ## 约定
 
 - Kotlin + Jetpack Compose（Material 3，Material You 动态色 + 深色主题）+ Room。
-- 界面双语，默认中文（`values/`），英文在 `values-en/`。
-- 一次提交一个话题；每次提交前运行 `./gradlew test assembleDebug`。
+- 界面支持英文、简体中文与繁体中文（默认中文 `values/`）。
+- 一次提交一个话题；每次提交前运行 `./gradlew testDebugUnitTest assembleDebug`。
 - 始终离线：依赖可能联网时使用离线变体（ML Kit 用 "bundled"，不要用 "latest" 或 "thin"）。
 
 ## 多语言
 
-界面自带中文（默认）与英文两套字符串。README 本身也是双语：本文件为中文，英文见 [README.md](README.md)。代码中的两套字符串目录保持同步——一次提交一个话题。
+界面自带英文、简体中文与繁体中文三套字符串。README 本身也是双语：本文件为中文，英文见 [README.md](README.md)。代码中的各语言字符串目录保持同步——一次提交一个话题。

@@ -2,6 +2,7 @@
 
 - Load the `app-dev-playbook` skill (`.agents/skills/app-dev-playbook/SKILL.md`, versioned via its `version` frontmatter and `CHANGELOG.md`) before any feature, fix, refactor, release, ledger, or docs change; follow its workflow and references. This file is the project profile (there is no `docs/RULES.md`).
 - Verify every change with `./gradlew testDebugUnitTest assembleDebug`; build releases with `./scripts/build-release.sh`.
+- Publish releases by pushing a `v<versionName>` tag (or manual dispatch); `.github/workflows/release.yml` builds the signed APK and creates the GitHub release with notes from `.github/release-notes/v<versionName>.md`. Signing secrets are documented in `secrets/README.md`.
 - Every shipped app change bumps `versionName`/`versionCode` in `app/build.gradle.kts`: **fix → patch** (0.6.22 → 0.6.23), **feature → minor** (0.6.22 → 0.7.0); `versionCode` always increments by 1. Docs/CI/tooling-only changes do not bump the app version.
 - Ship TODO items one at a time (`docs/TODO.md`): implement → unit-test → verify → commit → install release on the phone when available → user verifies → check the box in a follow-up docs commit.
 - Dev flow when the phone is available: after each app fix/feature commit, install the signed release for user testing (`./scripts/adb-wireless.sh status`, then `install-release`). If no phone/device is connected, skip installation and report it.

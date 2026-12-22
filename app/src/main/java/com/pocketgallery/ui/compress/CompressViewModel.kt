@@ -20,6 +20,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -31,6 +32,8 @@ import java.util.concurrent.atomic.AtomicInteger
 data class CompressHubState(
     val targetKb: Int,
     val candidates: List<PhotoEntity>,
+    /** Text-heavy subset offered by default; empty when OCR hasn't found text. */
+    val recommended: List<PhotoEntity> = emptyList(),
 )
 
 class CompressViewModel(app: Application) : AndroidViewModel(app) {
@@ -48,13 +51,23 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
         repo.observeGallery()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val state: StateFlow<CompressHubState> = combine(photos, targetKb) { list, target ->
+    private val ocrStats: Flow<Map<Long, TextStats>> =
+        Container.db.ocrLineDao().observeStats().map { rows ->
+            rows.associate { it.photoId to TextStats(it.lineCount, it.charCount) }
+        }
+
+    val state: StateFlow<CompressHubState> = combine(photos, targetKb, ocrStats) { list, target, stats ->
+        val eligible = CompressCandidates.eligible(list, target)
         CompressHubState(
             targetKb = target,
-            candidates = list.filterNot { it.isVideo }
-                .filter { it.compressedAtMs == null && it.sizeBytes > target * 1024L },
+            candidates = eligible,
+            recommended = CompressCandidates.recommended(list, target, stats),
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CompressHubState(100, emptyList()))
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        CompressHubState(100, emptyList(), emptyList()),
+    )
 
     private val confirmState = MutableStateFlow<CompressEstimate?>(null)
     val confirm: StateFlow<CompressEstimate?> = confirmState
@@ -79,22 +92,35 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
     private val pendingWrite = MutableStateFlow<PendingIntent?>(null)
     val writeRequest: StateFlow<PendingIntent?> = pendingWrite
     private var pendingIds: List<Long> = emptyList()
+    /** The batch the estimate dialog refers to (recommended or all). */
+    private var confirmBatchIds: List<Long> = emptyList()
     private var job: Job? = null
+
+    /** Default action: only photos with enough recognized text. */
+    fun requestCompressRecommended() {
+        val recommended = state.value.recommended
+        if (recommended.isEmpty()) return
+        confirmBatchIds = recommended.map { it.id }
+        confirmState.value = CompressEstimator.of(recommended, state.value.targetKb)
+    }
 
     fun requestCompressAll() {
         val candidates = state.value.candidates
         if (candidates.isEmpty()) return
+        confirmBatchIds = candidates.map { it.id }
         confirmState.value = CompressEstimator.of(candidates, state.value.targetKb)
     }
 
     fun cancelConfirm() {
         confirmState.value = null
+        confirmBatchIds = emptyList()
     }
 
     /** User confirmed the estimate → ask for one system write consent. */
     fun confirmCompress() {
-        val ids = state.value.candidates.map { it.id }
+        val ids = confirmBatchIds.ifEmpty { state.value.candidates.map { it.id } }
         confirmState.value = null
+        confirmBatchIds = emptyList()
         if (ids.isEmpty()) return
         pendingIds = ids
         viewModelScope.launch {

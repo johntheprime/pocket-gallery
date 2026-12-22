@@ -63,6 +63,7 @@ fun CompressScreen(
     app: Application,
     onChoosePhotos: () -> Unit,
     onOpenPhotos: () -> Unit,
+    onOpenOriginals: () -> Unit = {},
     modifier: Modifier = Modifier,
     vm: CompressViewModel = viewModel(factory = VMFactory.of { CompressViewModel(app) }),
 ) {
@@ -194,8 +195,10 @@ fun CompressScreen(
                         }
                     }
                     candidates.isNotEmpty() -> {
+                        val recommended = state.recommended
+                        val offered = if (recommended.isNotEmpty()) recommended else candidates
                         val estimate = com.pocketgallery.ui.gallery.CompressEstimator.of(
-                            candidates,
+                            offered,
                             state.targetKb,
                         )
                         Card(
@@ -206,13 +209,24 @@ fun CompressScreen(
                         ) {
                             Column(Modifier.padding(16.dp)) {
                                 Text(
-                                    stringResource(R.string.compress_hub_title, estimate.count),
+                                    if (recommended.isNotEmpty()) {
+                                        stringResource(
+                                            R.string.compress_hub_recommended_title,
+                                            estimate.count,
+                                        )
+                                    } else {
+                                        stringResource(R.string.compress_hub_title, estimate.count)
+                                    },
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Spacer(Modifier.height(6.dp))
                                 Text(
-                                    stringResource(R.string.compress_hub_safety),
+                                    if (recommended.isNotEmpty()) {
+                                        stringResource(R.string.compress_hub_recommended_note)
+                                    } else {
+                                        stringResource(R.string.compress_hub_no_text_note)
+                                    },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -254,18 +268,57 @@ fun CompressScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    stringResource(R.string.compress_hub_safety),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
-                        Button(
-                            onClick = vm::requestCompressAll,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp),
-                            shape = RoundedCornerShape(25.dp),
-                        ) {
-                            Icon(Icons.Default.Compress, contentDescription = null)
-                            Spacer(Modifier.size(8.dp))
-                            Text(stringResource(R.string.compress_estimate_lines, estimate.count))
+                        if (recommended.isNotEmpty()) {
+                            Button(
+                                onClick = vm::requestCompressRecommended,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp),
+                                shape = RoundedCornerShape(25.dp),
+                            ) {
+                                Icon(Icons.Default.Compress, contentDescription = null)
+                                Spacer(Modifier.size(8.dp))
+                                Text(
+                                    stringResource(
+                                        R.string.compress_hub_compress_recommended,
+                                        estimate.count,
+                                    ),
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = vm::requestCompressAll,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(46.dp),
+                                shape = RoundedCornerShape(23.dp),
+                            ) {
+                                Text(
+                                    stringResource(
+                                        R.string.compress_hub_compress_all,
+                                        candidates.size,
+                                    ),
+                                )
+                            }
+                        } else {
+                            Button(
+                                onClick = vm::requestCompressAll,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp),
+                                shape = RoundedCornerShape(25.dp),
+                            ) {
+                                Icon(Icons.Default.Compress, contentDescription = null)
+                                Spacer(Modifier.size(8.dp))
+                                Text(stringResource(R.string.compress_estimate_lines, estimate.count))
+                            }
                         }
                         TextButton(
                             onClick = onChoosePhotos,
@@ -297,6 +350,7 @@ fun CompressScreen(
                     OriginalsCard(
                         originals = originals,
                         onRelease = vm::requestReleaseOriginals,
+                        onOpenOriginals = onOpenOriginals,
                     )
                 }
             }
@@ -388,14 +442,24 @@ fun CompressScreen(
 private fun OriginalsCard(
     originals: com.pocketgallery.data.compress.OriginalsSummary,
     onRelease: () -> Unit,
+    onOpenOriginals: () -> Unit,
 ) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text(
-                stringResource(R.string.compress_originals_title),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Spacer(Modifier.height(4.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.compress_originals_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onOpenOriginals) {
+                    Text(stringResource(R.string.compress_originals_view))
+                }
+            }
+            Spacer(Modifier.height(2.dp))
             if (originals.count > 0) {
                 Text(
                     stringResource(

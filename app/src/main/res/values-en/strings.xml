@@ -248,4 +248,28 @@
     <string name="viewer_guide_zoom_body">Double-tap or pinch to zoom; drag to pan when zoomed</string>
     <string name="viewer_guide_action">Got it</string>
     <string name="detail_load_failed">Couldn\'t load this photo</string>
+
+    <!-- Compression defaults and originals manager -->
+    <string name="compress_hub_recommended_title">%1$d text-heavy photos recommended</string>
+    <string name="compress_hub_recommended_note">Compresses photos with plenty of text first. You can still compress every eligible photo below.</string>
+    <string name="compress_hub_compress_recommended">Compress %1$d recommended</string>
+    <string name="compress_hub_compress_all">Compress all %1$d</string>
+    <string name="compress_hub_no_text_note">No text-heavy photos found yet — you can compress all eligible photos first.</string>
+    <string name="compress_originals_view">View originals</string>
+    <string name="originals_summary_meta">%1$d originals · %2$s</string>
+    <string name="originals_group_month">Month</string>
+    <string name="originals_group_year">Year</string>
+    <string name="originals_group_folder">Folder</string>
+    <string name="originals_group_meta">%1$d · %2$s</string>
+    <string name="originals_restore_selected">Restore (%1$d)</string>
+    <string name="originals_delete_selected">Delete (%1$d)</string>
+    <string name="originals_restore_none">Nothing to restore: %1$d selected originals are not compressed or no longer linked</string>
+    <string name="originals_restore_done">Restored %1$d · skipped %2$d · failed %3$d</string>
+    <string name="originals_write_denied">Write access not granted — restore cancelled</string>
+    <string name="originals_delete_confirm_title">Delete selected originals?</string>
+    <string name="originals_delete_confirm_body">Delete %1$d original backup files (%2$s)? Compressed photos stay. This cannot be undone and these originals can no longer be restored.</string>
+    <string name="originals_delete_confirm">Delete originals</string>
+    <string name="originals_delete_done">Deleted %1$d originals · freed %2$s</string>
+    <string name="originals_working">Working %1$d / %2$d</string>
+    <string name="action_clear_selection">Clear</string>
 </resources>

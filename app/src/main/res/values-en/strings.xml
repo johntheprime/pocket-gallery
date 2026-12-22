@@ -276,4 +276,9 @@
     <string name="compress_hub_all_done_body">Every photo is already compressed or below the target size.</string>
     <string name="compress_hub_release">Release originals · frees %1$s</string>
     <string name="compress_hub_release_confirm_title">Release originals?</string>
+    <string name="viewer_text_title">Text in this photo</string>
+    <string name="viewer_text_empty_body">No text recognized in this photo.</string>
+    <string name="viewer_text_hint">Press and hold the text to select a part of it with the phone’s text handles.</string>
+    <string name="viewer_text_recognizing">Recognizing text on device…</string>
+    <string name="similar_chip">%1$d%% similar</string>
 </resources>

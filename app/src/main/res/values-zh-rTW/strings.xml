@@ -276,4 +276,9 @@
     <string name="compress_hub_all_done_body">所有照片都已壓縮，或已小於目標大小。</string>
     <string name="compress_hub_release">釋放原圖 · 可騰出 %1$s</string>
     <string name="compress_hub_release_confirm_title">釋放原圖？</string>
+    <string name="viewer_text_title">此照片中的文字</string>
+    <string name="viewer_text_empty_body">未在此照片中辨識到文字。</string>
+    <string name="viewer_text_hint">長按文字即可用系統文字控點選取部分內容。</string>
+    <string name="viewer_text_recognizing">正在本機辨識文字…</string>
+    <string name="similar_chip">相似度 %1$d%%</string>
 </resources>

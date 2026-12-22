@@ -65,7 +65,7 @@ fun SimilarResultsScreen(
     // Explicit expand/collapse taps override the default fold state. Keyed by
     // band start so a threshold change only re-folds untouched bands.
     var overrides by remember { mutableStateOf<Map<Int, Boolean>>(emptyMap()) }
-    var sensitivityOpen by remember { mutableStateOf(false) }
+    var similarityOpen by remember { mutableStateOf(false) }
     var sliderValue by remember(thresholdPercent) {
         mutableFloatStateOf(thresholdPercent.toFloat())
     }
@@ -113,14 +113,14 @@ fun SimilarResultsScreen(
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { sensitivityOpen = !sensitivityOpen },
+                            .clickable { similarityOpen = !similarityOpen },
                     ) {
                         Row(
                             Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                stringResource(R.string.similar_sensitivity_title),
+                                stringResource(R.string.similar_similarity_title),
                                 style = MaterialTheme.typography.titleSmall,
                                 modifier = Modifier.weight(1f),
                             )
@@ -130,14 +130,14 @@ fun SimilarResultsScreen(
                                 color = MaterialTheme.colorScheme.primary,
                             )
                             Icon(
-                                if (sensitivityOpen) Icons.Default.KeyboardArrowUp
+                                if (similarityOpen) Icons.Default.KeyboardArrowUp
                                 else Icons.Default.KeyboardArrowDown,
                                 contentDescription = null,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
                     }
-                    if (sensitivityOpen) {
+                    if (similarityOpen) {
                         Slider(
                             value = sliderValue,
                             onValueChange = { sliderValue = it },
@@ -149,7 +149,7 @@ fun SimilarResultsScreen(
                         )
                         Text(
                             stringResource(
-                                R.string.similar_sensitivity_hint,
+                                R.string.similar_similarity_hint,
                                 sliderValue.toInt(),
                             ),
                             style = MaterialTheme.typography.bodySmall,

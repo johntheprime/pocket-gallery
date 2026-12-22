@@ -44,26 +44,33 @@ class CompressCandidatesTest {
     }
 
     @Test
-    fun `text-heavy threshold requires enough lines and characters`() {
-        assertTrue(CompressCandidates.isTextHeavy(TextStats(2, 16)))
-        assertTrue(CompressCandidates.isTextHeavy(TextStats(5, 200)))
-        assertFalse(CompressCandidates.isTextHeavy(TextStats(1, 500)))
-        assertFalse(CompressCandidates.isTextHeavy(TextStats(5, 15)))
+    fun `text-heavy threshold defaults to 100 recognized characters`() {
+        assertEquals(100, CompressCandidates.DEFAULT_MIN_CHARS)
+        assertTrue(CompressCandidates.isTextHeavy(TextStats(2, 100)))
+        assertTrue(CompressCandidates.isTextHeavy(TextStats(5, 600)))
+        assertFalse(CompressCandidates.isTextHeavy(TextStats(5, 99)))
+        assertFalse(CompressCandidates.isTextHeavy(TextStats(1, 500), minChars = 600))
         assertFalse(CompressCandidates.isTextHeavy(null))
+        // A lower chosen threshold admits shorter text.
+        assertTrue(CompressCandidates.isTextHeavy(TextStats(1, 20), minChars = 20))
     }
 
     @Test
     fun `recommended keeps only eligible text-heavy photos`() {
         val photos = listOf(photo(1, 500), photo(2, 500), photo(3, 500), photo(4, 50))
         val stats = mapOf(
-            1L to TextStats(3, 80),
+            1L to TextStats(3, 120),
             2L to TextStats(1, 400),
-            3L to TextStats(3, 80),
+            3L to TextStats(3, 100),
             4L to TextStats(9, 999),
         )
         assertEquals(
-            listOf(1L, 3L),
+            listOf(1L, 2L, 3L),
             CompressCandidates.recommended(photos, 100, stats).map { it.id },
+        )
+        assertEquals(
+            listOf(2L),
+            CompressCandidates.recommended(photos, 100, stats, minChars = 300).map { it.id },
         )
     }
 }

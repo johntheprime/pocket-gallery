@@ -1077,3 +1077,59 @@ compressed).
   dialogs stay in the selected language.
 
 **Commit.** `90a6d32`
+
+## F59 — Compress options & cancellation, settings access, direct OCR, neighbor trail, selection and dock (1.1.0 / 124)
+
+**Request.** Make a running compression cancellable; add compression options
+by month, by folder and by minimum text amount; make Settings reachable from
+every tab; rename "sensitivity" to similarity; remove duplicated appearance
+and compression controls from Settings, put appearance & language first and
+link the Compress page from Settings (Back returns to Settings); drop the Text
+mode button in favour of directly selecting OCR text from the photo at the
+touched position while keeping photo info available as the photo swipes;
+restore link-neighbor-photos roaming; make the Select entry neutral and make
+tap/drag selection immediate without easy scroll mistakes; rebuild the dock as
+a compact macOS-like capsule; refresh README and the interactive prototype;
+add a reusable UI/UX playbook reference triggered by `polish`.
+
+**Change.**
+- Compression: cancelable batch — Cancel marks `cancelling`, workers stop at
+  compressor cancellation checks, partial results are reported honestly, and a
+  new batch cannot start until the previous workers have unwound. New slices:
+  minimum recognized characters (default 100, persisted as `compress_min_chars`)
+  with threshold chips, and grouping by month / folder (`CompressGroups` +
+  test) with per-group counts and before/after sizes. `CompressCandidates` now
+  keys on character count; `OcrLineDao.observeStats()` feeds live stats.
+- Settings: Appearance & language moved to the top; the Compression section is
+  one “Compression & originals” row that pushes `Route.Compress` and returns
+  to Settings on Back; duplicated style row and inline compression controls /
+  safety card removed. Compress and Search tabs gained a Settings orb.
+  Similar-results wording changed from Sensitivity to Similarity in all
+  locales.
+- Viewer: removed the Text mode button; long-press on the photo selects from
+  the exact touched character (`OcrSelection` word-aware char model + rewritten
+  tests), dragging extends the span, and the bottom bar offers Copy selection
+  (n) / Copy all / Done. Photo info is the last bottom action and appears as a
+  bottom panel that follows the pager. Link neighbor photos swaps the pager to
+  the full library around the current photo and pushes a frame on `ViewerTrail`
+  (+ test) so Back returns to the previous list — repeatable across similar
+  results, neighbors and search for unlimited roaming.
+- Photos & dock: Select pill has no check icon and shows a one-line hint;
+  selection mode stays active when the last photo is deselected; in selection
+  mode a touch paints immediately and dragging paints across cells
+  (`SelectionGesture.onDown(paintImmediately)` + tests), while headers and gaps
+  still scroll and a header tap toggles its group. `LiquidDock` rebuilt as a
+  compact centered glass capsule with closer 72dp tabs and minimal bottom gap;
+  content clears the dock.
+- Playbook: added `references/ui-ux.md` (one-word trigger `polish`), bumped
+  playbook to 0.3.0, referenced from `SKILL.md` and `AGENTS.md`.
+- Docs: rebuilt `docs/ux-prototype.html` to mirror the current app (three tabs,
+  dock, selection, compress hub, search, viewer OCR/info/link, similar results,
+  settings); refreshed README.md / README-zh.md with the implemented feature
+  set, prototype link and removed the root PLAN.md description.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL
+(`CompressCandidatesTest`, `CompressGroupsTest`, `OcrSelectionTest`,
+`SelectionGestureTest`, `ViewerTrailTest`, `LocaleParityTest`).
+
+**Commit.** `PENDING`

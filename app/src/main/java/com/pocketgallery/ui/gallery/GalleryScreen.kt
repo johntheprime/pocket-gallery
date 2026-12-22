@@ -364,22 +364,34 @@ fun GalleryScreen(
                                     contentDescription = stringResource(R.string.action_cancel),
                                 )
                             }
-                            Text(
-                                text = if (state.selection.isNotEmpty()) {
-                                    stringResource(
-                                        R.string.selection_count,
-                                        Format.count(state.selection.size),
-                                    )
-                                } else {
-                                    stringResource(R.string.selection_title)
-                                },
-                                style = MaterialTheme.typography.titleLarge,
-                                modifier = Modifier
+                            Column(
+                                Modifier
                                     .weight(1f)
-                                    .padding(start = 4.dp),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                                    .padding(start = 4.dp, end = 4.dp),
+                            ) {
+                                Text(
+                                    text = if (state.selection.isNotEmpty()) {
+                                        stringResource(
+                                            R.string.selection_count,
+                                            Format.count(state.selection.size),
+                                        )
+                                    } else {
+                                        stringResource(R.string.selection_title)
+                                    },
+                                    style = MaterialTheme.typography.titleLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (state.selection.isEmpty()) {
+                                    Text(
+                                        text = stringResource(R.string.selection_hint),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                             TextButton(onClick = { vm.selectAll(visible.map { it.id }) }) {
                                 Text(stringResource(R.string.action_select_all))
                             }
@@ -402,16 +414,9 @@ fun GalleryScreen(
                                     .clickable { vm.enterSelection() },
                             ) {
                                 Row(
-                                    Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Icon(
-                                        Icons.Default.CheckCircle,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(17.dp),
-                                    )
-                                    Spacer(Modifier.width(6.dp))
                                     Text(
                                         stringResource(R.string.action_select),
                                         style = MaterialTheme.typography.labelLarge.copy(
@@ -527,11 +532,19 @@ fun GalleryScreen(
                                     startPad,
                                 )
                                 val gesture = SelectionGesture(touchSlopPx)
-                                gesture.onDown(
+                                val currentState = vm.state.value
+                                val initialPaint = gesture.onDown(
                                     down.position.x,
                                     down.position.y,
                                     photoCellsNow(topPad, startPad),
+                                    paintImmediately = currentState.selectMode,
+                                    selection = currentState.selection,
                                 )
+                                if (initialPaint != null) {
+                                    initialPaint.ids.forEach {
+                                        vm.setSelected(it, initialPaint.add)
+                                    }
+                                }
                                 var deadline = SystemClock.uptimeMillis() +
                                     viewConfiguration.longPressTimeoutMillis
                                 while (true) {

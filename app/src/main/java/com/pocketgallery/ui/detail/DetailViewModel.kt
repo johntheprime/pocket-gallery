@@ -12,9 +12,7 @@ import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.ocr.OcrHighlight
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,12 +20,15 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
- * Detail viewer over a fixed id list (the grid/album order at open time).
- * Phase 3 adds the OCR "text tab" on top of this.
+ * Detail viewer over a list of photo ids. Keeps the pager, OCR lines and
+ * score labels in sync, and owns the roaming trail used by "Link neighbor
+ * photos" and "Find similar" so back always returns to the previous frame.
  */
 class DetailViewModel(
     app: Application,
@@ -81,7 +82,7 @@ class DetailViewModel(
             com.pocketgallery.data.settings.GridDensity.LEVELS.first(),
         )
 
-    /** OCR lines of the currently viewed photo (phase 3 text tab). */
+    /** OCR lines of the currently viewed photo (direct text selection). */
     @OptIn(ExperimentalCoroutinesApi::class)
     val lines: StateFlow<List<OcrLineEntity>> = combine(photos, index) { list, idx ->
         list.getOrNull(idx)?.id
@@ -93,13 +94,14 @@ class DetailViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** True while the manual per-photo OCR in the text sheet runs. */
+    /** True while the manual per-photo OCR runs. */
     private val ocrRunningState = MutableStateFlow(false)
     val ocrRunning: StateFlow<Boolean> get() = ocrRunningState
 
     /**
-     * True while browsing the full gallery around a search hit (the viewer's
-     * "adjacent photos" link). Back returns to the search result list.
+     * True while browsing the full gallery around the current photo (the
+     * viewer's "link neighbor photos" action). Back returns to the previous
+     * list — search results, similar results, or the last linked frame.
      */
     private val neighbors = MutableStateFlow(false)
     val neighborsMode: StateFlow<Boolean> get() = neighbors
@@ -111,13 +113,15 @@ class DetailViewModel(
     private val similarScoresState = MutableStateFlow<Map<Long, Float>>(emptyMap())
     val similarScores: StateFlow<Map<Long, Float>> get() = similarScoresState
 
-    private val similarThresholdState = MutableStateFlow(com.pocketgallery.data.GalleryRepository.SIMILAR_MIN_SCORE)
+    private val similarThresholdState = MutableStateFlow(GalleryRepository.SIMILAR_MIN_SCORE)
     val similarThreshold: StateFlow<Float> get() = similarThresholdState
     private var similarJob: kotlinx.coroutines.Job? = null
+    /** The photo whose similar set is currently open (threshold re-queries). */
+    private var similarSourceId: Long? = null
 
     /** Every match down to the exploration floor; the grid groups these. */
-    private val similarRowsState = MutableStateFlow<List<com.pocketgallery.data.GalleryRepository.SimilarPhoto>>(emptyList())
-    val similarResults: StateFlow<List<com.pocketgallery.data.GalleryRepository.SimilarPhoto>> get() = similarRowsState
+    private val similarRowsState = MutableStateFlow<List<GalleryRepository.SimilarPhoto>>(emptyList())
+    val similarResults: StateFlow<List<GalleryRepository.SimilarPhoto>> get() = similarRowsState
 
     /**
      * The grouped grid is shown while [similar] is true and the pager is closed.
@@ -128,9 +132,8 @@ class DetailViewModel(
 
     /**
      * One-shot pager jump request. Both the initial start page and the
-     * search ↔ neighbours list swap use it. The fields are named so callers
-     * cannot mix up the sequence number with the target page (a plain Pair
-     * destructured the wrong way made every tap land on page 1).
+     * trail restore use it. The fields are named so callers cannot mix up the
+     * sequence number with the target page.
      */
     data class PagerJump(val seq: Int, val page: Int)
 
@@ -138,14 +141,52 @@ class DetailViewModel(
     val jumpRequest: StateFlow<PagerJump> get() = jump
     private var jumpSeq = 1
 
-    private var originalPhotos: List<PhotoEntity> = emptyList()
-    private var originalIndex: Int = session.startIndex
+    /** A complete viewer frame; pushing one before a list swap makes back lossless. */
+    private data class Snapshot(
+        val photos: List<PhotoEntity>,
+        val index: Int,
+        val neighbors: Boolean,
+        val similar: Boolean,
+        val similarGrid: Boolean,
+        val similarRows: List<GalleryRepository.SimilarPhoto>,
+        val similarScores: Map<Long, Float>,
+    )
+
+    private val trail = ViewerTrail<Snapshot>()
+
+    private fun snapshot(): Snapshot = Snapshot(
+        photos = photos.value,
+        index = index.value,
+        neighbors = neighbors.value,
+        similar = similar.value,
+        similarGrid = similarGridState.value,
+        similarRows = similarRowsState.value,
+        similarScores = similarScoresState.value,
+    )
+
+    private fun pushCurrent() {
+        trail.push(snapshot())
+    }
+
+    private fun restore(frame: Snapshot) {
+        photos.value = frame.photos
+        neighbors.value = frame.neighbors
+        similar.value = frame.similar
+        similarGridState.value = frame.similarGrid
+        similarRowsState.value = frame.similarRows
+        similarScoresState.value = frame.similarScores
+        val safe = frame.index.coerceIn(0, (frame.photos.size - 1).coerceAtLeast(0))
+        session.select(safe)
+        index.value = safe
+        jumpSeq += 1
+        jump.value = PagerJump(jumpSeq, safe)
+    }
 
     /**
      * Line indices matched by the search query this viewer was opened from
      * (search-result reverse lookup); empty outside search.
      */
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @OptIn(ExperimentalCoroutinesApi::class)
     val matchedLines: StateFlow<Set<Int>> = lines.map { list ->
         OcrHighlight.matchedPositions(list.map { it.text }, highlightQuery)
             .mapNotNull { list.getOrNull(it)?.lineIndex }
@@ -163,7 +204,7 @@ class DetailViewModel(
     /** Original copy id → compressed photo id, waiting for write consent. */
     private var pendingRestore: Pair<Long, Long>? = null
 
-    /** True while the current photo is being compressed in place. */
+    /** True while the current photo is being compressed/restored in place. */
     private val compressState = MutableStateFlow(false)
     val compressing: StateFlow<Boolean> get() = compressState
 
@@ -216,7 +257,8 @@ class DetailViewModel(
             }
         }
         viewModelScope.launch {
-            similarThresholdState.value = Container.repository.settings.similarMinScorePercent.first() / 100f
+            similarThresholdState.value =
+                Container.repository.settings.similarMinScorePercent.first() / 100f
         }
         viewModelScope.launch {
             val seen = runCatching { Container.settings.viewerGuideSeen.first() }.getOrDefault(false)
@@ -239,9 +281,10 @@ class DetailViewModel(
     }
 
     /**
-     * Search-result viewer → browse the full gallery around the current hit.
-     * The list swap keeps the same photo; [exitNeighbors] returns to the
-     * search hit that was on screen when the link was tapped.
+     * Link neighbor photos: swap the pager to the full library around the
+     * current photo, keeping the same photo. The previous list is pushed so
+     * back returns to it (and linking from similar results / neighbors can
+     * repeat without limit).
      */
     fun enterNeighbors() {
         if (neighbors.value) return
@@ -252,38 +295,36 @@ class DetailViewModel(
             val all = Container.repository.observeGallery().first()
             val target = all.indexOfFirst { it.id == current.id }
             if (target < 0) return@launch
-            originalPhotos = photos.value
-            originalIndex = index.value
+            pushCurrent()
             similar.value = false
+            similarGridState.value = false
             neighbors.value = true
             photos.value = all
+            session.select(target)
             index.value = target
-                jumpSeq += 1
+            jumpSeq += 1
             jump.value = PagerJump(jumpSeq, target)
         }
     }
 
-    /** Leave neighbour/similar browsing and restore the original list. */
-    fun exitNeighbors() {
-        if (!neighbors.value && !similar.value) return
-        neighbors.value = false
-        similar.value = false
-        similarGridState.value = false
-        similarRowsState.value = emptyList()
-        similarScoresState.value = emptyMap()
-        val back = originalIndex.coerceIn(0, (originalPhotos.size - 1).coerceAtLeast(0))
-        photos.value = originalPhotos
-        index.value = back
-        jumpSeq += 1
-        jump.value = PagerJump(jumpSeq, back)
+    /**
+     * Go back one step in the roaming trail. Returns false when there is no
+     * previous frame (the caller then leaves the viewer).
+     */
+    fun exitNeighbors(): Boolean {
+        val frame = trail.pop() ?: return false
+        restore(frame)
+        return true
     }
+
+    /** Alias for callers that pop one trail step. */
+    fun goBack(): Boolean = exitNeighbors()
 
     /**
      * Find semantically similar photos (CLIP embedding) and show them as a
      * confidence-grouped grid. Results are collected down to
      * [GalleryRepository.SIMILAR_EXPLORE_FLOOR] so the grid can fold the bands
-     * below the user's default threshold instead of hiding them; the pager's
-     * slider still filters from there.
+     * below the user's default threshold instead of hiding them.
      */
     fun findSimilar() {
         if (similar.value) return
@@ -300,14 +341,14 @@ class DetailViewModel(
                 token.value += 1
                 return@launch
             }
-            originalPhotos = photos.value
-            originalIndex = index.value
+            pushCurrent()
+            similarSourceId = current.id
             neighbors.value = false
             similar.value = true
             similarGridState.value = true
             similarRowsState.value = results
             similarScoresState.value = results.associate { it.photo.id to it.score }
-            }
+        }
     }
 
     /** Pager -> grouped grid (the grid is the results home for this source). */
@@ -322,6 +363,7 @@ class DetailViewModel(
         if (target < 0) return
         similarGridState.value = false
         photos.value = rows.map { it.photo }
+        session.select(target)
         index.value = target
         jumpSeq += 1
         jump.value = PagerJump(jumpSeq, target)
@@ -334,14 +376,14 @@ class DetailViewModel(
         // On the grouped grid the threshold only controls which bands are
         // folded; it is applied next time a result is opened.
         if (similarGridState.value) return
-        val source = originalPhotos.getOrNull(originalIndex) ?: photos.value.getOrNull(index.value) ?: return
+        val sourceId = similarSourceId ?: return
         similarJob?.cancel()
         similarJob = viewModelScope.launch {
             // Same exploration window as the grouped grid: the slider is a pure
-            // floor, so 50% really means 50% instead of being cut by the
-            // old relative-to-best filter.
+            // floor, so 50% really means 50% instead of being cut by the old
+            // relative-to-best filter.
             val results = Container.repository.similarPhotos(
-                source.id,
+                sourceId,
                 limit = GalleryRepository.SIMILAR_EXPLORE_LIMIT,
                 minScore = clamped,
                 relativeMin = 0f,
@@ -355,18 +397,20 @@ class DetailViewModel(
                 return@launch
             }
             similarScoresState.value = results.associate { it.photo.id to it.score }
+            similarRowsState.value = results
             photos.value = results.map { it.photo }
             val safe = index.value.coerceIn(0, results.lastIndex)
+            session.select(safe)
             index.value = safe
-                jumpSeq += 1
+            jumpSeq += 1
             jump.value = PagerJump(jumpSeq, safe)
         }
     }
 
     /**
-     * Manual per-photo OCR from the text sheet. OCR only reads the file and
-     * writes the local index, so it needs no MediaStore write consent and must
-     * never run the compression path.
+     * Manual per-photo OCR. OCR only reads the file and writes the local
+     * index, so it needs no MediaStore write consent and must never run the
+     * compression path.
      */
     fun ocrCurrent() {
         val current = photos.value.getOrNull(index.value) ?: return
@@ -420,7 +464,7 @@ class DetailViewModel(
         }
     }
 
-    /** Result of the system write-consent dialog (detail compression / archive). */
+    /** Result of the system write-consent dialog (detail compression / restore). */
     fun onWriteResult(granted: Boolean) {
         pendingWrite.value = null
         if (!granted) {

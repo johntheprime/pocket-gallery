@@ -35,13 +35,39 @@ class SelectionGesture(private val touchSlopPx: Float) {
     private var paintAdd = false
     private var lastPaintIndex = -1
 
-    /** New gesture; [cells] are the visible photo cells at down time. */
-    fun onDown(x: Float, y: Float, cells: List<SelectionSwipe.Cell>) {
+    /**
+     * New gesture; [cells] are the visible photo cells at down time.
+     *
+     * [paintImmediately] is used in explicit selection mode: touching a photo
+     * starts painting at once (select or deselect the touched cell), so batch
+     * selection is a simple swipe and a tap is a simple pick — no long press.
+     * A down over a header/gap still stays PRESSED so the grid can scroll or
+     * the header can toggle its group. Returns the initial paint event when
+     * painting started immediately.
+     */
+    fun onDown(
+        x: Float,
+        y: Float,
+        cells: List<SelectionSwipe.Cell>,
+        paintImmediately: Boolean = false,
+        selection: Set<Long> = emptySet(),
+    ): Event.Paint? {
         downX = x
         downY = y
         downCell = SelectionSwipe.cellAt(cells, x, y)
         paintAdd = false
+        lastPaintIndex = -1
+        if (paintImmediately) {
+            val cell = downCell
+            if (cell != null) {
+                paintAdd = SelectionSwipe.selectMode(selection, cell.photoId)
+                lastPaintIndex = cell.index
+                state = State.PAINTING
+                return Event.Paint(listOf(cell.photoId), paintAdd)
+            }
+        }
         state = State.PRESSED
+        return null
     }
 
     /** Returns true when the pointer left the touch slop and became a scroll. */

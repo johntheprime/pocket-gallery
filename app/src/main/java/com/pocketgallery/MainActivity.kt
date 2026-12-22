@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -131,6 +132,8 @@ private sealed interface Route {
         val sessionId: Long = 0L,
     ) : Route
     data object Settings : Route
+    /** Compress hub pushed from Settings; back returns to Settings. */
+    data object Compress : Route
     data object Originals : Route
 }
 
@@ -245,6 +248,7 @@ private fun MainTabs(app: android.app.Application) {
                             },
                             onOpenPhotos = { tab = Tab.Photos },
                             onOpenOriginals = { backStack.add(Route.Originals) },
+                            onOpenSettings = { backStack.add(Route.Settings) },
                             modifier = Modifier.fillMaxSize(),
                         )
                         Tab.Search -> saveableState.SaveableStateProvider("search") {
@@ -263,6 +267,7 @@ private fun MainTabs(app: android.app.Application) {
                                     )
                                 },
                                 onBack = null,
+                                onOpenSettings = { backStack.add(Route.Settings) },
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
@@ -272,7 +277,26 @@ private fun MainTabs(app: android.app.Application) {
                     SettingsScreen(
                         app = app,
                         onBack = { backStack.removeLastOrNull() },
+                        onOpenCompress = { backStack.add(Route.Compress) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                is Route.Compress -> saveableState.SaveableStateProvider("compress-pushed") {
+                    CompressScreen(
+                        app = app,
+                        onChoosePhotos = {
+                            tab = Tab.Photos
+                            backStack.clear()
+                            backStack.add(Route.Root)
+                            enterSelectionTick += 1
+                        },
+                        onOpenPhotos = {
+                            tab = Tab.Photos
+                            backStack.clear()
+                            backStack.add(Route.Root)
+                        },
                         onOpenOriginals = { backStack.add(Route.Originals) },
+                        onBack = { backStack.removeLastOrNull() },
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -300,10 +324,11 @@ private fun MainTabs(app: android.app.Application) {
 }
 
 /**
- * Floating liquid-glass dock: a translucent pill inset from the edges with a
- * soft highlight border, shadow and an animated primary-container pill behind
- * the active tab. Hidden while selecting (the selection bar takes over), while
- * the keyboard is up, and on pushed screens.
+ * macOS-like floating dock: a compact translucent glass capsule sized to its
+ * three tabs and centered just above the gesture bar (no full-width bar and no
+ * extra bottom gap). Tabs sit close together so both thumbs reach all three.
+ * Hidden while selecting (the selection bar takes over), while the keyboard is
+ * up, and on pushed screens.
  */
 @Composable
 private fun LiquidDock(
@@ -312,7 +337,7 @@ private fun LiquidDock(
 ) {
     val scheme = MaterialTheme.colorScheme
     val dark = isSystemInDarkTheme()
-    val shape = RoundedCornerShape(32.dp)
+    val shape = RoundedCornerShape(30.dp)
     val glass = Brush.verticalGradient(
         listOf(
             scheme.surface.copy(alpha = if (dark) 0.86f else 0.92f),
@@ -329,25 +354,25 @@ private fun LiquidDock(
         Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp)
-            .padding(top = 2.dp, bottom = 10.dp),
+            .padding(bottom = 6.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Row(
             Modifier
-                .fillMaxWidth()
                 .shadow(
-                    elevation = 16.dp,
+                    elevation = 18.dp,
                     shape = shape,
                     clip = false,
-                    ambientColor = Color.Black.copy(alpha = 0.20f),
-                    spotColor = Color.Black.copy(alpha = 0.24f),
+                    ambientColor = Color.Black.copy(alpha = 0.22f),
+                    spotColor = Color.Black.copy(alpha = 0.26f),
                 )
                 .clip(shape)
                 .background(glass, shape)
                 .border(1.dp, rim, shape)
-                .height(62.dp)
-                .padding(horizontal = 6.dp, vertical = 5.dp),
+                .height(58.dp)
+                .padding(horizontal = 5.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Tab.entries.forEach { t ->
                 val selected = tab == t
@@ -373,27 +398,32 @@ private fun LiquidDock(
                 }
                 Column(
                     Modifier
-                        .weight(1f)
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(26.dp))
+                        .width(72.dp)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(25.dp))
                         .clickable { onSelect(t) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Box(
                         Modifier
-                            .width(56.dp)
-                            .height(28.dp)
+                            .width(44.dp)
+                            .height(26.dp)
                             .background(pillColor, RoundedCornerShape(50)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(icon, contentDescription = label, tint = contentColor, modifier = Modifier.size(20.dp))
+                        Icon(
+                            icon,
+                            contentDescription = label,
+                            tint = contentColor,
+                            modifier = Modifier.size(19.dp),
+                        )
                     }
                     Spacer(Modifier.height(2.dp))
                     Text(
                         label,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                             letterSpacing = 0.1.sp,
                         ),

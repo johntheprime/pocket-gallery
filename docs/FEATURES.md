@@ -1179,4 +1179,4 @@ selection mode, Back from pushed Compress returns to Settings, English and
 Simplified Chinese layouts. Prototype exercised in headless Chrome with no JS
 errors; screenshots of top, options, bottom, and running states reviewed.
 
-**Commit.** `PENDING`
+**Commit.** `90c9a64`

@@ -22,11 +22,11 @@ PocketGallery 能读懂截图、小票和文档里的文字，找出视觉上相
 
 ## 状态
 
-当前发行版本：**1.1.0**。各条目的实现、测试、构建与提交跟踪见 [docs/TODO.md](docs/TODO.md)，修复记录见 [docs/FIXES.md](docs/FIXES.md)。
+当前发行版本：**1.2.0**。各条目的实现、测试、构建与提交跟踪见 [docs/TODO.md](docs/TODO.md)，修复记录见 [docs/FIXES.md](docs/FIXES.md)。
 
 ## 发布
 
-签名 APK 由 [`.github/workflows/release.yml`](.github/workflows/release.yml) 发布。推送与 `versionName` 匹配的标签（例如 `v1.1.0`）或手动运行工作流；发行说明位于 `.github/release-notes/v<version>.md`。签名密钥说明见 [secrets/README.md](secrets/README.md)。
+签名 APK 由 [`.github/workflows/release.yml`](.github/workflows/release.yml) 发布。推送与 `versionName` 匹配的标签（例如 `v1.2.0`）或手动运行工作流；发行说明位于 `.github/release-notes/v<version>.md`。签名密钥说明见 [secrets/README.md](secrets/README.md)。
 
 ## 构建
 

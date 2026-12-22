@@ -1253,3 +1253,25 @@ again.
 `resources.getString`, and set `windowSoftInputMode="adjustNothing"` so
 `imePadding()` owns the IME inset exactly once.
 
+## B30 — Compress page overloaded and one stray tap away from the gallery (1.2.0 / 125)
+
+**Symptom.** The Compress page felt like a pile of controls bolted onto the
+original hub, and it was easy to end up in the Photos gallery by mistake.
+
+**Cause.** Later features were appended as separate flat Material cards,
+mixing `TextButton` / `OutlinedButton` / flat `Card` styles that did not match
+the Settings/Originals card system. Two navigation traps compounded it: the
+full-width "Choose photos" text button sat directly under the primary Compress
+button; the finished state put a filled "Open Photos" button in the primary
+button slot, so a lingering tap after confirming compression landed straight
+in the gallery; and the list's 24dp bottom padding let the floating dock cover
+the bottom cards, so taps meant for them hit the dock's Photos tab.
+
+**Fix.** Rebuilt `CompressScreen` as a sectioned page in the shared design
+language (Overview / Batch options / Storage & originals / Hand-pick), moved
+hand-picking to its own clearly labelled bottom row whose subtitle states it
+opens Photos in selection mode, replaced the done-state primary CTA with a
+tonal "View originals" plus a quiet text "Open Photos", and gave tab content
+116dp bottom clearance (32dp when pushed from Settings) so nothing sits under
+the dock. Verified on device in English and Simplified Chinese; the prototype
+mirrors the same layout and was checked in headless Chrome.

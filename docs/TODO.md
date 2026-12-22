@@ -438,3 +438,23 @@ refactor (F46–F58). Built and installed; F53–F58 on-device checks remain ope
   (major bump for the completed three-door UI/UX refactor F46–F58).
 - [ ] F53–F58 on-device verification remains open (see the checklist above).
 
+## 1.1.0–1.2.0 — F59–F60 (current round)
+
+- [x] F59: compress cancellation + options (month, folder, min characters
+  default 100); Settings accessible from all tabs with Appearance & language
+  first and a Compression link that returns to Settings; Similarity naming;
+  direct long-press OCR selection, photo info following the pager, and link
+  neighbor photos with a roaming trail; selection-mode tap/drag paint and a
+  compact macOS-style dock; README/prototype refresh and the `polish` playbook
+  reference. Version 1.1.0 / 124.
+- [x] F60: Compress page redesigned into Overview / Batch options / Storage &
+  originals / Hand-pick in the shared card system; hand-pick moved to a
+  deliberate bottom row; quiet done-state "Open Photos"; dock clearance fixed.
+  Version 1.2.0 / 125.
+- [ ] F59–F60 Verify on-device: Settings opens from Photos, Compress and
+  Search; Compress shows the four sections with the recommended batch, text
+  threshold chips, expandable month/folder rows, kept-originals row and the
+  separate Hand-pick row; threshold changes update the recommended count;
+  compression progress can be cancelled; pushed Compress from Settings returns
+  to Settings; README links open the prototype; `polish` loads the UI/UX
+  playbook reference.

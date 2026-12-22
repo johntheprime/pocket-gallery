@@ -341,3 +341,19 @@ installed. Checked boxes await your on-device check.**
       added `SelectionGestureTest` (`docs/FEATURES.md` F47).
 - [x] Version bumped to 0.35.0 / 111 (fix/refactor → minor because selection
       enters with zero selected and chrome changes shipped together).
+
+
+## UX refactor — F48 viewer backdrop, chrome and OCR sheet (0.36.0 / 112)
+
+- [ ] F48 Verify on-device: no black surround on normal photos; blurred
+      backdrop legible; bottom bar has three labeled actions; overflow shows
+      Details + adjacent; tapping photo/Back closes the sheet; OCR text
+      selects smoothly across lines, Copy all works, empty OCR recognizes
+      with a spinner, no confidence percentages; details sheet shows info;
+      restore prompt still works. Check this box after verification.
+- [x] Replaced black viewer scaffold with blurred/neutral backdrop, fixed
+      labeled action bar, overflow menu, single shared sheet for Details and
+      OCR, single selectable OCR document; removed hint toasts/action-order UI
+      from viewer and fixed `ocrCurrent()` to run OCR instead of compression
+      (`docs/FEATURES.md` F48).
+- [x] Version bumped to 0.36.0 / 112 (feature → minor bump).

@@ -740,3 +740,41 @@ with one state machine.
 On-device gesture feel verification pending.
 
 **Commit.** `cd09dea`
+
+
+## F48 — Viewer backdrop, chrome and OCR sheet
+
+**Request.** Viewer always showed a black frame around photos, with icon-only
+controls, configurable button order, hint toasts and a buggy tap-copy OCR
+sheet. Replace the viewer shell and text sheet.
+
+**Change.**
+- Removed the `Color.Black` scaffold/bars: the viewer now uses a neutral dark
+  backdrop with a small downscaled blurred copy of the current photo
+  (`Modifier.blur`, API 31+) and opaque neutral fallback for older APIs,
+  videos and loading. Chrome uses a translucent neutral dark surface, not
+  black.
+- Top bar: back, `N / M` counter (plus `% similar` chip in Find similar), and
+  an overflow menu with `Photo info` and `Browse adjacent` / `Back to search
+  photo` (search viewers only). `HintIconButton`, configurable
+  `ViewerAction` order and the archive action are gone from the viewer.
+- Bottom bar: three labeled actions — `Find similar`, `Text`, and
+  `Compress` / `Restore original` (spinner while compressing; `Compressed`
+  when no original is kept; videos get `Find similar` + `Details`).
+  `Discard original` is removed from the viewer.
+- Details and Text share one bottom sheet (`ViewerBottomSheet`): drag handle,
+  rounded top, max 70% height, own scroll, dismissed by tapping the photo /
+  scrim or Back. OCR is a single `SelectionContainer` document with
+  `Copy all`, native text selection, no per-line click handlers and no
+  confidence percentages; empty OCR shows a `Recognize this photo` action
+  that actually runs OCR (previously the handler mistakenly ran the
+  compression path) with a running state.
+- Removed per-line selected state and `ViewerActionOrderTest`; added
+  `ocrRunning` state and fixed `DetailViewModel.ocrCurrent()` to call
+  `OcrPipeline.recognizePhoto` (no write consent needed).
+- New strings in all four locales for the text sheet and similar chip.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+On-device verification pending.
+
+**Commit.** `PENDING`

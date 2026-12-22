@@ -7,12 +7,9 @@ import androidx.lifecycle.viewModelScope
 import com.pocketgallery.Container
 import com.pocketgallery.R
 import com.pocketgallery.data.GalleryRepository
-import com.pocketgallery.data.GalleryRepository.ArchiveResult
 import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.ocr.OcrHighlight
-import com.pocketgallery.data.settings.ViewerAction
-import com.pocketgallery.ui.common.ArchiveFeedback
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
@@ -37,7 +34,6 @@ class DetailViewModel(
     private val photoIds: List<Long>,
     startIndex: Int,
     private val highlightQuery: String? = null,
-    private val filterArchived: Boolean = false,
 ) : AndroidViewModel(app) {
 
     data class UiState(
@@ -69,14 +65,6 @@ class DetailViewModel(
 
     val state: StateFlow<UiState> get() = stateFlow
 
-    /** User-configured order of the bottom bar buttons. */
-    val viewerActionOrder: StateFlow<List<ViewerAction>> =
-        Container.settings.viewerActionOrder.stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5_000),
-            ViewerAction.DEFAULT_ORDER,
-        )
-
     /** Grid density for the grouped similar-results screen. */
     val gridColumns: StateFlow<Int> =
         Container.settings.gridColumns.stateIn(
@@ -97,9 +85,9 @@ class DetailViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Selected line for the tap-to-highlight overlay, or null. */
-    private val selectedLine = MutableStateFlow<Int?>(null)
-    val selectedLineIndex: StateFlow<Int?> get() = selectedLine
+    /** True while the manual per-photo OCR in the text sheet runs. */
+    private val ocrRunningState = MutableStateFlow(false)
+    val ocrRunning: StateFlow<Boolean> get() = ocrRunningState
 
     /**
      * True while browsing the full gallery around a search hit (the viewer's
@@ -160,9 +148,6 @@ class DetailViewModel(
     private val pendingWrite = MutableStateFlow<PendingIntent?>(null)
     val writeRequest: StateFlow<PendingIntent?> get() = pendingWrite
 
-    /** Archive/unarchive waiting for the write-consent result. */
-    private var pendingArchive: Pair<Long, Boolean>? = null
-
     /** In-place writes share one consent launcher: know which job to resume. */
     private enum class PendingWriteOp { COMPRESS, RESTORE }
     private var pendingWriteOp = PendingWriteOp.COMPRESS
@@ -188,7 +173,6 @@ class DetailViewModel(
     fun setIndex(i: Int) {
         session.select(i)
         index.value = i
-        selectedLine.value = null
     }
 
     /**
@@ -211,8 +195,7 @@ class DetailViewModel(
             neighbors.value = true
             photos.value = all
             index.value = target
-            selectedLine.value = null
-            jumpSeq += 1
+                jumpSeq += 1
             jump.value = PagerJump(jumpSeq, target)
         }
     }
@@ -228,7 +211,6 @@ class DetailViewModel(
         val back = originalIndex.coerceIn(0, (originalPhotos.size - 1).coerceAtLeast(0))
         photos.value = originalPhotos
         index.value = back
-        selectedLine.value = null
         jumpSeq += 1
         jump.value = PagerJump(jumpSeq, back)
     }
@@ -262,8 +244,7 @@ class DetailViewModel(
             similarGridState.value = true
             similarRowsState.value = results
             similarScoresState.value = results.associate { it.photo.id to it.score }
-            selectedLine.value = null
-        }
+            }
     }
 
     /** Pager -> grouped grid (the grid is the results home for this source). */
@@ -279,7 +260,6 @@ class DetailViewModel(
         similarGridState.value = false
         photos.value = rows.map { it.photo }
         index.value = target
-        selectedLine.value = null
         jumpSeq += 1
         jump.value = PagerJump(jumpSeq, target)
     }
@@ -315,48 +295,50 @@ class DetailViewModel(
             photos.value = results.map { it.photo }
             val safe = index.value.coerceIn(0, results.lastIndex)
             index.value = safe
-            selectedLine.value = null
-            jumpSeq += 1
+                jumpSeq += 1
             jump.value = PagerJump(jumpSeq, safe)
         }
     }
 
-    fun toggleSelectedLine(lineIndex: Int) {
-        selectedLine.value = if (selectedLine.value == lineIndex) null else lineIndex
-    }
-
-    /** Manual per-photo OCR from the detail view (phase 3). */
+    /**
+     * Manual per-photo OCR from the text sheet. OCR only reads the file and
+     * writes the local index, so it needs no MediaStore write consent and must
+     * never run the compression path.
+     */
     fun ocrCurrent() {
         val current = photos.value.getOrNull(index.value) ?: return
+        if (current.isVideo || ocrRunningState.value) return
+        ocrRunningState.value = true
         viewModelScope.launch {
             try {
-                Container.ocrPipeline.recognizePhoto(current.id)
+                val status = withContext(Dispatchers.IO) {
+                    Container.ocrPipeline.recognizePhoto(current.id)
+                }
+                Container.repository.photo(current.id)?.let { refreshed ->
+                    photos.value = photos.value.map {
+                        if (it.id == refreshed.id) refreshed else it
+                    }
+                }
+                message.value = if (status == com.pocketgallery.data.model.OcrStatus.FAILED) {
+                    R.string.selection_ocr_done to listOf<Any>(0, 1)
+                } else {
+                    R.string.selection_ocr_done to listOf<Any>(1, 0)
+                }
+                token.value += 1
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 fail(e)
+            } finally {
+                ocrRunningState.value = false
             }
         }
     }
 
-    /**
-     * Compress the photo currently on screen in place (round 10). Uses the
-     * global target and keeps the original in the originals album, mirroring
-     * the batch default.
-     *
-     * Always ask for the batch write consent first, exactly like the gallery
-     * selection path: a successful `rw` probe does not prove that MediaStore
-     * will accept the in-place overwrite or the follow-up re-scan that restores
-     * DATE_TAKEN. With MANAGE_MEDIA + ACCESS_MEDIA_LOCATION the request is
-     * silent. [onWriteResult] continues the job. If the request itself fails
-     * but the photo is really writable, fall back to the direct path.
-     */
+    /** Compress the current photo in place (viewer bottom action). */
     fun compressCurrent() {
         val current = photos.value.getOrNull(index.value) ?: return
-        if (current.isVideo) {
-            message.value = R.string.detail_readonly_video to emptyList()
-            token.value += 1
-            return
-        }
-        if (compressState.value) return
+        if (current.isVideo || compressState.value) return
         pendingWriteOp = PendingWriteOp.COMPRESS
         pendingRestore = null
         viewModelScope.launch {
@@ -378,17 +360,6 @@ class DetailViewModel(
     /** Result of the system write-consent dialog (detail compression / archive). */
     fun onWriteResult(granted: Boolean) {
         pendingWrite.value = null
-        val archive = pendingArchive
-        pendingArchive = null
-        if (archive != null) {
-            if (granted) {
-                applyArchived(archive.first, archive.second)
-            } else {
-                message.value = R.string.archive_write_denied to emptyList()
-                token.value += 1
-            }
-            return
-        }
         if (!granted) {
             pendingRestore = null
             pendingWriteOp = PendingWriteOp.COMPRESS
@@ -566,50 +537,6 @@ class DetailViewModel(
 
     fun consumeMessage() {
         message.value = null
-    }
-
-    fun setArchived(photoId: Long, archived: Boolean) {
-        pendingWrite.value = null
-        pendingArchive = photoId to archived
-        viewModelScope.launch {
-            try {
-                pendingWrite.value = Container.repository.prepareWrite(listOf(photoId))
-            } catch (e: CancellationException) {
-                pendingArchive = null
-                throw e
-            } catch (e: Exception) {
-                // Consent may already be held; fall back to a direct move.
-                pendingArchive = null
-                applyArchived(photoId, archived)
-            }
-        }
-    }
-
-    private fun applyArchived(photoId: Long, archived: Boolean) {
-        viewModelScope.launch {
-            val result = try {
-                Container.repository.setArchived(listOf(photoId), archived)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                ArchiveResult()
-            }
-            val (res, args) = if (result.updated == 0) {
-                ArchiveFeedback.failure(getApplication(), archived)
-            } else {
-                ArchiveFeedback.message(getApplication(), archived, result)
-            }
-            message.value = res to args
-            token.value += 1
-            // The viewer shows only the active filter's contents, so a
-            // successful flag change removes the photo from the local list
-            // only when its new flag no longer matches the filter the viewer
-            // was opened under. Search/album viewers keep the photo because
-            // their list is not defined by the archive flag.
-            if (result.updated > 0 && archived != filterArchived) {
-                photos.value = photos.value.filterNot { it.id == photoId }
-            }
-        }
     }
 
     private fun fail(e: Exception) {

@@ -1132,4 +1132,4 @@ add a reusable UI/UX playbook reference triggered by `polish`.
 (`CompressCandidatesTest`, `CompressGroupsTest`, `OcrSelectionTest`,
 `SelectionGestureTest`, `ViewerTrailTest`, `LocaleParityTest`).
 
-**Commit.** `PENDING`
+**Commit.** `8b08916`

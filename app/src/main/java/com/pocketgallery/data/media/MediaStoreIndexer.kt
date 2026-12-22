@@ -2,11 +2,9 @@ package com.pocketgallery.data.media
 
 import android.content.Context
 import com.pocketgallery.data.db.PagedIds
-import com.pocketgallery.data.db.dao.AlbumDao
 import com.pocketgallery.data.db.dao.OcrLineDao
 import com.pocketgallery.data.db.dao.PhotoDao
 import com.pocketgallery.data.db.dao.SearchDao
-import com.pocketgallery.data.db.entity.AlbumEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.search.SearchDocWriter
 import com.pocketgallery.data.settings.IndexState
@@ -62,22 +60,6 @@ internal fun normalizedFresh(old: PhotoEntity, fresh: PhotoEntity): PhotoEntity 
     }
 
 /**
- * An archive move changes only the folder. MediaProvider may stamp a new
- * DATE_MODIFIED on the move; without this normalisation the indexer would treat
- * the relocation as a file edit and delete the photo's OCR text.
- */
-internal fun normalizedArchiveMove(old: PhotoEntity, fresh: PhotoEntity): PhotoEntity =
-    if (
-        old.relativePath != fresh.relativePath &&
-        old.sizeBytes == fresh.sizeBytes &&
-        old.displayName == fresh.displayName
-    ) {
-        fresh.copy(dateModifiedMs = old.dateModifiedMs)
-    } else {
-        fresh
-    }
-
-/**
  * Merge a freshly queried row into the indexed state; null when the merged row
  * would be identical to [old] and must not be written or counted.
  *
@@ -93,8 +75,6 @@ internal fun mergeIndexedPhoto(old: PhotoEntity, fresh: PhotoEntity): PhotoEntit
     val merged = when {
         old.fileChanged(effectiveFresh) ->
             preserveCompressionMetadata(old, effectiveFresh).copy(
-                archived = old.archived,
-                originalRelativePath = old.originalRelativePath,
                 originalBackupId = old.originalBackupId,
                 originalBackupSizeBytes = old.originalBackupSizeBytes,
                 originalBackupName = old.originalBackupName,
@@ -104,8 +84,6 @@ internal fun mergeIndexedPhoto(old: PhotoEntity, fresh: PhotoEntity): PhotoEntit
             preserveCompressionMetadata(old, effectiveFresh).copy(
                 styleTag = old.styleTag,
                 ocrStatus = old.ocrStatus,
-                archived = old.archived,
-                originalRelativePath = old.originalRelativePath,
                 originalBackupId = old.originalBackupId,
                 originalBackupSizeBytes = old.originalBackupSizeBytes,
                 originalBackupName = old.originalBackupName,
@@ -124,17 +102,15 @@ internal fun mergeIndexedPhoto(old: PhotoEntity, fresh: PhotoEntity): PhotoEntit
  * - A full `_ID` projection runs every sync to detect deletions.
  * - Blocklisted folders and `.nomedia` directories are skipped.
  * - Videos are indexed read-only (view/album only, never OCR/compress/move).
- * - System albums track MediaStore buckets, including renames.
  */
 class MediaStoreIndexer(
     private val context: Context,
     private val photoDao: PhotoDao,
-    private val albumDao: AlbumDao,
     private val ocrLineDao: OcrLineDao,
     searchDao: SearchDao,
     private val settings: SettingsStore,
 ) {
-    private val docWriter = SearchDocWriter(photoDao, albumDao, searchDao)
+    private val docWriter = SearchDocWriter(photoDao, searchDao)
 
     suspend fun sync(): SyncResult = withContext(Dispatchers.IO) {
         val blocklist = settings.blocklistOnce()
@@ -200,10 +176,10 @@ class MediaStoreIndexer(
                 if (fresh.backupOfPhotoId == null) staleIds.add(row.id)
                 continue
             }
-            val fresh = normalizedFresh(old, normalizedArchiveMove(old, row.toEntity()))
-            // mergeIndexedPhoto keeps archive/OCR state and the original
-            // capture date, and drops re-queried boundary rows that merge back
-            // into exactly what we already have.
+            val fresh = normalizedFresh(old, row.toEntity())
+            // mergeIndexedPhoto keeps OCR state and the original capture date,
+            // and drops re-queried boundary rows that merge back into exactly
+            // what we already have.
             val merged = mergeIndexedPhoto(old, fresh) ?: continue
             changed.add(merged)
             // A real file change voids OCR text and style tag; a metadata-only
@@ -265,15 +241,12 @@ class MediaStoreIndexer(
             emptyList()
         }
         if (deletedIds.isNotEmpty()) {
-            // Cascades ocr_lines / album_members / search_doc via FKs. Chunked
+            // Cascades ocr_lines / search_doc / embeddings via FKs. Chunked
             // so a large rescan never hits SQLite's parameter limit.
             for (chunk in deletedIds.chunked(900)) {
                 photoDao.deleteByIds(chunk)
             }
         }
-
-        // --- system albums track buckets ---------------------------------
-        syncSystemAlbums()
 
         settings.saveIndexState(IndexState(maxIdSeen = maxId, maxModifiedSec = maxModified))
         SyncResult(
@@ -284,36 +257,5 @@ class MediaStoreIndexer(
         )
     }
 
-    /** Insert missing system albums; rename when MediaStore renamed a bucket. */
-    private suspend fun syncSystemAlbums() {
-        for (bucket in photoDao.distinctBuckets()) {
-            // One odd bucket must never abort the whole sync (the reported
-            // "UNIQUE constraint failed: albums.name" came from renaming a
-            // system album onto a name already used by another album).
-            runCatching { syncSystemAlbum(bucket) }
-        }
-    }
 
-    private suspend fun syncSystemAlbum(bucket: PhotoDao.BucketRef) {
-        val current = albumDao.systemByBucket(bucket.bucketId)
-        if (current != null) {
-            val taken = albumDao.all().asSequence()
-                .filter { it.id != current.id }
-                .map { it.name }
-                .toSet()
-            val desired = AlbumNames.uniqueFor(bucket.bucketName, bucket.bucketId, taken)
-            if (current.name != desired) albumDao.update(current.copy(name = desired))
-            return
-        }
-        val taken = albumDao.all().map { it.name }.toSet()
-        val name = AlbumNames.uniqueFor(bucket.bucketName, bucket.bucketId, taken)
-        albumDao.insert(
-            AlbumEntity(
-                name = name,
-                isSystem = true,
-                bucketId = bucket.bucketId,
-                createdAtMs = System.currentTimeMillis(),
-            ),
-        )
-    }
 }

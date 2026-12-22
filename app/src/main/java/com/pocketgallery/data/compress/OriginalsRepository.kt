@@ -6,13 +6,9 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
 import androidx.exifinterface.media.ExifInterface
-import com.pocketgallery.data.db.dao.AlbumDao
 import com.pocketgallery.data.db.dao.PhotoDao
-import com.pocketgallery.data.db.entity.AlbumEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.media.MediaOverwrite
-import com.pocketgallery.data.media.AlbumNames
-import com.pocketgallery.data.media.ArchiveAlbum
 import com.pocketgallery.data.media.MediaStoreRow
 import com.pocketgallery.data.media.OriginalsAlbum
 import com.pocketgallery.data.model.OcrStatus
@@ -59,8 +55,6 @@ internal fun restoredEntity(
     dateModifiedMs = fresh.dateModifiedMs,
     styleTag = compressed.styleTag,
     ocrStatus = compressed.ocrStatus,
-    archived = compressed.archived,
-    originalRelativePath = compressed.originalRelativePath,
     compressedAtMs = null,
     originalSizeBytes = null,
     originalDateTakenMs = null,
@@ -86,7 +80,6 @@ internal fun releaseableBackupIds(photos: List<PhotoEntity>): List<Long> =
 class OriginalsRepository(
     private val context: Context,
     private val photoDao: PhotoDao,
-    private val albumDao: AlbumDao,
     private val settings: SettingsStore,
 ) {
 
@@ -111,7 +104,7 @@ class OriginalsRepository(
     /** Resolve (and remember) the originals album name, never clobbering a system album. */
     suspend fun albumName(): String = withContext(Dispatchers.IO) {
         settings.originalsAlbumNamePersisted()?.takeIf { it.isNotBlank() }?.let { return@withContext it }
-        val existing = ArchiveAlbum.systemBuckets(context.contentResolver) +
+        val existing = systemBucketNames() +
             photoDao.distinctBuckets().map { it.bucketName }
         val name = OriginalsAlbum.resolveName(existing)
         settings.setOriginalsAlbumName(name)
@@ -147,7 +140,6 @@ class OriginalsRepository(
                     bytes = publishedBytes,
                 ) ?: return@withContext null
                 insertedId = id
-                ensureAlbumRow(id, album)
                 photoDao.upsertAll(
                     listOf(
                         PhotoEntity(
@@ -238,19 +230,32 @@ class OriginalsRepository(
         fixes.size
     }
 
-    private suspend fun ensureAlbumRow(photoId: Long, albumName: String) {
-        val bucketId = OriginalsAlbum.bucketIdOf(context.contentResolver, photoId) ?: return
-        if (albumDao.systemByBucket(bucketId) != null) return
-        val taken = albumDao.all().map { it.name }.toSet()
-        albumDao.insert(
-            AlbumEntity(
-                name = AlbumNames.uniqueFor(albumName, bucketId, taken),
-                isSystem = true,
-                bucketId = bucketId,
-                createdAtMs = System.currentTimeMillis(),
-            ),
+    /** Bucket display names currently exposed by MediaStore (for album-name collision checks). */
+    private fun systemBucketNames(): Set<String> = runCatching {
+        val names = LinkedHashSet<String>()
+        val projection = arrayOf(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
+        val selection = "(${MediaStore.Files.FileColumns.MEDIA_TYPE}=? OR " +
+            "${MediaStore.Files.FileColumns.MEDIA_TYPE}=?)"
+        val args = arrayOf(
+            MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE.toString(),
+            MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO.toString(),
         )
-    }
+        context.contentResolver.query(
+            MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+            projection,
+            selection,
+            args,
+            null,
+        )?.use { cursor ->
+            val idx = cursor.getColumnIndex(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
+            if (idx >= 0) {
+                while (cursor.moveToNext()) {
+                    cursor.getString(idx)?.takeIf { it.isNotBlank() }?.let(names::add)
+                }
+            }
+        }
+        names
+    }.getOrDefault(emptySet())
 
     /** Permanently remove an original copy we created. Never touches the compressed photo. */
     suspend fun discard(backupId: Long): Boolean = withContext(Dispatchers.IO) {

@@ -404,3 +404,15 @@ installed. Checked boxes await your on-device check.**
       moved sensitivity control to similar results and removed viewer slider
       (`docs/FEATURES.md` F51).
 - [x] Version bumped to 0.39.0 / 115 (feature → minor bump).
+
+
+## UX refactor — F52 data cleanup, migration and locale parity (0.39.1 / 116)
+
+- [ ] F52 Verify on-device: upgrading over 0.39.0 preserves photos, OCR,
+      embeddings and originals; no crash in Room migration; no archive or
+      rules paths; locale parity test green. Check this box after verification.
+- [x] Room v10 migration drops albums/album_members/rules and recreates photos
+      without archived/originalRelativePath; deleted retired entities/DAOs/
+      engines/scan/HintIconButton/dock helpers and tests; bucket names now come
+      from photo rows; added four-locale parity test (`docs/FEATURES.md` F52).
+- [x] Version bumped to 0.39.1 / 116 (cleanup refactor → patch bump).

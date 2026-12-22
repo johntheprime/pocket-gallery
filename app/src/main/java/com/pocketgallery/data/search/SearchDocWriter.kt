@@ -1,6 +1,5 @@
 package com.pocketgallery.data.search
 
-import com.pocketgallery.data.db.dao.AlbumDao
 import com.pocketgallery.data.db.dao.PhotoDao
 import com.pocketgallery.data.db.dao.SearchDao
 import com.pocketgallery.data.db.entity.PhotoEntity
@@ -16,7 +15,6 @@ import com.pocketgallery.data.text.BigramTokenizer
  */
 class SearchDocWriter(
     private val photoDao: PhotoDao,
-    private val albumDao: AlbumDao,
     private val searchDao: SearchDao,
 ) {
     companion object {
@@ -64,9 +62,12 @@ class SearchDocWriter(
         }
     }
 
-    /** bucketId → current system-album display name (empty before first sync). */
+    /**
+     * bucketId → bucket display name straight from the photo rows (the album
+     * table is gone; MediaStore buckets are the only system albums).
+     */
     private suspend fun bucketAlbumNames(): Map<String, String> =
-        albumDao.all()
-            .filter { it.isSystem && it.bucketId != null }
-            .associate { it.bucketId!! to it.name }
+        photoDao.distinctBuckets()
+            .filter { it.bucketId.isNotBlank() && it.bucketName.isNotBlank() }
+            .associate { it.bucketId to it.bucketName }
 }

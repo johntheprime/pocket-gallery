@@ -110,8 +110,6 @@ import coil.request.ImageRequest
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.media.MediaManageAccess
-import com.pocketgallery.data.rules.RuleEngine
-import com.pocketgallery.ui.common.HintIconButton
 import com.pocketgallery.ui.common.VMFactory
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -127,8 +125,7 @@ internal fun shouldJumpToLatest(tick: Long, handledTick: Long): Boolean =
 
 /**
  * Month-grouped gallery grid: tap opens the viewer, long-press selects; the
- * selection bar offers select-all, compress, OCR, share, export, apply-rules
- * and archive (no delete).
+ * selection bar offers Compress, OCR and More (Share / Export).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -971,13 +968,13 @@ private fun TaskChip(
                 )
             }
             if (onClick == null && onCancel != null) {
-                HintIconButton(
-                    icon = Icons.Default.Close,
-                    hint = stringResource(R.string.action_cancel),
-                    onClick = onCancel,
-                    buttonSize = 26.dp,
-                    iconSize = 15.dp,
-                )
+                IconButton(onClick = onCancel, modifier = Modifier.size(26.dp)) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = stringResource(R.string.action_cancel),
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
             }
         }
     }

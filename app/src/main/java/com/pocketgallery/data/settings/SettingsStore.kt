@@ -11,7 +11,6 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import com.pocketgallery.data.media.ArchiveAlbum
 import com.pocketgallery.data.media.OriginalsAlbum
 import com.pocketgallery.data.search.SearchHistory
 
@@ -52,7 +51,6 @@ class SettingsStore(private val context: Context) {
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
         val AUTO_OCR = booleanPreferencesKey("auto_ocr")
         val AUTO_EMBED_INDEX = booleanPreferencesKey("auto_embed_index")
-        val ARCHIVE_ALBUM_NAME = stringPreferencesKey("archive_album_name")
         val ORIGINALS_ALBUM_NAME = stringPreferencesKey("originals_album_name")
         val SIMILAR_MIN_SCORE_PERCENT = intPreferencesKey("similar_min_score_percent")
         val EMBEDDING_INDEX_FINGERPRINT = stringPreferencesKey("embedding_index_fingerprint")
@@ -184,19 +182,6 @@ class SettingsStore(private val context: Context) {
 
     suspend fun clearSearchHistory() {
         context.dataStore.edit { it[Keys.SEARCH_HISTORY] = "" }
-    }
-
-    /** The archive album directory name in use ("archived" or "pg-archived"). */
-    val archiveAlbumName: Flow<String> =
-        context.dataStore.data.map { prefs ->
-            prefs[Keys.ARCHIVE_ALBUM_NAME] ?: ArchiveAlbum.DEFAULT_ARCHIVE_ALBUM
-        }
-
-    suspend fun archiveAlbumNamePersisted(): String? =
-        context.dataStore.data.first()[Keys.ARCHIVE_ALBUM_NAME]
-
-    suspend fun setArchiveAlbumName(name: String) {
-        context.dataStore.edit { it[Keys.ARCHIVE_ALBUM_NAME] = name }
     }
 
     /** The originals-album directory name in use, resolved on first compress. */

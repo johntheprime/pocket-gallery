@@ -880,3 +880,39 @@ similarity control.
 On-device IME/inset verification pending.
 
 **Commit.** `0f01bf2`
+
+
+## F52 — Data cleanup, migration and locale parity
+
+**Request.** Finish the UX refactor by removing the retired data model and
+dead code, migrating existing installs safely, and locking locale parity.
+
+**Change.**
+- Room schema v10 with registered `MIGRATION_9_10`: drops
+  `album_members`, `albums` and `rules`, recreates `photos` without the
+  archive-only columns (`archived`, `originalRelativePath`), copies every
+  photo row (including backup links / compressed baselines), rebuilds the
+  photo indices and preserves child FKs via `PRAGMA defer_foreign_keys`.
+- Removed retired entities/DAOs/engines/helpers: `AlbumEntities`, `AlbumDao`,
+  `RuleEntity`, `RuleDao`, `RuleEngine`, `RuleModels`, `AlbumNames`,
+  `ArchiveAlbum`, `ui/scan/*`, `HintIconButton`, `HintToastPlacement`,
+  `Dimens` dock clearance and their tests. `SearchDocWriter` now derives
+  bucket album names straight from photo rows (`PhotoDao.distinctBuckets`)
+  instead of the dropped `albums` table.
+- `OriginalsRepository` no longer writes album rows or depends on AlbumDao;
+  it resolves the originals album name from MediaStore buckets itself.
+- Removed every remaining archive path: `PhotoDao` archived queries,
+  `GalleryRepository.observeArchived`/`setArchived`/`ArchiveResult`/archive
+  album helpers, the `archived`/`originalRelativePath` field handling in
+  `Compressor`, `OriginalsRepository`, `MediaStoreIndexer`,
+  `normalizedArchiveMove`, and the archive-specific unit tests. Cleaned
+  `SettingsStore` archive keys, removed orphan strings in all four locales and
+  deleted the retired Rules/album/archive unit tests.
+- Added `LocaleParityTest` (four locale files share identical key sets, no
+  duplicate keys) and kept `OriginalsReleaseTest`, `SelectionGestureTest`.
+- Updated `docs` ledgers.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+On-device migration/upgrade check pending.
+
+**Commit.** `PENDING`

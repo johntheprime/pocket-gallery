@@ -4,19 +4,14 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import com.pocketgallery.data.db.dao.AlbumDao
 import com.pocketgallery.data.db.dao.EmbeddingDao
 import com.pocketgallery.data.db.dao.OcrLineDao
 import com.pocketgallery.data.db.dao.PhotoDao
-import com.pocketgallery.data.db.dao.RuleDao
 import com.pocketgallery.data.db.dao.SearchDao
-import com.pocketgallery.data.db.entity.AlbumEntity
-import com.pocketgallery.data.db.entity.AlbumMemberEntity
 import com.pocketgallery.data.db.entity.EmbeddingFailureEntity
 import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEmbeddingEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
-import com.pocketgallery.data.db.entity.RuleEntity
 import com.pocketgallery.data.db.entity.SearchDocEntity
 import com.pocketgallery.data.db.entity.SearchIndexEntity
 
@@ -103,6 +98,78 @@ object DbMigrations {
         }
     }
 
+    /**
+     * F52 schema cleanup: drop the retired albums / album_members / rules
+     * tables and recreate `photos` without the archive-only columns
+     * (`archived`, `originalRelativePath`). SQLite on Android 12/13 predates
+     * `DROP COLUMN`, and recreating also drops the archived index cleanly.
+     * `PRAGMA defer_foreign_keys` lets child tables (ocr_lines, search_doc,
+     * photo_embeddings, embedding_failures) keep their `photos(id)` FKs while
+     * the parent table is replaced inside this transaction.
+     */
+    private val MIGRATION_9_10 = object : Migration(9, 10) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("PRAGMA defer_foreign_keys = ON")
+            db.execSQL("DROP TABLE IF EXISTS album_members")
+            db.execSQL("DROP TABLE IF EXISTS albums")
+            db.execSQL("DROP TABLE IF EXISTS rules")
+            db.execSQL(
+                """
+                CREATE TABLE photos_new (
+                    id INTEGER NOT NULL,
+                    bucketId TEXT NOT NULL,
+                    bucketName TEXT NOT NULL,
+                    relativePath TEXT NOT NULL,
+                    displayName TEXT NOT NULL,
+                    mime TEXT NOT NULL,
+                    isVideo INTEGER NOT NULL,
+                    width INTEGER NOT NULL,
+                    height INTEGER NOT NULL,
+                    sizeBytes INTEGER NOT NULL,
+                    dateTakenMs INTEGER NOT NULL,
+                    dateModifiedMs INTEGER NOT NULL,
+                    styleTag TEXT NOT NULL,
+                    ocrStatus TEXT NOT NULL,
+                    compressedAtMs INTEGER,
+                    originalSizeBytes INTEGER,
+                    originalDateTakenMs INTEGER,
+                    originalBackupId INTEGER,
+                    originalBackupSizeBytes INTEGER,
+                    originalBackupName TEXT,
+                    backupOfPhotoId INTEGER,
+                    PRIMARY KEY(id)
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                """
+                INSERT INTO photos_new (
+                    id, bucketId, bucketName, relativePath, displayName, mime,
+                    isVideo, width, height, sizeBytes, dateTakenMs, dateModifiedMs,
+                    styleTag, ocrStatus, compressedAtMs, originalSizeBytes,
+                    originalDateTakenMs, originalBackupId, originalBackupSizeBytes,
+                    originalBackupName, backupOfPhotoId
+                )
+                SELECT
+                    id, bucketId, bucketName, relativePath, displayName, mime,
+                    isVideo, width, height, sizeBytes, dateTakenMs, dateModifiedMs,
+                    styleTag, ocrStatus, compressedAtMs, originalSizeBytes,
+                    originalDateTakenMs, originalBackupId, originalBackupSizeBytes,
+                    originalBackupName, backupOfPhotoId
+                FROM photos
+                """.trimIndent(),
+            )
+            db.execSQL("DROP TABLE photos")
+            db.execSQL("ALTER TABLE photos_new RENAME TO photos")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_photos_bucketId ON photos(bucketId)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_photos_dateTakenMs ON photos(dateTakenMs)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_photos_dateModifiedMs ON photos(dateModifiedMs)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_photos_ocrStatus ON photos(ocrStatus)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_photos_backupOfPhotoId ON photos(backupOfPhotoId)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_photos_originalBackupId ON photos(originalBackupId)")
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
@@ -112,30 +179,26 @@ object DbMigrations {
         MIGRATION_6_7,
         MIGRATION_7_8,
         MIGRATION_8_9,
+        MIGRATION_9_10,
     )
 }
 
-/** Schema v9 (v8 = photo_embeddings, v9 = parked embedding failures). */
+/** Schema v10 (F52 drops albums/rules/archive columns). */
 @Database(
     entities = [
         PhotoEntity::class,
-        AlbumEntity::class,
-        AlbumMemberEntity::class,
         OcrLineEntity::class,
-        RuleEntity::class,
         SearchDocEntity::class,
         SearchIndexEntity::class,
         PhotoEmbeddingEntity::class,
         EmbeddingFailureEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun photoDao(): PhotoDao
-    abstract fun albumDao(): AlbumDao
     abstract fun ocrLineDao(): OcrLineDao
-    abstract fun ruleDao(): RuleDao
     abstract fun searchDao(): SearchDao
     abstract fun embeddingDao(): EmbeddingDao
 }

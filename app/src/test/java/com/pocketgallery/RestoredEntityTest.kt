@@ -23,8 +23,6 @@ class RestoredEntityTest {
         dateModifiedMs = 1_700_000_500_000,
         styleTag = "HEAVY_TEXT",
         ocrStatus = "DONE",
-        archived = true,
-        originalRelativePath = "DCIM/Old/",
         compressedAtMs = 1_700_000_500_000,
         originalSizeBytes = 8_000_000,
         originalDateTakenMs = 1_700_000_000_000,
@@ -70,8 +68,6 @@ class RestoredEntityTest {
 
         assertEquals("HEAVY_TEXT", merged.styleTag)
         assertEquals("DONE", merged.ocrStatus)
-        assertEquals(true, merged.archived)
-        assertEquals("DCIM/Old/", merged.originalRelativePath)
         assertEquals(1_700_000_000_000L, merged.dateTakenMs)
         assertNull(merged.compressedAtMs)
         assertNull(merged.originalSizeBytes)

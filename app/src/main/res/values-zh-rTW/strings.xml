@@ -41,6 +41,12 @@
     <string name="search_no_results">沒有匹配 “%1$s” 的照片</string>
     <string name="search_indexing_banner">正在建立索引，結果會自動更新</string>
     <string name="search_indexing_hint">仍在建立索引，匹配結果會自動出現…</string>
+    <string name="search_section_exact">文字匹配（%1$d）</string>
+    <string name="search_section_related">語意相關（%1$d）</string>
+    <string name="search_section_related_hint">文字中沒有匹配，按語意相似度排序</string>
+    <string name="search_history">最近搜尋</string>
+    <string name="search_history_clear_all">全部清除</string>
+    <string name="search_history_remove">從最近搜尋中移除 %1$s</string>
     <string name="action_ocr_selected">OCR 選中項</string>
     <string name="action_compress_selected">壓縮選中項</string>
     <string name="action_apply_rules">應用規則</string>
@@ -232,6 +238,13 @@
     <string name="detail_find_similar">找相似圖片</string>
     <string name="detail_no_similar">沒有找到相似圖片</string>
     <string name="detail_similar_title">相似圖片</string>
+    <string name="similar_results_count">共 %1$d 張，按信心度分組</string>
+    <string name="similar_results_grouped_hint">低於 %1$d%% 的分組已摺疊，點擊標題可展開</string>
+    <string name="similar_band_label">%1$d–%2$d%%</string>
+    <string name="similar_band_count">%1$d 張</string>
+    <string name="similar_band_show">展開</string>
+    <string name="similar_band_hide">收起</string>
+    <string name="similar_result_score">%1$d%%</string>
     <string name="settings_auto_embed_title">自動建立圖片語意索引</string>
     <string name="settings_auto_embed_summary">索引完成後自動為圖片產生語意向量，用於相似圖片與描述搜尋；可隨時取消</string>
     <string name="task_embed">語意索引</string>

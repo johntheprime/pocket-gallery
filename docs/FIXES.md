@@ -941,6 +941,31 @@ is recreated (or the system gallery re-scans it).
 
 ---
 
+## 2026-12-22 — GitHub Actions failed on every push
+
+**Symptom.** Every CI run failed in the "Setup Android SDK" step before Gradle
+ran; after fixing that step, `lintDebug` failed with 13
+`MissingTranslation` errors.
+
+**Cause.** (1) `android-actions/setup-android@v4` takes newline-separated
+`packages`, but the workflow passed `platform-tools,build-tools;34.0.0` as a
+single comma-separated argument (plus an unsupported `api-level` input), so
+`sdkmanager` could not find the package and exited 1. (2) `values-zh-rCN` and
+`values-zh-rTW` were missing 13 search-history, search-section and
+similar-results strings that had only been added to `values/` and
+`values-en/`.
+
+**Fix.** The workflow now installs `platform-tools`, `platforms;android-34`
+and `build-tools;34.0.0` as separate lines and drops `api-level`. Added the
+missing simplified and traditional Chinese translations. Version
+**0.33.1 (109)**.
+
+**Verified.** `actionlint .github/workflows/ci.yml` and
+`./scripts/build-release.sh --no-copy` pass; `./gradlew testDebugUnitTest
+assembleDebug lintDebug` passes (BUILD SUCCESSFUL). Commit `PENDING`.
+
+---
+
 ## 2026-12-20 — Adopted the versioned App Development Playbook skill
 
 **Change (no app version bump).** Added the project-agnostic playbook at

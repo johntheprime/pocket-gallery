@@ -1,29 +1,30 @@
 
 
-## F65 — OCR copy joins soft-wrapped lines and keeps real line breaks (1.4.0 / 130)
+## F66 — Selection mode: horizontal drag selects, vertical drag scrolls (1.4.1 / 131)
 
-**Request.** Copied OCR text should not carry a newline at every OCR row;
-only real line breaks should remain. Real breaks can be told from line
-geometry: wrapped rows share the left edge and normal pitch, while new lines
-start at a different left offset or leave a clearly larger gap.
+**Request.** After selecting some photos the grid could not be scrolled;
+left/right gestures should select and up/down gestures should scroll.
 
 **Change.**
-- Added `OcrSelection.isHardBreak(prev, next)`: geometry relative to line
-  height marks a hard break when the next line starts at a left offset
-  differing by more than 0.5 × height, steps down by more than 1.85 × height,
-  or sits beside the previous line (columns/cells); same-left rows at normal
-  pitch are soft wraps.
-- `OcrSelection.text(...)` (Copy selection) and new `OcrSelection.allText(...)`
-  (Copy all) use that classification: soft wraps join directly for CJK or
-  with one space between Latin words/punctuation (`needsSpaceBetween`, keeping
-  hyphen/slash tokens intact), and hard breaks insert `\n`. `DetailScreen`
-  Copy all now uses `allText(ocrBoxes)` (falling back to plain line join only
-  when geometry is unavailable).
-- Tests cover Latin soft wrap + paragraph gap, CJK wrap without spaces, left
-  offset and side-by-side columns, hyphenation, and a selection spanning a
-  soft wrap.
+- `SelectionGesture` no longer paints on touch-down. In selection mode:
+  touch-down only arms the gesture; a tap (release within slop) picks or
+  toggles that photo; a horizontal-dominant drag past touch slop starts
+  painting from the touched cell (`MoveResult.StartPaint` carries the span
+  from the down cell to the touched cell) and keeps painting while dragged; a
+  vertical-dominant drag becomes `MoveResult.Scroll`, handed to the grid
+  without consuming any pointer change so scrolling works from any photo cell;
+  a long press in selection mode never starts a paint and never blocks a
+  later scroll.
+- `GalleryScreen` handles the new `onMove(...)` result: `StartPaint` consumes
+  and paints, `Scroll` breaks so `LazyVerticalGrid` scrolls, `None` keeps
+  waiting. Outside selection mode behaviour is unchanged (tap opens, long
+  press starts selection, any drag scrolls).
+- Tests rewritten for the contract: tap picks, horizontal drag paints (and
+  deselects when starting on a selected cell), vertical drag scrolls, diagonal
+  follows the dominant axis, header taps still work.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL
-(`OcrSelectionTest` green, locale parity green).
+(`SelectionGestureTest` green). On-device: with photos selected, vertical drag
+scrolls the grid, horizontal drag paints, tap picks.
 
-**Commit.** `57249f5`
+**Commit.** `PENDING`

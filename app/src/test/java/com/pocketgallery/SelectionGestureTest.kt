@@ -23,7 +23,10 @@ class SelectionGestureTest {
         val g = SelectionGesture(touchSlopPx = 12f)
         g.onDown(50f, 50f, cells)
         assertEquals(SelectionGesture.State.PRESSED, g.state)
-        assertFalse(g.onMove(54f, 55f))
+        assertEquals(
+            SelectionGesture.MoveResult.None,
+            g.onMove(54f, 55f, cells),
+        )
         val tap = g.onUp(54f, 55f)
         assertEquals(10L, tap?.photoId)
         assertEquals(SelectionGesture.State.IDLE, g.state)
@@ -33,7 +36,10 @@ class SelectionGestureTest {
     fun `moving past slop becomes scroll and can never select or tap even after a pause`() {
         val g = SelectionGesture(touchSlopPx = 12f)
         g.onDown(50f, 50f, cells)
-        assertTrue(g.onMove(50f, 80f))
+        assertEquals(
+            SelectionGesture.MoveResult.Scroll,
+            g.onMove(50f, 80f, cells),
+        )
         assertEquals(SelectionGesture.State.SCROLLING, g.state)
         // A stationary pointer after scrolling never arms selection.
         assertNull(g.onLongPress(emptySet()))
@@ -46,7 +52,10 @@ class SelectionGestureTest {
         val g = SelectionGesture(touchSlopPx = 12f)
         g.onDown(50f, 96f, cells)
         // Small settling drift still selects the originally pressed cell.
-        assertFalse(g.onMove(50f, 104f))
+        assertEquals(
+            SelectionGesture.MoveResult.None,
+            g.onMove(50f, 104f, cells),
+        )
         val paint = g.onLongPress(emptySet())
         assertEquals(listOf(10L), paint?.ids)
         assertEquals(true, paint?.add)
@@ -117,48 +126,100 @@ class SelectionGestureTest {
     }
 
     @Test
-    fun `selection mode down paints the touched cell immediately`() {
+    fun `selection mode tap picks the touched cell without painting on down`() {
         val g = SelectionGesture(touchSlopPx = 12f)
-        val paint = g.onDown(50f, 50f, cells, paintImmediately = true, selection = emptySet())
-        assertEquals(listOf(10L), paint?.ids)
-        assertEquals(true, paint?.add)
-        assertEquals(SelectionGesture.State.PAINTING, g.state)
-        // Release never becomes a second tap-toggle.
-        assertNull(g.onUp(50f, 50f))
+        g.onDown(50f, 50f, cells, selectMode = true, selection = emptySet())
+        assertEquals(SelectionGesture.State.PRESSED, g.state)
+        val tap = g.onUp(54f, 55f)
+        assertEquals(10L, tap?.photoId)
+        assertEquals(SelectionGesture.State.IDLE, g.state)
     }
 
     @Test
-    fun `selection mode swipe paints across cells without long press`() {
+    fun `horizontal drag in selection mode paints from the touched cell`() {
         val g = SelectionGesture(touchSlopPx = 12f)
-        g.onDown(50f, 50f, cells, paintImmediately = true, selection = emptySet())
+        g.onDown(50f, 50f, cells, selectMode = true, selection = emptySet())
+        assertEquals(
+            SelectionGesture.MoveResult.None,
+            g.onMove(58f, 50f, cells, emptySet()),
+        )
+        val start = g.onMove(150f, 54f, cells, emptySet())
+        assertTrue(start is SelectionGesture.MoveResult.StartPaint)
+        start as SelectionGesture.MoveResult.StartPaint
+        assertEquals(listOf(10L, 11L), start.ids)
+        assertTrue(start.add)
+        assertEquals(SelectionGesture.State.PAINTING, g.state)
         val span = g.onDrag(cells, 150f, 150f)
-        assertEquals(listOf(10L, 11L, 12L, 13L), span?.ids)
+        assertEquals(listOf(11L, 12L, 13L), span?.ids)
         assertTrue(span?.add == true)
         assertNull(g.onUp(150f, 150f))
     }
 
     @Test
-    fun `selection mode down on a selected cell deselects and paints removal`() {
+    fun `vertical drag in selection mode scrolls and never paints`() {
         val g = SelectionGesture(touchSlopPx = 12f)
-        val paint = g.onDown(150f, 50f, cells, paintImmediately = true, selection = setOf(10L, 11L))
-        assertEquals(listOf(11L), paint?.ids)
-        assertEquals(false, paint?.add)
-        val span = g.onDrag(cells, 50f, 50f)
-        assertEquals(listOf(10L, 11L), span?.ids)
+        g.onDown(50f, 50f, cells, selectMode = true, selection = setOf(10L))
+        assertEquals(
+            SelectionGesture.MoveResult.Scroll,
+            g.onMove(53f, 150f, cells, setOf(10L)),
+        )
+        assertEquals(SelectionGesture.State.SCROLLING, g.state)
+        assertNull(g.onDrag(cells, 53f, 170f))
+        assertNull(g.onUp(53f, 170f))
+    }
+
+    @Test
+    fun `diagonal selection-mode gestures follow their dominant axis`() {
+        val horizontal = SelectionGesture(touchSlopPx = 12f)
+        horizontal.onDown(50f, 50f, cells, selectMode = true)
+        assertTrue(
+            horizontal.onMove(110f, 70f, cells) is SelectionGesture.MoveResult.StartPaint,
+        )
+        val vertical = SelectionGesture(touchSlopPx = 12f)
+        vertical.onDown(50f, 50f, cells, selectMode = true)
+        assertEquals(
+            SelectionGesture.MoveResult.Scroll,
+            vertical.onMove(80f, 120f, cells),
+        )
+    }
+
+    @Test
+    fun `selection mode drag starting on a selected cell deselects the span`() {
+        val g = SelectionGesture(touchSlopPx = 12f)
+        g.onDown(150f, 50f, cells, selectMode = true, selection = setOf(10L, 11L))
+        val start = g.onMove(50f, 50f, cells, setOf(10L, 11L))
+        start as SelectionGesture.MoveResult.StartPaint
+        assertEquals(listOf(10L, 11L), start.ids)
+        assertEquals(false, start.add)
+        val span = g.onDrag(cells, 50f, 150f)
+        assertEquals(listOf(10L, 11L, 12L), span?.ids)
         assertEquals(false, span?.add)
+    }
+
+    @Test
+    fun `selection mode long press never paints or blocks scrolling`() {
+        val g = SelectionGesture(touchSlopPx = 12f)
+        g.onDown(50f, 50f, cells, selectMode = true, selection = setOf(10L))
+        assertNull(g.onLongPress(setOf(10L)))
+        assertEquals(SelectionGesture.State.PRESSED, g.state)
+        assertEquals(
+            SelectionGesture.MoveResult.Scroll,
+            g.onMove(52f, 140f, cells, setOf(10L)),
+        )
     }
 
     @Test
     fun `selection mode down on a header keeps tap and scroll available`() {
         val g = SelectionGesture(touchSlopPx = 12f)
-        assertNull(g.onDown(500f, 500f, cells, paintImmediately = true, selection = setOf(10L)))
+        g.onDown(500f, 500f, cells, selectMode = true, selection = setOf(10L))
         assertEquals(SelectionGesture.State.PRESSED, g.state)
-        // Moving is a scroll, never a paint.
-        assertTrue(g.onMove(500f, 530f))
+        assertEquals(
+            SelectionGesture.MoveResult.Scroll,
+            g.onMove(500f, 530f, cells, setOf(10L)),
+        )
         assertEquals(SelectionGesture.State.SCROLLING, g.state)
-        // A stationary release on the header reports a header tap.
         val g2 = SelectionGesture(touchSlopPx = 12f)
-        g2.onDown(500f, 500f, cells, paintImmediately = true, selection = setOf(10L))
+        g2.onDown(500f, 500f, cells, selectMode = true, selection = setOf(10L))
         val tap = g2.onUp(500f, 500f)
         assertNotNull(tap)
         assertNull(tap?.photoId)

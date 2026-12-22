@@ -73,6 +73,12 @@ object SelectionSwipe {
      */
     fun selectMode(selection: Set<Long>, id: Long): Boolean = id !in selection
 
+    /** Select-all/deselect-all toggle for a month or year group. */
+    fun toggledGroup(selection: Set<Long>, ids: List<Long>): Set<Long> {
+        if (ids.isEmpty()) return selection
+        return if (ids.all { it in selection }) selection - ids.toSet() else selection + ids.toSet()
+    }
+
     /** Photo ids whose grid items fall between two touched indices. */
     fun idsInSpan(cells: List<Cell>, fromIndex: Int, toIndex: Int): List<Long> {
         val range = span(fromIndex, toIndex)

@@ -1,6 +1,7 @@
 package com.pocketgallery.ui.gallery
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
@@ -19,8 +20,8 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Slim draggable fast-scroll thumb. Tapping or dragging anywhere on the lane
- * jumps proportionally through the grid; it fades in on scroll and lingers for
- * [FastScroll.VISIBLE_MS] so it can actually be grabbed.
+ * jumps proportionally through the grid; it shows only while the grid is
+ * scrolling or the thumb itself is being dragged (no post-scroll linger).
  */
 @Composable
 fun FastScrollBar(
@@ -34,8 +35,8 @@ fun FastScrollBar(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(),
-        exit = fadeOut(),
+        enter = fadeIn(tween(100)),
+        exit = fadeOut(tween(90)),
         modifier = modifier,
     ) {
         val fraction = FastScroll.fractionForItem(currentIndex, itemCount)

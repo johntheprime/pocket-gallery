@@ -11,25 +11,40 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.Photo
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,10 +53,18 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.pocketgallery.ui.compress.CompressScreen
 import com.pocketgallery.ui.detail.DetailScreen
@@ -49,6 +72,7 @@ import com.pocketgallery.ui.gallery.GalleryScreen
 import com.pocketgallery.ui.search.SearchScreen
 import com.pocketgallery.ui.settings.SettingsScreen
 import com.pocketgallery.ui.theme.PocketGalleryTheme
+import com.pocketgallery.ui.theme.ThemeStyle
 
 /**
  * Manual navigation: three opaque root destinations (Photos · Compress ·
@@ -64,10 +88,21 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        LocaleManager.init(this)
         setContent {
-            PocketGalleryTheme {
-                PermissionGate(app = application) {
-                    MainTabs(application)
+            val styleKey by Container.settings.themeStyle.collectAsState(initial = "meadow")
+            val language = LocaleManager.language
+            val baseContext = LocalContext.current
+            val localized = remember(language) { LocaleManager.contextFor(baseContext, language) }
+            val config = remember(localized) { localized.resources.configuration }
+            CompositionLocalProvider(
+                LocalContext provides localized,
+                LocalConfiguration provides config,
+            ) {
+                PocketGalleryTheme(style = ThemeStyle.fromKey(styleKey)) {
+                    PermissionGate(app = application) {
+                        MainTabs(application)
+                    }
                 }
             }
         }
@@ -114,63 +149,46 @@ private fun MainTabs(app: android.app.Application) {
         return
     }
 
+    val density = LocalDensity.current
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
+    val showDock = route is Route.Root && !selectionMode && !imeVisible
+
     Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            // Opaque Material 3 bar on root destinations only; selection mode
-            // replaces it with the gallery's selection action bar.
-            if (route is Route.Root && !selectionMode) {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 3.dp,
-                ) {
-                    Tab.entries.forEach { t ->
-                        val label = stringResource(
-                            when (t) {
-                                Tab.Photos -> R.string.tab_photos
-                                Tab.Compress -> R.string.tab_compress
-                                Tab.Search -> R.string.tab_search
-                            },
-                        )
-                        val icon: ImageVector = when (t) {
-                            Tab.Photos -> Icons.Default.Photo
-                            Tab.Compress -> Icons.Default.Compress
-                            Tab.Search -> Icons.Default.Search
+            if (showDock) {
+                LiquidDock(
+                    tab = tab,
+                    onSelect = { t ->
+                        val now = System.currentTimeMillis()
+                        if (t == Tab.Photos) {
+                            if (tab == Tab.Photos &&
+                                route is Route.Root &&
+                                now - lastPhotosTapMs <= 400L
+                            ) {
+                                jumpToLatestTick += 1
+                                lastPhotosTapMs = 0L
+                            } else {
+                                lastPhotosTapMs = now
+                            }
+                        } else {
+                            lastPhotosTapMs = 0L
                         }
-                        NavigationBarItem(
-                            selected = tab == t,
-                            onClick = {
-                                val now = System.currentTimeMillis()
-                                if (t == Tab.Photos) {
-                                    if (tab == Tab.Photos &&
-                                        route is Route.Root &&
-                                        now - lastPhotosTapMs <= 400L
-                                    ) {
-                                        jumpToLatestTick += 1
-                                        lastPhotosTapMs = 0L
-                                    } else {
-                                        lastPhotosTapMs = now
-                                    }
-                                } else {
-                                    lastPhotosTapMs = 0L
-                                }
-                                tab = t
-                                selectionMode = false
-                                backStack.clear()
-                                backStack.add(Route.Root)
-                            },
-                            icon = { Icon(icon, contentDescription = label) },
-                            label = { Text(label) },
-                        )
-                    }
-                }
+                        tab = t
+                        selectionMode = false
+                        backStack.clear()
+                        backStack.add(Route.Root)
+                    },
+                )
             }
         },
     ) { padding ->
         Box(
             Modifier
                 .fillMaxSize()
-                .padding(bottom = padding.calculateBottomPadding()),
+                .padding(bottom = if (showDock) padding.calculateBottomPadding() else 0.dp),
         ) {
             when (route) {
                 is Route.Root -> saveableState.SaveableStateProvider("tab-${tab.name}") {
@@ -226,6 +244,113 @@ private fun MainTabs(app: android.app.Application) {
             backStack.removeLastOrNull()
         } else {
             tab = Tab.Photos
+        }
+    }
+}
+
+/**
+ * Floating liquid-glass dock: a translucent pill inset from the edges with a
+ * soft highlight border, shadow and an animated primary-container pill behind
+ * the active tab. Hidden while selecting (the selection bar takes over), while
+ * the keyboard is up, and on pushed screens.
+ */
+@Composable
+private fun LiquidDock(
+    tab: Tab,
+    onSelect: (Tab) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = isSystemInDarkTheme()
+    val shape = RoundedCornerShape(32.dp)
+    val glass = Brush.verticalGradient(
+        listOf(
+            scheme.surface.copy(alpha = if (dark) 0.86f else 0.92f),
+            scheme.surface.copy(alpha = if (dark) 0.72f else 0.78f),
+        ),
+    )
+    val rim = Brush.verticalGradient(
+        listOf(
+            Color.White.copy(alpha = if (dark) 0.22f else 0.72f),
+            Color.White.copy(alpha = if (dark) 0.04f else 0.12f),
+        ),
+    )
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp)
+            .padding(top = 2.dp, bottom = 10.dp),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .shadow(
+                    elevation = 16.dp,
+                    shape = shape,
+                    clip = false,
+                    ambientColor = Color.Black.copy(alpha = 0.20f),
+                    spotColor = Color.Black.copy(alpha = 0.24f),
+                )
+                .clip(shape)
+                .background(glass, shape)
+                .border(1.dp, rim, shape)
+                .height(62.dp)
+                .padding(horizontal = 6.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Tab.entries.forEach { t ->
+                val selected = tab == t
+                val contentColor by animateColorAsState(
+                    if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                    label = "dockContent",
+                )
+                val pillColor by animateColorAsState(
+                    if (selected) scheme.primaryContainer.copy(alpha = 0.88f) else Color.Transparent,
+                    label = "dockPill",
+                )
+                val label = stringResource(
+                    when (t) {
+                        Tab.Photos -> R.string.tab_photos
+                        Tab.Compress -> R.string.tab_compress
+                        Tab.Search -> R.string.tab_search
+                    },
+                )
+                val icon: ImageVector = when (t) {
+                    Tab.Photos -> Icons.Default.PhotoLibrary
+                    Tab.Compress -> Icons.Default.Compress
+                    Tab.Search -> Icons.Default.Search
+                }
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(26.dp))
+                        .clickable { onSelect(t) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .width(56.dp)
+                            .height(28.dp)
+                            .background(pillColor, RoundedCornerShape(50)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(icon, contentDescription = label, tint = contentColor, modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            letterSpacing = 0.1.sp,
+                        ),
+                        color = contentColor,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }

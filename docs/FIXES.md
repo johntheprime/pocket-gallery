@@ -1185,3 +1185,21 @@ failure cannot crash startup.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` passes; release
 `0.21.2` / `69` built and installed.
+
+
+---
+
+# Round — UX polish (0.40.0 / 117)
+
+## B27 — Bottom-edge tap opened the photo below
+
+**Symptom.** Tapping near the bottom of a photo could open the next row's
+photo (and long-press hit-testing could drift with it).
+
+**Cause.** The grid's `pointerInput(Unit)` coroutine captured the Scaffold
+content padding from the first composition. When the top chrome changed
+height (syncing/OCR status strip appearing), the hit-test cells were shifted
+up relative to the visual grid; taps near the bottom mapped to the row below.
+
+**Fix.** Read the current top/start padding through `rememberUpdatedState`
+inside the pointer loop (`GalleryScreen`).

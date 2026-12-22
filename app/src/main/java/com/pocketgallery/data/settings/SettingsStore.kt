@@ -55,6 +55,7 @@ class SettingsStore(private val context: Context) {
         val SIMILAR_MIN_SCORE_PERCENT = intPreferencesKey("similar_min_score_percent")
         val EMBEDDING_INDEX_FINGERPRINT = stringPreferencesKey("embedding_index_fingerprint")
         val SEARCH_HISTORY = stringPreferencesKey("search_history")
+        val THEME_STYLE = stringPreferencesKey("theme_style")
     }
 
     val blocklist: Flow<Set<String>> =
@@ -182,6 +183,15 @@ class SettingsStore(private val context: Context) {
 
     suspend fun clearSearchHistory() {
         context.dataStore.edit { it[Keys.SEARCH_HISTORY] = "" }
+    }
+
+
+    /** Appearance preset key (Meadow default); see ThemeStyle. */
+    val themeStyle: Flow<String> =
+        context.dataStore.data.map { prefs -> prefs[Keys.THEME_STYLE] ?: "meadow" }
+
+    suspend fun setThemeStyle(styleKey: String) {
+        context.dataStore.edit { it[Keys.THEME_STYLE] = styleKey }
     }
 
     /** The originals-album directory name in use, resolved on first compress. */

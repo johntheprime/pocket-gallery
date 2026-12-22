@@ -41,11 +41,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
@@ -110,6 +112,7 @@ import coil.request.ImageRequest
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.media.MediaManageAccess
+import com.pocketgallery.ui.common.Format
 import com.pocketgallery.ui.common.VMFactory
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -167,11 +170,11 @@ fun GalleryScreen(
     val gridState = rememberLazyGridState()
     val scope = rememberCoroutineScope()
     val pullState = rememberPullToSyncState()
-    var fastScrollVisible by remember { mutableStateOf(false) }
     var fastScrollDragging by remember { mutableStateOf(false) }
-    var fastScrollToken by remember { mutableIntStateOf(0) }
     // Item under the thumb while dragging; -1 = follow the first visible item.
     var fastScrollHintItem by remember { mutableIntStateOf(-1) }
+    // No linger: the thumb shows only while scrolling or dragging it.
+    val fastScrollVisible = gridState.isScrollInProgress || fastScrollDragging
 
     // One pointer layer owns taps, long-press selection and painting.
     val haptics = LocalHapticFeedback.current
@@ -192,6 +195,20 @@ fun GalleryScreen(
                 right = info.offset.x + startPad + info.size.width,
             )
         }
+
+    /** Group header (month/year) under a pointer position, using the same offset math as cells. */
+    fun headerKeyAt(x: Float, y: Float, topPad: Int, startPad: Int): String? {
+        for (info in gridState.layoutInfo.visibleItemsInfo) {
+            val key = info.key as? String ?: continue
+            if (!key.startsWith("month-") && !key.startsWith("year-")) continue
+            val top = info.offset.y + topPad
+            val left = info.offset.x + startPad
+            if (x >= left && x < left + info.size.width && y >= top && y < top + info.size.height) {
+                return key
+            }
+        }
+        return null
+    }
 
     // Leave the All-photos view at the newest photo, whatever the current
     // month/scroll position. Also used by double-tapping "All photos" below.
@@ -238,26 +255,6 @@ fun GalleryScreen(
         onDispose { onSelectionModeChanged(false) }
     }
 
-    // Fast-scroll thumb: appears while scrolling and lingers so it can be
-    // grabbed; dragging it keeps it visible.
-    LaunchedEffect(gridState) {
-        snapshotFlow {
-            gridState.isScrollInProgress to gridState.firstVisibleItemIndex
-        }.collect { (scrolling, _) ->
-            if (scrolling) {
-                fastScrollVisible = true
-                fastScrollToken++
-            }
-        }
-    }
-    LaunchedEffect(fastScrollToken, fastScrollDragging) {
-        if (fastScrollVisible && !fastScrollDragging) {
-            delay(FastScroll.VISIBLE_MS)
-            fastScrollVisible = false
-            fastScrollHintItem = -1
-        }
-    }
-
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val snackbar = remember { SnackbarHostState() }
@@ -274,6 +271,17 @@ fun GalleryScreen(
     // Archive is gone: the grid always shows every library photo.
     val visible = photos
     val sections = remember(visible) { MonthSections.group(visible) }
+    // Select-all targets for month and year header rows (in selection mode).
+    val groupIds: Map<String, List<Long>> = remember(sections) {
+        buildMap {
+            for (section in sections) {
+                put("month-${section.year}-${section.month}", section.photos.map { it.id })
+            }
+            for ((year, list) in sections.groupBy { it.year }) {
+                put("year-$year", list.flatMap { s -> s.photos.map { it.id } })
+            }
+        }
+    }
     // Decode thumbnails at the actual cell width: at 16 columns this is a few
     // hundred px instead of full-size decodes, which is what kept scrolling
     // laggy in the dense grid.
@@ -373,28 +381,59 @@ fun GalleryScreen(
                             }
                         }
                     } else {
+                        // No title: a balanced utility row (Select pill + Settings orb).
                         Row(
                             Modifier
                                 .fillMaxWidth()
                                 .statusBarsPadding()
-                                .height(56.dp)
-                                .padding(start = 16.dp, end = 4.dp),
+                                .height(52.dp)
+                                .padding(start = 12.dp, end = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                stringResource(R.string.tab_photos),
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(onClick = { vm.enterSelection() }) {
-                                Text(stringResource(R.string.action_select))
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable { vm.enterSelection() },
+                            ) {
+                                Row(
+                                    Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        Icons.Default.CheckCircle,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(17.dp),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        stringResource(R.string.action_select),
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = FontWeight.Medium,
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
                             }
-                            IconButton(onClick = onOpenSettings) {
-                                Icon(
-                                    Icons.Default.Settings,
-                                    contentDescription = stringResource(R.string.tab_settings),
-                                )
+                            Spacer(Modifier.weight(1f))
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f),
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onOpenSettings),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Default.Settings,
+                                        contentDescription = stringResource(R.string.tab_settings),
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -435,13 +474,20 @@ fun GalleryScreen(
         },
     ) { padding ->
         // Grid item offsets are relative to the padded content area, while the
-        // pointer positions are relative to the whole grid node.
+        // pointer positions are relative to the whole grid node. The top pad
+        // can change while this pointerInput coroutine lives (status strip,
+        // selection bar), so read it through rememberUpdatedState instead of
+        // capturing the first composition's value (a stale pad shifted hit
+        // testing up and made a bottom tap open the row below).
         val density = LocalDensity.current
         val touchSlopPx = LocalViewConfiguration.current.touchSlop
         val contentTopPx = with(density) { padding.calculateTopPadding().roundToPx() }
         val contentStartPx = with(density) {
             padding.calculateStartPadding(LocalLayoutDirection.current).roundToPx()
         }
+        val topPadState = rememberUpdatedState(contentTopPx)
+        val startPadState = rememberUpdatedState(contentStartPx)
+        val openViewerState = rememberUpdatedState(onOpenViewer)
         if (visible.isEmpty()) {
             Box(
                 Modifier.fillMaxSize().padding(padding),
@@ -468,11 +514,19 @@ fun GalleryScreen(
                         .pointerInput(Unit) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
+                                val topPad = topPadState.value
+                                val startPad = startPadState.value
+                                val headerKey = headerKeyAt(
+                                    down.position.x,
+                                    down.position.y,
+                                    topPad,
+                                    startPad,
+                                )
                                 val gesture = SelectionGesture(touchSlopPx)
                                 gesture.onDown(
                                     down.position.x,
                                     down.position.y,
-                                    photoCellsNow(contentTopPx, contentStartPx),
+                                    photoCellsNow(topPad, startPad),
                                 )
                                 var deadline = SystemClock.uptimeMillis() +
                                     viewConfiguration.longPressTimeoutMillis
@@ -514,9 +568,16 @@ fun GalleryScreen(
                                                     val list = vm.photos.value
                                                     val idx = list.indexOfFirst { it.id == photoId }
                                                     if (idx >= 0) {
-                                                        onOpenViewer(list.map { it.id }, idx)
+                                                        openViewerState.value(
+                                                            list.map { it.id },
+                                                            idx,
+                                                        )
                                                     }
                                                 }
+                                            } else if (tap != null && headerKey != null &&
+                                                vm.state.value.selectMode
+                                            ) {
+                                                groupIds[headerKey]?.let(vm::toggleGroupSelection)
                                             }
                                         }
                                         break
@@ -532,7 +593,7 @@ fun GalleryScreen(
                                         SelectionGesture.State.PAINTING -> {
                                             change.consume()
                                             val paint = gesture.onDrag(
-                                                photoCellsNow(contentTopPx, contentStartPx),
+                                                photoCellsNow(topPadState.value, startPadState.value),
                                                 change.position.x,
                                                 change.position.y,
                                             )
@@ -546,26 +607,56 @@ fun GalleryScreen(
                     contentPadding = padding,
                 ) {
                     sections.forEach { section ->
-                        // Yearly gap: spacing only — no year text. The month header
-                        // right after already includes the year (redundant line
-                        // removed on request).
                         if (section.firstOfYear) {
                             item(
                                 key = "year-${section.year}",
                                 span = { GridItemSpan(maxLineSpan) },
                             ) {
-                                Spacer(Modifier.height(8.dp))
+                                val ids = groupIds["year-${section.year}"].orEmpty()
+                                val allSelected = state.selectMode && ids.isNotEmpty() &&
+                                    ids.all { it in state.selection }
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 12.dp, end = 16.dp, top = 18.dp, bottom = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        section.year.toString(),
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (state.selectMode) SelectionMark(allSelected)
+                                }
                             }
                         }
                         item(
                             key = "month-${section.year}-${section.month}",
                             span = { GridItemSpan(maxLineSpan) },
                         ) {
-                            Text(
-                                section.label(stringResource(R.string.month_pattern)),
-                                style = MaterialTheme.typography.titleSmall,
-                                modifier = Modifier.padding(start = 12.dp, top = 16.dp, bottom = 4.dp),
-                            )
+                            val ids = section.photos.map { it.id }
+                            val allSelected = state.selectMode && ids.isNotEmpty() &&
+                                ids.all { it in state.selection }
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        start = 12.dp,
+                                        end = 16.dp,
+                                        top = if (section.firstOfYear) 4.dp else 16.dp,
+                                        bottom = 6.dp,
+                                    ),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    section.label(stringResource(R.string.month_pattern)),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (state.selectMode) SelectionMark(allSelected)
+                            }
                         }
                         items(section.photos, key = { it.id }) { photo ->
                             PhotoCell(
@@ -590,21 +681,24 @@ fun GalleryScreen(
                         .graphicsLayer { translationY = pullState.pull * 0.5f },
                 )
 
-                // Month hint next to the thumb: which month the user is
-                // jumping through (much easier than guessing from the dates).
+                // Relative photo date while scrolling / fast-scrolling: a
+                // floating pill at the top instead of beside the thumb.
                 if (fastScrollVisible && hintSection != null) {
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.95f),
-                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        shape = RoundedCornerShape(50),
+                        shadowElevation = 2.dp,
                         modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .padding(padding)
-                            .padding(end = 44.dp),
+                            .align(Alignment.TopCenter)
+                            .padding(top = padding.calculateTopPadding() + 10.dp),
                     ) {
                         Text(
                             hintSection.label(stringResource(R.string.month_pattern)),
-                            style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                         )
                     }
                 }
@@ -618,10 +712,7 @@ fun GalleryScreen(
                         fastScrollHintItem = index
                         scope.launch { gridState.scrollToItem(index) }
                     },
-                    onInteraction = {
-                        fastScrollVisible = true
-                        fastScrollToken++
-                    },
+                    onInteraction = {},
                     onDragStateChange = { fastScrollDragging = it },
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
@@ -691,14 +782,14 @@ fun GalleryScreen(
                     Text(
                         stringResource(
                             R.string.compress_estimate_current,
-                            formatBytes(estimate.currentBytes),
+                            Format.bytes(estimate.currentBytes),
                         ),
                     )
                     Text(
                         stringResource(
                             R.string.compress_estimate_ceiling,
                             estimate.targetKb,
-                            formatBytes(estimate.targetCeilingBytes),
+                            Format.bytes(estimate.targetCeilingBytes),
                         ),
                     )
                     Spacer(Modifier.height(8.dp))
@@ -747,9 +838,18 @@ fun GalleryScreen(
     }
 }
 
-private fun formatBytes(bytes: Long): String {
-    val kb = bytes / 1024
-    return if (kb >= 1024) String.format("%.1f MB", kb / 1024.0) else "$kb KB"
+@Composable
+private fun SelectionMark(allSelected: Boolean) {
+    Icon(
+        if (allSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+        contentDescription = null,
+        tint = if (allSelected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+        },
+        modifier = Modifier.size(20.dp),
+    )
 }
 
 @Composable

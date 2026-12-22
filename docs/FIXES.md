@@ -1203,3 +1203,17 @@ up relative to the visual grid; taps near the bottom mapped to the row below.
 
 **Fix.** Read the current top/start padding through `rememberUpdatedState`
 inside the pointer loop (`GalleryScreen`).
+
+
+## B28 — Black viewer with only back/more, and photo under the controls
+
+**Cause.** `DetailViewModel` started with an empty photo list and loaded every
+requested row asynchronously; a slow/failed load left an empty state with no
+counter and no bottom bar. ViewModels keyed by list hash/start survived in the
+Activity store, so reopening the same target could reuse an empty VM. The
+viewer Scaffold also painted the photo edge-to-edge under the top/bottom bars.
+
+**Fix.** Seed the viewer with the caller's in-memory photos, give each open a
+fresh ViewModelStore, refresh from Room defensively with loading/error states,
+and inset the pager between the chrome bars with a full-screen blurred
+backdrop behind (`DetailScreen`, `MainActivity`, `DetailViewModel`).

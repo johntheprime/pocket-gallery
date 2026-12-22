@@ -958,4 +958,40 @@ date pill at the top, and speed up language switching with a better picker.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL
 (`FormatTest`, `SelectionGestureTest` group toggle added).
 
+**Commit.** `cc9ad9c`
+
+
+## F54 — Viewer layout, instant open, direct OCR selection and first-run guide
+
+**Request.** Fix the occasional black viewer (only back/more, no photo or
+count), keep the photo clear of top/bottom controls, select OCR text directly
+by long-press + drag on the photo, and show a first-run guide (especially for
+pull-to-close).
+
+**Change.**
+- Viewer opens with the photos already on screen: `onOpenViewer` now passes
+  `List<PhotoEntity>` from Gallery/Search, `Route.Viewer` carries
+  `initialPhotos` and a unique `sessionId`, and MainActivity wraps the viewer
+  in its own `ViewModelStore` (cleared on close). No stale empty ViewModel can
+  be reused; the seeded list paints immediately while a chunked DB refresh
+  updates in the background with failure handling (`DetailViewModel`).
+  Empty/loading states show a spinner or clear error instead of a black page.
+- Viewer scaffold rebuilt: blurred backdrop stays full-screen, while the photo
+  pager is padded between the translucent gradient top bar and the bottom
+  action bar — no more overlap with controls. Details lives in a bottom sheet;
+  the Text action is now a dedicated photo-text selection mode.
+- OCR text selection on the photo (`OcrSelection` + `OcrTextBox` tests):
+  Text mode drops zoom/pan/pull/pager swipe and attaches a long-press drag
+  layer over ContentScale.Fit geometry; long-press starts on a line, dragging
+  extends the contiguous reading-order range, boxes highlight in accent, and
+  the bottom bar offers Copy selection (n) / Copy all / Done. Empty OCR offers
+  Recognize; Text auto-starts OCR only when the photo was never recognized.
+- First-run viewer tips (stored in SettingsStore `viewer_guide_seen`):
+  pull-down to close, long-press OCR selection, zoom/pan; dismissed by the
+  Got it button, the scrim, or Back.
+- Info sheet uses `Format.bytes`; viewer restore/compress flows unchanged.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL
+(`OcrSelectionTest`). On-device check pending.
+
 **Commit.** PENDING

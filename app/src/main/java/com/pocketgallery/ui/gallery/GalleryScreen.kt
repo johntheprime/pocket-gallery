@@ -134,7 +134,7 @@ internal fun shouldJumpToLatest(tick: Long, handledTick: Long): Boolean =
 @Composable
 fun GalleryScreen(
     app: Application,
-    onOpenViewer: (photoIds: List<Long>, startIndex: Int) -> Unit,
+    onOpenViewer: (photos: List<PhotoEntity>, startIndex: Int) -> Unit,
     onOpenSettings: () -> Unit,
     /** Selection mode hides the app's bottom navigation bar. */
     onSelectionModeChanged: (Boolean) -> Unit = {},
@@ -568,10 +568,7 @@ fun GalleryScreen(
                                                     val list = vm.photos.value
                                                     val idx = list.indexOfFirst { it.id == photoId }
                                                     if (idx >= 0) {
-                                                        openViewerState.value(
-                                                            list.map { it.id },
-                                                            idx,
-                                                        )
+                                                        openViewerState.value(list, idx)
                                                     }
                                                 }
                                             } else if (tap != null && headerKey != null &&

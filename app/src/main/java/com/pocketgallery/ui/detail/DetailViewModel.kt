@@ -34,6 +34,7 @@ class DetailViewModel(
     private val photoIds: List<Long>,
     startIndex: Int,
     private val highlightQuery: String? = null,
+    private val initialPhotos: List<PhotoEntity> = emptyList(),
 ) : AndroidViewModel(app) {
 
     data class UiState(
@@ -42,6 +43,8 @@ class DetailViewModel(
         val message: Int? = null,
         val messageArgs: List<Any> = emptyList(),
         val token: Int = 0,
+        val loading: Boolean = false,
+        val guideVisible: Boolean = false,
     )
 
     private val session = DetailSession(photoIds, startIndex)
@@ -49,17 +52,22 @@ class DetailViewModel(
     private val index = MutableStateFlow(session.currentIndex)
     private val message = MutableStateFlow<Pair<Int, List<Any>>?>(null)
     private val token = MutableStateFlow(0)
+    private val loading = MutableStateFlow(false)
+    private val guide = MutableStateFlow(false)
 
     private val stateFlow: StateFlow<UiState> = combine(
         photos, index,
         combine(message, token) { m, t -> m to t },
-    ) { list, idx, msg ->
+        combine(loading, guide) { l, g -> l to g },
+    ) { list, idx, msg, flags ->
         UiState(
             photos = list,
             index = idx,
             message = msg.first?.first,
             messageArgs = msg.first?.second ?: emptyList(),
             token = msg.second,
+            loading = flags.first,
+            guideVisible = flags.second,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
@@ -160,13 +168,68 @@ class DetailViewModel(
     val compressing: StateFlow<Boolean> get() = compressState
 
     init {
+        // Seed from the list the caller already has on screen: opening a photo
+        // shows it immediately instead of waiting for a full-library DB query
+        // (the old empty-state was the reported black viewer with only back
+        // and more visible).
+        val seed = if (initialPhotos.isEmpty()) {
+            emptyList()
+        } else {
+            val byId = initialPhotos.associateBy { it.id }
+            photoIds.mapNotNull { byId[it] }
+        }
+        if (seed.isNotEmpty()) {
+            val start = session.startIndex.coerceIn(0, seed.lastIndex)
+            photos.value = seed
+            session.select(start)
+            index.value = start
+        }
+        loading.value = seed.isEmpty()
         viewModelScope.launch {
-            val loaded = Container.repository.photos(photoIds)
-            photos.value = loaded
-            index.value = session.startIndex.coerceIn(0, (loaded.size - 1).coerceAtLeast(0))
+            try {
+                val loaded = Container.repository.photos(photoIds)
+                if (loaded.isNotEmpty()) {
+                    val currentId = photos.value.getOrNull(index.value)?.id
+                    photos.value = loaded
+                    val keep = if (currentId != null) {
+                        loaded.indexOfFirst { it.id == currentId }
+                    } else {
+                        -1
+                    }
+                    val target = if (keep >= 0) keep
+                    else session.startIndex.coerceIn(0, loaded.lastIndex)
+                    session.select(target)
+                    index.value = target
+                } else if (photos.value.isEmpty()) {
+                    message.value = R.string.detail_load_failed to emptyList()
+                    token.value += 1
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (photos.value.isEmpty()) {
+                    message.value = R.string.detail_load_failed to listOf<Any>(e.message ?: "?")
+                    token.value += 1
+                }
+            } finally {
+                loading.value = false
+            }
         }
         viewModelScope.launch {
             similarThresholdState.value = Container.repository.settings.similarMinScorePercent.first() / 100f
+        }
+        viewModelScope.launch {
+            val seen = runCatching { Container.settings.viewerGuideSeen.first() }.getOrDefault(false)
+            guide.value = !seen
+        }
+    }
+
+    /** First-run viewer tips are shown once; dismiss persists the flag. */
+    fun dismissViewerGuide() {
+        if (!guide.value) return
+        guide.value = false
+        viewModelScope.launch {
+            runCatching { Container.settings.setViewerGuideSeen(true) }
         }
     }
 

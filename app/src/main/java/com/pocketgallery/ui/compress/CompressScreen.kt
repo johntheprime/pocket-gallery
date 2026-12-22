@@ -70,6 +70,8 @@ fun CompressScreen(
     val progress by vm.progress.collectAsState()
     val finished by vm.finished.collectAsState()
     val message by vm.message.collectAsState()
+    val originals by vm.originals.collectAsState()
+    val releaseConfirm by vm.releaseConfirm.collectAsState()
     val writeRequest by vm.writeRequest.collectAsState()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
@@ -289,6 +291,14 @@ fun CompressScreen(
                     }
                 }
             }
+            if (progress == null) {
+                item {
+                    OriginalsCard(
+                        originals = originals,
+                        onRelease = vm::requestReleaseOriginals,
+                    )
+                }
+            }
         }
     }
 
@@ -332,6 +342,106 @@ fun CompressScreen(
                 }
             },
         )
+    }
+
+    if (releaseConfirm) {
+        val o = originals
+        AlertDialog(
+            onDismissRequest = vm::cancelReleaseOriginals,
+            title = { Text(stringResource(R.string.compress_release_title)) },
+            text = {
+                Column {
+                    Text(
+                        stringResource(
+                            R.string.compress_release_body,
+                            o.count,
+                            formatBytes(o.bytes),
+                        ),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.compress_release_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = vm::confirmReleaseOriginals) {
+                    Text(
+                        stringResource(R.string.compress_release_confirm),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = vm::cancelReleaseOriginals) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun OriginalsCard(
+    originals: com.pocketgallery.data.compress.OriginalsSummary,
+    onRelease: () -> Unit,
+) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                stringResource(R.string.compress_originals_title),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(Modifier.height(4.dp))
+            if (originals.count > 0) {
+                Text(
+                    stringResource(
+                        R.string.compress_originals_meta,
+                        originals.count,
+                        formatBytes(originals.bytes),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else {
+                Text(
+                    stringResource(R.string.compress_originals_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                stringResource(R.string.compress_originals_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (originals.count > 0) {
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = onRelease,
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                    shape = RoundedCornerShape(22.dp),
+                ) {
+                    Text(
+                        stringResource(
+                            R.string.compress_hub_release,
+                            formatBytes(originals.bytes),
+                        ),
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(R.string.compress_release_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 

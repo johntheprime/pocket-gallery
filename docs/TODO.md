@@ -372,3 +372,20 @@ installed. Checked boxes await your on-device check.**
       Rules UI/RuleRunner/WriteScope and removed retired strings in all four
       locales (`docs/FEATURES.md` F49).
 - [x] Version bumped to 0.37.0 / 113 (feature → minor bump).
+
+
+## UX refactor — F50 Compress hub and Release originals (0.38.0 / 114)
+
+- [ ] F50 Verify on-device: hub shows eligible count, Now/After, target,
+      progress with cancel, done state and Originals card; compressing keeps
+      originals and frees no bytes; Originals count/bytes update; Release
+      originals asks one confirmation with count+bytes, deletes only backup
+      copies, frees the stated space, photos still open and Restore is gone;
+      Cancel leaves originals untouched; Settings shows the same card and
+      confirmation; no discard-original control remains. Check this box after
+      verification.
+- [x] Completed hub summary/progress/done/Originals card; made original
+      retention unconditional; added in-app Release originals with one
+      confirmation in hub and Settings; updated estimate/copy/tests
+      (`docs/FEATURES.md` F50).
+- [x] Version bumped to 0.38.0 / 114 (feature → minor bump).

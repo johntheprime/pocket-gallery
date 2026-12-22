@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.pocketgallery.Container
 import com.pocketgallery.R
 import com.pocketgallery.data.compress.CompressionMath
+import com.pocketgallery.data.compress.OriginalsSummary
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.ocr.ParallelBatch
 import com.pocketgallery.ui.gallery.CompressEstimate
@@ -56,6 +57,13 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
 
     private val confirmState = MutableStateFlow<CompressEstimate?>(null)
     val confirm: StateFlow<CompressEstimate?> = confirmState
+
+    /** Backup originals kept in the system album; drives the Originals card. */
+    val originals: StateFlow<OriginalsSummary> = repo.observeOriginalsSummary()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OriginalsSummary())
+
+    private val releaseConfirmState = MutableStateFlow(false)
+    val releaseConfirm: StateFlow<Boolean> = releaseConfirmState
 
     private val progressState = MutableStateFlow<Progress?>(null)
     val progress: StateFlow<Progress?> = progressState
@@ -110,8 +118,34 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
         start(ids)
     }
 
+    fun requestReleaseOriginals() {
+        if (originals.value.count > 0) releaseConfirmState.value = true
+    }
+
+    fun cancelReleaseOriginals() {
+        releaseConfirmState.value = false
+    }
+
+    /** One explicitly confirmed release: deletes only backup originals; compressed photos stay. */
+    fun confirmReleaseOriginals() {
+        releaseConfirmState.value = false
+        val before = originals.value
+        viewModelScope.launch {
+            val removed = Container.originals.discardAll()
+            messageState.value = Message(
+                R.string.compress_release_done,
+                listOf<Any>(removed, formatBytes(before.bytes)),
+            )
+        }
+    }
+
     fun consumeMessage() {
         messageState.value = null
+    }
+
+    private fun formatBytes(bytes: Long): String {
+        val kb = bytes / 1024
+        return if (kb >= 1024) String.format("%.1f MB", kb / 1024.0) else "$kb KB"
     }
 
     private fun start(ids: List<Long>) {
@@ -135,7 +169,7 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
                     onProgress = { done, total -> progressState.value = Progress(done, total) },
                 ) { _, photo ->
                     try {
-                        Container.compressor.compress(photo, target, retainOriginal = true)
+                        Container.compressor.compress(photo, target)
                         ok.incrementAndGet()
                     } catch (e: CancellationException) {
                         throw e

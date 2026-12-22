@@ -75,6 +75,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketgallery.R
+import com.pocketgallery.data.compress.OriginalsSummary
 import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.data.settings.AppLanguage
 import com.pocketgallery.ui.common.ManageMediaPolicy
@@ -97,6 +98,7 @@ fun SettingsScreen(
     val state by vm.state.collectAsState()
     val syncState by vm.sync.collectAsState()
     val rebuilding by vm.rebuilding.collectAsState()
+    val originals by vm.originals.collectAsState()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -104,6 +106,7 @@ fun SettingsScreen(
     var showFolders by rememberSaveable { mutableStateOf(false) }
     var rescanConfirm by remember { mutableStateOf(false) }
     var rebuildConfirm by remember { mutableStateOf(false) }
+    var releaseConfirm by remember { mutableStateOf(false) }
     var advancedExpanded by rememberSaveable { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner) {
@@ -273,7 +276,7 @@ fun SettingsScreen(
                 }
             }
             item {
-                SafetyCard()
+                SafetyCard(originals = originals, onRelease = { releaseConfirm = true })
             }
 
             item { SectionLabel(stringResource(R.string.settings_section_appearance)) }
@@ -401,6 +404,46 @@ fun SettingsScreen(
         }
     }
 
+    if (releaseConfirm) {
+        AlertDialog(
+            onDismissRequest = { releaseConfirm = false },
+            title = { Text(stringResource(R.string.compress_release_title)) },
+            text = {
+                Column {
+                    Text(
+                        stringResource(
+                            R.string.compress_release_body,
+                            originals.count,
+                            formatSettingsBytes(originals.bytes),
+                        ),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.compress_release_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    releaseConfirm = false
+                    vm.releaseOriginals()
+                }) {
+                    Text(
+                        stringResource(R.string.compress_release_confirm),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { releaseConfirm = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
     if (languageDialog) {
         AlertDialog(
             onDismissRequest = { languageDialog = false },
@@ -508,7 +551,10 @@ private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun SafetyCard() {
+private fun SafetyCard(
+    originals: OriginalsSummary,
+    onRelease: () -> Unit,
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -527,8 +573,45 @@ private fun SafetyCard() {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(4.dp))
+            if (originals.count > 0) {
+                Text(
+                    stringResource(
+                        R.string.compress_originals_meta,
+                        originals.count,
+                        formatSettingsBytes(originals.bytes),
+                    ),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Spacer(Modifier.height(4.dp))
+                OutlinedButton(onClick = onRelease) {
+                    Text(
+                        stringResource(
+                            R.string.compress_hub_release,
+                            formatSettingsBytes(originals.bytes),
+                        ),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                Text(
+                    stringResource(R.string.compress_release_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Text(
+                    stringResource(R.string.compress_originals_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
+}
+
+private fun formatSettingsBytes(bytes: Long): String {
+    val kb = bytes / 1024
+    return if (kb >= 1024) String.format("%.1f MB", kb / 1024.0) else "$kb KB"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

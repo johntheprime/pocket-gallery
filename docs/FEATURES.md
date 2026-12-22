@@ -815,3 +815,37 @@ scheduled compression and Rules were retired by the finalized UX decisions.
 pending.
 
 **Commit.** `b7481d9`
+
+
+## F50 — Compress hub and Release originals
+
+**Request.** Finish the Compress hub with honest space math and implement the
+chosen Space B: `Release originals` inside the app with one confirmation.
+
+**Change.**
+- Compression now always keeps originals: removed `retainOriginal` from
+  `Compressor.compress` and all discard paths (`discardOriginal` state and
+  checkbox in the gallery estimate, "remove original directly" copy,
+  `immediateSavingBytes` in `CompressEstimate`, viewer discard action and
+  `DetailViewModel.discardOriginal`). Failed-encode rollback still discards
+  only the copy it just created.
+- Completed the Compress hub (`CompressScreen`/`CompressViewModel`): eligibility
+  summary with Now/After sizes and target, primary batch action + estimate
+  dialog with explicit "compressing alone frees 0 bytes" safety copy, write
+  consent, cancelable progress, done card and `Choose photos`.
+- Added the **Originals card** in the Compress hub and the Settings safety
+  card, fed by `GalleryRepository.observeOriginalsSummary()` (count + bytes).
+  When originals exist they show `Release originals · frees X`; one
+  confirmation dialog states the exact count/bytes, that only backup copies
+  are deleted, compressed photos stay, and Restore becomes unavailable.
+  Nothing releases automatically or as part of compression. `discardAll()`
+  is restricted to backup rows via `releaseableBackupIds`.
+- Updated safety copy in all four locales (hub, Settings, release dialog,
+  done state); removed retired discard-original/selection-saving strings.
+- Added `OriginalsReleaseTest` (only backup originals selected; empty release
+  is a no-op summary zero).
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+On-device verification pending.
+
+**Commit.** `PENDING`

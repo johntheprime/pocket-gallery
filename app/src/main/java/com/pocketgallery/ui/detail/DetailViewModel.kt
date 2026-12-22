@@ -387,7 +387,7 @@ class DetailViewModel(
                 val targetKb = Container.settings.compression.first().targetKb
                 // Decode/encode is heavy; never run it on the main thread.
                 withContext(Dispatchers.Default) {
-                    Container.compressor.compress(photo, targetKb, retainOriginal = true)
+                    Container.compressor.compress(photo, targetKb)
                 }
                 // Refresh the row so the info panel and grid reflect the new
                 // size/compressed flag without leaving the viewer.
@@ -487,49 +487,6 @@ class DetailViewModel(
                 fail(e)
             } finally {
                 compressState.value = false
-                token.value += 1
-            }
-        }
-    }
-
-    /** Discard only the app-created original; the compressed photo is untouched. */
-    fun discardOriginal(backupId: Long) {
-        val targetId = photos.value.firstNotNullOfOrNull { photo ->
-            when {
-                photo.id == backupId -> photo.backupOfPhotoId
-                photo.originalBackupId == backupId -> photo.id
-                else -> null
-            }
-        }
-        viewModelScope.launch {
-            try {
-                val ok = withContext(Dispatchers.IO) {
-                    Container.originals.discard(backupId)
-                }
-                if (!ok) {
-                    message.value = R.string.detail_discard_failed to emptyList()
-                    token.value += 1
-                    return@launch
-                }
-                val refreshed = targetId?.let { Container.repository.photo(it) }
-                photos.value = photos.value.mapNotNull { photo ->
-                    when {
-                        photo.id == backupId -> null
-                        targetId != null && photo.id == targetId -> refreshed ?: photo
-                        else -> photo
-                    }
-                }
-                val safeIndex = index.value.coerceIn(0, (photos.value.size - 1).coerceAtLeast(0))
-                if (safeIndex != index.value) {
-                    session.select(safeIndex)
-                    index.value = safeIndex
-                }
-                message.value = R.string.detail_discard_done to emptyList()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                fail(e)
-            } finally {
                 token.value += 1
             }
         }

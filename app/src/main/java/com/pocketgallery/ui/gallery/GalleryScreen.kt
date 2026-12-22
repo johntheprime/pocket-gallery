@@ -48,7 +48,6 @@ import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -166,7 +165,6 @@ fun GalleryScreen(
             }
         }
     }
-    val discardOriginal by vm.discardOriginalOnCompress.collectAsState()
     val needsWriteGrant by vm.needsWriteGrant.collectAsState()
     val pinch = remember { GridPinch() }
     val gridState = rememberLazyGridState()
@@ -706,37 +704,9 @@ fun GalleryScreen(
                             formatBytes(estimate.targetCeilingBytes),
                         ),
                     )
-                    Text(
-                        stringResource(
-                            R.string.compress_estimate_saving_immediate,
-                            formatBytes(estimate.immediateSavingBytes(discardOriginal)),
-                        ),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(
-                        stringResource(
-                            R.string.compress_estimate_saving_after_discard,
-                            formatBytes(estimate.expectedSavingBytes),
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                     Spacer(Modifier.height(8.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Checkbox(
-                            checked = discardOriginal,
-                            onCheckedChange = vm::setDiscardOriginal,
-                        )
-                        Text(
-                            stringResource(R.string.compress_remove_original),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
                     Text(
-                        stringResource(R.string.compress_remove_original_note),
+                        stringResource(R.string.compress_hub_safety),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

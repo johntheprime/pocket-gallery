@@ -72,20 +72,12 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     val compressProgress: StateFlow<CompressProgress?> = compressProgressState
     private var compressJob: Job? = null
 
-    /** "Remove the original directly" checkbox in the estimate dialog. */
-    private val discardOriginal = MutableStateFlow(false)
-    val discardOriginalOnCompress: StateFlow<Boolean> = discardOriginal
-
     /**
      * Whether the compress estimate dialog should offer the one-time
      * "modify media" grant.
      */
     private val needsWriteGrantState = MutableStateFlow(false)
     val needsWriteGrant: StateFlow<Boolean> = needsWriteGrantState
-
-    fun setDiscardOriginal(discard: Boolean) {
-        discardOriginal.value = discard
-    }
 
     val photos: StateFlow<List<PhotoEntity>> =
         repo.observeGallery()
@@ -309,8 +301,6 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     fun compressSelection() {
         val ids = selection.value.toList()
         if (ids.isEmpty()) return
-        // Each batch starts with originals kept; discarding is opt-in for now.
-        discardOriginal.value = false
         viewModelScope.launch {
             val targetKb = repo.settings.compression.first().targetKb
             val photos = repo.photos(ids)
@@ -394,7 +384,6 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun startCompression(ids: List<Long>) {
         clearSelection()
-        val retain = !discardOriginal.value
         compressJob = viewModelScope.launch {
             val ok = AtomicInteger(0)
             val failed = AtomicInteger(0)
@@ -417,7 +406,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                     },
                 ) { _, photo ->
                     try {
-                        Container.compressor.compress(photo, targetKb, retainOriginal = retain)
+                        Container.compressor.compress(photo, targetKb)
                         ok.incrementAndGet()
                     } catch (e: CancellationException) {
                         throw e

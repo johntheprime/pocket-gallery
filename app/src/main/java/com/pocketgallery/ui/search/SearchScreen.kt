@@ -58,7 +58,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketgallery.R
 import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.gallery.PhotoCell
-import com.pocketgallery.ui.theme.withDockClearance
 import kotlin.math.roundToInt
 
 /**
@@ -70,7 +69,7 @@ import kotlin.math.roundToInt
 fun SearchScreen(
     app: Application,
     onOpenViewer: (photoIds: List<Long>, startIndex: Int, query: String?) -> Unit,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     vm: SearchViewModel = viewModel(factory = VMFactory.of { SearchViewModel(app) }),
 ) {
@@ -93,14 +92,6 @@ fun SearchScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        // Returning from the viewer keeps the query; do not pop the keyboard
-        // over the restored results.
-        if (query.isEmpty()) {
-            focus.requestFocus()
-            keyboard?.show()
-        }
-    }
 
     Scaffold(
         modifier = modifier,
@@ -113,15 +104,17 @@ fun SearchScreen(
                     Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(start = 2.dp, end = 10.dp, top = 2.dp, bottom = 4.dp),
+                        .padding(start = if (onBack != null) 2.dp else 12.dp, end = 10.dp, top = 2.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
-                        Icon(
-                            Icons.Default.ArrowBack,
-                            stringResource(R.string.action_cancel),
-                            modifier = Modifier.size(20.dp),
-                        )
+                    if (onBack != null) {
+                        IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                            Icon(
+                                Icons.Default.ArrowBack,
+                                stringResource(R.string.action_cancel),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
                     Surface(
                         shape = RoundedCornerShape(20.dp),
@@ -244,7 +237,7 @@ fun SearchScreen(
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(columns),
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = padding.withDockClearance(),
+                    contentPadding = padding,
                     verticalArrangement = Arrangement.spacedBy(0.dp),
                 ) {
                     item(

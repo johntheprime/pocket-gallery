@@ -42,6 +42,18 @@ class CompressEstimateTest {
     }
 
     @Test
+    fun `only uncompressed images above target are candidates`() {
+        val small = photo(1, 50)
+        val compressed = photo(2, 2_000).copy(compressedAtMs = 1L, originalSizeBytes = 2_000L * 1024)
+        val eligible = photo(3, 2_000)
+        val estimate = CompressEstimator.of(listOf(small, compressed, eligible), targetKb = 100)
+        assertEquals(1, estimate.count)
+        assertEquals(2_000L * 1024, estimate.currentBytes)
+        assertEquals(100L * 1024, estimate.targetCeilingBytes)
+        assertEquals(1_900L * 1024, estimate.expectedSavingBytes)
+    }
+
+    @Test
     fun `saving is zero when already under target`() {
         val estimate = CompressEstimator.of(listOf(photo(1, 50)), targetKb = 100)
         assertEquals(0L, estimate.expectedSavingBytes)

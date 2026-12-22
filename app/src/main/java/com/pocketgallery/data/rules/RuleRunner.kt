@@ -129,11 +129,9 @@ class RuleRunner(
                 for (albumId in projection.addToAlbums) {
                     if (albumOps.addToAlbum(albumId, plan.photo.id)) albumAdds++
                 }
-                if (projection.archive) {
-                    // Go through the repository so the system album is kept
-                    // in step, just like the gallery/detail archive buttons.
-                    if (albumOps.setArchived(plan.photo.id, true)) archived++
-                }
+                // Archive moved out of the app in F46: legacy rules may still
+                // decode ARCHIVE actions, but they are ignored at execution.
+                // The Rules UI/engine are retired entirely in F49/F52.
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {

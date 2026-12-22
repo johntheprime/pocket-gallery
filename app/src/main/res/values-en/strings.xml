@@ -257,4 +257,23 @@
     <string name="similar_threshold_hint">Reason: offline CLIP visual-embedding cosine similarity. Raise threshold for fewer but closer matches; lower to show more.</string>
     <string name="settings_similar_threshold_title">Similar-photo threshold</string>
     <string name="settings_similar_threshold_summary">Default minimum visual similarity for Find similar (%1$d%%). Higher = fewer but closer matches; you can also adjust it in results.</string>
+    <string name="tab_photos">Photos</string>
+    <string name="tab_compress">Compress</string>
+    <string name="tab_search">Search</string>
+    <string name="action_select">Select</string>
+    <string name="selection_title">Select photos</string>
+    <string name="compress_nothing_eligible">No photos can be compressed</string>
+    <string name="compress_hub_title">%1$d photos can be compressed</string>
+    <string name="compress_hub_safety">Smaller copies replace them in your library. Full-quality originals are kept — nothing is deleted during compression.</string>
+    <string name="compress_hub_compressing">Compressing %1$d of %2$d</string>
+    <string name="compress_hub_done">Compressed %1$d photos</string>
+    <string name="compress_hub_open_photos">Open Photos</string>
+    <string name="compress_hub_now">Now</string>
+    <string name="compress_hub_after">After</string>
+    <string name="compress_hub_target">Target %1$d KB per photo</string>
+    <string name="compress_choose_photos">Choose photos</string>
+    <string name="compress_hub_all_done">All caught up</string>
+    <string name="compress_hub_all_done_body">Every photo is already compressed or below the target size.</string>
+    <string name="compress_hub_release">Release originals · frees %1$s</string>
+    <string name="compress_hub_release_confirm_title">Release originals?</string>
 </resources>

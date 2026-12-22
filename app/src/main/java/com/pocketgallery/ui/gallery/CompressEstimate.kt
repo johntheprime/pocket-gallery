@@ -27,7 +27,10 @@ data class CompressEstimate(
 object CompressEstimator {
 
     fun of(photos: List<PhotoEntity>, targetKb: Int): CompressEstimate {
+        // Only uncompressed images above the target are candidates; already
+        // compressed photos and photos under target are skipped.
         val images = photos.filterNot { it.isVideo }
+            .filter { it.compressedAtMs == null && it.sizeBytes > targetKb * 1024L }
         return CompressEstimate(
             count = images.size,
             currentBytes = images.sumOf { it.sizeBytes },

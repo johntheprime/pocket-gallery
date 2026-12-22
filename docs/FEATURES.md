@@ -671,3 +671,42 @@ the four locale files have identical key sets (modulo the pre-existing
 zh-rCN/zh-rTW omissions). On-device verification pending.
 
 **Commit.** `a14292c`
+
+
+## F46 — App frame, library chrome and Compress hub shell
+
+**Request.** UX refactor phase 2: replace the floating dock and pushed search
+with three job-first destinations, simplify the library chrome, and start the
+Compress hub.
+
+**Change.**
+- `MainActivity` now uses an opaque Material 3 bottom `NavigationBar` with
+  **Photos · Compress · Search**; Settings is a pushed screen from the Photos
+  gear and all pushed screens keep the in-memory back stack. The floating
+  dock, hide-on-scroll callbacks and double-tap-on-Gallery plumbing are gone
+  (double-tapping Photos still syncs and jumps to newest).
+- New `ui/compress/CompressScreen` + `CompressViewModel` hub shell: eligible
+  candidate summary (uncompressed images above target), Now/After sizes,
+  primary batch action with estimate dialog and system write consent,
+  cancelable progress, done card and `Choose photos` jump into gallery
+  selection mode.
+- Photos top bar is title + `Select` + gear; a single slim opaque status strip
+  under it shows syncing/OCR/semantic index/compression progress with cancel.
+  Top-bar filter chips, task chips and the search icon are removed.
+- Selection mode now starts with zero selected (`selectMode` state): contextual
+  top bar (close, `N selected` / `Select photos`, `Select all`) and one bottom
+  bar with labeled Compress, OCR and More (Share, Export). "Show selected
+  only", `Apply rules`, archive/unarchive and the estimate's selection-only
+  rules dialog are removed from the library.
+- Archive is gone from the UI and library query: `observeGalleryIds` no
+  longer filters `archived`, `DetailScreen` has no archive toggle, and legacy
+  rule `ARCHIVE` actions are ignored at execution. Search became a root
+  destination (optional back arrow, no auto-keyboard).
+- `CompressEstimator` now counts only uncompressed images above the target and
+  excludes already-compressed or under-target photos; unit test added.
+- New strings in all four locales.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+On-device verification pending.
+
+**Commit.** `PENDING`

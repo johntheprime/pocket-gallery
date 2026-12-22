@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
@@ -70,7 +71,6 @@ import com.pocketgallery.data.settings.AppLanguage
 import com.pocketgallery.data.settings.ViewerAction
 import com.pocketgallery.ui.common.ManageMediaPolicy
 import com.pocketgallery.ui.common.VMFactory
-import com.pocketgallery.ui.theme.DockBottomClearance
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -82,6 +82,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 fun SettingsScreen(
     app: Application,
     onOpenRules: () -> Unit,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
     vm: SettingsViewModel = viewModel(factory = VMFactory.of { SettingsViewModel(app) }),
 ) {
@@ -118,7 +119,17 @@ fun SettingsScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(title = { Text(stringResource(R.string.tab_settings)) })
+            TopAppBar(
+                title = { Text(stringResource(R.string.tab_settings)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.Default.ArrowBack,
+                            contentDescription = stringResource(R.string.action_cancel),
+                        )
+                    }
+                },
+            )
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
@@ -127,7 +138,7 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = DockBottomClearance),
+                .padding(bottom = 24.dp),
         ) {
             // --- language --------------------------------------------------
             ListItem(

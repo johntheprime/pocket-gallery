@@ -848,4 +848,4 @@ chosen Space B: `Release originals` inside the app with one confirmation.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 On-device verification pending.
 
-**Commit.** `PENDING`
+**Commit.** `72987c7`

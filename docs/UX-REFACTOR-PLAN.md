@@ -1,28 +1,32 @@
 # UX refactor plan — three jobs, one calm surface
 
-Status: **proposed, revision 2** (2026-12-22). Supersedes the first draft
-committed in `d9066ff`. This is the plan of record for the UI/UX refactor and
-for the cleanup it exposes. It is implemented as one request per phase
-(`F45`–`F52`), each with its own verification, version bump, ledger row and
-commit. F45 is already shipped; later phases start only after review.
+Status: **approved, revision 3** (2026-12-22). Product decisions are final:
+**Space B — in-app `Release originals` with one confirmation; Rules B — retire
+rules entirely; middle tab A — `Compress`.** The matching interactive
+prototype is `docs/ux-prototype.html` (synthetic placeholder data only, never
+device data). This is the plan of record for the UI/UX refactor and for the
+cleanup it exposes. It is implemented as one request per phase (`F45`–`F52`),
+each with its own verification, version bump, ledger row and commit. F45 is
+already shipped; later phases follow this plan.
 
 ## 0. Why this revision (what changed from the first draft)
 
 The first draft captured the symptoms correctly but left the hard product
 choices open and missed several whole-app problems. This revision:
 
-1. **Decides the product up front** instead of deferring five open questions:
-   three job-first destinations — **Photos · Compress · Search** — with
-   Settings demoted to a pushed screen; Compress gets a real hub; Archive is
-   only the **PocketGallery Originals** system album; scheduled compression
-   (cron) is removed; Rules stays as a small, trimmed, manual tool under
-   **Settings → Advanced**.
+1. **Product decisions are finalized** (2026-12-22): three job-first
+   destinations — **Photos · Compress · Search** — with Settings demoted to a
+   pushed screen; Compress gets a real hub; Archive is only the
+   **PocketGallery Originals** system album; scheduled compression (cron) is
+   removed; **Rules are retired entirely**; **in-app `Release originals` with
+   one confirmation** is the only deletion path.
 2. **Faces the space-accounting truth.** Keeping the original means no bytes
-   are freed until the original copies are removed. The draft promised "safe
-   by default" and "saves space" at once without explaining that. This plan
-   makes the promise literal: *PocketGallery itself never deletes a photo*;
-   the hub shows the real numbers and sends space reclamation to the system
-   Gallery app (see §2 and §6).
+   are freed until the original copies are removed. Compression never deletes;
+   it keeps full-quality originals in `PocketGallery Originals`, and space is
+   reclaimed only when the user explicitly confirms **Release originals** in
+   the app (backup copies only — compressed photos stay). The hub shows the
+   real numbers and the confirmation states the exact count, bytes and
+   irreversibility (see §2 and §6).
 3. **Names root causes in the code**, not just symptoms: the gesture timer and
    event arbitration, `SelectionContainer` mixed with per-line clickables, the
    `Color.Black` viewer scaffold, top-anchored pushed search, the flat Settings
@@ -68,29 +72,37 @@ like, make them smaller without losing anything, browse them calmly.*
 | **Find** | `Search` tab, plus `Find similar` in the viewer | Text/semantic search; similar-photo grid |
 
 Everything else is supporting detail: **Settings** is a pushed screen opened
-from a gear on Photos; **Rules** is a manual, trimmed tool inside Settings →
-Advanced; **Albums** no longer exists as an app concept.
+from a gear on Photos; **Albums and Rules** no longer exist as app concepts.
 
 ### 2.2 The safety promise, stated honestly
 
-> **PocketGallery never deletes your photos.** Compression replaces a photo
-> with a smaller copy and keeps the full-quality original in the
-> `PocketGallery Originals` album in your phone's Gallery app. Restore it any
-> time from the photo's details.
+> **PocketGallery never deletes a photo on its own.** Compression replaces a
+> photo with a smaller copy and keeps the full-quality original in the
+> `PocketGallery Originals` system album. Restore it any time from the
+> photo's details. The only deletion is **Release originals**, which removes
+> backup original copies after one explicit confirmation and never touches
+> the compressed photos.
 
 Consequences that the UI must not hide:
 
 - **Space math.** A compressed photo + its kept original use slightly *more*
-  space than the photo alone. Compressing frees **0 bytes** until original
-  copies are removed. The Compress hub therefore shows: current size of the
-  photos, the compressed ceiling, the size of the kept Originals, and the
-  instruction that removing the `PocketGallery Originals` album in the system
-  Gallery app reclaims that space. The app itself never removes them.
-- **Remove the destructive shortcuts.** Delete the estimate's "remove original
-  directly" checkbox, the viewer's "discard original" action, and any batch
-  discard UI. `Restore original` stays (it replaces the compressed copy with
-  the original and cleans up the duplicate the app created). Internal rollback
-  of a half-written copy the app just made is not a user action and stays.
+  space than the photo alone. Compressing frees **0 bytes**; the Compress hub
+  shows the current size of the photos, the compressed ceiling, and the kept
+  Originals size. `Release originals` (with the reclaimable size on the
+  button) is the in-app way to free that space, in the Compress hub's
+  Originals card and the Settings safety card. Nothing is released
+  automatically and release is never part of compression.
+- **One explicit destructive path.** `Release originals` is the only action
+  that deletes anything. It always shows one confirmation dialog with the
+  count and bytes, states that only backup original copies are deleted
+  (compressed photos stay), and warns that it cannot be undone and Restore
+  becomes unavailable. Delete the estimate's "remove original directly"
+  checkbox, any "compress & discard" mode, the viewer's "discard original"
+  action, and batch discard UI. `Restore original` stays (it replaces the
+  compressed copy with the original and cleans up the duplicate the app
+  created). Internal rollback of a half-written copy the app just made is not
+  a user action and stays. After release, compressed photos remain usable and
+  Restore is unavailable for them.
 - **No archive state.** A compressed photo stays in its folder; the original
   lives in the Originals system album. There is no app-level archived flag,
   filter, or unarchive action. Archiving photos by hand is removed too: the
@@ -111,7 +123,7 @@ Consequences that the UI must not hide:
 5. **One scroll owner, one gesture owner.** No lazy list inside
    `verticalScroll`; selection gestures come from one state machine (below).
 6. **Progressive disclosure.** Everyday settings are visible; rebuilding
-   indexes, rules, and rescanning live under Advanced.
+   indexes and rescanning live under Advanced.
 7. **One background surface.** Automatic work (sync, OCR, embeddings) is one
    slim status strip; user-started work (compression) shows a cancelable
    progress card where it was started. No rows of task chips.
@@ -126,7 +138,7 @@ Bottom navigation (roots only, opaque):
   Photos ─────────── Compress ─────────── Search
      │                  │                   │
      ├─ gear → Settings (pushed, back arrow)
-     │            └─ Advanced → Rules → Rule editor
+     │            └─ Advanced → Rebuild semantic index
      ├─ long-press / Select → selection mode (nav replaced by action bar)
      └─ tap photo → Viewer (immersive, pushed)
                      ├─ Find similar → Similar results (pushed)
@@ -169,7 +181,7 @@ Bottom navigation (roots only, opaque):
   - Entered by long-press on a photo (haptic) or `Select`.
   - Contextual top bar: close (clears selection), `N selected`, `Select all`.
   - Contextual bottom bar: `Compress` (tonal primary, labeled), `OCR`
-    (labeled), overflow `More` (`Share`, `Export`, `Apply rules`).
+    (labeled), overflow `More` (`Share`, `Export`).
   - Removed from the bar: `Show selected only` filter toggle, `Add to album`,
     `Archive/Unarchive`. (Filter is gone because it reflows the grid under
     the finger and was a mistap source.)
@@ -203,17 +215,21 @@ Bottom navigation (roots only, opaque):
      jumps to Photos in selection mode (reusing the keyboard-free selection
      flow). Both open a confirmation sheet with the exact estimate, the
      safety sentence, and `Start`.
-  3. **Originals card** — read-only truth about kept originals: count, total
-     size, album name `PocketGallery Originals`, and the explanation that these
-     replace nothing and only removing that album in the system Gallery app
-     reclaims the space. No discard button in this app.
+  3. **Originals card** — truth about kept originals: count, total size,
+     album name `PocketGallery Originals`, the explanation that compression
+     frees 0 bytes while originals are kept, and `Release originals · frees X`
+     (the only destructive action). One confirmation dialog shows count, bytes,
+     that only backup copies are deleted and compressed photos stay, and that
+     Restore becomes unavailable afterwards. When nothing is kept, the card
+     explains that originals will appear here after the first compression.
   4. **Progress** (while running): a cancelable progress card (done / total,
      current file, percent) and a compact strip on Photos if the user switches
      tabs. No top-bar job chips. Missing write access is handled inline here
      with one explicit `Grant access` action instead of a dialog blocking the
      estimate.
   5. **Done state:** `Compressed 128 photos · originals kept in PocketGallery
-     Originals (38 MB)`, with `Open Photos`. Idempotent: already-compressed or
+     Originals (38 MB)`, with `Open Photos`, and the Originals card offering
+     `Release originals`. Idempotent: already-compressed or
      already-within-target photos are skipped as today.
 - **Estimate dialog:** current size, ceiling, target, write-access status, the
   safety statement, `Start` / `Cancel`. No "remove original" checkbox.
@@ -315,33 +331,34 @@ captions, switches trailing, dividers only between sections).
 2. **Indexing** — `Auto OCR after sync`, `Auto semantic index`; short plain
    captions. (Rebuild lives under Advanced.)
 3. **Compression** — target size slider with live `100 KB / photo` caption;
-   safety card restating the promise, the Originals album size, and how to
-   reclaim space in the system Gallery app. No retention/discard control.
+   safety card restating the promise, the Originals album size, and a single
+   `Release originals` action with one confirmation (count, bytes,
+   irreversibility). No retention/discard control, no automatic release.
 4. **Appearance & language** — language row opening the existing picker.
 5. **Permissions** — write access status (`Manage media access`) with a clear
    granted / action-needed state; only shown as actionable when not granted.
-6. **Advanced** (collapsed by default) — `Rules ›` (short description:
-   batch OCR/compress by criteria with dry-run preview), `Rebuild semantic
-   index` (confirm + progress). No schedule, interval, or run-now controls.
+6. **Advanced** (collapsed by default) — `Rebuild semantic index`
+   (confirm + progress) only. No Rules entry, no schedule, interval, or
+   run-now controls.
 7. **About** — version (`0.xx.x (code)`), build date/type, author, project
    link; compact, no wall of small text.
 
-Removed from Settings entirely: auto-compress scheduling and "run once",
+Removed from Settings entirely: Rules, auto-compress scheduling and "run once",
 viewer action ordering, similarity threshold slider (moved to Find similar),
 and the old ungrouped dividers/standalone `TextButton`s.
 
-### 4.7 Rules (Advanced, manual only)
+### 4.7 Rules — retired completely
 
-- Engine and dry-run preview stay; the editor offers only **OCR** and
-  **Compress** actions and conditions on size, date, style, folder, and OCR
-  stats. Album and archive conditions/actions leave the editor.
-- Legacy stored rules stay decodable and safe: unsupported action types are
-  ignored at execution and clearly flagged in the rule list so the user can
-  review/delete them. No archive, album-move, or delete action ever runs.
-- Scheduled compression is deleted: `AutoCompressScheduler`, its worker,
-  Settings keys, strings, and the `PocketGalleryApp` registration. Manual
-  compression is the Compress hub; Rules keep their explicit `Apply` / dry-run
-  on a selection or from the Rules screen.
+- No Rules entry in Settings → Advanced, no Rules screen or editor, no
+  `Apply rules` in the selection overflow, no dry-run preview, and no rule
+  action ever runs.
+- F49 removes the Rules destination, route, entry points, screens/view models,
+  strings in all four locales, and the wiring that lets stored rules execute.
+  Legacy rule rows in the database become inert until F52.
+- F52 deletes the rule engine, models, DAO/table (`rules`) and their tests in
+  the same registered migration that cleans up albums/archive. No replacement
+  automation is added: the Compress hub, selection actions and Search cover
+  the three jobs.
 
 ## 5. Phases
 
@@ -355,7 +372,7 @@ refactors bump PATCH and +1; docs-only changes do not bump.
 Removed the Albums tab, album screens, chooser, route, custom-album
 repository/UI code, add-to-album action, orphaned strings in all four locales,
 and the tests for deleted code. Kept the `albums` / `album_members` tables,
-`addToAlbum` compatibility, and system-bucket indexing for search docs/rules.
+`addToAlbum` compatibility, and system-bucket indexing for search docs.
 Installed on the phone; device verification box in `docs/TODO.md` is open.
 
 ### F46 — App frame and library chrome
@@ -369,7 +386,8 @@ Installed on the phone; device verification box in `docs/TODO.md` is open.
 - Photos: remove All/Archived chips, task chips, auto-hiding dock; add the
   single indexing status strip; simplify the top bar. Remove the archive
   filter and archive/unarchive actions everywhere (selection, viewer, rule
-  execution is neutralized here); show all non-backup photos in the grid.
+  execution is neutralized here until F49 retires Rules); show all
+  non-backup photos in the grid.
 - Selection mode: contextual top bar (close, count, Select all) and one
   bottom action bar (Compress, OCR, More); remove "Show selected only" and
   `onBottomBarVisible` plumbing; nav bar hidden while selecting.
@@ -414,37 +432,48 @@ Installed on the phone; device verification box in `docs/TODO.md` is open.
   no action requires a hidden long-press hint; Back/pull-down/dismiss flows
   unchanged; search-hit highlights still tracked through zoom.
 
-### F49 — Settings redesign, remove cron, trim Rules
+### F49 — Settings redesign, remove cron, retire Rules
 
 - Rebuild Settings with the grouped sections and consistent components of
   §4.6; extract `Ignored folders` sub-screen; remove schedule/interval/run-now,
-  viewer action order, threshold slider.
+  viewer action order, threshold slider, and every Rules entry.
 - Delete `AutoCompressScheduler`, `AutoCompressWorker`, its app-start
   registration, settings keys (`autoCompress`, `autoCompressIntervalDays`) and
   strings. Keep `autoOcr` / `autoEmbedIndex` as Indexing switches.
-- Trim Rules to OCR + Compress actions, manual execution only; move under
-  Settings → Advanced; legacy rules with album/archive actions skip those
-  actions safely and show a review note. Update `RuleEngine` /
-  `RuleModels` / `RuleRunner` and tests.
+- Retire Rules: remove the Rules route/destination/screen/editor, its
+  selection overflow `Apply rules` entry, all Rules strings in the four
+  locales, and the execution wiring so stored rules never run (legacy rows
+  stay inert until F52). Remove tests for deleted Rules UI. No rule builder,
+  dry-run, or replacement automation remains.
 - Acceptance: Settings is scannable by section; no periodic work is enqueued
-  at launch; no rule can archive/move/delete; manual rule dry-run and apply
-  still work; no orphan strings.
+  at launch; no Rules entry or `Apply rules` action exists; no stored rule can
+  run; manual compression/OCR flows still work; no orphan strings.
 
-### F50 — Compress hub and safe-by-default compression
+### F50 — Compress hub and Release originals
 
 - Complete the hub (§4.2): eligibility-based summary, confirmation sheet with
   safety statement, progress with cancel, inline write-access action, done
   summary, Originals card.
-- Make retention unconditional in `Compressor`: drop `retainOriginal` and the
-  `discardOriginal` flow; remove the estimate checkbox, viewer discard action,
-  and user-facing batch discard paths; keep restore and internal rollback.
-- Rewrite estimate/saving copy and `CompressEstimate` so the numbers never
-  imply bytes are freed while originals are kept; show reclaimable size and
-  the system-Gallery instruction. Update `CompressEstimateTest`.
-- Acceptance: compressing leaves compressed photo + recoverable original;
-  no app control can delete a photo or original; hub numbers match device
-  storage; cancel stops promptly; already-compressed / small photos are
-  skipped; restore still works.
+- Make retention unconditional in `Compressor`: drop `retainOriginal` and any
+  discard mode/flow; remove the estimate checkbox, viewer discard action, and
+  user-facing batch discard paths; keep restore and internal rollback.
+- Add `Release originals` in the Compress hub Originals card and Settings
+  safety card: shows count and bytes; one confirmation dialog explains that
+  only backup original copies are deleted, compressed photos stay, and
+  Restore becomes unavailable; Cancel is a no-op; never automatic, never part
+  of compression. After release, the card shows zero kept and Restore is
+  unavailable.
+- Rewrite estimate/saving copy and `CompressEstimate` so compressing never
+  implies bytes are freed while originals are kept; show kept-original size
+  and the release amount. Update `CompressEstimateTest` and add release
+  tests (only backup originals removed, compressed photos intact, cancel
+  no-op, unavailable when none kept).
+- Acceptance: compressing leaves compressed photo + recoverable original and
+  deletes nothing; no compression flow can delete; Release originals requires
+  one confirmation, frees the stated bytes, and leaves photos openable; hub
+  numbers match device storage; cancel stops promptly; already-compressed /
+  small photos are skipped; restore works before release and is unavailable
+  after.
 
 ### F51 — Search destination polish
 
@@ -464,53 +493,46 @@ Installed on the phone; device verification box in `docs/TODO.md` is open.
 ### F52 — Data and dead-code cleanup
 
 - Registered Room migration (recreate-table style; Android 12/13 SQLite
-  predates `DROP COLUMN`): drop the `albums` / `album_members` tables and the
-  `archived` flag column. `SearchDocWriter` takes system-bucket names from the
+  predates `DROP COLUMN`): drop the `albums` / `album_members` / `rules` tables
+  and the `archived` flag column. `SearchDocWriter` takes system-bucket names from the
   photo rows' `bucketName` instead of the album table; keep the backup-link
   columns (`originalBackupId`, `backupOfPhotoId`, …) that restore relies on;
   drop `OriginalsRepository.ensureAlbumRow` and the archive helper.
 - Delete dead code/tests: `ui/scan/*`, archive helpers/entities, custom-album
-  DAO/entities, obsolete `SelectionSwipe` patches replaced by
-  `SelectionGesture`, old settings keys (`archiveAlbumName`, viewer order,
-  auto-compress), `HintIconButton` toast machinery if unreachable, unused
-  strings.
+  DAO/entities, remaining Rules engine/models/DAO/entities and tests, obsolete
+  `SelectionSwipe` patches replaced by `SelectionGesture`, old settings keys
+  (`archiveAlbumName`, viewer order, auto-compress), `HintIconButton` toast
+  machinery if unreachable, unused strings.
 - Restore full locale key parity in all four locales (including the 13
   zh-rTW keys currently missing for search/similarity).
 - Acceptance: migration test passes on a populated v-old schema; no
-  `archive`/custom-album/cron/scan code paths remain; locale key sets match
-  across all four files; full gate green.
+  `archive`/custom-album/cron/scan/rules code paths remain; locale key sets
+  match across all four files; full gate green.
 
-## 6. Decisions and confirmation points
+## 6. Final decisions (user, 2026-12-22)
 
-### Decided (implement unless the user objects)
-
-1. **Navigation:** `Photos · Compress · Search` as three bottom destinations;
-   Settings pushed from the Photos gear. This gives each core job a direct
-   door and stops treating configuration as a job. (Rejected: keeping Settings
-   as a third tab with Compress buried in dialogs; keeping a floating dock.)
-2. **Compression and space:** originals always kept in `PocketGallery
-   Originals`; no in-app deletion of originals; space is reclaimed in the
-   system Gallery app. This is the only way to honor "we do not delete photos
-   for any of the operations" literally, and the hub states the trade-off.
+1. **Navigation:** `Photos · Compress · Search` are the three bottom
+   destinations; Settings is pushed from the Photos gear. Each core job has a
+   direct door and configuration is not a job.
+2. **Compression and space — Space B:** originals are kept in the
+   `PocketGallery Originals` system album; **`Release originals`** inside the
+   app is the only deletion path, always with one explicit confirmation. It
+   deletes only backup original copies, compressed photos always stay, and
+   nothing is deleted automatically or as part of compression. After release,
+   Restore is unavailable for those photos.
 3. **Archive:** no app-level archive; the Originals system album is the only
    archive. Existing archived-flagged photos return to the library as-is.
-4. **Cron:** scheduled compression removed entirely (including "run once now").
-   Manual compression covers the need.
-5. **Rules:** keep the engine as a trimmed, manual OCR/compress tool under
-   Settings → Advanced; never archive, move, or delete.
+4. **Cron:** scheduled compression removed entirely (including "run once
+   now"). Manual compression covers the need.
+5. **Rules — Rules B:** retired entirely. No rule entry, builder, dry-run,
+   `Apply rules`, engine or table; stored rules become inert in F49 and are
+   deleted with the table in F52.
+6. **Middle tab label — label A:** `Compress` (the hub headline can still say
+   "Free up space").
 
-### Confirm before F50 (defaults apply if there is no objection)
-
-- **Reclaiming space inside the app:** the default is zero in-app deletion
-  (delete `PocketGallery Originals` in the system gallery). If one-tap space
-  recovery inside PocketGallery is preferred, F50 can add a single explicitly
-  confirmed `Release originals (frees X MB)` action — but that is a deletion by
-  the app and breaks the literal promise, so it is off by default.
-- **Retiring Rules entirely:** the default is to keep the trimmed manual
-  rules. If the user prefers only three-job surfaces with no rule builder,
-  F49 can remove the Rules entry and F52 drops the rules table/engine instead.
-- **Tab label:** `Compress` (clear verb) vs `Free up space` (outcome). Default
-  is `Compress`; copy in the hub can say "Free up space".
+No open confirmation points remain. `docs/ux-prototype.html` defaults to
+Space B / Rules B / label A with synthetic placeholder data only (no device
+data); it is the visual and behavioral reference for F46–F52.
 
 ## 7. Preserved behaviour (regression guards)
 
@@ -555,8 +577,11 @@ Keep these existing features through every phase; verify after F46–F52:
     `SelectionSwipe` geometry helpers as inputs until F52.
   - *Archive/album data loss* → F46 only hides/neutralizes; F52 migrates with
     a tested non-destructive Room migration, never destructive fallback.
-  - *Legacy rules* → unknown/unsupported actions decoded but skipped; dry-run
-    preview shows only what will happen.
+  - *Legacy rules* → inert immediately in F49; no stored rule executes; rows
+    and engine removed in the F52 migration.
+  - *Release originals deletion* → only backup originals; confirmation shows
+    count and bytes; tests assert compressed photos remain; Cancel is a
+    no-op; never bundled into compression.
   - *Locale gaps* → add a string-parity test in F52; all new copy in all four
     locales.
 
@@ -564,13 +589,13 @@ Keep these existing features through every phase; verify after F46–F52:
 
 | Phase | Type | Version | Status |
 |---|---|---|---|
-| Plan doc revision | docs-only | no bump | this commit |
+| Plan doc revision 3 (final decisions) | docs-only | no bump | this commit |
 | F45 Remove Albums section | feature (removal) | MINOR → `0.33.0` / `108` | done, installed; device check open |
 | F46 App frame and library chrome | feature | MINOR → `0.34.0` / `109` | planned |
 | F47 Selection gestures | fix/refactor | PATCH (MINOR if behavior adds selection entry) | planned |
 | F48 Viewer and OCR sheet | feature | MINOR | planned |
-| F49 Settings, cron removal, Rules trim | feature | MINOR | planned |
-| F50 Compress hub and safety semantics | feature | MINOR | planned |
+| F49 Settings, cron removal, Rules retirement | feature | MINOR | planned |
+| F50 Compress hub and Release originals | feature | MINOR | planned |
 | F51 Search destination polish | feature | MINOR | planned |
 | F52 Data cleanup, migration, locale parity | refactor/fix | PATCH | planned |
 

@@ -814,4 +814,4 @@ scheduled compression and Rules were retired by the finalized UX decisions.
 (RuleEngine / Privacy / etc. remaining tests pass). On-device verification
 pending.
 
-**Commit.** `PENDING`
+**Commit.** `b7481d9`

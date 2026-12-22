@@ -23,4 +23,4 @@ folder" options and the grouping did not feel organized; polish it.
 (locale parity green). Prototype in headless Chrome: Text/Month/Folder switch
 renders 4 months / 3 folders with no JS errors; screenshots reviewed.
 
-**Commit.** `PENDING`
+**Commit.** `a686ad7`

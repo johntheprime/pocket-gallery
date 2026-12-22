@@ -24,7 +24,7 @@ only; match the dock color to the active theme.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL
 (`DockSettingsTest`, `LocaleParityTest` green). On-device verification pending.
 
-**Commit.** `PENDING`
+**Commit.** `c8b5cba`
 
 ---
 

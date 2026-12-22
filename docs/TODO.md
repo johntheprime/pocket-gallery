@@ -9,8 +9,8 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release bu
 
 - install → user verifies → check the box.
 
-**Status: 0.9.0 / versionCode 32 (round 7) — implemented, tested, built and  
-installed. Checked boxes await your on-device check.**
+**Status: 1.0.0 / versionCode 123 — major release for the three-door UI/UX
+refactor (F46–F58). Built and installed; F53–F58 on-device checks remain open.**
 
 ## Fixes
 
@@ -431,4 +431,10 @@ installed. Checked boxes await your on-device check.**
 - [ ] F56–F58 Verify on-device: search field sits right above the IME;
   language switch works both ways instantly including sheets and dialogs;
   numbers show commas (21,210 / 27,660) and GB values like 52.4 GB.
+
+## 1.0.0 — major UI/UX release
+
+- [x] Bumped `versionName` 0.42.3 → **1.0.0** and `versionCode` 122 → **123**
+  (major bump for the completed three-door UI/UX refactor F46–F58).
+- [ ] F53–F58 on-device verification remains open (see the checklist above).
 

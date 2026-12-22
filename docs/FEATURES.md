@@ -19,4 +19,4 @@ Settings refactor; expose it under Advanced.
 (54 test classes, locale parity green). On-device: Settings → Advanced shows
 the slider; changing it updates the Compress hub target.
 
-**Commit.** `PENDING`
+**Commit.** `b23a206`

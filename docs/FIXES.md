@@ -941,6 +941,25 @@ is recreated (or the system gallery re-scans it).
 
 ---
 
+## 2026-12-22 — setup-android still failed after switching to newline packages
+
+**Symptom.** CI still failed in "Setup Android SDK": sdkmanager looked for one
+package named `platform-tools\nplatforms;android-34\nbuild-tools;34.0.0`.
+
+**Cause.** `android-actions/setup-android@v4` splits the `packages` input on
+spaces (`input.split(' ')`), not commas or newlines, and passes each resulting
+token to `sdkmanager` separately.
+
+**Fix (CI-only, no version bump).** Pass the three packages as a single
+space-separated line: `platform-tools platforms;android-34 build-tools;34.0.0`.
+
+**Verified.** `actionlint .github/workflows/ci.yml` exits 0 and
+`./gradlew testDebugUnitTest assembleDebug lintDebug` passes (BUILD
+SUCCESSFUL). Release build not rerun for this CI-only change. Commit
+`PENDING`.
+
+---
+
 ## 2026-12-22 — GitHub Actions failed on every push
 
 **Symptom.** Every CI run failed in the "Setup Android SDK" step before Gradle

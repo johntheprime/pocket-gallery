@@ -227,4 +227,7 @@
     <string name="compress_release_confirm">Release originals</string>
     <string name="compress_release_hint">One confirmation · compressed photos stay</string>
     <string name="compress_release_done">Released %1$d originals · freed %2$s</string>
+    <string name="search_idle_title">Search inside your photos</string>
+    <string name="similar_sensitivity_title">Sensitivity</string>
+    <string name="similar_sensitivity_hint">Fold bands below %1$d%%. Raise for fewer, closer matches.</string>
 </resources>

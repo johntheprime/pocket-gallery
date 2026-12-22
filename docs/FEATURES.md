@@ -849,3 +849,34 @@ chosen Space B: `Release originals` inside the app with one confirmation.
 On-device verification pending.
 
 **Commit.** `72987c7`
+
+
+## F51 — Search destination polish
+
+**Request.** Search was a pushed screen with a top-pinned field; make it a
+calm root destination with a thumb-first field, clearer results and one
+similarity control.
+
+**Change.**
+- Search is a root tab whose field is anchored at the bottom, above the
+  navigation bar (`Scaffold(bottomBar = SearchField)` inside the tab content)
+  and rises with the keyboard via `imePadding()`. Tab entry does not pop the
+  keyboard; tapping the field focuses it. Clear button and IME Search action
+  (records history) remain.
+- Idle state: centered search hint with icon, optional slim indexing strip;
+  recent searches list unchanged (tap to run, remove one, Clear all).
+- Results: summary count row, full-width two-tab switch (48 dp tall) when both
+  exact and related groups exist, slim shared indexing strip while indexing,
+  existing score pills and live updates; empty/loading/no-result states split
+  clearly. Viewer handoff and query preservation unchanged.
+- Moved similarity sensitivity to one place: `SimilarResultsScreen` now has a
+  collapsible `Sensitivity` control (50–99%) above the confidence bands that
+  updates the threshold and re-folds bands; removed the slider from the
+  viewer pager bottom bar (score chip stays). `SimilarResultsScreen` takes
+  `onThresholdChange` and DetailScreen forwards it to the ViewModel.
+- New strings in all four locales for idle title and sensitivity control.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+On-device IME/inset verification pending.
+
+**Commit.** `PENDING`

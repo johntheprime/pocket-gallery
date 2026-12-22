@@ -35,7 +35,7 @@ data class CompressOutcome(
     val quality: Int,
     val width: Int,
     val height: Int,
-    /** Display name of the published original, or empty when it was discarded. */
+    /** Display name of the published original copy (empty only for no-op paths). */
     val backupPath: String,
     val backupId: Long? = null,
     val backupSizeBytes: Long? = null,
@@ -154,8 +154,6 @@ class Compressor(
     suspend fun compress(
         photo: PhotoEntity,
         targetKb: Int,
-        /** Publish the original into the originals album instead of discarding it. */
-        retainOriginal: Boolean = true,
     ): CompressOutcome {
         require(!photo.isVideo) { "Videos are read-only and never compressed" }
         checkActive()
@@ -212,7 +210,6 @@ class Compressor(
 
         /** Publish the original just before the write, so a failed encode leaves nothing behind. */
         suspend fun publishOriginal(): PublishedOriginal? {
-            if (!retainOriginal) return null
             published?.let { return it }
             published = profiler.time("publishOriginal") {
                 originals.insertOriginal(photo, original)

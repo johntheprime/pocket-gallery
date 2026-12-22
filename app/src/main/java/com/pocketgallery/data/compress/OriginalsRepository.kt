@@ -27,6 +27,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.File
 
+/** Count and bytes of the backup original copies currently in the system album. */
+data class OriginalsSummary(
+    val count: Int = 0,
+    val bytes: Long = 0L,
+)
+
 /** A published original copy in the system album. */
 data class PublishedOriginal(
     val id: Long,
@@ -36,7 +42,7 @@ data class PublishedOriginal(
 
 /**
  * Merge the fresh MediaStore row after a restore with the state we own. The
- * compressed row's OCR/style/archive flags survive; the backup link is cleared
+ * compressed row's OCR/style flags survive; the backup link is cleared
  * because the original now *is* the photo.
  */
 internal fun restoredEntity(
@@ -64,9 +70,18 @@ internal fun restoredEntity(
 )
 
 /**
+ * `Release originals` only ever targets backup rows (`backupOfPhotoId != null`).
+ * Compressed library photos are never candidates, whatever the caller passes.
+ */
+internal fun releaseableBackupIds(photos: List<PhotoEntity>): List<Long> =
+    photos.filter { it.backupOfPhotoId != null }.map { it.id }
+
+/**
  * Owns the original copies of compressed photos. They live as ordinary
  * MediaStore images in a dedicated system album, so the user can see and
- * restore/discard them; the app never deletes a photo it did not create.
+ * restore them. Compression never deletes; `Release originals` (one explicit
+ * confirmation) removes only these backup copies and leaves compressed photos
+ * untouched.
  */
 class OriginalsRepository(
     private val context: Context,
@@ -253,7 +268,7 @@ class OriginalsRepository(
 
     suspend fun discardAll(): Int = withContext(Dispatchers.IO) {
         var removed = 0
-        for (backup in backups()) if (discard(backup.id)) removed++
+        for (id in releaseableBackupIds(backups())) if (discard(id)) removed++
         removed
     }
 

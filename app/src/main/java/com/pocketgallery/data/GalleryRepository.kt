@@ -314,6 +314,15 @@ class GalleryRepository(
             .distinctUntilChanged()
             .map { photos(it) }
 
+    /** Count/bytes of backup original copies, for the Compress hub and Settings. */
+    fun observeOriginalsSummary(): Flow<com.pocketgallery.data.compress.OriginalsSummary> =
+        observeOriginalBackups().map { list ->
+            com.pocketgallery.data.compress.OriginalsSummary(
+                count = list.size,
+                bytes = list.sumOf { it.sizeBytes },
+            )
+        }
+
     /** Original copies of compressed photos, shown only in the originals album. */
     fun observeOriginalBackups(): Flow<List<PhotoEntity>> =
         photoDao.observeBackupIds()

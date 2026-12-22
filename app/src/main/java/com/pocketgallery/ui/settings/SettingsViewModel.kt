@@ -7,6 +7,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.pocketgallery.BuildConfig
 import com.pocketgallery.Container
+import com.pocketgallery.data.compress.OriginalsSummary
 import com.pocketgallery.data.media.Blocklist
 import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.data.settings.AppLanguage
@@ -90,6 +91,15 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val syncMessage = com.pocketgallery.ui.common.OneShotMessage<Pair<Int, List<Any>>>()
     private val syncUi = MutableStateFlow(SyncUi())
     val sync: StateFlow<SyncUi> = syncUi
+
+    /** Backup originals kept in the system album; drives the safety card. */
+    val originals: StateFlow<OriginalsSummary> = repo.observeOriginalsSummary()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OriginalsSummary())
+
+    /** One confirmed release from Settings; deletes only backup originals. */
+    fun releaseOriginals() {
+        viewModelScope.launch { Container.originals.discardAll() }
+    }
 
     /** True while the Advanced "Rebuild semantic index" work is queued/running. */
     val rebuilding: StateFlow<Boolean> = WorkManager.getInstance(app)

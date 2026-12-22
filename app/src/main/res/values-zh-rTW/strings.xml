@@ -67,10 +67,6 @@
     <string name="compress_estimate_lines">將壓縮 %1$d 張照片</string>
     <string name="compress_estimate_current">當前總大小：%1$s</string>
     <string name="compress_estimate_ceiling">目標：每張 ≤ %1$d KB，合計 ≤ %2$s</string>
-    <string name="compress_estimate_saving_immediate">立即節省：%1$s</string>
-    <string name="compress_estimate_saving_after_discard">刪除原圖副本後可節省：%1$s</string>
-    <string name="compress_remove_original">直接刪除原圖副本（無法復原）</string>
-    <string name="compress_remove_original_note">預設保留原圖到「PocketGallery Originals」相簿；不勾選時手機空間不會立即釋放。</string>
     <string name="compress_grant_hint">要略過逐張確認，請允許存取照片位置資訊，並一次性授予「修改和刪除媒體」權限。</string>
     <string name="compress_select_first">請先選擇要壓縮的照片</string>
     <string name="detail_compressed_at">壓縮日期</string>
@@ -136,13 +132,9 @@
     <string name="action_compress">壓縮</string>
     <string name="detail_compress_done">壓縮完成</string>
     <string name="detail_restore_original">復原原圖</string>
-    <string name="detail_discard_original">刪除原圖副本</string>
     <string name="detail_restore_confirm">以原圖覆蓋目前照片？壓縮版本將被取代，原圖副本會移除。</string>
-    <string name="detail_discard_confirm">永久刪除原圖副本？壓縮後的照片不會受影響。</string>
     <string name="detail_restore_done">原圖已復原</string>
     <string name="detail_restore_failed">復原原圖失敗</string>
-    <string name="detail_discard_done">原圖副本已刪除</string>
-    <string name="detail_discard_failed">刪除原圖副本失敗</string>
     <string name="selection_compress_cancelled">已取消壓縮</string>
     <string name="settings_auto_ocr_title">自動辨識文字</string>
     <string name="settings_auto_ocr_summary">索引後自動開始辨識；可隨時在狀態列中取消</string>
@@ -179,8 +171,6 @@
     <string name="settings_rebuild_embed_index">重建語意索引</string>
     <string name="similar_score_label">視覺相似度：%1$d%%（閾值 %2$d%%）</string>
     <string name="similar_threshold_hint">原因：基於離線圖片語意向量（CLIP）餘弦相似度匹配。提高閾值可減少不相關結果，降低可顯示更多結果。</string>
-    <string name="settings_similar_threshold_title">相似照片預設閾值</string>
-    <string name="settings_similar_threshold_summary">「找相似」預設最低視覺相似度（%1$d%%）。越高結果越少但更接近；也可在相似結果頁臨時調整。</string>
     <string name="tab_photos">照片</string>
     <string name="tab_compress">壓縮</string>
     <string name="tab_search">搜尋</string>
@@ -188,7 +178,7 @@
     <string name="selection_title">選擇照片</string>
     <string name="compress_nothing_eligible">沒有可壓縮的照片</string>
     <string name="compress_hub_title">有 %1$d 張照片可壓縮</string>
-    <string name="compress_hub_safety">壓縮後會用更小的副本替換圖庫中的照片。原始檔案會完整保留——壓縮過程中不會刪除任何內容。</string>
+    <string name="compress_hub_safety">壓縮會用更小的副本替換圖庫中的照片。完整原圖會保留在 PocketGallery Originals 中——在釋放原圖之前，壓縮本身不會騰出空間。</string>
     <string name="compress_hub_compressing">正在壓縮 %1$d / %2$d</string>
     <string name="compress_hub_done">已壓縮 %1$d 張照片</string>
     <string name="compress_hub_open_photos">開啟照片</string>
@@ -199,7 +189,6 @@
     <string name="compress_hub_all_done">已全部整理</string>
     <string name="compress_hub_all_done_body">所有照片都已壓縮，或已小於目標大小。</string>
     <string name="compress_hub_release">釋放原圖 · 可騰出 %1$s</string>
-    <string name="compress_hub_release_confirm_title">釋放原圖？</string>
     <string name="viewer_text_title">此照片中的文字</string>
     <string name="viewer_text_empty_body">未在此照片中辨識到文字。</string>
     <string name="viewer_text_hint">長按文字即可用系統文字控點選取部分內容。</string>
@@ -217,7 +206,7 @@
     <string name="settings_folders_body">這些資料夾中的照片不會被索引。可填寫資料夾名稱或類似 DCIM/Private 的路徑。</string>
     <string name="settings_compress_value">%1$d KB</string>
     <string name="settings_safety_title">原圖安全保留</string>
-    <string name="settings_safety_body">壓縮會用更小的副本替換圖庫中的照片，並把完整原圖保留在系統相簿「PocketGallery Originals」中。壓縮過程中不會刪除任何內容。</string>
+    <string name="settings_safety_body">壓縮會用更小的副本替換圖庫中的照片，並把完整原圖保留在系統相簿 PocketGallery Originals 中。僅壓縮不會騰出空間；釋放原圖只會刪除這些備份副本（需確認一次），壓縮後的照片會保留。</string>
     <string name="settings_rescan_confirm_title">重新掃描全部媒體？</string>
     <string name="settings_rescan_confirm_body">將重設索引檢查點並重新掃描所有照片。已辨識的文字和壓縮結果會保留。</string>
     <string name="settings_rescan_action">重新掃描</string>
@@ -228,4 +217,14 @@
     <string name="settings_rebuild_action">重建</string>
     <string name="settings_about_built_type">%1$s · %2$s</string>
     <string name="settings_blocklist_duplicate">此資料夾已在清單中</string>
+    <string name="compress_originals_title">保留的原圖</string>
+    <string name="compress_originals_empty">尚無保留的原圖——首次壓縮後會出現在這裡</string>
+    <string name="compress_originals_meta">%1$d 張原圖 · %2$s，位於 PocketGallery Originals</string>
+    <string name="compress_originals_note">壓縮會把完整原圖保留在系統相簿 PocketGallery Originals 中。僅壓縮不會騰出空間；釋放原圖後才能回收這部分空間。</string>
+    <string name="compress_release_title">釋放原圖？</string>
+    <string name="compress_release_body">從 PocketGallery Originals 刪除 %1$d 份原圖備份（%2$s）？壓縮後的照片會保留。此操作無法復原，之後將無法還原原圖。</string>
+    <string name="compress_release_note">只刪除備份副本，不會影響壓縮後的照片。</string>
+    <string name="compress_release_confirm">釋放原圖</string>
+    <string name="compress_release_hint">僅確認一次 · 壓縮後的照片保留</string>
+    <string name="compress_release_done">已釋放 %1$d 張原圖 · 騰出 %2$s</string>
 </resources>

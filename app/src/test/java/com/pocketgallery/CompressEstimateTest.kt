@@ -37,8 +37,7 @@ class CompressEstimateTest {
         assertEquals(200L * 1024, estimate.targetCeilingBytes)
         assertEquals(2_800L * 1024, estimate.expectedSavingBytes)
         // Keeping the originals in their album moves bytes, it does not free them.
-        assertEquals(0L, estimate.immediateSavingBytes(discardOriginal = false))
-        assertEquals(2_800L * 1024, estimate.immediateSavingBytes(discardOriginal = true))
+        assertEquals(2_800L * 1024, estimate.expectedSavingBytes)
     }
 
     @Test

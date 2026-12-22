@@ -67,10 +67,6 @@
     <string name="compress_estimate_lines">Compress %1$d photos</string>
     <string name="compress_estimate_current">Current total: %1$s</string>
     <string name="compress_estimate_ceiling">Target: ≤ %1$d KB each, ≤ %2$s total</string>
-    <string name="compress_estimate_saving_immediate">Saved immediately: %1$s</string>
-    <string name="compress_estimate_saving_after_discard">Saved after discarding the original copy: %1$s</string>
-    <string name="compress_remove_original">Remove the original copy directly (not recoverable)</string>
-    <string name="compress_remove_original_note">Originals are kept in the “PocketGallery Originals” album by default; leaving this unticked does not free space immediately.</string>
     <string name="compress_grant_hint">To skip the per-photo confirmation, allow photo location access and grant “Modify and delete media” once.</string>
     <string name="compress_select_first">Select photos to compress first</string>
     <string name="detail_compressed_at">Compressed on</string>
@@ -136,13 +132,9 @@
     <string name="action_compress">Compress</string>
     <string name="detail_compress_done">Compression complete</string>
     <string name="detail_restore_original">Restore original</string>
-    <string name="detail_discard_original">Discard original copy</string>
     <string name="detail_restore_confirm">Replace this photo with its original? The compressed version is overwritten and the original copy is removed.</string>
-    <string name="detail_discard_confirm">Permanently discard the original copy? The compressed photo is not affected.</string>
     <string name="detail_restore_done">Original restored</string>
     <string name="detail_restore_failed">Could not restore the original</string>
-    <string name="detail_discard_done">Original copy discarded</string>
-    <string name="detail_discard_failed">Could not discard the original copy</string>
     <string name="selection_compress_cancelled">Compression cancelled</string>
     <string name="settings_auto_ocr_title">Automatic OCR</string>
     <string name="settings_auto_ocr_summary">Starts OCR after indexing; cancel anytime from the status strip</string>
@@ -179,8 +171,6 @@
     <string name="settings_rebuild_embed_index">Rebuild semantic index</string>
     <string name="similar_score_label">Visual similarity: %1$d%% (threshold %2$d%%)</string>
     <string name="similar_threshold_hint">Reason: offline CLIP visual-embedding cosine similarity. Raise threshold for fewer but closer matches; lower to show more.</string>
-    <string name="settings_similar_threshold_title">Similar-photo threshold</string>
-    <string name="settings_similar_threshold_summary">Default minimum visual similarity for Find similar (%1$d%%). Higher = fewer but closer matches; you can also adjust it in results.</string>
     <string name="tab_photos">Photos</string>
     <string name="tab_compress">Compress</string>
     <string name="tab_search">Search</string>
@@ -188,7 +178,7 @@
     <string name="selection_title">Select photos</string>
     <string name="compress_nothing_eligible">No photos can be compressed</string>
     <string name="compress_hub_title">%1$d photos can be compressed</string>
-    <string name="compress_hub_safety">Smaller copies replace them in your library. Full-quality originals are kept — nothing is deleted during compression.</string>
+    <string name="compress_hub_safety">Smaller copies replace them in your library. Full-quality originals are kept in PocketGallery Originals — compressing alone frees 0 bytes until you release them.</string>
     <string name="compress_hub_compressing">Compressing %1$d of %2$d</string>
     <string name="compress_hub_done">Compressed %1$d photos</string>
     <string name="compress_hub_open_photos">Open Photos</string>
@@ -199,7 +189,6 @@
     <string name="compress_hub_all_done">All caught up</string>
     <string name="compress_hub_all_done_body">Every photo is already compressed or below the target size.</string>
     <string name="compress_hub_release">Release originals · frees %1$s</string>
-    <string name="compress_hub_release_confirm_title">Release originals?</string>
     <string name="viewer_text_title">Text in this photo</string>
     <string name="viewer_text_empty_body">No text recognized in this photo.</string>
     <string name="viewer_text_hint">Press and hold the text to select a part of it with the phone’s text handles.</string>
@@ -217,7 +206,7 @@
     <string name="settings_folders_body">Photos inside these folders are skipped while indexing. Use a folder name or a path like DCIM/Private.</string>
     <string name="settings_compress_value">%1$d KB</string>
     <string name="settings_safety_title">Originals stay safe</string>
-    <string name="settings_safety_body">Compression replaces a photo with a smaller copy and keeps the full-quality original in the PocketGallery Originals system album. Nothing is deleted during compression.</string>
+    <string name="settings_safety_body">Compression replaces a photo with a smaller copy and keeps the full-quality original in the PocketGallery Originals system album. Compressing alone frees 0 bytes; Release originals removes only those backup copies, with one confirmation, and compressed photos stay.</string>
     <string name="settings_rescan_confirm_title">Rescan all media?</string>
     <string name="settings_rescan_confirm_body">Resets the index checkpoint and scans every photo again. OCR text and compression results are kept.</string>
     <string name="settings_rescan_action">Rescan</string>
@@ -228,4 +217,14 @@
     <string name="settings_rebuild_action">Rebuild</string>
     <string name="settings_about_built_type">%1$s · %2$s</string>
     <string name="settings_blocklist_duplicate">Folder is already in the list</string>
+    <string name="compress_originals_title">Kept originals</string>
+    <string name="compress_originals_empty">No originals kept yet — they appear here after the first compression</string>
+    <string name="compress_originals_meta">%1$d originals · %2$s in PocketGallery Originals</string>
+    <string name="compress_originals_note">Compression keeps full-quality originals in the PocketGallery Originals system album. Compressing alone frees 0 bytes; releasing originals reclaims that space.</string>
+    <string name="compress_release_title">Release originals?</string>
+    <string name="compress_release_body">Delete %1$d backup original copies (%2$s) from PocketGallery Originals? Compressed photos stay. This cannot be undone and Restore original will be unavailable.</string>
+    <string name="compress_release_note">Only backup copies are deleted. Compressed photos are not affected.</string>
+    <string name="compress_release_confirm">Release originals</string>
+    <string name="compress_release_hint">One confirmation · compressed photos stay</string>
+    <string name="compress_release_done">Released %1$d originals · freed %2$s</string>
 </resources>

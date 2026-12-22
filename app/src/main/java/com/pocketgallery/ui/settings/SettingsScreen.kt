@@ -108,6 +108,7 @@ import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.theme.ThemeStyle
 import com.pocketgallery.ui.theme.colorSchemeFor
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.roundToInt
 
 /**
  * Settings — grouped cards in the prototype's visual language: muted section
@@ -138,6 +139,11 @@ fun SettingsScreen(
     var rescanConfirm by remember { mutableStateOf(false) }
     var rebuildConfirm by remember { mutableStateOf(false) }
     var advancedExpanded by rememberSaveable { mutableStateOf(false) }
+    // Slider draft value for the compression target in Advanced; snaps to 10 KB.
+    var targetKb by remember(state.compression.targetKb) {
+        val snapped = ((state.compression.targetKb / 10f).roundToInt() * 10).coerceIn(40, 500)
+        mutableFloatStateOf(snapped.toFloat())
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -366,6 +372,15 @@ fun SettingsScreen(
                         onClick = { advancedExpanded = !advancedExpanded },
                     )
                     if (advancedExpanded) {
+                        CompressionTargetRow(
+                            targetKb = targetKb,
+                            onTargetChange = { targetKb = it },
+                            onTargetChangeFinished = {
+                                val snapped = ((targetKb / 10f).roundToInt() * 10).coerceIn(40, 500)
+                                targetKb = snapped.toFloat()
+                                vm.setCompressionTargetKb(snapped)
+                            },
+                        )
                         SettingsRow(
                             icon = Icons.Default.Refresh,
                             title = stringResource(R.string.settings_rebuild_embed_index),
@@ -580,6 +595,99 @@ fun SettingsScreen(
                 }
             },
         )
+    }
+}
+
+/**
+ * Compression target control, kept under Advanced so the everyday Settings
+ * screen stays calm while the global KB target stays adjustable. The value
+ * snaps to 10 KB steps and is persisted when the drag finishes.
+ */
+@Composable
+private fun CompressionTargetRow(
+    targetKb: Float,
+    onTargetChange: (Float) -> Unit,
+    onTargetChangeFinished: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 65.dp)
+                .height(1.dp)
+                .background(scheme.surfaceVariant),
+        )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .background(scheme.surfaceVariant, RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Default.Compress,
+                        contentDescription = null,
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .padding(start = 13.dp, end = 10.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.settings_compress_title),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                    )
+                    Text(
+                        stringResource(R.string.settings_compress_caption),
+                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                Text(
+                    stringResource(R.string.settings_compress_value, targetKb.roundToInt()),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = scheme.primary,
+                )
+            }
+            Slider(
+                value = targetKb,
+                onValueChange = onTargetChange,
+                onValueChangeFinished = onTargetChangeFinished,
+                valueRange = 40f..500f,
+                steps = 45,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    stringResource(R.string.settings_compress_value, 40),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
+                Text(
+                    stringResource(R.string.settings_compress_value, 500),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 

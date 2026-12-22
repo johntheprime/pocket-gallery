@@ -710,3 +710,33 @@ Compress hub.
 On-device verification pending.
 
 **Commit.** `7f0eda9`
+
+
+## F47 — Selection gesture reliability
+
+**Request.** Scrolling with a pause was taken as selection, and re-tapping a
+selected photo was swallowed by a timer; replace the competing gesture owners
+with one state machine.
+
+**Change.**
+- Added pure `SelectionGesture` state machine (`IDLE → PRESSED → SCROLLING |
+  PAINTING | Tap`): movement past touch slop before the long-press timeout is
+  permanently a scroll and can never arm selection; a stationary long press
+  selects the down cell and paints spans; a paint release can never be
+  dispatched as a tap; a new tap works immediately with no delay.
+- Gallery grid now uses one `pointerInput` layer feeding `SelectionGesture`;
+  removed `detectDragGesturesAfterLongPress`, the second press-tracking
+  pointer input, `swallowTap`, the global 250 ms timer, `pressDown`,
+  `swipeAnchor` and the cell-level clickable (PhotoCell became
+  non-clickable in the grid only; search/similar still use clickable cells).
+- Taps, long-press selection, span painting, headers/no-cell presses and
+  cancel paths are all handled by the same machine; selection state and
+  viewer opening are dispatched from it.
+- Added `SelectionGestureTest` covering scroll-then-pause, stationary long
+  press, deselection paint, span drag, paint-release-never-taps, immediate
+  next tap, header press and cancel.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+On-device gesture feel verification pending.
+
+**Commit.** `PENDING`

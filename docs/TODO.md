@@ -327,3 +327,17 @@ installed. Checked boxes await your on-device check.**
       old selection-only/rules-overflow controls; eligibility-based estimator
       (`docs/FEATURES.md` F46).
 - [x] Version bumped to 0.34.0 / 110 (feature → minor bump).
+
+
+## UX refactor — F47 selection gesture reliability (0.35.0 / 111)
+
+- [ ] F47 Verify on-device: pausing mid-scroll never selects; stationary
+      long-press selects the down cell and paints; re-tapping a selected
+      photo deselects instantly; release of a paint gesture never toggles;
+      tapping a photo right after painting opens it. Check this box after
+      verification.
+- [x] Replaced competing gallery gesture detectors/swallow-timer with the
+      pure `SelectionGesture` state machine and single pointer layer;
+      added `SelectionGestureTest` (`docs/FEATURES.md` F47).
+- [x] Version bumped to 0.35.0 / 111 (fix/refactor → minor because selection
+      enters with zero selected and chrome changes shipped together).

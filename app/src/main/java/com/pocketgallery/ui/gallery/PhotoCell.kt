@@ -50,6 +50,8 @@ fun PhotoCell(
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    /** False lets a parent pointer layer own all taps (gallery grid). */
+    clickable: Boolean = true,
     modifier: Modifier = Modifier,
     /** Decode target for the thumbnail (cell width in px); 0 = unconstrained. */
     thumbSizePx: Int = 0,
@@ -63,10 +65,11 @@ fun PhotoCell(
             .aspectRatio(1f)
             .clip(RoundedCornerShape(6.dp))
             .then(
-                if (onLongClick != null) {
-                    Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                } else {
-                    Modifier.clickable(onClick = onClick)
+                when {
+                    onLongClick != null ->
+                        Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                    clickable -> Modifier.clickable(onClick = onClick)
+                    else -> Modifier
                 },
             )
             .then(

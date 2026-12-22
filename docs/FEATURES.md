@@ -1,26 +1,24 @@
 
 
-## F63 — Compress batch options reorganized into one segmented card (1.2.3 / 128)
+## F64 — Remove the Settings orb from Compress and Search (1.3.0 / 129)
 
-**Request.** The Compress page had overlapping "by text / by month / by
-folder" options and the grouping did not feel organized; polish it.
+**Request.** The Settings button on the Compress and Search pages did not look
+nice; remove it.
 
 **Change.**
-- Replaced the three stacked collapsible option cards (text amount, by month,
-  by folder) with a single **Batch options** card topped by a 3-way segmented
-  switch (`Text` · `Month` · `Folder`). Only the active mode is shown below
-  the switch: threshold row + chips + recommended count for text; a muted
-  "N groups · M photos" header and the group rows for month or folder. The
-  choice is remembered with `rememberSaveable`.
-- Replaced wide `FilterChip`s with compact `ThresholdChip` pills so all five
-  threshold choices sit on one line without clipping; month/folder rows now
-  live inside the card with inset dividers, tighter padding and the compact
-  tonal Compress pill.
-- New localized segments `compress_mode_text/month/folder`; the prototype
-  mirrors the segmented card and its three modes.
+- `CompressScreen` and `SearchScreen` no longer accept `onOpenSettings` and no
+  longer render the circular Settings orb in their top bars; `MainActivity`
+  stops passing it for those tabs (Photos keeps its orb). This supersedes the
+  "Settings reachable from every tab" part of F59 — Settings opens from the
+  Photos top bar, and the Settings → Compress link still returns to Settings.
+- Search's 52dp top utility row existed only for the orb; it was removed and
+  the content column applies `statusBarsPadding()` directly, reclaiming the
+  space. Compress's top bar ends with its title (the back arrow remains on the
+  pushed Settings → Compress route).
+- Compress derives dock clearance from the pushed state (`onBack == null`)
+  instead of the removed orb callback; the prototype Compress/Search top bars
+  match.
 
-**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL
-(locale parity green). Prototype in headless Chrome: Text/Month/Folder switch
-renders 4 months / 3 folders with no JS errors; screenshots reviewed.
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 
-**Commit.** `a686ad7`
+**Commit.** `PENDING`

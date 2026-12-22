@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -37,7 +36,6 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -115,7 +113,6 @@ fun CompressScreen(
     onOpenPhotos: () -> Unit,
     onOpenOriginals: () -> Unit = {},
     onBack: (() -> Unit)? = null,
-    onOpenSettings: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     vm: CompressViewModel = viewModel(factory = VMFactory.of { CompressViewModel(app) }),
 ) {
@@ -155,7 +152,7 @@ fun CompressScreen(
     val done = running == null && finished != null && candidates.isEmpty()
     // As a tab the page must clear the floating dock; pushed from Settings
     // there is no dock and only a normal bottom margin is needed.
-    val bottomClearance = if (onOpenSettings != null) DockMetrics.ContentClearance else 32.dp
+    val bottomClearance = if (onBack == null) DockMetrics.ContentClearance else 32.dp
 
     Scaffold(
         modifier = modifier,
@@ -164,7 +161,6 @@ fun CompressScreen(
             CompressTopBar(
                 title = stringResource(R.string.tab_compress),
                 onBack = onBack,
-                onOpenSettings = onOpenSettings,
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -338,14 +334,13 @@ fun CompressScreen(
 private fun CompressTopBar(
     title: String,
     onBack: (() -> Unit)?,
-    onOpenSettings: (() -> Unit)?,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
             .statusBarsPadding()
             .height(56.dp)
-            .padding(start = if (onBack != null) 4.dp else 20.dp, end = 10.dp),
+            .padding(start = if (onBack != null) 4.dp else 20.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
@@ -361,25 +356,6 @@ private fun CompressTopBar(
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
             modifier = Modifier.weight(1f),
         )
-        if (onOpenSettings != null) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f),
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onOpenSettings),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Default.Settings,
-                        contentDescription = stringResource(R.string.tab_settings),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-        }
     }
 }
 

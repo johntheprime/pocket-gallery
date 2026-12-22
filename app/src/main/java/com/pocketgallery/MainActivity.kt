@@ -218,7 +218,6 @@ private fun MainTabs(app: android.app.Application) {
                             },
                             onOpenPhotos = { tab = Tab.Photos },
                             onOpenOriginals = { backStack.add(Route.Originals) },
-                            onOpenSettings = { backStack.add(Route.Settings) },
                             modifier = Modifier.fillMaxSize(),
                         )
                         Tab.Search -> saveableState.SaveableStateProvider("search") {
@@ -237,7 +236,6 @@ private fun MainTabs(app: android.app.Application) {
                                     )
                                 },
                                 onBack = null,
-                                onOpenSettings = { backStack.add(Route.Settings) },
                                 dockVisible = showDock,
                                 modifier = Modifier.fillMaxSize(),
                             )

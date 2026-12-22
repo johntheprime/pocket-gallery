@@ -27,12 +27,6 @@ interface PhotoDao {
     @Query("SELECT id FROM photos WHERE backupOfPhotoId IS NOT NULL ORDER BY dateTakenMs DESC")
     fun observeBackupIds(): Flow<List<Long>>
 
-    @Query("SELECT * FROM photos WHERE originalBackupId = :backupId LIMIT 1")
-    suspend fun byOriginalBackupId(backupId: Long): PhotoEntity?
-
-    @Query("SELECT id FROM photos WHERE archived = 1 ORDER BY dateModifiedMs DESC")
-    fun observeArchivedIds(): Flow<List<Long>>
-
     @Query("SELECT * FROM photos WHERE id = :id")
     suspend fun byId(id: Long): PhotoEntity?
 
@@ -96,18 +90,6 @@ interface PhotoDao {
     )
     suspend fun clearOriginalBackup(photoIds: List<Long>)
 
-    @Query(
-        "SELECT id FROM photos WHERE bucketId = :bucketId ORDER BY dateModifiedMs DESC, id DESC " +
-            "LIMIT :limit OFFSET :offset",
-    )
-    suspend fun photoIdsByBucket(bucketId: String, limit: Int, offset: Int): List<Long>
-
-    /** Lightweight projection for album membership; safe for a 10k-row cursor. */
-    @Query("SELECT id, bucketId FROM photos")
-    suspend fun idAndBuckets(): List<IdBucketRef>
-
-    data class IdBucketRef(val id: Long, val bucketId: String)
-
     /** IDs of photos whose OCR status is RUNNING — small query to reset stale state at scan start. */
     @Query("SELECT id FROM photos WHERE ocrStatus = 'RUNNING'")
     suspend fun runningOcrIds(): List<Long>
@@ -117,9 +99,6 @@ interface PhotoDao {
             "AND ocrStatus IN ('NOT_RUN', 'FAILED')",
     )
     fun observePendingOcrCount(): Flow<Int>
-
-    @Query("SELECT COUNT(*) FROM photos WHERE archived = 1")
-    fun observeArchivedCount(): Flow<Int>
 
     @Query("SELECT COUNT(*) FROM photos WHERE backupOfPhotoId IS NULL")
     fun observeTotalCount(): Flow<Int>
@@ -138,25 +117,6 @@ interface PhotoDao {
 
     @Query("UPDATE photos SET styleTag = :style WHERE id = :id")
     suspend fun setStyle(id: Long, style: String)
-
-    /**
-     * Targeted archive update. Captures the pre-archive folder only on the
-     * first archive, so re-archiving or a later re-sync cannot overwrite it
-     * with the archive folder itself. Full-entity upserts are deliberately not
-     * used here: concurrent OCR/compression state must not be reverted.
-     */
-    @Query(
-        """
-        UPDATE photos SET archived = :archived,
-            originalRelativePath = CASE
-                WHEN :archived = 1 AND archived = 0 AND originalRelativePath IS NULL
-                    THEN relativePath
-                ELSE originalRelativePath
-            END
-        WHERE id IN (:ids)
-        """,
-    )
-    suspend fun setArchived(ids: List<Long>, archived: Boolean)
 
     @Query("DELETE FROM photos WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<Long>)

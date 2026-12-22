@@ -62,9 +62,6 @@ internal fun compressedEntity(
     // User/derived state survives an in-place rewrite.
     styleTag = original.styleTag,
     ocrStatus = original.ocrStatus,
-    archived = original.archived,
-    // An in-place compress must not forget where an archived photo came from.
-    originalRelativePath = original.originalRelativePath,
     // MediaStore may rewrite DATE_TAKEN when the file is overwritten; keep the
     // real capture date both for display and in a dedicated baseline column so
     // later index passes cannot lose it.
@@ -633,7 +630,7 @@ class Compressor(
             null,
         )?.use { c -> if (c.moveToFirst()) MediaStoreRow.Row.fromCursor(c) else null }
         if (fresh != null) {
-            // Fresh size/mime/dates from MediaStore; OCR/style/archive state
+            // Fresh size/mime/dates from MediaStore; OCR/style state
             // preserved — the indexer will see no file change on next sync.
             photoDao.upsertAll(
                 listOf(compressedEntity(photo, fresh.toEntity(), outcome, System.currentTimeMillis())),

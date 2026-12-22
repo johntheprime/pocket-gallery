@@ -83,7 +83,6 @@ object MediaStoreRow {
             dateModifiedMs = dateModifiedSec * 1000L,
             styleTag = guessStyle().name,
             ocrStatus = OcrStatus.NOT_RUN.name,
-            archived = false,
         )
 
         /** Cheap heuristic: screenshot-looking bucket/path. */

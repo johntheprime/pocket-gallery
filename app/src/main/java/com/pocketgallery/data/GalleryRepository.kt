@@ -5,14 +5,11 @@ import android.app.PendingIntent
 import android.provider.MediaStore
 import com.pocketgallery.data.db.AppDatabase
 import com.pocketgallery.data.db.PagedIds
-import com.pocketgallery.data.db.entity.AlbumEntity
-import com.pocketgallery.data.db.entity.AlbumMemberEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.embedding.EmbeddingEngine
 import com.pocketgallery.data.embedding.EmbeddingRetry
 import com.pocketgallery.data.embedding.OnnxEmbeddingEngine
 import com.pocketgallery.data.embedding.VectorMath
-import com.pocketgallery.data.media.ArchiveAlbum
 import com.pocketgallery.data.media.Blocklist
 import com.pocketgallery.data.media.MediaStoreIndexer
 import com.pocketgallery.data.media.MediaStoreRow
@@ -38,8 +35,8 @@ import java.util.concurrent.atomic.AtomicInteger
 /**
  * Single entry point for the UI layer (screens expose StateFlows through
  * ViewModels, docs/CONTEXT.md §5). Wraps Room DAOs, the MediaStore indexer
- * and settings; MediaStore writes (in-place compression, archive moves) land
- * here. The app has no photo-delete operation.
+ * and settings; MediaStore writes (in-place compression, restore) land here.
+ * Compression never deletes photos.
  */
 class GalleryRepository(
     private val context: Context,
@@ -48,14 +45,12 @@ class GalleryRepository(
     private val embeddingEngine: EmbeddingEngine? = null,
 ) {
     private val photoDao = db.photoDao()
-    private val albumDao = db.albumDao()
-    private val ruleDao = db.ruleDao()
     private val searchDao = db.searchDao()
     private val embeddingDao = db.embeddingDao()
-    private val docWriter = SearchDocWriter(photoDao, albumDao, searchDao)
+    private val docWriter = SearchDocWriter(photoDao, searchDao)
 
     private val indexer by lazy {
-        MediaStoreIndexer(context, photoDao, albumDao, db.ocrLineDao(), searchDao, settings)
+        MediaStoreIndexer(context, photoDao, db.ocrLineDao(), searchDao, settings)
     }
 
     // --- indexing ---------------------------------------------------------
@@ -309,11 +304,6 @@ class GalleryRepository(
         return ids.mapNotNull { byId[it] }
     }
 
-    fun observeArchived(): Flow<List<PhotoEntity>> =
-        photoDao.observeArchivedIds()
-            .distinctUntilChanged()
-            .map { photos(it) }
-
     /** Count/bytes of backup original copies, for the Compress hub and Settings. */
     fun observeOriginalsSummary(): Flow<com.pocketgallery.data.compress.OriginalsSummary> =
         observeOriginalBackups().map { list ->
@@ -344,114 +334,6 @@ class GalleryRepository(
     suspend fun clearEmbeddingIndex() {
         embeddingDao.clearAll()
         embeddingDao.clearAllFailures()
-    }
-
-    fun observeCounts(): Flow<Pair<Int, Int>> =
-        kotlinx.coroutines.flow.combine(
-            photoDao.observeTotalCount(),
-            photoDao.observeArchivedCount(),
-        ) { total, archived -> total to archived }
-
-    /** Outcome of an archive/unarchive request; `failed` counts MediaStore sync failures. */
-    data class ArchiveResult(
-        val updated: Int = 0,
-        val synced: Int = 0,
-        val failed: Int = 0,
-    )
-
-    /**
-     * Archive/unarchive photos: flips the Room `archived` flag first, then
-     * best-effort relocates each photo into / out of the system archive album.
-     * The Room update is targeted (no full-row upsert), so concurrent OCR or
-     * compression state cannot be reverted. Every failure is reported in the
-     * result instead of throwing into the UI.
-     */
-    suspend fun setArchived(ids: List<Long>, archived: Boolean): ArchiveResult =
-        withContext(Dispatchers.IO) {
-            val unique = ids.distinct()
-            if (unique.isEmpty()) return@withContext ArchiveResult()
-
-            val photos = try {
-                unique.chunked(DB_CHUNK).flatMap { photoDao.byIds(it) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                return@withContext ArchiveResult()
-            }
-            if (photos.isEmpty()) return@withContext ArchiveResult()
-
-            var updated = 0
-            val updatedPhotos = ArrayList<PhotoEntity>(photos.size)
-            for (chunk in photos.chunked(DB_CHUNK)) {
-                ensureActive()
-                try {
-                    photoDao.setArchived(chunk.map { it.id }, archived)
-                    updated += chunk.size
-                    updatedPhotos.addAll(chunk)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // One bad chunk must not abort the rest of the batch.
-                }
-            }
-            if (updatedPhotos.isEmpty()) return@withContext ArchiveResult(updated = 0)
-
-            val albumDir = try {
-                ArchiveAlbum.archiveDir(resolveArchiveAlbumName())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                ArchiveAlbum.archiveDir(ArchiveAlbum.DEFAULT_ARCHIVE_ALBUM)
-            }
-            val resolver = context.contentResolver
-            var synced = 0
-            var failed = 0
-            for (photo in updatedPhotos) {
-                ensureActive()
-                // Videos are read-only in this app: flip the filter flag but
-                // never relocate their MediaStore rows.
-                if (photo.isVideo) {
-                    synced++
-                    continue
-                }
-                val target = try {
-                    ArchiveAlbum.relocationTarget(photo, albumDir, archived)
-                } catch (e: Exception) {
-                    null
-                }
-                // null means no move is needed (already in place / legacy row).
-                if (target == null) {
-                    synced++
-                    continue
-                }
-                val ok = try {
-                    ArchiveAlbum.relocate(resolver, photo, target)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    false
-                }
-                if (ok) synced++ else failed++
-            }
-            ArchiveResult(updated, synced, failed)
-        }
-
-    /** Resolves (and persists on first use) the archive album directory name. */
-    private suspend fun resolveArchiveAlbumName(): String {
-        settings.archiveAlbumNamePersisted()?.takeIf { it.isNotBlank() }?.let { return it }
-        // Query MediaStore as well as the Room index: an album can exist with
-        // no photo currently indexed, and bucket names are case-insensitive.
-        val existing = ArchiveAlbum.systemBuckets(context.contentResolver) +
-            photoDao.distinctBuckets().map { it.bucketName }
-        val name = ArchiveAlbum.resolveName(existing)
-        try {
-            settings.setArchiveAlbumName(name)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // A settings write failure must not block archiving.
-        }
-        return name
     }
 
     companion object {
@@ -486,54 +368,6 @@ class GalleryRepository(
         require(uris.isNotEmpty()) { "No media items in request" }
         return uris
     }
-
-    // --- albums (system buckets for rules/search; custom albums removed) ---
-
-    fun observeAlbums(): Flow<List<AlbumEntity>> = albumDao.observeAll()
-
-    /**
-     * photoId → every album id it belongs to: explicit custom-album members
-     * PLUS the implicit bucket album for system albums.
-     */
-    suspend fun albumMembershipMap(): Map<Long, Set<Long>> {
-        val memberships = HashMap<Long, MutableSet<Long>>()
-        for (member in albumDao.allMembers()) {
-            memberships.getOrPut(member.photoId) { mutableSetOf() }.add(member.albumId)
-        }
-        val systemByBucket = albumDao.systemAlbums()
-            .mapNotNull { a -> a.bucketId?.let { it to a.id } }
-            .toMap()
-        for (photo in photoDao.idAndBuckets()) {
-            systemByBucket[photo.bucketId]?.let { albumId ->
-                memberships.getOrPut(photo.id) { mutableSetOf() }.add(albumId)
-            }
-        }
-        return memberships
-    }
-
-    /** Add photos to a legacy custom album; the UI no longer creates these. */
-    suspend fun addToAlbum(albumId: Long, photoIds: List<Long>): Boolean {
-        val album = albumDao.byId(albumId) ?: return false
-        if (album.isSystem) return false // system albums mirror buckets; membership is implicit
-        albumDao.insertMembers(photoIds.map { AlbumMemberEntity(albumId, it) })
-        docWriter.reindexGalleryDocs(photos(photoIds))
-        return true
-    }
-
-    // --- rules (phase 4) ---------------------------------------------------
-
-    fun observeRules(): Flow<List<com.pocketgallery.data.db.entity.RuleEntity>> = ruleDao.observeAll()
-
-    suspend fun rules(): List<com.pocketgallery.data.db.entity.RuleEntity> = ruleDao.all()
-
-    suspend fun saveRule(rule: com.pocketgallery.data.db.entity.RuleEntity): Long = ruleDao.upsert(rule)
-
-    suspend fun deleteRule(ruleId: Long) = ruleDao.deleteById(ruleId)
-
-    /** Rule scope: every indexed image (videos are read-only). */
-    suspend fun imagesForRules(): List<PhotoEntity> = photos(
-        PagedIds.load { limit, offset -> photoDao.allImageIds(limit, offset) },
-    )
 
     // --- settings ---------------------------------------------------------
 

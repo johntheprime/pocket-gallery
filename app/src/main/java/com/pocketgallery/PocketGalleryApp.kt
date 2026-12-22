@@ -54,7 +54,7 @@ object Container {
             ocrEngine,
             db.photoDao(),
             db.ocrLineDao(),
-            SearchDocWriter(db.photoDao(), db.albumDao(), db.searchDao()),
+            SearchDocWriter(db.photoDao(), db.searchDao()),
             engineFactory = { MlKitOcrEngine(appContext) },
         )
     }
@@ -74,7 +74,7 @@ object Container {
     }
 
     val originals: OriginalsRepository by lazy {
-        OriginalsRepository(appContext, db.photoDao(), db.albumDao(), settings)
+        OriginalsRepository(appContext, db.photoDao(), settings)
     }
 
     val compressor: Compressor by lazy { Compressor(appContext, db.photoDao(), originals) }

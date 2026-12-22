@@ -21,7 +21,6 @@ import com.pocketgallery.data.model.StyleTag
         Index("dateTakenMs"),
         Index("dateModifiedMs"),
         Index("ocrStatus"),
-        Index("archived"),
         Index("backupOfPhotoId"),
         Index("originalBackupId"),
     ],
@@ -43,8 +42,6 @@ data class PhotoEntity(
     val styleTag: String = StyleTag.UNKNOWN.name,
     /** [OcrStatus.name]; photos start NOT_RUN, videos stay NOT_RUN forever. */
     val ocrStatus: String = OcrStatus.NOT_RUN.name,
-    /** Mirrors the system archive album; archived photos are filtered out of the grid. */
-    val archived: Boolean = false,
     /** Epoch ms of the last in-place compression, null = original. */
     val compressedAtMs: Long? = null,
     /** Size before the first compression (for savings), null = not compressed. */
@@ -55,8 +52,6 @@ data class PhotoEntity(
      * keeps the real capture date for display/grouping; null = not compressed.
      */
     val originalDateTakenMs: Long? = null,
-    /** Folder the photo lived in before being archived into the system album, so unarchive can move it back. */
-    val originalRelativePath: String? = null,
     /** MediaStore id of the original copy kept in the originals album, null = none. */
     val originalBackupId: Long? = null,
     /** Size of the kept original copy. */

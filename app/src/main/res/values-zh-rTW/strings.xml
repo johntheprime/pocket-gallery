@@ -3,7 +3,6 @@
     <string name="app_name">口袋圖庫</string>
 
     <!-- Tabs -->
-    <string name="tab_gallery">圖庫</string>
     <string name="tab_settings">設定</string>
 
     <!-- Permissions -->
@@ -13,7 +12,6 @@
     <string name="perm_denied">權限被拒絕，請在系統設定中允許訪問照片和影片。</string>
 
     <!-- Sync -->
-    <string name="action_sync">同步</string>
     <string name="syncing">正在同步…</string>
     <string name="sync_done">同步完成：新增 %1$d · 更新 %2$d · 刪除 %3$d</string>
     <string name="sync_up_to_date">已是最新</string>
@@ -31,8 +29,6 @@
     <string name="share_chooser_title">分享照片</string>
     <string name="selection_export_done">已匯出 %1$d 張</string>
     <string name="selection_export_partial">已匯出 %1$d 張 · 失敗 %2$d</string>
-    <string name="action_grid_density">網格密度</string>
-    <string name="action_search">搜尋</string>
     <string name="search_hint">搜尋 OCR 文字、檔案名…</string>
     <string name="search_results">%1$d 個結果</string>
     <string name="search_no_results">沒有匹配 “%1$s” 的照片</string>
@@ -44,7 +40,6 @@
     <string name="search_history">最近搜尋</string>
     <string name="search_history_clear_all">全部清除</string>
     <string name="search_history_remove">從最近搜尋中移除 %1$s</string>
-    <string name="action_ocr_selected">OCR 選中項</string>
     <string name="action_compress_selected">壓縮選中項</string>
     <string name="selection_ocr_done">OCR 完成：%1$d 成功 · %2$d 失敗</string>
     <string name="selection_compress_done">壓縮完成：%1$d 成功 · %2$d 失敗</string>
@@ -68,7 +63,6 @@
     <string name="compress_estimate_current">當前總大小：%1$s</string>
     <string name="compress_estimate_ceiling">目標：每張 ≤ %1$d KB，合計 ≤ %2$s</string>
     <string name="compress_grant_hint">要略過逐張確認，請允許存取照片位置資訊，並一次性授予「修改和刪除媒體」權限。</string>
-    <string name="compress_select_first">請先選擇要壓縮的照片</string>
     <string name="detail_compressed_at">壓縮日期</string>
     <string name="detail_size">大小</string>
     <string name="detail_bucket">檔案夾</string>
@@ -91,13 +85,9 @@
     <string name="notif_scan_title">正在辨識照片…</string>
     <string name="notif_scan_done">辨識完成</string>
     <string name="text_tab">文字</string>
-    <string name="text_tab_empty">沒有辨識到文字（或全部被判定為水印）</string>
-    <string name="text_tab_hint">點擊文字行可高亮並複製；長按可選詞複製</string>
     <string name="ocr_this_photo">辨識本圖</string>
     <string name="ocr_copied">已複製</string>
     <string name="ocr_copy_all">複製全部</string>
-    <string name="ocr_copy_line">複製整行</string>
-    <string name="ocr_word_select_title">選擇文字</string>
 
     <!-- Rules (phase 4) -->
 
@@ -105,7 +95,6 @@
 
 
     <!-- Settings -->
-    <string name="settings_blocklist_title">屏蔽的檔案夾</string>
     <string name="settings_sync_now">立即同步</string>
     <string name="settings_sync_hint">增量掃描：跳過已索引且未變化的照片</string>
     <string name="settings_full_rescan">完整重新掃描</string>
@@ -118,12 +107,9 @@
     <string name="settings_blocklist_empty">未屏蔽任何檔案夾</string>
     <string name="settings_compress_title">壓縮目標大小</string>
     <string name="settings_compress_summary">%1$d KB（品質下限 40 保證可讀性）</string>
-    <string name="settings_about">關於</string>
     <string name="settings_about_body">PocketGallery %1$s（versionCode %2$d）</string>
     <string name="settings_about_author">作者：%1$s</string>
     <string name="settings_about_project">項目地址：%1$s</string>
-    <string name="settings_about_built">構建時間：%1$s</string>
-    <string name="settings_about_build_type">構建類型：%1$s</string>
 
     <!-- Round 10: selection bar, detail compression, automation -->
     <string name="action_more">更多操作</string>
@@ -169,8 +155,6 @@
     <string name="task_embed_done">語意索引已完成</string>
     <string name="task_embed_eta">預計剩餘：%1$s</string>
     <string name="settings_rebuild_embed_index">重建語意索引</string>
-    <string name="similar_score_label">視覺相似度：%1$d%%（閾值 %2$d%%）</string>
-    <string name="similar_threshold_hint">原因：基於離線圖片語意向量（CLIP）餘弦相似度匹配。提高閾值可減少不相關結果，降低可顯示更多結果。</string>
     <string name="tab_photos">照片</string>
     <string name="tab_compress">壓縮</string>
     <string name="tab_search">搜尋</string>

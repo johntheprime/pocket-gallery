@@ -25,11 +25,9 @@ class IndexedPhotoMergeTest {
         dateModifiedMs = 1_700_000_500_000,
         styleTag = "HEAVY_TEXT",
         ocrStatus = "DONE",
-        archived = true,
         compressedAtMs = 1_700_000_500_000,
         originalSizeBytes = 8_000_000,
         originalDateTakenMs = 1_700_000_000_000,
-        originalRelativePath = "DCIM/Camera/",
         originalBackupId = 99,
         originalBackupSizeBytes = 8_000_000,
         originalBackupName = "pg-original-7-1700000000000.jpg",
@@ -103,32 +101,9 @@ class IndexedPhotoMergeTest {
         assertEquals("IMG_0007_NEW.webp", merged!!.displayName)
         assertEquals(old.styleTag, merged.styleTag)
         assertEquals(old.ocrStatus, merged.ocrStatus)
-        assertEquals(old.archived, merged.archived)
-        assertEquals(old.originalRelativePath, merged.originalRelativePath)
         assertEquals(old.originalBackupId, merged.originalBackupId)
         assertEquals(old.originalBackupName, merged.originalBackupName)
         assertEquals(old.dateTakenMs, merged.dateTakenMs)
-    }
-
-    @Test
-    fun `archive folder move does not look like a file edit`() {
-        val old = photo()
-        val moved = old.copy(
-            relativePath = "DCIM/archived/",
-            bucketId = "archived",
-            bucketName = "archived",
-            dateModifiedMs = old.dateModifiedMs + 5_000,
-        )
-        val normalized = com.pocketgallery.data.media.normalizedArchiveMove(old, moved)
-
-        assertEquals(old.dateModifiedMs, normalized.dateModifiedMs)
-        assertEquals("DCIM/archived/", normalized.relativePath)
-        // The folder change is still persisted, but with the old date it is a
-        // metadata-only update, so the indexer keeps the OCR text.
-        val merged = mergeIndexedPhoto(old, normalized)
-        assertNotNull(merged)
-        assertEquals(old.originalRelativePath, merged!!.originalRelativePath)
-        assertEquals(old.archived, merged.archived)
     }
 
     @Test

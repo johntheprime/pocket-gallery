@@ -65,6 +65,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -78,6 +79,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
@@ -169,6 +171,11 @@ fun SettingsScreen(
     }
 
     val background = MaterialTheme.colorScheme.background
+    val selectedLanguage = AppLanguage.fromTag(state.languageTag)
+    val sheetContext = remember(selectedLanguage, context) {
+        LocaleManager.contextFor(context, selectedLanguage)
+    }
+    val sheetConfig = remember(sheetContext) { sheetContext.resources.configuration }
     Scaffold(
         modifier = modifier.imePadding(),
         containerColor = background,
@@ -464,33 +471,37 @@ fun SettingsScreen(
             containerColor = MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         ) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 24.dp),
+            CompositionLocalProvider(
+                LocalContext provides sheetContext,
+                LocalConfiguration provides sheetConfig,
             ) {
-                Text(
-                    stringResource(R.string.settings_language),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                )
-                Text(
-                    stringResource(R.string.settings_language_sheet_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
-                )
-                AppLanguage.entries.forEach { lang ->
-                    val selected = lang == AppLanguage.fromTag(state.languageTag)
-                    LanguageOptionRow(
-                        label = stringResource(lang.labelRes()),
-                        selected = selected,
-                        onClick = {
-                            vm.setLanguage(lang)
-                            languageSheet = false
-                        },
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 24.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.settings_language),
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                     )
+                    Text(
+                        stringResource(R.string.settings_language_sheet_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                    )
+                    AppLanguage.entries.forEach { lang ->
+                        LanguageOptionRow(
+                            label = stringResource(lang.labelRes()),
+                            selected = lang == selectedLanguage,
+                            onClick = {
+                                vm.setLanguage(lang)
+                                languageSheet = false
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -505,57 +516,62 @@ fun SettingsScreen(
             containerColor = MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         ) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 24.dp),
+            CompositionLocalProvider(
+                LocalContext provides sheetContext,
+                LocalConfiguration provides sheetConfig,
             ) {
-                Text(
-                    stringResource(R.string.settings_style_sheet_title),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                )
-                Text(
-                    stringResource(R.string.settings_style_sheet_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
-                )
-                StyleOptionRow(
-                    style = ThemeStyle.MEADOW,
-                    selected = current == ThemeStyle.MEADOW,
-                    onClick = {
-                        vm.setThemeStyle(ThemeStyle.MEADOW.key)
-                        styleSheet = false
-                    },
-                )
-                StyleOptionRow(
-                    style = ThemeStyle.DYNAMIC,
-                    selected = current == ThemeStyle.DYNAMIC,
-                    onClick = {
-                        vm.setThemeStyle(ThemeStyle.DYNAMIC.key)
-                        styleSheet = false
-                    },
-                )
-                Text(
-                    stringResource(R.string.settings_style_more),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 14.dp, bottom = 6.dp, start = 4.dp),
-                )
-                listOf(ThemeStyle.OCEAN, ThemeStyle.SUNSET, ThemeStyle.INK).forEach { style ->
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 24.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.settings_style_sheet_title),
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                    Text(
+                        stringResource(R.string.settings_style_sheet_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                    )
                     StyleOptionRow(
-                        style = style,
-                        selected = current == style,
+                        style = ThemeStyle.MEADOW,
+                        selected = current == ThemeStyle.MEADOW,
                         onClick = {
-                            vm.setThemeStyle(style.key)
+                            vm.setThemeStyle(ThemeStyle.MEADOW.key)
                             styleSheet = false
                         },
                     )
+                    StyleOptionRow(
+                        style = ThemeStyle.DYNAMIC,
+                        selected = current == ThemeStyle.DYNAMIC,
+                        onClick = {
+                            vm.setThemeStyle(ThemeStyle.DYNAMIC.key)
+                            styleSheet = false
+                        },
+                    )
+                    Text(
+                        stringResource(R.string.settings_style_more),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 14.dp, bottom = 6.dp, start = 4.dp),
+                    )
+                    listOf(ThemeStyle.OCEAN, ThemeStyle.SUNSET, ThemeStyle.INK).forEach { style ->
+                        StyleOptionRow(
+                            style = style,
+                            selected = current == style,
+                            onClick = {
+                                vm.setThemeStyle(style.key)
+                                styleSheet = false
+                            },
+                        )
+                    }
                 }
             }
         }

@@ -26,4 +26,4 @@ start at a different left offset or leave a clearly larger gap.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL
 (`OcrSelectionTest` green, locale parity green).
 
-**Commit.** `PENDING`
+**Commit.** `57249f5`

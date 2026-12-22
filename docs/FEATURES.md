@@ -27,4 +27,4 @@ left/right gestures should select and up/down gestures should scroll.
 (`SelectionGestureTest` green). On-device: with photos selected, vertical drag
 scrolls the grid, horizontal drag paints, tap picks.
 
-**Commit.** `PENDING`
+**Commit.** `014ff59`

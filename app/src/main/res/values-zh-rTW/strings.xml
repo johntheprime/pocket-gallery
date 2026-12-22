@@ -22,13 +22,10 @@
     <!-- Grid / selection -->
     <string name="month_pattern">%1$d年%2$d月</string>
     <string name="grid_empty">沒有照片，點右上角“同步”建立索引</string>
-    <string name="grid_empty_archived">沒有已封存的照片</string>
     <string name="selection_count">已選 %1$d 項</string>
     <string name="action_select_all">全選</string>
     <string name="action_cancel">取消</string>
     <string name="action_ok">確定</string>
-    <string name="action_archive">封存</string>
-    <string name="action_unarchive">取消封存</string>
     <string name="action_share">分享</string>
     <string name="action_export">匯出</string>
     <string name="share_chooser_title">分享照片</string>
@@ -49,19 +46,12 @@
     <string name="search_history_remove">從最近搜尋中移除 %1$s</string>
     <string name="action_ocr_selected">OCR 選中項</string>
     <string name="action_compress_selected">壓縮選中項</string>
-    <string name="action_apply_rules">應用規則</string>
     <string name="selection_ocr_done">OCR 完成：%1$d 成功 · %2$d 失敗</string>
     <string name="selection_compress_done">壓縮完成：%1$d 成功 · %2$d 失敗</string>
     <string name="selection_write_denied">未授予修改權限，已取消壓縮</string>
     <string name="selection_write_failed">無法請求修改權限：%1$s</string>
     <string name="manage_media_grant">去授予</string>
-    <string name="archive_done">%1$s完成：%2$d 張 · 系統相簿同步 %3$d 張</string>
-    <string name="archive_partial">已在應用程式內%1$s，但 %2$d 張未能同步到系統相簿</string>
-    <string name="archive_failed">無法%1$s所選照片</string>
-    <string name="archive_write_denied">未授予修改權限，已取消封存</string>
     <string name="video_badge">影片</string>
-    <string name="filter_show_archived">已封存</string>
-    <string name="filter_show_all">全部照片</string>
 
     <!-- Viewer / detail -->
     <string name="viewer_of">%1$d / %2$d</string>
@@ -114,80 +104,32 @@
     <string name="ocr_word_select_title">選擇文字</string>
 
     <!-- Rules (phase 4) -->
-    <string name="tab_rules">規則</string>
-    <string name="rules_empty">還沒有規則。規則按順序累積執行：所有匹配的規則都會生效。</string>
-    <string name="rule_new">新建規則</string>
-    <string name="rule_edit">編輯規則</string>
-    <string name="rule_name_hint">規則名稱</string>
-    <string name="rule_conditions">條件（需全部滿足）</string>
-    <string name="rule_actions">動作（按順序執行）</string>
-    <string name="rule_add_condition">添加條件</string>
-    <string name="rule_add_action">添加動作</string>
-    <string name="rule_enabled">啟用</string>
-    <string name="rule_run_now">立即運行</string>
-    <string name="rules_run_all">運行全部</string>
-    <string name="rule_dry_run_title">運行前預覽</string>
-    <string name="rule_dry_run_summary">將影響 %1$d 張照片</string>
-    <string name="rule_dry_run_confirm">確認執行（手動運行，不會自動調度）</string>
-    <string name="rule_dry_run_empty">沒有照片匹配</string>
-    <string name="rule_saved">已保存</string>
-    <string name="rule_delete">刪除規則</string>
-    <string name="rules_run_progress">執行中 %1$d / %2$d</string>
-    <string name="rules_run_done">執行完成：%1$d 項 · 失敗 %2$d</string>
-    <string name="rules_run_failed">規則執行失敗，未變更任何照片</string>
 
-    <string name="cond_size">大小</string>
-    <string name="cond_size_min">最小 KB</string>
-    <string name="cond_size_max">最大 KB</string>
-    <string name="cond_month">拍攝月份</string>
-    <string name="cond_year">拍攝年份</string>
-    <string name="cond_range">日期範圍</string>
-    <string name="cond_range_from">開始 yyyy-MM-dd</string>
-    <string name="cond_range_to">結束 yyyy-MM-dd</string>
-    <string name="cond_range_invalid">日期格式無效</string>
-    <string name="cond_style">風格標簽</string>
-    <string name="cond_album">屬於相簿</string>
-    <string name="cond_folder">所在檔案夾</string>
-    <string name="cond_folder_hint">檔案夾名或路徑，如 Screenshots</string>
 
-    <string name="act_ocr">辨識文字</string>
-    <string name="act_compress">壓縮</string>
-    <string name="act_compress_target">目標 KB（留空使用全局預設）</string>
-    <string name="act_add_album">加入相簿</string>
-    <string name="act_archive">封存</string>
 
-    <string name="style_unknown">未知</string>
-    <string name="style_screenshot">截圖</string>
-    <string name="style_plain">普通照片</string>
-    <string name="style_heavy_text">文字密集</string>
-    <string name="style_watermark">僅水印</string>
 
     <!-- Settings -->
     <string name="settings_blocklist_title">屏蔽的檔案夾</string>
-    <string name="settings_rules_hint">構建並執行自動規則</string>
     <string name="settings_sync_now">立即同步</string>
     <string name="settings_sync_hint">增量掃描：跳過已索引且未變化的照片</string>
     <string name="settings_full_rescan">完整重新掃描</string>
     <string name="settings_full_rescan_hint">重置索引檢查點並重新掃描全部照片（較慢）</string>
     <string name="settings_manage_media_title">修改和刪除媒體</string>
-    <string name="settings_manage_media_granted">已授予：覆蓋原圖和封存移動不再彈出系統確認</string>
-    <string name="settings_manage_media_missing">未授予：每次覆蓋或封存移動都會彈出系統確認。點按前往系統設定授予。</string>
+    <string name="settings_manage_media_granted">已授予：原地修改不再顯示系統確認</string>
+    <string name="settings_manage_media_missing">未授予：每次原地修改都會顯示系統確認。點擊前往系統設定授予。</string>
     <string name="settings_blocklist_hint">檔案夾名或路徑，如 Screenshots 或 DCIM/Private</string>
     <string name="settings_blocklist_add">添加</string>
     <string name="settings_blocklist_empty">未屏蔽任何檔案夾</string>
     <string name="settings_compress_title">壓縮目標大小</string>
     <string name="settings_compress_summary">%1$d KB（品質下限 40 保證可讀性）</string>
     <string name="settings_about">關於</string>
-    <string name="settings_about_body">口袋圖庫 %1$s（versionCode %2$d）\n完全離線的本地照片管理器：索引、辨識、壓縮、規則。</string>
+    <string name="settings_about_body">PocketGallery %1$s（versionCode %2$d）</string>
     <string name="settings_about_author">作者：%1$s</string>
     <string name="settings_about_project">項目地址：%1$s</string>
     <string name="settings_about_built">構建時間：%1$s</string>
     <string name="settings_about_build_type">構建類型：%1$s</string>
 
     <!-- Round 10: selection bar, detail compression, automation -->
-    <string name="action_deselect_all">取消全選</string>
-    <string name="selection_show_only">只看選取</string>
-    <string name="selection_show_all_photos">顯示全部照片</string>
     <string name="action_more">更多操作</string>
     <string name="task_ocr">OCR</string>
     <string name="task_compress">壓縮</string>
@@ -202,27 +144,10 @@
     <string name="detail_discard_done">原圖副本已刪除</string>
     <string name="detail_discard_failed">刪除原圖副本失敗</string>
     <string name="selection_compress_cancelled">已取消壓縮</string>
-    <string name="cond_ocr_text">文字數量</string>
-    <string name="cond_ocr_lines">≥ %1$d 行</string>
-    <string name="cond_ocr_chars">≥ %1$d 字</string>
-    <string name="cond_ocr_text_hint">只壓縮文字密集的照片（截圖、文件）；風景照通常沒有文字，不會被選中。至少填寫一項。</string>
-    <string name="cond_ocr_min_lines">最少行數</string>
-    <string name="cond_ocr_min_chars">最少字數</string>
-    <string name="settings_automation_title">自動處理</string>
     <string name="settings_auto_ocr_title">自動辨識文字</string>
-    <string name="settings_auto_ocr_summary">索引完成後自動 OCR，可隨時在頂欄取消</string>
-    <string name="settings_auto_compress_title">定時壓縮文字照片</string>
-    <string name="settings_auto_compress_summary">僅在充電、電量充足時背景執行符合的壓縮規則；不會刪除或封存</string>
-    <string name="settings_auto_compress_interval">每 %1$d 天執行一次</string>
-    <string name="settings_auto_compress_run_now">立即執行一次</string>
-    <string name="settings_auto_compress_run_now_hint">手動執行一次壓縮規則（僅壓縮動作）</string>
+    <string name="settings_auto_ocr_summary">索引後自動開始辨識；可隨時在狀態列中取消</string>
 
     <!-- Viewer bottom-bar order -->
-    <string name="settings_viewer_actions_title">瀏覽頁按鈕順序</string>
-    <string name="settings_viewer_actions_summary">調整照片瀏覽頁底部按鈕的排列順序</string>
-    <string name="settings_viewer_action_process">壓縮 / 原圖操作</string>
-    <string name="settings_viewer_action_up">上移</string>
-    <string name="settings_viewer_action_down">下移</string>
 
     <!-- Language -->
     <string name="settings_language">語言</string>
@@ -248,7 +173,6 @@
     <string name="settings_auto_embed_title">自動建立圖片語意索引</string>
     <string name="settings_auto_embed_summary">索引完成後自動為圖片產生語意向量，用於相似圖片與描述搜尋；可隨時取消</string>
     <string name="task_embed">語意索引</string>
-    <string name="task_embed_short">索引</string>
     <string name="task_embed_pending">語意索引 剩餘 %1$d</string>
     <string name="task_embed_done">語意索引已完成</string>
     <string name="task_embed_eta">預計剩餘：%1$s</string>
@@ -281,4 +205,27 @@
     <string name="viewer_text_hint">長按文字即可用系統文字控點選取部分內容。</string>
     <string name="viewer_text_recognizing">正在本機辨識文字…</string>
     <string name="similar_chip">相似度 %1$d%%</string>
+    <string name="settings_section_library">圖庫</string>
+    <string name="settings_section_indexing">索引</string>
+    <string name="settings_section_compression">壓縮</string>
+    <string name="settings_section_appearance">外觀與語言</string>
+    <string name="settings_section_permissions">權限</string>
+    <string name="settings_section_advanced">進階</string>
+    <string name="settings_section_about">關於</string>
+    <string name="settings_folders_title">忽略的資料夾</string>
+    <string name="settings_folders_summary">索引時會略過 %1$d 個資料夾</string>
+    <string name="settings_folders_body">這些資料夾中的照片不會被索引。可填寫資料夾名稱或類似 DCIM/Private 的路徑。</string>
+    <string name="settings_compress_value">%1$d KB</string>
+    <string name="settings_safety_title">原圖安全保留</string>
+    <string name="settings_safety_body">壓縮會用更小的副本替換圖庫中的照片，並把完整原圖保留在系統相簿「PocketGallery Originals」中。壓縮過程中不會刪除任何內容。</string>
+    <string name="settings_rescan_confirm_title">重新掃描全部媒體？</string>
+    <string name="settings_rescan_confirm_body">將重設索引檢查點並重新掃描所有照片。已辨識的文字和壓縮結果會保留。</string>
+    <string name="settings_rescan_action">重新掃描</string>
+    <string name="settings_rebuild_summary">重新計算所有本機語意向量</string>
+    <string name="settings_rebuild_running">正在重建語意索引…</string>
+    <string name="settings_rebuild_confirm_title">重建語意索引？</string>
+    <string name="settings_rebuild_confirm_body">將刪除已儲存的語意向量並為所有照片重新計算。完成前，語意搜尋和相似照片可能不完整。</string>
+    <string name="settings_rebuild_action">重建</string>
+    <string name="settings_about_built_type">%1$s · %2$s</string>
+    <string name="settings_blocklist_duplicate">此資料夾已在清單中</string>
 </resources>

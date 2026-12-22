@@ -13,11 +13,10 @@ import com.pocketgallery.data.embedding.OnnxEmbeddingEngine
 import com.pocketgallery.data.ocr.MlKitOcrEngine
 import com.pocketgallery.data.ocr.OcrEngine
 import com.pocketgallery.data.ocr.OcrPipeline
-import com.pocketgallery.data.rules.AutoCompressScheduler
-import com.pocketgallery.data.rules.RuleRunner
 import com.pocketgallery.data.search.SearchDocWriter
 import com.pocketgallery.data.settings.SettingsStore
 import androidx.room.Room
+import androidx.work.WorkManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -80,24 +79,6 @@ object Container {
 
     val compressor: Compressor by lazy { Compressor(appContext, db.photoDao(), originals) }
 
-    val ruleRunner: RuleRunner by lazy {
-        RuleRunner(
-            appContext,
-            db.ocrLineDao(),
-            ocrPipeline,
-            compressor,
-            object : RuleRunner.AlbumOps {
-                override suspend fun membershipMap(): Map<Long, Set<Long>> =
-                    repository.albumMembershipMap()
-
-                override suspend fun addToAlbum(albumId: Long, photoId: Long): Boolean =
-                    repository.addToAlbum(albumId, listOf(photoId))
-
-                override suspend fun setArchived(photoId: Long, archived: Boolean): Boolean =
-                    repository.setArchived(listOf(photoId), archived).updated > 0
-            },
-        )
-    }
 }
 
 class PocketGalleryApp : Application() {
@@ -110,9 +91,13 @@ class PocketGalleryApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Container.init(this)
-        // Re-apply the periodic compression schedule on every launch: it
-        // survives process death but the interval may have changed.
-        appScope.launch { AutoCompressScheduler.apply(this@PocketGalleryApp) }
+        // Retire the pre-F49 periodic compression schedule: cancel any work
+        // enqueued by older builds under its legacy unique names.
+        appScope.launch {
+            val wm = WorkManager.getInstance(this@PocketGalleryApp)
+            wm.cancelUniqueWork("auto-compress")
+            wm.cancelUniqueWork("auto-compress-now")
+        }
         // Originals published before 0.19.1 picked up MediaStore's publish
         // time as their date on the first sync; restore the capture date from
         // the linked compressed photo. Room-only, no media permission needed.

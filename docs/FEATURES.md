@@ -778,3 +778,40 @@ sheet. Replace the viewer shell and text sheet.
 On-device verification pending.
 
 **Commit.** `29ae2c3`
+
+
+## F49 — Settings redesign, cron removal, Rules retirement
+
+**Request.** Settings was one flat scroll mixing everyday and power controls;
+scheduled compression and Rules were retired by the finalized UX decisions.
+
+**Change.**
+- Rebuilt `SettingsScreen` as one grouped `LazyColumn` with section headers,
+  card groups and consistent `ListItem` rows: Library (Sync now, Rescan media
+  with confirmation, Ignored folders sub-screen), Indexing (Auto OCR, Auto
+  semantic index), Compression (live target slider + safety card), Appearance
+  & language, Permissions, Advanced (collapsed; `Rebuild semantic index` with
+  confirmation and running indicator), About (compact version/build/author/
+  link). Settings stays a pushed screen with a back arrow.
+- Extracted the blocklist into a dedicated `Ignored folders` sub-screen with
+  inline duplicate error and add/remove list.
+- Deleted the cron stack entirely: removed `AutoCompressScheduler`/
+  `AutoCompressWorker`, the app-start registration, `autoCompress` /
+  `autoCompressIntervalDays` settings keys and UI; added a one-time legacy
+  WorkManager cancellation so upgrades stop any old periodic job.
+- Retired Rules: deleted `ui/rules/*`, `RuleRunner`, `WriteScope`,
+  `ArchiveFeedback`, `ViewerAction` and their tests/wiring; removed the Rules
+  route from `MainActivity`, all Rules/cron/viewer-order settings keys and
+  strings in all four locales. Legacy rule rows stay inert until F52 removes
+  the engine/table; `RuleEngine`/`RuleModels` remain only for their unit tests
+  and F52 cleanup.
+- Removed viewer button order and similarity threshold controls from
+  Settings; updated manage-media and auto-OCR copy to drop archive/old chrome
+  references; compact About text.
+- New strings in all four locales.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL
+(RuleEngine / Privacy / etc. remaining tests pass). On-device verification
+pending.
+
+**Commit.** `PENDING`

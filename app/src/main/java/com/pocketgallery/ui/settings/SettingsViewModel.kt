@@ -3,6 +3,8 @@ package com.pocketgallery.ui.settings
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import com.pocketgallery.BuildConfig
 import com.pocketgallery.Container
 import com.pocketgallery.data.media.Blocklist
@@ -11,13 +13,13 @@ import com.pocketgallery.data.settings.AppLanguage
 import com.pocketgallery.data.settings.AutomationSettings
 import com.pocketgallery.data.settings.CompressionSettings
 import com.pocketgallery.data.settings.LanguageStore
-import com.pocketgallery.data.settings.ViewerAction
-import com.pocketgallery.data.rules.AutoCompressScheduler
+import com.pocketgallery.embedding.EmbeddingIndexWorker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -32,8 +34,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val blocklistError: Boolean = false,
         val compression: CompressionSettings = CompressionSettings(),
         val automation: AutomationSettings = AutomationSettings(),
-        val viewerActionOrder: List<ViewerAction> = ViewerAction.DEFAULT_ORDER,
-        val similarMinScorePercent: Int = 78,
         val manageMediaGranted: Boolean = false,
         val languageTag: String = "",
         val appVersion: String = BuildConfig.VERSION_NAME,
@@ -51,8 +51,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     private val input = MutableStateFlow("")
     private val error = MutableStateFlow(false)
-    private val manageMediaGranted =
-        MutableStateFlow(MediaManageAccess.isGranted(appContext))
+    private val manageMediaGranted = MutableStateFlow(MediaManageAccess.isGranted(appContext))
     private val languageStore = LanguageStore(appContext)
     private val language = MutableStateFlow(languageStore.tag)
 
@@ -62,10 +61,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             manageMediaGranted,
             language,
             repo.settings.automation,
-            repo.settings.viewerActionOrder,
-            repo.settings.similarMinScorePercent,
-        ) { granted, tag, automation, order, similarMinScorePercent ->
-            Toggles(granted, tag, automation, order, similarMinScorePercent)
+        ) { granted, tag, automation ->
+            Toggles(granted, tag, automation)
         },
     ) { blocklist, text, err, compression, toggles ->
         UiState(
@@ -74,8 +71,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             blocklistError = err,
             compression = compression,
             automation = toggles.automation,
-            viewerActionOrder = toggles.viewerActionOrder,
-            similarMinScorePercent = toggles.similarMinScorePercent,
             manageMediaGranted = toggles.manageMediaGranted,
             languageTag = toggles.languageTag,
         )
@@ -85,19 +80,24 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val manageMediaGranted: Boolean,
         val languageTag: String,
         val automation: AutomationSettings,
-        val viewerActionOrder: List<ViewerAction>,
-        val similarMinScorePercent: Int,
     )
 
     data class SyncUi(
         val running: Boolean = false,
-        /** Non-null → a result banner to show exactly once, then consume. */
         val banner: com.pocketgallery.ui.common.OneShotMessage.Banner<Pair<Int, List<Any>>>? = null,
     )
 
     private val syncMessage = com.pocketgallery.ui.common.OneShotMessage<Pair<Int, List<Any>>>()
     private val syncUi = MutableStateFlow(SyncUi())
     val sync: StateFlow<SyncUi> = syncUi
+
+    /** True while the Advanced "Rebuild semantic index" work is queued/running. */
+    val rebuilding: StateFlow<Boolean> = WorkManager.getInstance(app)
+        .getWorkInfosForUniqueWorkFlow(EmbeddingIndexWorker.UNIQUE_WORK)
+        .map { infos ->
+            infos.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun setInput(text: String) {
         input.value = text
@@ -129,18 +129,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.settings.setCompressionTargetKb(kb) }
     }
 
-    /** Move one viewer action one slot up or down and persist the new order. */
-    fun moveViewerAction(action: ViewerAction, towardEnd: Boolean) {
-        viewModelScope.launch {
-            val order = ViewerAction.move(
-                repo.settings.viewerActionOrder.first(),
-                action,
-                towardEnd,
-            )
-            repo.settings.setViewerActionOrder(order)
-        }
-    }
-
     fun setAutoOcr(enabled: Boolean) {
         viewModelScope.launch { repo.settings.setAutoOcr(enabled) }
     }
@@ -152,31 +140,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun rebuildEmbeddingIndex() {
         viewModelScope.launch {
             repo.clearEmbeddingIndex()
-            com.pocketgallery.embedding.EmbeddingIndexWorker.enqueue(getApplication())
+            EmbeddingIndexWorker.enqueue(getApplication())
         }
-    }
-
-    fun setSimilarMinScorePercent(percent: Int) {
-        viewModelScope.launch { repo.settings.setSimilarMinScorePercent(percent) }
-    }
-
-    fun setAutoCompress(enabled: Boolean) {
-        viewModelScope.launch {
-            repo.settings.setAutoCompress(enabled)
-            AutoCompressScheduler.apply(appContext)
-        }
-    }
-
-    fun setAutoCompressIntervalDays(days: Int) {
-        viewModelScope.launch {
-            repo.settings.setAutoCompressIntervalDays(days)
-            AutoCompressScheduler.apply(appContext)
-        }
-    }
-
-    /** Run one compression pass now, even when the schedule is off. */
-    fun runAutoCompressNow() {
-        AutoCompressScheduler.runNow(appContext)
     }
 
     /** Persist the language; the screen recreates the Activity to apply it. */
@@ -206,18 +171,12 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                     com.pocketgallery.R.string.sync_done to
                         listOf<Any>(result.inserted, result.updated, result.deleted),
                 )
-                syncUi.value = SyncUi(
-                    running = false,
-                    banner = syncMessage.value,
-                )
+                syncUi.value = SyncUi(running = false, banner = syncMessage.value)
             } catch (e: Exception) {
                 syncMessage.post(
                     com.pocketgallery.R.string.sync_failed to listOf<Any>(e.message ?: "?"),
                 )
-                syncUi.value = SyncUi(
-                    running = false,
-                    banner = syncMessage.value,
-                )
+                syncUi.value = SyncUi(running = false, banner = syncMessage.value)
             }
         }
     }

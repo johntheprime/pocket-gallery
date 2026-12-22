@@ -3,9 +3,12 @@ package com.pocketgallery
 import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.ui.detail.OcrPos
 import com.pocketgallery.ui.detail.OcrSelection
+import com.pocketgallery.ui.detail.OcrTextSpan
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OcrSelectionTest {
@@ -168,5 +171,69 @@ class OcrSelectionTest {
         val boxes = OcrSelection.boxes(zhLines, 100, 100)
         assertEquals("", OcrSelection.text(boxes, com.pocketgallery.ui.detail.OcrTextSpan(OcrPos(999, 0), OcrPos(999, 1))))
         assertEquals(emptyList<Any>(), OcrSelection.rects(boxes, com.pocketgallery.ui.detail.OcrTextSpan(OcrPos(999, 0), OcrPos(999, 1))))
+    }
+
+    @Test
+    fun `soft-wrapped latin lines join with a space and keep real breaks`() {
+        val lines = listOf(
+            line(30, 0, "The quick brown", top = 1000, bottom = 2000, left = 1000, right = 9000),
+            line(31, 1, "fox jumps over", top = 2250, bottom = 3250, left = 1000, right = 9000),
+            line(32, 2, "the lazy dog", top = 3500, bottom = 4500, left = 1000, right = 9000),
+            line(33, 3, "Second paragraph", top = 6400, bottom = 7400, left = 1000, right = 9000),
+        )
+        val boxes = OcrSelection.boxes(lines, 100, 100)
+        assertEquals(
+            "The quick brown fox jumps over the lazy dog\nSecond paragraph",
+            OcrSelection.allText(boxes),
+        )
+    }
+
+    @Test
+    fun `soft-wrapped cjk lines join without spaces`() {
+        val lines = listOf(
+            line(40, 0, "第一行的内容", top = 1000, bottom = 2000, left = 1000, right = 9000),
+            line(41, 1, "继续写在下一行", top = 2200, bottom = 3200, left = 1000, right = 9000),
+            line(42, 2, "新的一段", top = 4300, bottom = 5300, left = 1000, right = 9000),
+        )
+        val boxes = OcrSelection.boxes(lines, 100, 100)
+        assertEquals("第一行的内容继续写在下一行\n新的一段", OcrSelection.allText(boxes))
+    }
+
+    @Test
+    fun `changed left offset and side-by-side columns are hard breaks`() {
+        val lines = listOf(
+            line(50, 0, "Indented first", top = 1000, bottom = 2000, left = 1000, right = 8000),
+            line(51, 1, "new left", top = 2200, bottom = 3200, left = 3000, right = 8000),
+            line(52, 2, "Amount", top = 2260, bottom = 3160, left = 8200, right = 9800),
+        )
+        val boxes = OcrSelection.boxes(lines, 100, 100)
+        assertEquals("Indented first\nnew left\nAmount", OcrSelection.allText(boxes))
+    }
+
+    @Test
+    fun `soft wraps join across a selection and hyphenated words stay intact`() {
+        val lines = listOf(
+            line(60, 0, "photo-", top = 1000, bottom = 2000, left = 1000, right = 3000),
+            line(61, 1, "graph album", top = 2200, bottom = 3200, left = 1000, right = 9000),
+            line(62, 2, "next move", top = 3400, bottom = 4400, left = 1000, right = 9000),
+        )
+        val boxes = OcrSelection.boxes(lines, 100, 100)
+        assertEquals("photo-graph album next move", OcrSelection.allText(boxes))
+        assertEquals(
+            "album next",
+            OcrSelection.text(boxes, OcrTextSpan(OcrPos(61, 6), OcrPos(62, 4))),
+        )
+    }
+
+    @Test
+    fun `space rules cover punctuation and cjk boundaries`() {
+        assertTrue(OcrSelection.needsSpaceBetween('d', 'w'))
+        assertTrue(OcrSelection.needsSpaceBetween(',', 'n'))
+        assertTrue(OcrSelection.needsSpaceBetween('.', '('))
+        assertFalse(OcrSelection.needsSpaceBetween('-', 'g'))
+        assertFalse(OcrSelection.needsSpaceBetween('你', '好'))
+        assertFalse(OcrSelection.needsSpaceBetween('好', 'w'))
+        assertFalse(OcrSelection.needsSpaceBetween('a', ' '))
+        assertFalse(OcrSelection.needsSpaceBetween(' ', 'a'))
     }
 }

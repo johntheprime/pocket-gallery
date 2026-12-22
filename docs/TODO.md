@@ -411,3 +411,24 @@ installed. Checked boxes await your on-device check.**
   engines/scan/HintIconButton/dock helpers and tests; bucket names now come  
   from photo rows; added four-locale parity test (`docs/FEATURES.md` F52).
 - [x] Version bumped to 0.39.1 / 116 (cleanup refactor → patch bump).
+
+## UX polish round — F53–F58 (0.42.3 / 122)
+
+- [ ] F53 Verify on-device: Settings uses the prototype-style grouped cards
+  and bottom sheets; dock is floating/translucent; Photos top bar has Select
+  pill + Settings orb (no title); style presets (Meadow / Dynamic / Ocean /
+  Sunset / Ink) apply instantly; month/year headers select whole groups in
+  selection mode; bottom-edge tap opens the right photo.
+- [ ] F54 Verify on-device: viewer opens immediately with count and photo;
+  photo never overlaps top/bottom controls; first-run tips show once
+  (pull down, OCR selection, zoom); Text mode on a photo highlights lines,
+  long-press selects, drag extends, Copy selection/all and Done work.
+- [ ] F55 Verify on-device: Compress hub defaults to text-heavy recommended
+  photos with a Compress all option, grouped numbers, GB sizes; Originals
+  screen opens from hub/Settings, groups by month/year/folder, group headers
+  select all, Restore batch skips non-restorable originals, Delete confirms
+  and frees only backup copies.
+- [ ] F56–F58 Verify on-device: search field sits right above the IME;
+  language switch works both ways instantly including sheets and dialogs;
+  numbers show commas (21,210 / 27,660) and GB values like 52.4 GB.
+

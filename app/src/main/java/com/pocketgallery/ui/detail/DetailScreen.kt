@@ -274,7 +274,7 @@ fun DetailScreen(
     LaunchedEffect(state.token) {
         val msg = state.message ?: return@LaunchedEffect
         snackbar.showSnackbar(
-            context.getString(msg, *state.messageArgs.toTypedArray()),
+            context.resources.getString(msg, *state.messageArgs.toTypedArray()),
             duration = SnackbarDuration.Short,
         )
         vm.consumeMessage()
@@ -350,7 +350,7 @@ fun DetailScreen(
                                     clipboard.setText(AnnotatedString(selectedText))
                                     Toast.makeText(
                                         context,
-                                        context.getString(R.string.ocr_copied),
+                                        context.resources.getString(R.string.ocr_copied),
                                         Toast.LENGTH_SHORT,
                                     ).show()
                                 }
@@ -361,7 +361,7 @@ fun DetailScreen(
                                     clipboard.setText(AnnotatedString(text))
                                     Toast.makeText(
                                         context,
-                                        context.getString(R.string.ocr_copied),
+                                        context.resources.getString(R.string.ocr_copied),
                                         Toast.LENGTH_SHORT,
                                     ).show()
                                 }

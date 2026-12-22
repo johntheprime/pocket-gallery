@@ -161,7 +161,7 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
             val removed = Container.originals.discardAll()
             messageState.value = Message(
                 R.string.compress_release_done,
-                listOf<Any>(removed, Format.bytes(before.bytes)),
+                listOf<Any>(Format.count(removed), Format.bytes(before.bytes)),
             )
         }
     }

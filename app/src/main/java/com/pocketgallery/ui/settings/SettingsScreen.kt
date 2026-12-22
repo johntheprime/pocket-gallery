@@ -148,7 +148,7 @@ fun SettingsScreen(
         val (msg, args) = banner.value
         withTimeoutOrNull(1_000L) {
             snackbar.showSnackbar(
-                context.getString(msg, *args.toTypedArray()),
+                context.resources.getString(msg, *args.toTypedArray()),
                 duration = SnackbarDuration.Short,
             )
         }
@@ -410,6 +410,14 @@ fun SettingsScreen(
                             enabled = !rebuilding,
                             dividerAbove = true,
                         )
+                        SettingsRow(
+                            icon = Icons.Default.Palette,
+                            title = stringResource(R.string.settings_style_more),
+                            subtitle = stringResource(R.string.settings_style_summary),
+                            trailing = { TrailingChevron() },
+                            onClick = { styleSheet = true },
+                            dividerAbove = true,
+                        )
                     }
                 }
             }
@@ -562,7 +570,7 @@ fun SettingsScreen(
                     Text(
                         stringResource(
                             R.string.compress_release_body,
-                            originals.count,
+                            Format.count(originals.count),
                             Format.bytes(originals.bytes),
                         ),
                     )
@@ -871,7 +879,7 @@ private fun SafetyCard(
                 Text(
                     stringResource(
                         R.string.compress_originals_meta,
-                        originals.count,
+                        Format.count(originals.count),
                         Format.bytes(originals.bytes),
                     ),
                     style = MaterialTheme.typography.labelMedium.copy(

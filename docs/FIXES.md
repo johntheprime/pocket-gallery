@@ -1217,3 +1217,20 @@ viewer Scaffold also painted the photo edge-to-edge under the top/bottom bars.
 fresh ViewModelStore, refresh from Room defensively with loading/error states,
 and inset the pager between the chrome bars with a full-screen blurred
 backdrop behind (`DetailScreen`, `MainActivity`, `DetailViewModel`).
+
+## B29 — Instant language crash and search bar gap
+
+**Symptom.** Switching language in-app crashed with
+`No ActivityResultRegistryOwner was provided`; with the keyboard up the
+search field floated far above the IME.
+
+**Cause.** The localized `createConfigurationContext` overrode `LocalContext`
+with a context whose owner chain no longer reached the Activity. Separately,
+the window still resized for the IME while `imePadding()` added the IME inset
+again.
+
+**Fix.** Wrap the localized context around the Activity-backed context
+(`LocaleManager.LocalizedContext`), read runtime messages via
+`resources.getString`, and set `windowSoftInputMode="adjustNothing"` so
+`imePadding()` owns the IME inset exactly once.
+

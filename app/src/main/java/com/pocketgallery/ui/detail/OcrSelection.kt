@@ -254,7 +254,12 @@ object OcrSelection {
         }
     }
 
-    /** Selected text in reading order; partial first/last lines, full middle lines. */
+    /**
+     * Selected text in reading order; partial first/last lines, full middle
+     * lines. Line geometry decides whether an OCR line boundary is a real
+     * line break (see [isHardBreak]); soft-wrapped continuations are joined
+     * with a space between Latin words and no space between CJK characters.
+     */
     fun text(boxes: List<OcrLineBox>, span: OcrTextSpan): String {
         val ordered = ordered(boxes)
         val startIdx = ordered.indexOfFirst { it.id == span.start.lineId }
@@ -267,14 +272,90 @@ object OcrSelection {
             val e = span.end.char.coerceIn(s, len)
             return b.text.substring(s, e)
         }
-        val parts = ArrayList<String>()
+        val out = StringBuilder()
+        var prevBox: OcrLineBox? = null
+        fun append(box: OcrLineBox, part: String) {
+            if (part.isEmpty()) return
+            val prev = prevBox
+            if (out.isNotEmpty() && prev != null) {
+                if (isHardBreak(prev, box)) {
+                    out.append('\n')
+                } else if (needsSpaceBetween(out.last(), part.first())) {
+                    out.append(' ')
+                }
+            }
+            out.append(part)
+            prevBox = box
+        }
         val first = ordered[startIdx]
-        parts.add(first.text.substring(span.start.char.coerceIn(0, first.text.length)))
-        for (i in startIdx + 1 until endIdx) parts.add(ordered[i].text)
+        append(first, first.text.substring(span.start.char.coerceIn(0, first.text.length)))
+        for (i in startIdx + 1 until endIdx) append(ordered[i], ordered[i].text)
         val last = ordered[endIdx]
         val endChar = span.end.char.coerceIn(0, last.text.length)
-        if (endChar > 0) parts.add(last.text.substring(0, endChar))
-        return parts.joinToString("\n")
+        if (endChar > 0) append(last, last.text.substring(0, endChar))
+        return out.toString()
+    }
+
+    /**
+     * Every recognized line in reading order, joined the same way [text]
+     * joins a selection: soft-wrapped visual lines flow together, real line
+     * breaks survive as newlines.
+     */
+    fun allText(boxes: List<OcrLineBox>): String {
+        val out = StringBuilder()
+        var prevBox: OcrLineBox? = null
+        for (box in ordered(boxes)) {
+            if (box.text.isEmpty()) continue
+            val prev = prevBox
+            if (out.isNotEmpty() && prev != null) {
+                if (isHardBreak(prev, box)) {
+                    out.append('\n')
+                } else if (needsSpaceBetween(out.last(), box.text.first())) {
+                    out.append(' ')
+                }
+            }
+            out.append(box.text)
+            prevBox = box
+        }
+        return out.toString()
+    }
+
+    /**
+     * Whether [next] starts a real new line instead of continuing a visual
+     * wrap of [prev].
+     *
+     * OCR splits every visual row. A wrapped continuation keeps the same left
+     * edge and the normal line pitch, while a new content line starts at a
+     * different left position, leaves a clearly larger vertical gap, or sits
+     * beside the previous line (columns/cells). Thresholds are relative to the
+     * line height so they hold at any image resolution.
+     */
+    fun isHardBreak(prev: OcrLineBox, next: OcrLineBox): Boolean {
+        val prevH = (prev.bottom - prev.top).coerceAtLeast(0f)
+        val nextH = (next.bottom - next.top).coerceAtLeast(0f)
+        val height = ((prevH + nextH) / 2f).coerceAtLeast(1e-4f)
+        val leftDelta = kotlin.math.abs(next.left - prev.left)
+        if (leftDelta > 0.5f * height) return true
+        val step = next.top - prev.top
+        if (step > 1.85f * height) return true
+        // Columns / table cells sit beside each other; that is never a wrap.
+        if (next.left > prev.right - 0.1f * height) return true
+        return false
+    }
+
+    /**
+     * Whether two soft-wrapped text fragments need a space where they meet:
+     * Latin words do, CJK text and hyphenated/slashed tokens do not.
+     */
+    fun needsSpaceBetween(last: Char, first: Char): Boolean {
+        if (last.isWhitespace() || first.isWhitespace()) return false
+        if (last.code >= 0x2E80 || first.code >= 0x2E80) return false
+        if (last == '-' || last == '\u2013' || last == '\u2014' || last == '/') return false
+        val left = last.isLetterOrDigit() || last == ',' || last == '.' || last == ';' ||
+            last == ':' || last == '!' || last == '?' || last == ')' || last == ']' || last == '}'
+        val right = first.isLetterOrDigit() || first == '(' || first == '[' || first == '{' ||
+            first == '"' || first == '\''
+        return left && right
     }
 
     /** Highlight rectangles for the selected character ranges. */

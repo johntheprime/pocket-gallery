@@ -380,7 +380,15 @@ fun DetailScreen(
                             selectedCount = selectedText.length,
                             hasSelection = selectedText.isNotEmpty(),
                             onCopySelected = { copyText(selectedText) },
-                            onCopyAll = { copyText(OcrClipboard.allLines(lines.map { it.text })) },
+                            onCopyAll = {
+                                copyText(
+                                    if (ocrBoxes.isNotEmpty()) {
+                                        OcrSelection.allText(ocrBoxes)
+                                    } else {
+                                        OcrClipboard.allLines(lines.map { it.text })
+                                    },
+                                )
+                            },
                             onDone = {
                                 ocrWord = null
                                 ocrFocus = null

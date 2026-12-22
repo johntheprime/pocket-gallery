@@ -17,4 +17,11 @@ class MediaStoreRowTest {
     fun videosUseVideoCollection() {
         assertEquals(MediaCollection.VIDEO, MediaStoreRow.collectionFor(isVideo = true))
     }
+
+    @Test
+    fun mediaSelectionOnlyQueriesImages() {
+        val (selection, args) = MediaStoreRow.mediaSelection()
+        assertEquals("media_type=?", selection)
+        assertEquals(listOf("1"), args.toList())
+    }
 }

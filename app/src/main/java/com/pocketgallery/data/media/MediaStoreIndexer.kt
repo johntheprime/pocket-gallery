@@ -101,7 +101,8 @@ internal fun mergeIndexedPhoto(old: PhotoEntity, fresh: PhotoEntity): PhotoEntit
  *   diffed against the DB so untouched rows are never rewritten.
  * - A full `_ID` projection runs every sync to detect deletions.
  * - Blocklisted folders and `.nomedia` directories are skipped.
- * - Videos are indexed read-only (view/album only, never OCR/compress/move).
+ * - Only images are synced; videos are ignored and legacy video rows are
+ *   removed during the deletion pass.
  */
 class MediaStoreIndexer(
     private val context: Context,
@@ -118,10 +119,9 @@ class MediaStoreIndexer(
         val state = settings.indexStateOnce()
 
         val store = MediaStoreRow.filesCollection()
-        val selection = "(media_type=? OR media_type=?) AND (_id > ? OR date_modified >= ?)"
+        val selection = "media_type=? AND (_id > ? OR date_modified >= ?)"
         val args = arrayOf(
             "1",
-            "3",
             state.maxIdSeen.toString(),
             state.maxModifiedSec.toString(),
         )
@@ -231,15 +231,16 @@ class MediaStoreIndexer(
                 offset += page.size
             }
         }
-        val deletedIds = if (projectionOk && storeIds.isNotEmpty()) {
-            indexed.filter { row ->
-                row.id !in storeIds ||
-                    Blocklist.isBlocked(row.relativePath, blocklist) ||
-                    row.relativePath.contains(Blocklist.NOMEDIA_MARKER, ignoreCase = true)
-            }.map { it.id }
-        } else {
-            emptyList()
-        }
+        val deletedIds = indexed.filter { row ->
+            // Videos are no longer synced; drop legacy rows even if the
+            // image-only projection is empty or failed.
+            row.isVideo ||
+                (projectionOk && storeIds.isNotEmpty() && (
+                    row.id !in storeIds ||
+                        Blocklist.isBlocked(row.relativePath, blocklist) ||
+                        row.relativePath.contains(Blocklist.NOMEDIA_MARKER, ignoreCase = true)
+                ))
+        }.map { it.id }
         if (deletedIds.isNotEmpty()) {
             // Cascades ocr_lines / search_doc / embeddings via FKs. Chunked
             // so a large rescan never hits SQLite's parameter limit.

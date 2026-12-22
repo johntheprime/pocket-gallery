@@ -46,7 +46,7 @@ object MediaStoreRow {
     )
 
     fun mediaSelection(): Pair<String, Array<String>> =
-        "(media_type=? OR media_type=?)" to arrayOf("1", "3")
+        "media_type=?" to arrayOf("1")
 
     /** Raw MediaStore row before it becomes a [PhotoEntity]. */
     data class Row(

@@ -512,8 +512,7 @@ private fun PermissionGate(
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { _ ->
-        // Images are the hard requirement; a video-only grant is not enough
-        // to use the gallery.
+        // Images are the hard requirement; videos are not synced at all.
         granted = hasMediaPermission(app)
         deniedOnce = !granted
     }
@@ -568,7 +567,6 @@ private fun mediaPermissions(): Array<String> =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         arrayOf(
             Manifest.permission.READ_MEDIA_IMAGES,
-            Manifest.permission.READ_MEDIA_VIDEO,
             // Needed with MANAGE_MEDIA for silent write consent (compression).
             Manifest.permission.ACCESS_MEDIA_LOCATION,
         )
@@ -580,8 +578,8 @@ private fun mediaPermissions(): Array<String> =
     }
 
 private fun hasMediaPermission(app: android.app.Application): Boolean {
-    // A grant of READ_EXTERNAL_STORAGE on 12- or READ_MEDIA_IMAGES on 13+
-    // (READ_MEDIA_VIDEO alone is not sufficient).
+    // A grant of READ_EXTERNAL_STORAGE on 12- or READ_MEDIA_IMAGES on 13+.
+    // Videos are not synced, so READ_MEDIA_IMAGES alone is sufficient.
     val required = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         Manifest.permission.READ_MEDIA_IMAGES
     } else {

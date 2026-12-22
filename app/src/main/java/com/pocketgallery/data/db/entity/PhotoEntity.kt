@@ -7,7 +7,8 @@ import com.pocketgallery.data.model.OcrStatus
 import com.pocketgallery.data.model.StyleTag
 
 /**
- * One row per MediaStore item (image or read-only video).
+ * One row per MediaStore image (legacy video rows are removed by migration
+ * 10 → 11; the app syncs images only).
  * Primary key is MediaStore's `_ID`, so the row lifecycle tracks the file.
  *
  * Dates are stored in epoch milliseconds everywhere:

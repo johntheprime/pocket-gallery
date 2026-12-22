@@ -20,7 +20,7 @@
     <!-- Grid / selection -->
     <string name="month_pattern">%2$d/%1$d</string>
     <string name="grid_empty">No photos yet — tap “Sync” to build the index</string>
-    <string name="selection_count">%1$d selected</string>
+    <string name="selection_count">%1$s selected</string>
     <string name="action_select_all">Select all</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_ok">OK</string>
@@ -59,7 +59,7 @@
     <string name="detail_saved">Saved</string>
     <string name="compressed_badge">Compressed</string>
     <string name="compress_estimate_title">Compression estimate</string>
-    <string name="compress_estimate_lines">Compress %1$d photos</string>
+    <string name="compress_estimate_lines">Compress %1$s photos</string>
     <string name="compress_estimate_current">Current total: %1$s</string>
     <string name="compress_estimate_ceiling">Target: ≤ %1$d KB each, ≤ %2$s total</string>
     <string name="compress_grant_hint">To skip the per-photo confirmation, allow photo location access and grant “Modify and delete media” once.</string>
@@ -161,10 +161,10 @@
     <string name="action_select">Select</string>
     <string name="selection_title">Select photos</string>
     <string name="compress_nothing_eligible">No photos can be compressed</string>
-    <string name="compress_hub_title">%1$d photos can be compressed</string>
+    <string name="compress_hub_title">%1$s photos can be compressed</string>
     <string name="compress_hub_safety">Smaller copies replace them in your library. Full-quality originals are kept in PocketGallery Originals — compressing alone frees 0 bytes until you release them.</string>
-    <string name="compress_hub_compressing">Compressing %1$d of %2$d</string>
-    <string name="compress_hub_done">Compressed %1$d photos</string>
+    <string name="compress_hub_compressing">Compressing %1$s of %2$s</string>
+    <string name="compress_hub_done">Compressed %1$s photos</string>
     <string name="compress_hub_open_photos">Open Photos</string>
     <string name="compress_hub_now">Now</string>
     <string name="compress_hub_after">After</string>
@@ -203,14 +203,14 @@
     <string name="settings_blocklist_duplicate">Folder is already in the list</string>
     <string name="compress_originals_title">Kept originals</string>
     <string name="compress_originals_empty">No originals kept yet — they appear here after the first compression</string>
-    <string name="compress_originals_meta">%1$d originals · %2$s in PocketGallery Originals</string>
+    <string name="compress_originals_meta">%1$s originals · %2$s in PocketGallery Originals</string>
     <string name="compress_originals_note">Compression keeps full-quality originals in the PocketGallery Originals system album. Compressing alone frees 0 bytes; releasing originals reclaims that space.</string>
     <string name="compress_release_title">Release originals?</string>
-    <string name="compress_release_body">Delete %1$d backup original copies (%2$s) from PocketGallery Originals? Compressed photos stay. This cannot be undone and Restore original will be unavailable.</string>
+    <string name="compress_release_body">Delete %1$s backup original copies (%2$s) from PocketGallery Originals? Compressed photos stay. This cannot be undone and Restore original will be unavailable.</string>
     <string name="compress_release_note">Only backup copies are deleted. Compressed photos are not affected.</string>
     <string name="compress_release_confirm">Release originals</string>
     <string name="compress_release_hint">One confirmation · compressed photos stay</string>
-    <string name="compress_release_done">Released %1$d originals · freed %2$s</string>
+    <string name="compress_release_done">Released %1$s originals · freed %2$s</string>
     <string name="search_idle_title">Search inside your photos</string>
     <string name="similar_sensitivity_title">Sensitivity</string>
     <string name="similar_sensitivity_hint">Fold bands below %1$d%%. Raise for fewer, closer matches.</string>
@@ -250,26 +250,26 @@
     <string name="detail_load_failed">Couldn\'t load this photo</string>
 
     <!-- Compression defaults and originals manager -->
-    <string name="compress_hub_recommended_title">%1$d text-heavy photos recommended</string>
+    <string name="compress_hub_recommended_title">%1$s text-heavy photos recommended</string>
     <string name="compress_hub_recommended_note">Compresses photos with plenty of text first. You can still compress every eligible photo below.</string>
-    <string name="compress_hub_compress_recommended">Compress %1$d recommended</string>
-    <string name="compress_hub_compress_all">Compress all %1$d</string>
+    <string name="compress_hub_compress_recommended">Compress %1$s recommended</string>
+    <string name="compress_hub_compress_all">Compress all %1$s</string>
     <string name="compress_hub_no_text_note">No text-heavy photos found yet — you can compress all eligible photos first.</string>
     <string name="compress_originals_view">View originals</string>
     <string name="originals_summary_meta">%1$d originals · %2$s</string>
     <string name="originals_group_month">Month</string>
     <string name="originals_group_year">Year</string>
     <string name="originals_group_folder">Folder</string>
-    <string name="originals_group_meta">%1$d · %2$s</string>
-    <string name="originals_restore_selected">Restore (%1$d)</string>
-    <string name="originals_delete_selected">Delete (%1$d)</string>
-    <string name="originals_restore_none">Nothing to restore: %1$d selected originals are not compressed or no longer linked</string>
-    <string name="originals_restore_done">Restored %1$d · skipped %2$d · failed %3$d</string>
+    <string name="originals_group_meta">%1$s · %2$s</string>
+    <string name="originals_restore_selected">Restore (%1$s)</string>
+    <string name="originals_delete_selected">Delete (%1$s)</string>
+    <string name="originals_restore_none">Nothing to restore: %1$s selected originals are not compressed or no longer linked</string>
+    <string name="originals_restore_done">Restored %1$s · skipped %2$s · failed %3$s</string>
     <string name="originals_write_denied">Write access not granted — restore cancelled</string>
     <string name="originals_delete_confirm_title">Delete selected originals?</string>
-    <string name="originals_delete_confirm_body">Delete %1$d original backup files (%2$s)? Compressed photos stay. This cannot be undone and these originals can no longer be restored.</string>
+    <string name="originals_delete_confirm_body">Delete %1$s original backup files (%2$s)? Compressed photos stay. This cannot be undone and these originals can no longer be restored.</string>
     <string name="originals_delete_confirm">Delete originals</string>
-    <string name="originals_delete_done">Deleted %1$d originals · freed %2$s</string>
-    <string name="originals_working">Working %1$d / %2$d</string>
+    <string name="originals_delete_done">Deleted %1$s originals · freed %2$s</string>
+    <string name="originals_working">Working %1$s / %2$s</string>
     <string name="action_clear_selection">Clear</string>
 </resources>

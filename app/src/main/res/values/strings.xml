@@ -20,7 +20,7 @@
     <!-- Grid / selection -->
     <string name="month_pattern">%1$d年%2$d月</string>
     <string name="grid_empty">没有照片，点右上角“同步”建立索引</string>
-    <string name="selection_count">已选 %1$d 项</string>
+    <string name="selection_count">已选 %1$s 项</string>
     <string name="action_select_all">全选</string>
     <string name="action_cancel">取消</string>
     <string name="action_ok">确定</string>
@@ -59,7 +59,7 @@
     <string name="detail_saved">已节省</string>
     <string name="compressed_badge">已压缩</string>
     <string name="compress_estimate_title">压缩预估</string>
-    <string name="compress_estimate_lines">将压缩 %1$d 张照片</string>
+    <string name="compress_estimate_lines">将压缩 %1$s 张照片</string>
     <string name="compress_estimate_current">当前总大小：%1$s</string>
     <string name="compress_estimate_ceiling">目标：每张 ≤ %1$d KB，合计 ≤ %2$s</string>
     <string name="compress_grant_hint">要跳过逐张确认，请允许访问照片位置信息，并一次性授予“修改和删除媒体”权限。</string>
@@ -161,10 +161,10 @@
     <string name="action_select">选择</string>
     <string name="selection_title">选择照片</string>
     <string name="compress_nothing_eligible">没有可压缩的照片</string>
-    <string name="compress_hub_title">有 %1$d 张照片可压缩</string>
+    <string name="compress_hub_title">有 %1$s 张照片可压缩</string>
     <string name="compress_hub_safety">压缩会用更小的副本替换图库中的照片。完整原图会保留在 PocketGallery Originals 中——在释放原图之前，压缩本身不会腾出空间。</string>
-    <string name="compress_hub_compressing">正在压缩 %1$d / %2$d</string>
-    <string name="compress_hub_done">已压缩 %1$d 张照片</string>
+    <string name="compress_hub_compressing">正在压缩 %1$s / %2$s</string>
+    <string name="compress_hub_done">已压缩 %1$s 张照片</string>
     <string name="compress_hub_open_photos">打开照片</string>
     <string name="compress_hub_now">当前</string>
     <string name="compress_hub_after">压缩后</string>
@@ -203,14 +203,14 @@
     <string name="settings_blocklist_duplicate">该文件夹已在列表中</string>
     <string name="compress_originals_title">保留的原图</string>
     <string name="compress_originals_empty">暂无保留的原图——首次压缩后会出现在这里</string>
-    <string name="compress_originals_meta">%1$d 张原图 · %2$s，位于 PocketGallery Originals</string>
+    <string name="compress_originals_meta">%1$s 张原图 · %2$s，位于 PocketGallery Originals</string>
     <string name="compress_originals_note">压缩会把完整原图保留在系统相册 PocketGallery Originals 中。仅压缩不会腾出空间；释放原图后才能回收这部分空间。</string>
     <string name="compress_release_title">释放原图？</string>
-    <string name="compress_release_body">从 PocketGallery Originals 删除 %1$d 份原图备份（%2$s）？压缩后的照片会保留。此操作无法撤销，之后将无法恢复原图。</string>
+    <string name="compress_release_body">从 PocketGallery Originals 删除 %1$s 份原图备份（%2$s）？压缩后的照片会保留。此操作无法撤销，之后将无法恢复原图。</string>
     <string name="compress_release_note">只删除备份副本，不会影响压缩后的照片。</string>
     <string name="compress_release_confirm">释放原图</string>
     <string name="compress_release_hint">仅确认一次 · 压缩后的照片保留</string>
-    <string name="compress_release_done">已释放 %1$d 张原图 · 腾出 %2$s</string>
+    <string name="compress_release_done">已释放 %1$s 张原图 · 腾出 %2$s</string>
     <string name="search_idle_title">搜索照片里的内容</string>
     <string name="similar_sensitivity_title">灵敏度</string>
     <string name="similar_sensitivity_hint">折叠低于 %1$d%% 的分组；提高可减少结果但更接近。</string>
@@ -250,26 +250,26 @@
     <string name="detail_load_failed">无法加载这张照片</string>
 
     <!-- Compression defaults and originals manager -->
-    <string name="compress_hub_recommended_title">有 %1$d 张文字照片建议压缩</string>
+    <string name="compress_hub_recommended_title">有 %1$s 张文字照片建议压缩</string>
     <string name="compress_hub_recommended_note">默认优先压缩文字较多的照片；其余可压缩照片可在下方选择“压缩全部”。</string>
-    <string name="compress_hub_compress_recommended">压缩推荐的 %1$d 张</string>
-    <string name="compress_hub_compress_all">压缩全部 %1$d 张</string>
+    <string name="compress_hub_compress_recommended">压缩推荐的 %1$s 张</string>
+    <string name="compress_hub_compress_all">压缩全部 %1$s 张</string>
     <string name="compress_hub_no_text_note">还没有文字较多的照片，可先压缩全部可压缩照片。</string>
     <string name="compress_originals_view">查看原图</string>
     <string name="originals_summary_meta">%1$d 张原图 · %2$s</string>
     <string name="originals_group_month">按月</string>
     <string name="originals_group_year">按年</string>
     <string name="originals_group_folder">按文件夹</string>
-    <string name="originals_group_meta">%1$d 张 · %2$s</string>
-    <string name="originals_restore_selected">恢复原图（%1$d）</string>
-    <string name="originals_delete_selected">删除原图（%1$d）</string>
-    <string name="originals_restore_none">所选原图无法恢复（未压缩或已失效），已跳过 %1$d 张</string>
-    <string name="originals_restore_done">已恢复 %1$d 张 · 跳过 %2$d 张 · 失败 %3$d 张</string>
+    <string name="originals_group_meta">%1$s 张 · %2$s</string>
+    <string name="originals_restore_selected">恢复原图（%1$s）</string>
+    <string name="originals_delete_selected">删除原图（%1$s）</string>
+    <string name="originals_restore_none">所选原图无法恢复（未压缩或已失效），已跳过 %1$s 张</string>
+    <string name="originals_restore_done">已恢复 %1$s 张 · 跳过 %2$s 张 · 失败 %3$s 张</string>
     <string name="originals_write_denied">未授予修改权限，已取消恢复</string>
     <string name="originals_delete_confirm_title">删除选中的原图？</string>
-    <string name="originals_delete_confirm_body">将删除 %1$d 张原图备份（%2$s）。压缩后的照片会保留，此操作无法撤销，之后将无法恢复这些原图。</string>
+    <string name="originals_delete_confirm_body">将删除 %1$s 张原图备份（%2$s）。压缩后的照片会保留，此操作无法撤销，之后将无法恢复这些原图。</string>
     <string name="originals_delete_confirm">删除原图</string>
-    <string name="originals_delete_done">已删除 %1$d 张原图 · 腾出 %2$s</string>
-    <string name="originals_working">正在处理 %1$d / %2$d</string>
+    <string name="originals_delete_done">已删除 %1$s 张原图 · 腾出 %2$s</string>
+    <string name="originals_working">正在处理 %1$s / %2$s</string>
     <string name="action_clear_selection">清空选择</string>
 </resources>

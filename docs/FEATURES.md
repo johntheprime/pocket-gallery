@@ -1032,4 +1032,19 @@ compressed).
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL
 (`CompressCandidatesTest`, `OriginalEntriesTest`, `LocaleParityTest`).
 
-**Commit.** PENDING
+**Commit.** `73436c9`
+
+
+## F56 — Follow-up polish fixes (0.42.1 / 120)
+
+- Search IME: Activity declares `windowSoftInputMode="adjustNothing"` for
+  edge-to-edge control; `imePadding()` now places the field directly above
+  the keyboard instead of double-padding over the hidden dock. Verified on
+  device (field bottom 22 px above the IME top).
+- Instant language switching: the localized context is a `ContextWrapper`
+  around the Activity-backed context so Activity owners (ActivityResultRegistry,
+  back dispatcher) remain discoverable; runtime messages use localized
+  `resources`; switching no longer crashes and applies without restart.
+- Compress and originals counts use grouped digits (`Format.count`, e.g.
+  21,210 / 27,660) and GB values use `,` grouping with 1 decimal at >=10 GB
+  (52.4 GB). Advanced settings also exposes a shortcut to the extra styles.

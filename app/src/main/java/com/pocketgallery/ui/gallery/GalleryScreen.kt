@@ -330,7 +330,7 @@ fun GalleryScreen(
 
     LaunchedEffect(state.token) {
         val msg = state.message ?: return@LaunchedEffect
-        val text = context.getString(msg, *state.messageArgs.toTypedArray())
+        val text = context.resources.getString(msg, *state.messageArgs.toTypedArray())
         if (msg == R.string.sync_done || msg == R.string.sync_up_to_date) {
             // Sync results are informational and repeated often: show them
             // briefly (~1 s) instead of the 4 s default Short snackbar.
@@ -365,7 +365,10 @@ fun GalleryScreen(
                             }
                             Text(
                                 text = if (state.selection.isNotEmpty()) {
-                                    stringResource(R.string.selection_count, state.selection.size)
+                                    stringResource(
+                                        R.string.selection_count,
+                                        Format.count(state.selection.size),
+                                    )
                                 } else {
                                     stringResource(R.string.selection_title)
                                 },
@@ -463,7 +466,7 @@ fun GalleryScreen(
                             context.startActivity(
                                 Intent.createChooser(
                                     BatchShare.intent(chosen),
-                                    context.getString(R.string.share_chooser_title),
+                                    context.resources.getString(R.string.share_chooser_title),
                                 ),
                             )
                         }
@@ -774,7 +777,12 @@ fun GalleryScreen(
             title = { Text(stringResource(R.string.compress_estimate_title)) },
             text = {
                 Column {
-                    Text(stringResource(R.string.compress_estimate_lines, estimate.count))
+                    Text(
+                        stringResource(
+                            R.string.compress_estimate_lines,
+                            Format.count(estimate.count),
+                        ),
+                    )
                     Spacer(Modifier.height(4.dp))
                     Text(
                         stringResource(

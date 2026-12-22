@@ -94,7 +94,7 @@ fun CompressScreen(
 
     LaunchedEffect(message) {
         val msg = message ?: return@LaunchedEffect
-        snackbar.showSnackbar(context.getString(msg.res, *msg.args.toTypedArray()))
+        snackbar.showSnackbar(context.resources.getString(msg.res, *msg.args.toTypedArray()))
         vm.consumeMessage()
     }
 
@@ -148,8 +148,8 @@ fun CompressScreen(
                                     Text(
                                         stringResource(
                                             R.string.compress_hub_compressing,
-                                            p.done,
-                                            p.total,
+                                            Format.count(p.done),
+                                            Format.count(p.total),
                                         ),
                                         style = MaterialTheme.typography.titleMedium,
                                         modifier = Modifier.weight(1f),
@@ -178,7 +178,10 @@ fun CompressScreen(
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    stringResource(R.string.compress_hub_done, finished ?: 0),
+                                    stringResource(
+                                        R.string.compress_hub_done,
+                                        Format.count(finished ?: 0),
+                                    ),
                                     style = MaterialTheme.typography.titleMedium,
                                 )
                                 Spacer(Modifier.height(4.dp))
@@ -212,10 +215,13 @@ fun CompressScreen(
                                     if (recommended.isNotEmpty()) {
                                         stringResource(
                                             R.string.compress_hub_recommended_title,
-                                            estimate.count,
+                                            Format.count(estimate.count),
                                         )
                                     } else {
-                                        stringResource(R.string.compress_hub_title, estimate.count)
+                                        stringResource(
+                                            R.string.compress_hub_title,
+                                            Format.count(estimate.count),
+                                        )
                                     },
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.SemiBold,
@@ -289,7 +295,7 @@ fun CompressScreen(
                                 Text(
                                     stringResource(
                                         R.string.compress_hub_compress_recommended,
-                                        estimate.count,
+                                        Format.count(estimate.count),
                                     ),
                                 )
                             }
@@ -303,7 +309,7 @@ fun CompressScreen(
                                 Text(
                                     stringResource(
                                         R.string.compress_hub_compress_all,
-                                        candidates.size,
+                                        Format.count(candidates.size),
                                     ),
                                 )
                             }
@@ -317,7 +323,12 @@ fun CompressScreen(
                             ) {
                                 Icon(Icons.Default.Compress, contentDescription = null)
                                 Spacer(Modifier.size(8.dp))
-                                Text(stringResource(R.string.compress_estimate_lines, estimate.count))
+                                Text(
+                                    stringResource(
+                                        R.string.compress_estimate_lines,
+                                        Format.count(estimate.count),
+                                    ),
+                                )
                             }
                         }
                         TextButton(
@@ -363,7 +374,12 @@ fun CompressScreen(
             title = { Text(stringResource(R.string.compress_estimate_title)) },
             text = {
                 Column {
-                    Text(stringResource(R.string.compress_estimate_lines, estimate.count))
+                    Text(
+                        stringResource(
+                            R.string.compress_estimate_lines,
+                            Format.count(estimate.count),
+                        ),
+                    )
                     Spacer(Modifier.height(6.dp))
                     Text(
                         stringResource(
@@ -409,7 +425,7 @@ fun CompressScreen(
                     Text(
                         stringResource(
                             R.string.compress_release_body,
-                            o.count,
+                            Format.count(o.count),
                             Format.bytes(o.bytes),
                         ),
                     )
@@ -464,7 +480,7 @@ private fun OriginalsCard(
                 Text(
                     stringResource(
                         R.string.compress_originals_meta,
-                        originals.count,
+                        Format.count(originals.count),
                         Format.bytes(originals.bytes),
                     ),
                     style = MaterialTheme.typography.bodyMedium,

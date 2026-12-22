@@ -125,7 +125,10 @@ class OriginalsViewModel(app: Application) : AndroidViewModel(app) {
         val restorable = chosen.filter { it.restorable && it.targetId != null }
         val skipped = chosen.size - restorable.size
         if (restorable.isEmpty()) {
-            messageState.value = Message(R.string.originals_restore_none, listOf<Any>(skipped))
+            messageState.value = Message(
+                R.string.originals_restore_none,
+                listOf<Any>(Format.count(skipped)),
+            )
             return
         }
         pendingRestore = PendingRestore(
@@ -183,7 +186,11 @@ class OriginalsViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 messageState.value = Message(
                     R.string.originals_restore_done,
-                    listOf<Any>(restored, skipped, failed),
+                    listOf<Any>(
+                        Format.count(restored),
+                        Format.count(skipped),
+                        Format.count(failed),
+                    ),
                 )
             } finally {
                 working.value = null
@@ -221,7 +228,7 @@ class OriginalsViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 messageState.value = Message(
                     R.string.originals_delete_done,
-                    listOf<Any>(removed, Format.bytes(freed)),
+                    listOf<Any>(Format.count(removed), Format.bytes(freed)),
                 )
             } finally {
                 working.value = null

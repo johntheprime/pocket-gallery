@@ -1,6 +1,7 @@
 package com.pocketgallery
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.res.Configuration
 import android.content.res.Resources
 import androidx.compose.runtime.getValue
@@ -12,9 +13,9 @@ import java.util.Locale
 
 /**
  * Applies the in-app language override without recreating the Activity.
- * [language] is Compose snapshot state read at the root; a new localized
- * context / configuration is provided to the whole tree when it changes, so
- * strings swap instantly while photos and ViewModels stay in memory.
+ * [language] is Compose snapshot state read at the root; a localized context
+ * / configuration is provided to the whole tree when it changes, so strings
+ * swap instantly while photos and ViewModels stay in memory.
  */
 object LocaleManager {
 
@@ -45,7 +46,8 @@ object LocaleManager {
         val locale = selection.locale ?: systemLocale()
         val config = Configuration(context.resources.configuration)
         config.setLocale(locale)
-        return context.createConfigurationContext(config)
+        val localized = context.createConfigurationContext(config)
+        return LocalizedContext(context, localized)
     }
 
     private fun applyDefault(selection: AppLanguage) {
@@ -54,4 +56,18 @@ object LocaleManager {
 
     private fun systemLocale(): Locale =
         Resources.getSystem().configuration.locales[0]
+
+    /**
+     * Keeps [base] as the wrapped context so Activity-owner lookups
+     * (ActivityResultRegistryOwner, back dispatcher, our findActivity) still
+     * walk to the Activity, while resources/strings come from the localized
+     * configuration context.
+     */
+    private class LocalizedContext(
+        base: Context,
+        private val localized: Context,
+    ) : ContextWrapper(base) {
+        override fun getResources(): Resources = localized.resources
+        override fun getAssets() = localized.assets
+    }
 }

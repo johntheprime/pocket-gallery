@@ -108,7 +108,7 @@ fun OriginalsScreen(
     LaunchedEffect(state.message) {
         val message = state.message ?: return@LaunchedEffect
         snackbar.showSnackbar(
-            context.getString(message.res, *message.args.toTypedArray()),
+            context.resources.getString(message.res, *message.args.toTypedArray()),
         )
         vm.consumeMessage()
     }
@@ -184,8 +184,8 @@ fun OriginalsScreen(
                                 Text(
                                     stringResource(
                                         R.string.originals_working,
-                                        progress.done,
-                                        progress.total,
+                                        Format.count(progress.done),
+                                        Format.count(progress.total),
                                     ),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -226,7 +226,7 @@ fun OriginalsScreen(
                                 Text(
                                     stringResource(
                                         R.string.originals_restore_selected,
-                                        state.selection.size,
+                                        Format.count(state.selection.size),
                                     ),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -253,7 +253,7 @@ fun OriginalsScreen(
                                 Text(
                                     stringResource(
                                         R.string.originals_delete_selected,
-                                        state.selection.size,
+                                        Format.count(state.selection.size),
                                     ),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -302,7 +302,7 @@ fun OriginalsScreen(
                     Text(
                         stringResource(
                             R.string.compress_originals_meta,
-                            state.entries.size,
+                            Format.count(state.entries.size),
                             Format.bytes(totalBytes),
                         ),
                         style = MaterialTheme.typography.bodySmall,
@@ -376,7 +376,7 @@ fun OriginalsScreen(
                             Text(
                                 stringResource(
                                     R.string.originals_group_meta,
-                                    group.entries.size,
+                                    Format.count(group.entries.size),
                                     Format.bytes(group.bytes),
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
@@ -418,7 +418,7 @@ fun OriginalsScreen(
                     Text(
                         stringResource(
                             R.string.originals_delete_confirm_body,
-                            selectedEntries.size,
+                            Format.count(selectedEntries.size),
                             Format.bytes(selectedBytes),
                         ),
                     )

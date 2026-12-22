@@ -16,6 +16,8 @@ class FormatTest {
         assertEquals("12.3 MB", Format.bytes((12.3 * 1024 * 1024).toLong()))
         assertEquals("1.25 GB", Format.bytes((1.25 * 1024 * 1024 * 1024).toLong()))
         assertEquals("2.50 GB", Format.bytes((2.5 * 1024 * 1024 * 1024).toLong()))
+        assertEquals("52.4 GB", Format.bytes((52.41 * 1024 * 1024 * 1024).toLong()))
+        assertEquals("21,210", Format.count(21210))
     }
 
     @Test

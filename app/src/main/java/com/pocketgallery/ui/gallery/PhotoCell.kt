@@ -82,7 +82,7 @@ fun PhotoCell(
     ) {
         val context = LocalContext.current
         // Building the request once per photo/size keeps scrolling cheap; a
-        // small decode target is what makes the 16-column grid smooth.
+        // small decode target is what keeps the 8-column grid smooth.
         val model = remember(photo.id, photo.sizeBytes, thumbSizePx) {
             ImageRequest.Builder(context)
                 .data(photoUri(photo))

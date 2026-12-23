@@ -286,9 +286,9 @@ fun GalleryScreen(
             }
         }
     }
-    // Decode thumbnails at the actual cell width: at 16 columns this is a few
-    // hundred px instead of full-size decodes, which is what kept scrolling
-    // laggy in the dense grid.
+    // Decode thumbnails at the actual cell width: at 8 columns this is a
+    // fraction of full-size decodes, which keeps scrolling smooth in the
+    // dense grid.
     val density = LocalDensity.current
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val thumbSizePx = remember(columns, screenWidthDp, density) {

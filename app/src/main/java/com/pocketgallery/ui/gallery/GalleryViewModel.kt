@@ -84,7 +84,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         repo.observeGallery()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Persisted grid density (3/4/8/16 columns). */
+    /** Persisted grid density (3/4/8 columns). */
     val gridColumns: StateFlow<Int> = repo.settings.gridColumns
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GridDensity.LEVELS.first())
 
@@ -166,14 +166,14 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         workManager.cancelUniqueWork(EmbeddingIndexWorker.UNIQUE_WORK)
     }
 
-    /** One "zoom out" step: 3 → 4 → 8 → 16 → 3. */
+    /** One "zoom out" step: 3 → 4 → 8, then clamped at 8. */
     fun cycleGridColumns() {
         viewModelScope.launch {
             repo.settings.setGridColumns(GridDensity.next(gridColumns.value))
         }
     }
 
-    /** One pinch-in step: 16 → 8 → 4 → 3 → 16. */
+    /** One pinch-in step: 8 → 4 → 3, then clamped at 3. */
     fun stepGridColumnsBack() {
         viewModelScope.launch {
             repo.settings.setGridColumns(GridDensity.previous(gridColumns.value))

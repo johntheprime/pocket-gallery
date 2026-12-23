@@ -1,5 +1,26 @@
 
 
+## F69 — Cap gallery rows at 8 photos for smoother scrolling (1.7.0 / 134)
+
+**Request.** A row could show up to 16 photos, which lagged while scrolling;
+limit the grid to at most 8 photos per row.
+
+**Change.**
+- `GridDensity.LEVELS` is now `3, 4, 8`; `next()` clamps at 8 and `previous()`
+  clamps at 3, so pinch zoom and grid stepping never select 16 columns.
+- `GridDensity.sanitize()` maps legacy/higher stored values (for example a
+  persisted 16-column preference) to the 8-column maximum while unknown values
+  still default to 3.
+- Updated grid/density comments and `GridDensityTest` for the 8-column ceiling.
+- Version bumped to 1.7.0 (134).
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL
+(`GridDensityTest` green). On-device verification pending.
+
+**Commit.** `PENDING`
+
+---
+
 ## F68 — Skip videos during sync and fix the empty-gallery hint (1.6.0 / 133)
 
 **Request.** Stop syncing videos into the app because nothing uses them, and

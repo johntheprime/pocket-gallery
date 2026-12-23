@@ -117,7 +117,7 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it[Keys.PENDING_OCR_TOTAL] = total.coerceAtLeast(0) }
     }
 
-    /** Gallery grid density (columns per row): 3, 4, 8 or 16. */
+    /** Gallery grid density (columns per row): 3, 4 or 8. */
     val gridColumns: Flow<Int> =
         context.dataStore.data.map { prefs ->
             GridDensity.sanitize(prefs[Keys.GRID_COLUMNS] ?: 3)

@@ -3,7 +3,13 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Deliberately NO android.permission.INTERNET — this app is offline by
-         design (docs/CONTEXT.md §2). ML Kit uses the bundled (on-device) model. -->
+         design (docs/CONTEXT.md §2). ML Kit uses the bundled (on-device) model.
+         Transitive dependencies still declare network permissions in their own
+         manifests (Google Data Transport via ML Kit declares INTERNET;
+         WorkManager declares ACCESS_NETWORK_STATE), so strip them explicitly
+         from the merged manifest with tools:node="remove". -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <!-- Gallery read: granular media permissions (Android 13+). Videos are
          intentionally not synced, so no READ_MEDIA_VIDEO is requested. -->

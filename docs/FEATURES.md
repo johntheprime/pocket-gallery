@@ -51,7 +51,7 @@ Standalone root helper probe on the connected MIUI 14 device produced clean
 LinkedIn, JD and Termux lines. On-device app installation/UI verification was
 pending because the phone went offline before the release install completed.
 
-**Commit.** `PENDING`
+**Commit.** `ccdbb60`
 
 ---
 

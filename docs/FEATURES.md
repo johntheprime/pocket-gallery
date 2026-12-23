@@ -17,7 +17,7 @@ limit the grid to at most 8 photos per row.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL
 (`GridDensityTest` green). On-device verification pending.
 
-**Commit.** `PENDING`
+**Commit.** `bf0e6d1`
 
 ---
 

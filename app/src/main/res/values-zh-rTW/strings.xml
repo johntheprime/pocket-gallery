@@ -121,7 +121,7 @@
     <string name="detail_restore_failed">復原原圖失敗</string>
     <string name="selection_compress_cancelled">已取消壓縮</string>
     <string name="settings_auto_ocr_title">自動辨識文字</string>
-    <string name="settings_auto_ocr_summary">索引後自動開始辨識；可隨時在狀態列中取消</string>
+    <string name="settings_auto_ocr_summary">索引後自動開始辨識；點擊頂部狀態列可查看進度或取消</string>
 
     <!-- Viewer bottom-bar order -->
 
@@ -147,11 +147,15 @@
     <string name="similar_band_hide">收起</string>
     <string name="similar_result_score">%1$d%%</string>
     <string name="settings_auto_embed_title">自動建立圖片語意索引</string>
-    <string name="settings_auto_embed_summary">索引完成後自動為圖片產生語意向量，用於相似圖片與描述搜尋；可隨時取消</string>
+    <string name="settings_auto_embed_summary">索引完成後自動為圖片產生語意向量，用於相似圖片與描述搜尋；點擊頂部狀態列可查看進度或取消</string>
     <string name="task_embed">語意索引</string>
-    <string name="task_embed_pending">語意索引 剩餘 %1$d</string>
-    <string name="task_embed_done">語意索引已完成</string>
-    <string name="task_embed_eta">預計剩餘：%1$s</string>
+    <string name="background_tasks">背景工作</string>
+    <string name="background_tasks_done">背景工作已全部完成</string>
+    <string name="task_eta">預計剩餘 %1$s</string>
+    <string name="task_ocr_progress">OCR %1$s/%2$s</string>
+    <string name="task_embed_progress">語意索引 %1$s/%2$s</string>
+    <string name="task_compress_progress">壓縮 %1$s/%2$s</string>
+    <string name="task_photo_count">%1$s / %2$s 張</string>
     <string name="settings_rebuild_embed_index">重建語意索引</string>
     <string name="tab_photos">照片</string>
     <string name="tab_compress">壓縮</string>

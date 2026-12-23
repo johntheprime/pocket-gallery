@@ -44,6 +44,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.Settings
@@ -62,6 +63,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -100,10 +102,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -157,18 +156,8 @@ fun GalleryScreen(
     val compressProgress by vm.compressProgress.collectAsState()
     val ocrProgress by vm.ocrProgress.collectAsState()
     val embedProgress by vm.embedProgress.collectAsState()
-    var embedEtaStart by remember { mutableStateOf<Pair<Long, Int>?>(null) }
-    LaunchedEffect(embedProgress?.pending) {
-        val pending = embedProgress?.pending
-        if (pending == null) {
-            embedEtaStart = null
-        } else {
-            val start = embedEtaStart
-            if (start == null || pending > start.second) {
-                embedEtaStart = android.os.SystemClock.elapsedRealtime() to pending
-            }
-        }
-    }
+    val ocrEtaMs = rememberTaskEtaMs(ocrProgress)
+    val embedEtaMs = rememberTaskEtaMs(embedProgress)
     val needsWriteGrant by vm.needsWriteGrant.collectAsState()
     val pinch = remember { GridPinch() }
     val gridState = rememberLazyGridState()
@@ -262,7 +251,7 @@ fun GalleryScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val snackbar = remember { SnackbarHostState() }
-    var showEmbedDialog by remember { mutableStateOf(false) }
+    var showTasksDialog by remember { mutableStateOf(false) }
     // Media-management settings have no result callback, so re-probe on return.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -454,10 +443,7 @@ fun GalleryScreen(
                         ocr = ocrProgress,
                         embed = embedProgress,
                         compress = compressProgress,
-                        onEmbedClick = { showEmbedDialog = true },
-                        onCancelOcr = vm::cancelOcr,
-                        onCancelEmbed = vm::cancelEmbedding,
-                        onCancelCompress = vm::cancelCompression,
+                        onClick = { showTasksDialog = true },
                     )
                 }
             }
@@ -767,50 +753,18 @@ fun GalleryScreen(
         }
     }
 
-    if (showEmbedDialog) {
-        val pending = embedProgress?.pending
-        val eta = embedEtaStart
-        val etaText = if (pending != null && eta != null) {
-            val done = (eta.second - pending).coerceAtLeast(0)
-            val elapsed = android.os.SystemClock.elapsedRealtime() - eta.first
-            if (done >= 2 && elapsed >= 5_000L) {
-                val remainingMs = (elapsed.toDouble() / done.toDouble() * pending.toDouble()).toLong()
-                formatEta(remainingMs)
-            } else null
-        } else null
-        AppAlertDialog(
-            onDismissRequest = { showEmbedDialog = false },
-            title = { Text(stringResource(R.string.task_embed)) },
-            text = {
-                Column {
-                    Text(
-                        if (pending != null) {
-                            stringResource(R.string.task_embed_pending, pending)
-                        } else {
-                            stringResource(R.string.task_embed_done)
-                        }
-                    )
-                    if (etaText != null) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(stringResource(R.string.task_embed_eta, etaText))
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showEmbedDialog = false }) {
-                    Text(stringResource(R.string.action_ok))
-                }
-            },
-            dismissButton = {
-                if (pending != null) {
-                    TextButton(onClick = {
-                        vm.cancelEmbedding()
-                        showEmbedDialog = false
-                    }) {
-                        Text(stringResource(R.string.action_cancel))
-                    }
-                }
-            },
+    if (showTasksDialog) {
+        BackgroundTasksDialog(
+            syncing = state.syncing,
+            ocr = ocrProgress,
+            ocrEtaMs = ocrEtaMs,
+            embed = embedProgress,
+            embedEtaMs = embedEtaMs,
+            compress = compressProgress,
+            onDismiss = { showTasksDialog = false },
+            onCancelOcr = vm::cancelOcr,
+            onCancelEmbed = vm::cancelEmbedding,
+            onCancelCompress = vm::cancelCompression,
         )
     }
 
@@ -968,28 +922,53 @@ private fun SelectionBar(
     }
 }
 
-/** One slim opaque strip for background work; nothing at all when idle. */
+/** One slim tappable strip summarizing background work; hidden when idle. */
 @Composable
 private fun StatusStrip(
     syncing: Boolean,
-    ocr: GalleryViewModel.OcrProgress?,
-    embed: GalleryViewModel.EmbedProgress?,
+    ocr: GalleryViewModel.TaskProgress?,
+    embed: GalleryViewModel.TaskProgress?,
     compress: GalleryViewModel.CompressProgress?,
-    onEmbedClick: () -> Unit,
-    onCancelOcr: () -> Unit,
-    onCancelEmbed: () -> Unit,
-    onCancelCompress: () -> Unit,
+    onClick: () -> Unit,
 ) {
-    if (!syncing && ocr == null && embed == null && compress == null) return
+    val parts = buildList {
+        if (syncing) add(stringResource(R.string.syncing))
+        if (ocr != null) {
+            add(
+                stringResource(
+                    R.string.task_ocr_progress,
+                    Format.count(ocr.done),
+                    Format.count(ocr.total),
+                ),
+            )
+        }
+        if (embed != null) {
+            add(
+                stringResource(
+                    R.string.task_embed_progress,
+                    Format.count(embed.done),
+                    Format.count(embed.total),
+                ),
+            )
+        }
+        if (compress != null) {
+            add(
+                stringResource(
+                    R.string.task_compress_progress,
+                    Format.count(compress.done),
+                    Format.count(compress.total),
+                ),
+            )
+        }
+    }
+    if (parts.isEmpty()) return
     Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(30.dp)
-                .then(
-                    if (embed != null) Modifier.clickable(onClick = onEmbedClick) else Modifier,
-                )
-                .padding(start = 16.dp, end = 4.dp),
+                .height(34.dp)
+                .clickable(onClick = onClick)
+                .padding(start = 16.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CircularProgressIndicator(
@@ -997,34 +976,184 @@ private fun StatusStrip(
                 strokeWidth = 2.dp,
             )
             Spacer(Modifier.width(8.dp))
-            val label = when {
-                syncing -> stringResource(R.string.syncing)
-                ocr != null -> stringResource(R.string.task_ocr) + " " + ocr.done + "/" + ocr.total
-                embed != null -> stringResource(R.string.task_embed_pending, embed.pending)
-                compress != null -> stringResource(R.string.task_compress) + " " +
-                    compress.done + "/" + compress.total
-                else -> ""
-            }
             Text(
-                label,
+                parts.joinToString(" · "),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            val cancel: (() -> Unit)? = when {
-                ocr != null -> onCancelOcr
-                compress != null -> onCancelCompress
-                embed != null -> onCancelEmbed
-                else -> null
+            Icon(
+                Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
+}
+
+private data class BackgroundTaskItem(
+    val title: String,
+    val detail: String? = null,
+    val fraction: Float? = null,
+    val eta: String? = null,
+    val onCancel: (() -> Unit)? = null,
+)
+
+/** One dialog listing every active background job with progress, ETA and cancel. */
+@Composable
+private fun BackgroundTasksDialog(
+    syncing: Boolean,
+    ocr: GalleryViewModel.TaskProgress?,
+    ocrEtaMs: Long?,
+    embed: GalleryViewModel.TaskProgress?,
+    embedEtaMs: Long?,
+    compress: GalleryViewModel.CompressProgress?,
+    onDismiss: () -> Unit,
+    onCancelOcr: () -> Unit,
+    onCancelEmbed: () -> Unit,
+    onCancelCompress: () -> Unit,
+) {
+    val items = buildList {
+        if (syncing) {
+            add(BackgroundTaskItem(title = stringResource(R.string.syncing)))
+        }
+        if (ocr != null) {
+            add(
+                BackgroundTaskItem(
+                    title = stringResource(R.string.task_ocr),
+                    detail = stringResource(
+                        R.string.task_photo_count,
+                        Format.count(ocr.done),
+                        Format.count(ocr.total),
+                    ),
+                    fraction = taskFraction(ocr.done, ocr.total),
+                    eta = ocrEtaMs?.let {
+                        stringResource(R.string.task_eta, formatEta(it))
+                    },
+                    onCancel = onCancelOcr,
+                ),
+            )
+        }
+        if (embed != null) {
+            add(
+                BackgroundTaskItem(
+                    title = stringResource(R.string.task_embed),
+                    detail = stringResource(
+                        R.string.task_photo_count,
+                        Format.count(embed.done),
+                        Format.count(embed.total),
+                    ),
+                    fraction = taskFraction(embed.done, embed.total),
+                    eta = embedEtaMs?.let {
+                        stringResource(R.string.task_eta, formatEta(it))
+                    },
+                    onCancel = onCancelEmbed,
+                ),
+            )
+        }
+        if (compress != null) {
+            add(
+                BackgroundTaskItem(
+                    title = stringResource(R.string.task_compress),
+                    detail = stringResource(
+                        R.string.task_photo_count,
+                        Format.count(compress.done),
+                        Format.count(compress.total),
+                    ),
+                    fraction = taskFraction(compress.done, compress.total),
+                    onCancel = onCancelCompress,
+                ),
+            )
+        }
+    }
+    AppAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.background_tasks)) },
+        text = {
+            if (items.isEmpty()) {
+                Text(
+                    stringResource(R.string.background_tasks_done),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    items.forEach { item -> BackgroundTaskRow(item) }
+                }
             }
-            if (cancel != null) {
-                IconButton(onClick = cancel, modifier = Modifier.size(30.dp)) {
-                    Icon(
-                        Icons.Default.Close,
-                        contentDescription = stringResource(R.string.action_cancel),
-                        modifier = Modifier.size(16.dp),
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_close))
+            }
+        },
+    )
+}
+
+@Composable
+private fun BackgroundTaskRow(item: BackgroundTaskItem) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                item.title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            if (item.onCancel != null) {
+                TextButton(
+                    onClick = item.onCancel,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    modifier = Modifier.height(32.dp),
+                ) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        if (item.fraction != null) {
+            LinearProgressIndicator(
+                progress = item.fraction,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp)),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            )
+        } else {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp)),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            )
+        }
+        if (item.detail != null || item.eta != null) {
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (item.detail != null) {
+                    Text(
+                        item.detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (item.detail != null && item.eta != null) {
+                    Spacer(Modifier.weight(1f))
+                }
+                if (item.eta != null) {
+                    Text(
+                        item.eta,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -1032,11 +1161,51 @@ private fun StatusStrip(
     }
 }
 
-private fun formatEta(ms: Long): String {
+/** Tracks one run's elapsed time and reports a stable remaining-time estimate. */
+@Composable
+private fun rememberTaskEtaMs(progress: GalleryViewModel.TaskProgress?): Long? {
+    var sample by remember { mutableStateOf<TaskSample?>(null) }
+    LaunchedEffect(progress?.total, progress?.done == 0) {
+        val current = progress
+        if (current == null) {
+            sample = null
+        } else {
+            val existing = sample
+            if (existing == null || existing.total != current.total || current.done < existing.startDone) {
+                sample = TaskSample(
+                    startMs = SystemClock.elapsedRealtime(),
+                    startDone = current.done,
+                    total = current.total,
+                )
+            }
+        }
+    }
+    val current = progress ?: return null
+    val existing = sample ?: return null
+    if (existing.total != current.total || current.done < existing.startDone) return null
+    return estimateRemainingMs(
+        done = current.done - existing.startDone,
+        remaining = current.total - current.done,
+        elapsedMs = SystemClock.elapsedRealtime() - existing.startMs,
+    )
+}
+
+private data class TaskSample(val startMs: Long, val startDone: Int, val total: Int)
+
+internal fun formatEta(ms: Long): String {
     val totalMinutes = (ms / 60_000L).coerceAtLeast(1)
     val hours = totalMinutes / 60
     val minutes = totalMinutes % 60
     return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
+}
+
+/**
+ * Remaining-time estimate once we have seen at least two photos and five
+ * seconds of work; null keeps the UI from flashing a wild early guess.
+ */
+internal fun estimateRemainingMs(done: Int, remaining: Int, elapsedMs: Long): Long? {
+    if (done < 2 || remaining <= 0 || elapsedMs < 5_000L) return null
+    return (elapsedMs.toDouble() / done.toDouble() * remaining.toDouble()).toLong()
 }
 
 /** 0..100 progress for a compact task chip; safe for an unknown total. */
@@ -1047,84 +1216,6 @@ internal fun taskProgressPercent(done: Int, total: Int): Int =
         ((done.toLong() * 100L) / total.toLong()).coerceIn(0L, 100L).toInt()
     }
 
-/**
- * Small single-line progress pill. The percentage sits in a fixed-width slot
- * so changing digits never resize the top bar, and the label never wraps.
- */
-@Composable
-private fun TaskChip(
-    label: String,
-    onCancel: (() -> Unit)? = null,
-    percent: Int? = null,
-    indeterminate: Boolean = false,
-    onClick: (() -> Unit)? = null,
-    description: String? = null,
-) {
-    val baseModifier = Modifier
-        .height(28.dp)
-        .then(
-            if (description != null) {
-                Modifier.semantics { contentDescription = description }
-            } else {
-                Modifier
-            },
-        )
-        .then(
-            if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
-        )
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = baseModifier,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 4.dp, end = if (onClick != null) 6.dp else 0.dp),
-        ) {
-            if (indeterminate) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(14.dp),
-                    strokeWidth = 2.dp,
-                )
-            } else {
-                CircularProgressIndicator(
-                    progress = (percent ?: 0) / 100f,
-                    modifier = Modifier.size(14.dp),
-                    strokeWidth = 2.dp,
-                )
-            }
-            Spacer(Modifier.width(3.dp))
-            Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Clip,
-            )
-            if (percent != null) {
-                Spacer(Modifier.width(2.dp))
-                Text(
-                    "$percent%",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFeatureSettings = "tnum",
-                    ),
-                    modifier = Modifier.width(28.dp),
-                    textAlign = TextAlign.End,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Clip,
-                )
-            }
-            if (onClick == null && onCancel != null) {
-                IconButton(onClick = onCancel, modifier = Modifier.size(26.dp)) {
-                    Icon(
-                        Icons.Default.Close,
-                        contentDescription = stringResource(R.string.action_cancel),
-                        modifier = Modifier.size(15.dp),
-                    )
-                }
-            }
-        }
-    }
-}
+private fun taskFraction(done: Int, total: Int): Float? =
+    if (total <= 0) null else (done.toFloat() / total.toFloat()).coerceIn(0f, 1f)
 

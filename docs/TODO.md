@@ -9,7 +9,7 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release bu
 
 - install → user verifies → check the box.
 
-**Status: 1.7.0 / versionCode 134 — gallery rows capped at 8 photos (F69).**
+**Status: 1.8.0 / versionCode 135 — unified background-task strip and dialog (F70).**
 
 ## Fixes
 
@@ -505,3 +505,13 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release bu
   16-column preference clamps to 8 so rows show at most 8 photos.
 - [ ] F69 Verify on-device: pinch out to the densest grid stops at 8 photos
   per row and scrolling is smooth.
+
+## 1.8.0 — F70
+
+- [x] F70: tappable status strip lists all active tasks; "Background tasks"
+  dialog shows per-task progress, done/total, ETA and cancel for OCR, semantic
+  indexing and compression; semantic indexing now reports total progress and
+  OCR shares the same ETA treatment.
+- [ ] F70 Verify-on-device: after sync both OCR and semantic indexing appear in
+  the strip and dialog with counts, progress bars and ETAs; cancelling either
+  task removes its row and stops it; tapping the strip is consistent.

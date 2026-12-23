@@ -115,6 +115,12 @@ interface PhotoDao {
     @Query("UPDATE photos SET ocrStatus = :status WHERE id IN (:ids)")
     suspend fun setOcrStatus(ids: List<Long>, status: String)
 
+    /** Queue every gallery image for a fresh OCR pass (after changing engine). */
+    @Query(
+        "UPDATE photos SET ocrStatus = 'NOT_RUN' WHERE NOT isVideo AND backupOfPhotoId IS NULL",
+    )
+    suspend fun resetOcrStatusForAll(): Int
+
     @Query("UPDATE photos SET styleTag = :style WHERE id = :id")
     suspend fun setStyle(id: Long, style: String)
 

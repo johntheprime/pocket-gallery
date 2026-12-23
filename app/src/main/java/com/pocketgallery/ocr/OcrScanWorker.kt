@@ -28,7 +28,7 @@ class OcrScanWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val pipeline = Container.ocrPipeline
+        val pipeline = Container.createOcrPipeline()
         val total = pipeline.pendingCount()
         Container.settings.setPendingOcrScanTotal(total.toLong())
         if (total == 0) {

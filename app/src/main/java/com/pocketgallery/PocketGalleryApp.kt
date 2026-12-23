@@ -11,7 +11,7 @@ import com.pocketgallery.data.embedding.EmbeddingEngine
 import com.pocketgallery.data.embedding.EmbeddingPipeline
 import com.pocketgallery.data.embedding.OnnxEmbeddingEngine
 import com.pocketgallery.data.ocr.MlKitOcrEngine
-import com.pocketgallery.data.ocr.OcrEngine
+import com.pocketgallery.data.ocr.MiuiSystemOcrEngine
 import com.pocketgallery.data.ocr.OcrPipeline
 import com.pocketgallery.data.search.SearchDocWriter
 import com.pocketgallery.data.settings.SettingsStore
@@ -45,17 +45,23 @@ object Container {
         GalleryRepository(appContext, db, settings, embeddingEngine)
     }
 
-    /** OCR engine #1 (bundled ML Kit Chinese); phase 5 may add engines. */
-    val ocrEngine: OcrEngine by lazy { MlKitOcrEngine(appContext) }
-
-    val ocrPipeline: OcrPipeline by lazy {
-        OcrPipeline(
+    /**
+     * Builds an OCR pipeline for the currently selected engine: bundled ML Kit
+     * by default, or the opt-in rooted MIUI system OCR engine. Read at scan
+     * start so engine switches apply without restarting the app.
+     */
+    suspend fun createOcrPipeline(): OcrPipeline {
+        val useSystem = settings.useSystemOcrOnce()
+        val factory = {
+            if (useSystem) MiuiSystemOcrEngine(appContext) else MlKitOcrEngine(appContext)
+        }
+        return OcrPipeline(
             appContext,
-            ocrEngine,
+            factory(),
             db.photoDao(),
             db.ocrLineDao(),
             SearchDocWriter(db.photoDao(), db.searchDao()),
-            engineFactory = { MlKitOcrEngine(appContext) },
+            engineFactory = factory,
         )
     }
 

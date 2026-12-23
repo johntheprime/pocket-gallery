@@ -18,6 +18,7 @@ import com.pocketgallery.data.settings.DockItemStyle
 import com.pocketgallery.data.settings.DockSettings
 import com.pocketgallery.data.settings.LanguageStore
 import com.pocketgallery.embedding.EmbeddingIndexWorker
+import com.pocketgallery.ocr.OcrScanWorker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -39,6 +40,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val compression: CompressionSettings = CompressionSettings(),
         val automation: AutomationSettings = AutomationSettings(),
         val dock: DockSettings = DockSettings(),
+        val useSystemOcr: Boolean = false,
         val manageMediaGranted: Boolean = false,
         val languageTag: String = "",
         val styleKey: String = "meadow",
@@ -61,17 +63,26 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val languageStore = LanguageStore(appContext)
     private val language = MutableStateFlow(languageStore.tag)
 
-    val state: StateFlow<UiState> = combine(
-        repo.observeBlocklist(), input, error, repo.settings.compression,
-        combine(
-            manageMediaGranted,
-            language,
-            repo.settings.automation,
-            repo.settings.themeStyle,
-            repo.settings.dock,
-        ) { granted, tag, automation, style, dock ->
-            Toggles(granted, tag, automation, style, dock)
+    private val toggles = combine(
+        combine(manageMediaGranted, language) { granted, tag -> granted to tag },
+        combine(repo.settings.automation, repo.settings.themeStyle) { automation, style ->
+            automation to style
         },
+        repo.settings.dock,
+        repo.settings.useSystemOcr,
+    ) { grantedAndTag, automationAndStyle, dock, useSystemOcr ->
+        Toggles(
+            manageMediaGranted = grantedAndTag.first,
+            languageTag = grantedAndTag.second,
+            automation = automationAndStyle.first,
+            styleKey = automationAndStyle.second,
+            dock = dock,
+            useSystemOcr = useSystemOcr,
+        )
+    }
+
+    val state: StateFlow<UiState> = combine(
+        repo.observeBlocklist(), input, error, repo.settings.compression, toggles,
     ) { blocklist, text, err, compression, toggles ->
         UiState(
             blocklist = blocklist.sorted(),
@@ -80,6 +91,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             compression = compression,
             automation = toggles.automation,
             dock = toggles.dock,
+            useSystemOcr = toggles.useSystemOcr,
             manageMediaGranted = toggles.manageMediaGranted,
             languageTag = toggles.languageTag,
             styleKey = toggles.styleKey,
@@ -92,6 +104,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val automation: AutomationSettings,
         val styleKey: String,
         val dock: DockSettings,
+        val useSystemOcr: Boolean,
     )
 
     data class SyncUi(
@@ -110,6 +123,14 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     /** True while the Advanced "Rebuild semantic index" work is queued/running. */
     val rebuilding: StateFlow<Boolean> = WorkManager.getInstance(app)
         .getWorkInfosForUniqueWorkFlow(EmbeddingIndexWorker.UNIQUE_WORK)
+        .map { infos ->
+            infos.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** True while a bulk OCR scan is queued/running; blocks starting another. */
+    val ocrActive: StateFlow<Boolean> = WorkManager.getInstance(app)
+        .getWorkInfosForUniqueWorkFlow(OcrScanWorker.UNIQUE_WORK)
         .map { infos ->
             infos.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
         }
@@ -151,6 +172,18 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setAutoEmbedIndex(enabled: Boolean) {
         viewModelScope.launch { repo.settings.setAutoEmbedIndex(enabled) }
+    }
+
+    fun setUseSystemOcr(enabled: Boolean) {
+        viewModelScope.launch { repo.settings.setUseSystemOcr(enabled) }
+    }
+
+    /** Queue every gallery photo for OCR again with the currently selected engine. */
+    fun reOcrAll() {
+        viewModelScope.launch {
+            repo.resetOcrForRescan()
+            OcrScanWorker.enqueue(appContext)
+        }
     }
 
     fun rebuildEmbeddingIndex() {

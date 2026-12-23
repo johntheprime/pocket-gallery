@@ -323,4 +323,14 @@
     <string name="settings_dock_display_both">图标 + 文字</string>
     <string name="settings_dock_display_icon">仅图标</string>
     <string name="settings_dock_display_label">仅文字</string>
+
+    <!-- Rooted system OCR (advanced) -->
+    <string name="settings_system_ocr_title">Root 系统 OCR</string>
+    <string name="settings_system_ocr_summary">使用 MIUI 本机 Paddle OCR（需 root 和 MIUI ContentExtension），对中英文混排截图更准确。</string>
+    <string name="settings_reocr_all_title">重新识别全部照片</string>
+    <string name="settings_reocr_summary">使用当前 OCR 引擎为所有照片重新排队识别；每张完成时会替换旧文字。</string>
+    <string name="settings_reocr_running">OCR 扫描进行中——请先在状态条取消</string>
+    <string name="settings_reocr_confirm_title">重新识别全部照片？</string>
+    <string name="settings_reocr_confirm_body">所有照片将使用当前引擎重新排队识别。处理完成前旧文字仍可搜索；此过程可能耗时较长。</string>
+    <string name="settings_reocr_action">重新识别</string>
 </resources>

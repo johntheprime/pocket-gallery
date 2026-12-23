@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FolderOff
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -133,6 +134,7 @@ fun SettingsScreen(
     val state by vm.state.collectAsState()
     val syncState by vm.sync.collectAsState()
     val rebuilding by vm.rebuilding.collectAsState()
+    val ocrActive by vm.ocrActive.collectAsState()
     val originals by vm.originals.collectAsState()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
@@ -142,6 +144,7 @@ fun SettingsScreen(
     var showFolders by rememberSaveable { mutableStateOf(false) }
     var rescanConfirm by remember { mutableStateOf(false) }
     var rebuildConfirm by remember { mutableStateOf(false) }
+    var reOcrConfirm by remember { mutableStateOf(false) }
     var advancedExpanded by rememberSaveable { mutableStateOf(false) }
     // Slider draft value for the compression target in Advanced; snaps to 10 KB.
     var targetKb by remember(state.compression.targetKb) {
@@ -404,6 +407,40 @@ fun SettingsScreen(
                             onSelect = vm::setDockItemStyle,
                         )
                         SettingsRow(
+                            icon = Icons.Default.Memory,
+                            title = stringResource(R.string.settings_system_ocr_title),
+                            subtitle = stringResource(R.string.settings_system_ocr_summary),
+                            trailing = {
+                                Switch(
+                                    checked = state.useSystemOcr,
+                                    onCheckedChange = vm::setUseSystemOcr,
+                                )
+                            },
+                            dividerAbove = true,
+                        )
+                        SettingsRow(
+                            icon = Icons.Default.Refresh,
+                            title = stringResource(R.string.settings_reocr_all_title),
+                            subtitle = if (ocrActive) {
+                                stringResource(R.string.settings_reocr_running)
+                            } else {
+                                stringResource(R.string.settings_reocr_summary)
+                            },
+                            trailing = {
+                                if (ocrActive) {
+                                    CircularProgressIndicator(
+                                        Modifier.size(20.dp),
+                                        strokeWidth = 2.dp,
+                                    )
+                                } else {
+                                    TrailingChevron()
+                                }
+                            },
+                            onClick = { reOcrConfirm = true },
+                            enabled = !ocrActive,
+                            dividerAbove = true,
+                        )
+                        SettingsRow(
                             icon = Icons.Default.Refresh,
                             title = stringResource(R.string.settings_rebuild_embed_index),
                             subtitle = if (rebuilding) {
@@ -592,6 +629,27 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { rescanConfirm = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    if (reOcrConfirm) {
+        AppAlertDialog(
+            onDismissRequest = { reOcrConfirm = false },
+            title = { Text(stringResource(R.string.settings_reocr_confirm_title)) },
+            text = { Text(stringResource(R.string.settings_reocr_confirm_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    reOcrConfirm = false
+                    vm.reOcrAll()
+                }) {
+                    Text(stringResource(R.string.settings_reocr_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { reOcrConfirm = false }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },

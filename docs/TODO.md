@@ -9,7 +9,7 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release bu
 
 - install → user verifies → check the box.
 
-**Status: 1.8.0 / versionCode 135 — unified background-task strip and dialog (F70).**
+**Status: 1.9.0 / versionCode 137 — opt-in rooted MIUI system OCR + re-run OCR (F71).**
 
 ## Fixes
 
@@ -515,3 +515,16 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release bu
 - [ ] F70 Verify-on-device: after sync both OCR and semantic indexing appear in
   the strip and dialog with counts, progress bars and ETAs; cancelling either
   task removes its row and stops it; tapping the strip is consistent.
+
+## 1.9.0 — F71
+
+- [x] F71: Settings → Advanced "Rooted system OCR" switch runs MIUI
+  ContentExtension Paddle OCR via a root `app_process` helper (default stays
+  bundled ML Kit); fragments are grouped into lines; "Re-run OCR for all photos"
+  resets all gallery photos and queues a fresh scan with the selected engine.
+- [ ] F71 Verify-on-device: enable Rooted system OCR, grant `su` to the app,
+  run "Re-run OCR for all photos" (or OCR a screenshot from the viewer) and
+  confirm OCR text/boxes in the viewer and search results reflect the MIUI
+  engine (for example `engineVersion` `miui-paddle-1/filter-1`); check helper
+  memory during a 4-worker scan; verify default ML Kit still works with the
+  toggle off and no root prompt appears.

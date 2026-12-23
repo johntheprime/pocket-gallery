@@ -29,7 +29,7 @@ count; make the background-task UX consistent and polished.
 `./gradlew lintDebug` — BUILD SUCCESSFUL (`TaskProgressTest`,
 `LocaleParityTest` green). On-device verification pending.
 
-**Commit.** `PENDING`
+**Commit.** `33087a5`
 
 ---
 

@@ -9,8 +9,7 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release bu
 
 - install → user verifies → check the box.
 
-**Status: 1.6.0 / versionCode 133 — image-only sync and fixed empty-gallery
-hint (F68 / B35).**
+**Status: 1.7.0 / versionCode 134 — gallery rows capped at 8 photos (F69).**
 
 ## Fixes
 
@@ -499,3 +498,10 @@ hint (F68 / B35).**
 - [ ] F68 Verify on-device: existing video rows disappear after upgrade;
   syncing never adds videos; no video permission is requested; empty-gallery
   hint shows the new sync paths.
+
+## 1.7.0 — F69
+
+- [x] F69: gallery grid density ladder capped at 3 / 4 / 8 columns; legacy
+  16-column preference clamps to 8 so rows show at most 8 photos.
+- [ ] F69 Verify on-device: pinch out to the densest grid stops at 8 photos
+  per row and scrolling is smooth.

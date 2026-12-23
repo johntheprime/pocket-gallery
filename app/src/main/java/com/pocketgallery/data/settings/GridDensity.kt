@@ -1,18 +1,23 @@
 package com.pocketgallery.data.settings
 
 /**
- * Global grid density. One tap ("zoom out") walks the ladder and wraps:
- * 3 → 4 → 8 → 16 → 3. Values outside the ladder are treated as the default.
+ * Global grid density. Ladder: 3 → 4 → 8, clamped at 8 columns so a row
+ * never shows more than 8 photos and dense grids stay smooth while scrolling.
+ * Legacy or unknown stored values fall back to the nearest allowed density.
  */
 object GridDensity {
 
-    val LEVELS = listOf(3, 4, 8, 16)
+    val LEVELS = listOf(3, 4, 8)
 
-    fun sanitize(columns: Int): Int = if (columns in LEVELS) columns else LEVELS.first()
+    fun sanitize(columns: Int): Int = when {
+        columns in LEVELS -> columns
+        columns > LEVELS.last() -> LEVELS.last()
+        else -> LEVELS.first()
+    }
 
     /**
      * One step towards more columns (pinch out / zoom out):
-     * 3 → 4 → 8 → 16, then clamped at 16. Never wraps around.
+     * 3 → 4 → 8, then clamped at 8. Never wraps around.
      */
     fun next(current: Int): Int {
         val index = LEVELS.indexOf(sanitize(current))
@@ -21,7 +26,7 @@ object GridDensity {
 
     /**
      * One step towards fewer columns (pinch in / zoom in):
-     * 16 → 8 → 4 → 3, then clamped at 3. Never wraps around.
+     * 8 → 4 → 3, then clamped at 3. Never wraps around.
      */
     fun previous(current: Int): Int {
         val index = LEVELS.indexOf(sanitize(current))

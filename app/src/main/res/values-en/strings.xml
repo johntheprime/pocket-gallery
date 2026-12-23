@@ -121,7 +121,7 @@
     <string name="detail_restore_failed">Could not restore the original</string>
     <string name="selection_compress_cancelled">Compression cancelled</string>
     <string name="settings_auto_ocr_title">Automatic OCR</string>
-    <string name="settings_auto_ocr_summary">Starts OCR after indexing; cancel anytime from the status strip</string>
+    <string name="settings_auto_ocr_summary">Starts OCR after indexing; tap the status strip to view progress or cancel</string>
 
     <!-- Viewer bottom-bar order -->
 
@@ -147,11 +147,15 @@
     <string name="similar_band_hide">Hide</string>
     <string name="similar_result_score">%1$d%%</string>
     <string name="settings_auto_embed_title">Automatic image embedding index</string>
-    <string name="settings_auto_embed_summary">Builds semantic vectors after indexing for similar-photo and description search; cancellable anytime</string>
+    <string name="settings_auto_embed_summary">Builds semantic vectors after indexing for similar-photo and description search; tap the status strip to view progress or cancel</string>
     <string name="task_embed">Semantic index</string>
-    <string name="task_embed_pending">Semantic index %1$d left</string>
-    <string name="task_embed_done">Semantic index is complete</string>
-    <string name="task_embed_eta">Estimated remaining: %1$s</string>
+    <string name="background_tasks">Background tasks</string>
+    <string name="background_tasks_done">All background tasks are finished</string>
+    <string name="task_eta">About %1$s left</string>
+    <string name="task_ocr_progress">OCR %1$s/%2$s</string>
+    <string name="task_embed_progress">Semantic index %1$s/%2$s</string>
+    <string name="task_compress_progress">Compress %1$s/%2$s</string>
+    <string name="task_photo_count">%1$s / %2$s photos</string>
     <string name="settings_rebuild_embed_index">Rebuild semantic index</string>
     <string name="tab_photos">Photos</string>
     <string name="tab_compress">Compress</string>

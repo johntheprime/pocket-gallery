@@ -90,11 +90,10 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
 
     private val workManager = WorkManager.getInstance(app)
 
-    data class OcrProgress(val done: Int, val total: Int)
-    data class EmbedProgress(val pending: Int)
+    data class TaskProgress(val done: Int, val total: Int)
 
     /** Non-null while the automatic OCR batch is running. */
-    val ocrProgress: StateFlow<OcrProgress?> = combine(
+    val ocrProgress: StateFlow<TaskProgress?> = combine(
         repo.observePendingOcrCount(),
         repo.settings.pendingOcrScanTotal,
         workManager.getWorkInfosForUniqueWorkFlow(OcrScanWorker.UNIQUE_WORK),
@@ -104,21 +103,27 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (active && scanTotal > 0) {
             val total = scanTotal.toInt()
-            OcrProgress((total - pending).coerceIn(0, total), total)
+            TaskProgress((total - pending).coerceIn(0, total), total)
         } else {
             null
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Non-null while semantic embedding indexing is running. */
-    val embedProgress: StateFlow<EmbedProgress?> = combine(
+    val embedProgress: StateFlow<TaskProgress?> = combine(
         repo.observePendingEmbeddingCount(),
+        repo.settings.pendingEmbedScanTotal,
         workManager.getWorkInfosForUniqueWorkFlow(EmbeddingIndexWorker.UNIQUE_WORK),
-    ) { pending, infos ->
+    ) { pending, scanTotal, infos ->
         val active = infos.any {
             it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED
         }
-        if (active) EmbedProgress(pending = pending) else null
+        if (active && scanTotal > 0) {
+            val total = scanTotal.toInt()
+            TaskProgress((total - pending).coerceIn(0, total), total)
+        } else {
+            null
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Auto OCR starts after indexing; cancelling it does not restart this session. */
@@ -164,6 +169,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     fun cancelEmbedding() {
         autoEmbedCancelled = true
         workManager.cancelUniqueWork(EmbeddingIndexWorker.UNIQUE_WORK)
+        viewModelScope.launch { repo.settings.setPendingEmbedScanTotal(0) }
     }
 
     /** One "zoom out" step: 3 → 4 → 8, then clamped at 8. */

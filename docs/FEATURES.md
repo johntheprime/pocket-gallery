@@ -1,5 +1,38 @@
 
 
+## F70 — Unified background-task status strip and details dialog (1.8.0 / 135)
+
+**Request.** After syncing, tapping the top status strip only opened the
+semantic-indexing dialog with its ETA while OCR ran as an inline `done/total`
+count; make the background-task UX consistent and polished.
+
+**Change.**
+- The gallery status strip now summarizes every active task at once (sync,
+  OCR, semantic index, compression) with grouped counts and a chevron, and is
+  always tappable; inline cancel was removed in favour of one clear surface.
+- New "Background tasks" dialog lists every running job with a progress bar,
+  done/total photos, ETA (where known) and a per-task Cancel button; it shows a
+  finished message when no tasks remain.
+- Semantic indexing now persists its scan total (`pending_embed_scan_total`),
+  exposes done/total like OCR and clears the total on finish/cancel in
+  `EmbeddingIndexWorker`; `GalleryViewModel` exposes one shared `TaskProgress`.
+- OCR and semantic indexing share the same ETA estimator (`estimateRemainingMs`,
+  shown after 2 photos and 5 seconds) and `formatEta`; the OCR ETA now appears
+  in the dialog too.
+- Removed the unused legacy `TaskChip`; new task/progress strings added in all
+  four locales and Settings summaries now point at the status strip.
+- Updated the interactive prototype with the tappable strip and task dialog
+  (Settings → Sync now starts a demo); added `TaskProgressTest` ETA cases.
+- Version bumped to 1.8.0 (135).
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` and
+`./gradlew lintDebug` — BUILD SUCCESSFUL (`TaskProgressTest`,
+`LocaleParityTest` green). On-device verification pending.
+
+**Commit.** `PENDING`
+
+---
+
 ## F69 — Cap gallery rows at 8 photos for smoother scrolling (1.7.0 / 134)
 
 **Request.** A row could show up to 16 photos, which lagged while scrolling;

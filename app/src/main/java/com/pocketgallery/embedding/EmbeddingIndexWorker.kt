@@ -33,39 +33,47 @@ class EmbeddingIndexWorker(
         // the rebuild is not skipped as "nothing pending".
         runCatching { pipeline.ensureIndexFingerprint() }
         val total = pipeline.pendingCount()
-        if (total == 0) return Result.success()
-
-        runCatching { setForeground(buildForegroundInfo(0, total)) }
-
-        var lastNotified = -1
-        val summary = pipeline.scanAll(
-            onProgress = { done, t ->
-                if (done - lastNotified >= PROGRESS_STEP) {
-                    lastNotified = done
-                    runCatching {
-                        notificationManager().notify(NOTIFICATION_ID, scanningNotification(done, t))
-                    }
-                }
-            },
-            isCancelled = { isStopped },
-        )
-        if (isStopped) {
-            notificationManager().cancel(NOTIFICATION_ID)
+        if (total == 0) {
+            Container.settings.setPendingEmbedScanTotal(0)
             return Result.success()
         }
-        android.util.Log.d(
-            "EmbeddingIndexWorker",
-            "scan done processed=${summary.processed} embedded=${summary.embedded} " +
-                "failed=${summary.failed} skipped=${summary.skipped}",
-        )
-        notificationManager().notify(NOTIFICATION_ID, doneNotification(summary))
-        return Result.success(
-            workDataOf(
-                KEY_DONE to summary.processed,
-                KEY_EMBEDDED to summary.embedded,
-                KEY_FAILED to summary.failed,
-            ),
-        )
+
+        Container.settings.setPendingEmbedScanTotal(total.toLong())
+        try {
+            runCatching { setForeground(buildForegroundInfo(0, total)) }
+
+            var lastNotified = -1
+            val summary = pipeline.scanAll(
+                onProgress = { done, t ->
+                    if (done - lastNotified >= PROGRESS_STEP) {
+                        lastNotified = done
+                        runCatching {
+                            notificationManager().notify(NOTIFICATION_ID, scanningNotification(done, t))
+                        }
+                    }
+                },
+                isCancelled = { isStopped },
+            )
+            if (isStopped) {
+                notificationManager().cancel(NOTIFICATION_ID)
+                return Result.success()
+            }
+            android.util.Log.d(
+                "EmbeddingIndexWorker",
+                "scan done processed=${summary.processed} embedded=${summary.embedded} " +
+                    "failed=${summary.failed} skipped=${summary.skipped}",
+            )
+            notificationManager().notify(NOTIFICATION_ID, doneNotification(summary))
+            return Result.success(
+                workDataOf(
+                    KEY_DONE to summary.processed,
+                    KEY_EMBEDDED to summary.embedded,
+                    KEY_FAILED to summary.failed,
+                ),
+            )
+        } finally {
+            Container.settings.setPendingEmbedScanTotal(0)
+        }
     }
 
     private fun buildForegroundInfo(done: Int, total: Int): ForegroundInfo =

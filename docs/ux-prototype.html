@@ -132,7 +132,8 @@ html[data-theme="dark"] .phone-meta{color:#7D9288}
 .selbar{display:flex;align-items:center;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--surface-2);flex:none}
 .selbar .btn{flex:1;height:44px;width:auto}
 /* status strip */
-.strip{display:flex;align-items:center;gap:8px;height:30px;padding:0 12px;background:var(--surface-2);font-size:11.5px;color:var(--on-surface-2);flex:none}
+.strip{display:flex;align-items:center;gap:8px;height:34px;width:100%;padding:0 10px 0 12px;background:var(--surface-2);border:0;font:inherit;font-size:11.5px;color:var(--on-surface-2);flex:none;cursor:pointer;text-align:left}
+.strip .strip-label{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .spinner{width:12px;height:12px;border-radius:50%;border:2px solid var(--surface-4);border-top-color:var(--primary);animation:spin .8s linear infinite;flex:none}
 @keyframes spin{to{transform:rotate(360deg)}}
 /* dock */
@@ -303,6 +304,13 @@ html[data-theme="dark"] .dock{border-color:rgba(255,255,255,.14);box-shadow:0 16
 .dialog .dbody{font-size:13.5px;line-height:1.5;color:var(--on-surface-2)}
 .dialog .dbody b{color:var(--on-surface)}
 .dialog .dactions{display:flex;justify-content:flex-end;gap:6px;margin-top:18px}
+.task-row + .task-row{margin-top:14px}
+.task-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.task-head b{color:var(--on-surface);font-size:13.5px;font-weight:600}
+.task-head .text-btn{padding:2px 4px;font-size:12px}
+.task-bar{height:4px;border-radius:2px;background:var(--surface-2);overflow:hidden;margin-top:6px}
+.task-fill{height:100%;border-radius:2px;background:var(--primary)}
+.task-meta{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:11.5px;color:var(--on-surface-2)}
 .toast{position:absolute;left:50%;bottom:96px;transform:translateX(-50%) translateY(10px);background:#26332C;color:#fff;padding:10px 16px;border-radius:12px;font-size:12.5px;z-index:120;opacity:0;pointer-events:none;transition:all .22s;white-space:nowrap;max-width:88%;overflow:hidden;text-overflow:ellipsis}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 html[data-theme="dark"] .toast{background:#E4EFE9;color:#16201B}
@@ -327,7 +335,7 @@ html[data-theme="dark"] .toast{background:#E4EFE9;color:#16201B}
       <div class="brand-mark" id="brandMark"></div>
       <div>
         <div class="brand-title">PocketGallery</div>
-        <div class="brand-sub">Interactive UX prototype · mirrors the shipped app (1.4.1) · synthetic data only</div>
+        <div class="brand-sub">Interactive UX prototype · mirrors the shipped app (1.7.0) · synthetic data only</div>
       </div>
     </div>
     <div class="tools">
@@ -468,6 +476,7 @@ function freshState() {
     search: { query: '', history: ['receipt', 'sunset', 'meeting'], tab: 'exact' },
     settings: { language: 'English', style: document.documentElement.dataset.style || 'meadow', sheet: null, advanced: false, target: 100, folders:['Downloads'], releases: false },
     dialog: null,
+    tasks: null,
     visibleCount: 12
   };
 }
@@ -593,6 +602,7 @@ function photosScreen() {
   <div class="page" id="photosPage">
     <div class="statusbar"><span>9:41</span><span class="sb-icons">${ic('search', 14)}${ic('photos', 14)}</span></div>
     ${top}
+    ${S.tasks ? `<button class="strip" onclick="openTasksDialog()"><span class="spinner"></span><span class="strip-label">${stripSummary()}</span>${ic('chevR', 16)}</button>` : ''}
     <div class="scroll" id="photoScroll" onscroll="onPhotoScroll(this)">
       <div class="grid">${grid}</div>
     </div>
@@ -605,6 +615,45 @@ function photosScreen() {
       </div>` : ''}
     <div class="dock-wrap ${dockHidden ? 'hidden' : ''}">${dockHtml('photos')}</div>
   </div>`;
+}
+
+/* background task demo (#F70): tap Sync now in Settings, then open Photos */
+function stripSummary() {
+  if (!S.tasks) return '';
+  const parts = [];
+  if (S.tasks.ocr) parts.push(`OCR ${fmtCount(S.tasks.ocr.done)}/${fmtCount(S.tasks.ocr.total)}`);
+  if (S.tasks.embed) parts.push(`Semantic index ${fmtCount(S.tasks.embed.done)}/${fmtCount(S.tasks.embed.total)}`);
+  return parts.join(' · ');
+}
+function startDemoTasks() {
+  S.tasks = { ocr: { done: 3, total: 24 }, embed: { done: 5, total: 24 } };
+  toast('Background tasks started — open Photos and tap the status strip');
+}
+function demoTaskRow(key, title, task, eta) {
+  const pct = task.total > 0 ? Math.max(0, Math.min(100, Math.round(task.done * 100 / task.total))) : 0;
+  return `<div class="task-row">
+    <div class="task-head"><b>${title}</b><button class="text-btn" style="color:var(--on-surface-2)" onclick="cancelDemoTask('${key}')">Cancel</button></div>
+    <div class="task-bar"><div class="task-fill" style="width:${pct}%"></div></div>
+    <div class="task-meta"><span>${fmtCount(task.done)} / ${fmtCount(task.total)} photos</span><span>About ${eta} left</span></div>
+  </div>`;
+}
+function demoTaskBody() {
+  if (!S.tasks || (!S.tasks.ocr && !S.tasks.embed)) return 'All background tasks are finished';
+  let html = '';
+  if (S.tasks.ocr) html += demoTaskRow('ocr', 'OCR', S.tasks.ocr, '4m');
+  if (S.tasks.embed) html += demoTaskRow('embed', 'Semantic index', S.tasks.embed, '9m');
+  return html;
+}
+function openTasksDialog() {
+  openDialog({ title: 'Background tasks', body: demoTaskBody(), confirm: 'Close', cancel: null });
+}
+function cancelDemoTask(kind) {
+  if (!S.tasks) return;
+  S.tasks[kind] = null;
+  if (!S.tasks.ocr && !S.tasks.embed) S.tasks = null;
+  toast(kind === 'ocr' ? 'OCR cancelled' : 'Semantic index cancelled');
+  render();
+  openTasksDialog();
 }
 
 let scrollPillTimer = null;
@@ -1060,14 +1109,14 @@ function settingsScreen() {
       </div>
       <div class="section-label">Library</div>
       <div class="card">
-        ${row('refresh','Sync now','Incremental: skips indexed photos that have not changed','', 'toast(\'Sync done: 0 added · 0 updated · 0 deleted\')')}
+        ${row('refresh','Sync now','Incremental: skips indexed photos that have not changed','', 'startDemoTasks()')}
         ${row('rescan','Full rescan','Resets the index checkpoint and rescans every photo (slower)','', 'confirmRescan()')}
         ${row('folder','Ignored folders',`${st.folders.length} folders skipped while indexing`,'', 'toast(\'Ignored folders: ' + st.folders.join(', ') + '\')')}
       </div>
       <div class="section-label">Indexing</div>
       <div class="card">
-        ${row('text','Automatic OCR','Starts OCR after indexing; cancel anytime from the status strip', `<div class="switch on" onclick="event.stopPropagation();this.classList.toggle(\'on\')"></div>`)}
-        ${row('photos','Automatic image embedding index','Builds semantic vectors after indexing for similar-photo and description search; cancellable anytime', `<div class="switch on" onclick="event.stopPropagation();this.classList.toggle(\'on\')"></div>`)}
+        ${row('text','Automatic OCR','Starts OCR after indexing; tap the status strip to view progress or cancel', `<div class="switch on" onclick="event.stopPropagation();this.classList.toggle(\'on\')"></div>`)}
+        ${row('photos','Automatic image embedding index','Builds semantic vectors after indexing for similar-photo and description search; tap the status strip to view progress or cancel', `<div class="switch on" onclick="event.stopPropagation();this.classList.toggle(\'on\')"></div>`)}
       </div>
       <div class="section-label">Compression</div>
       <div class="card">
@@ -1096,7 +1145,7 @@ function settingsScreen() {
       <div class="section-label">About</div>
       <div class="card">
         <div class="card-pad" style="display:grid;grid-template-columns:96px 1fr;gap:8px;font-size:12px">
-          <span style="color:var(--on-surface-2)">Version</span><span>PocketGallery 1.4.1 (versionCode 131)</span>
+          <span style="color:var(--on-surface-2)">Version</span><span>PocketGallery 1.7.0 (versionCode 134)</span>
           <span style="color:var(--on-surface-2)">Build</span><span>Prototype · Interactive</span>
           <span style="color:var(--on-surface-2)">Author</span><span>John</span>
           <span style="color:var(--on-surface-2)">Project</span><span style="overflow-wrap:anywhere">github.com/johntheprime/pocket-gallery</span>
@@ -1509,8 +1558,8 @@ function dialogHtml() {
   return `<div class="overlay center" onclick="if(event.target===this)closeDialog()"><div class="dialog" onclick="event.stopPropagation()">
     <h3>${esc(d.title)}</h3><div class="dbody">${d.body}</div>
     <div class="dactions">
-      <button class="text-btn" style="color:var(--on-surface-2)" onclick="closeDialog()">${esc(d.cancel || 'Cancel')}</button>
-      <button class="text-btn" style="${d.danger ? 'color:var(--error)' : ''}" onclick="confirmDialog()">${esc(d.confirm || 'OK')}</button>
+      ${d.cancel === null ? '' : `<button class="text-btn" style="color:var(--on-surface-2)" onclick="closeDialog()">${esc(d.cancel || 'Cancel')}</button>`}
+      ${d.confirm === null ? '' : `<button class="text-btn" style="${d.danger ? 'color:var(--error)' : ''}" onclick="confirmDialog()">${esc(d.confirm || 'OK')}</button>`}
     </div>
   </div></div>`;
 }

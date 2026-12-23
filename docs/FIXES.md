@@ -1,5 +1,31 @@
 
 
+## B36 — Transitive libraries declared INTERNET and ACCESS_NETWORK_STATE (1.8.1 / 136)
+
+**Symptom.** Although the app is designed to be fully offline and
+`app/src/main/AndroidManifest.xml` declared no network permission, the merged
+manifest and installed APK requested `android.permission.INTERNET` and
+`android.permission.ACCESS_NETWORK_STATE`.
+
+**Cause.** Manifest merging pulled `INTERNET` from
+`com.google.android.datatransport:transport-backend-cct:2.3.3` (transitive via
+the bundled ML Kit OCR dependency) and `ACCESS_NETWORK_STATE` from
+`androidx.work:work-runtime:2.9.0`.
+
+**Fix.** Added explicit `tools:node="remove"` entries for both permissions in
+the main manifest so manifest merging strips them from every variant. The app
+requests no network permissions at all; WorkManager jobs use no network
+constraints.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+`./scripts/build-release.sh --no-copy` — signed release v1.8.1 / code 136;
+`aapt2 dump permissions` and the merged debug/release manifests list no
+`INTERNET` or `ACCESS_NETWORK_STATE`. Installed release on the phone (version
+1.8.1 / 136) and confirmed `dumpsys package com.pocketgallery` requests neither
+permission and the app launches normally.
+
+---
+
 ## B35 — Empty-gallery hint referenced the removed top-right Sync button (1.6.0 / 133)
 
 **Symptom.** With no photos indexed, the gallery hint said to tap “Sync” in

@@ -419,7 +419,12 @@ class DetailViewModel(
         viewModelScope.launch {
             try {
                 val status = withContext(Dispatchers.IO) {
-                    Container.ocrPipeline.recognizePhoto(current.id)
+                    val pipeline = Container.createOcrPipeline()
+                    try {
+                        pipeline.recognizePhoto(current.id)
+                    } finally {
+                        pipeline.close()
+                    }
                 }
                 Container.repository.photo(current.id)?.let { refreshed ->
                     photos.value = photos.value.map {

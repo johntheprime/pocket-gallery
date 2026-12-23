@@ -63,6 +63,7 @@ class SettingsStore(private val context: Context) {
         val VIEWER_GUIDE_SEEN = booleanPreferencesKey("viewer_guide_seen")
         val DOCK_TRANSPARENCY = intPreferencesKey("dock_transparency_percent")
         val DOCK_ITEM_STYLE = stringPreferencesKey("dock_item_style")
+        val USE_SYSTEM_OCR = booleanPreferencesKey("use_system_ocr")
     }
 
     val blocklist: Flow<Set<String>> =
@@ -233,6 +234,16 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setDockItemStyle(style: DockItemStyle) {
         context.dataStore.edit { it[Keys.DOCK_ITEM_STYLE] = style.key }
+    }
+
+    /** Opt-in rooted MIUI system OCR (advanced; default bundled ML Kit). */
+    val useSystemOcr: Flow<Boolean> =
+        context.dataStore.data.map { prefs -> prefs[Keys.USE_SYSTEM_OCR] ?: false }
+
+    suspend fun useSystemOcrOnce(): Boolean = useSystemOcr.first()
+
+    suspend fun setUseSystemOcr(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.USE_SYSTEM_OCR] = enabled }
     }
 
     /** First-run photo viewer tips (pull down to close, OCR selection, zoom). */

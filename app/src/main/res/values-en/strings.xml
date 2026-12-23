@@ -323,4 +323,14 @@
     <string name="settings_dock_display_both">Symbol + text</string>
     <string name="settings_dock_display_icon">Symbol only</string>
     <string name="settings_dock_display_label">Text only</string>
+
+    <!-- Rooted system OCR (advanced) -->
+    <string name="settings_system_ocr_title">Rooted system OCR</string>
+    <string name="settings_system_ocr_summary">Use MIUI on-device Paddle OCR (requires root and MIUI ContentExtension). Better for mixed Chinese/English screenshots.</string>
+    <string name="settings_reocr_all_title">Re-run OCR for all photos</string>
+    <string name="settings_reocr_summary">Queues every photo again with the selected OCR engine; existing text is replaced as each photo finishes.</string>
+    <string name="settings_reocr_running">OCR scan is running — cancel it from the status strip first</string>
+    <string name="settings_reocr_confirm_title">Re-run OCR for all photos?</string>
+    <string name="settings_reocr_confirm_body">All photos will be queued for OCR again with the selected engine. Existing text stays searchable until each photo is reprocessed; this can take a long time.</string>
+    <string name="settings_reocr_action">Re-run OCR</string>
 </resources>

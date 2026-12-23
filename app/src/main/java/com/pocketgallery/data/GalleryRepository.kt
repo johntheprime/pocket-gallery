@@ -324,6 +324,9 @@ class GalleryRepository(
 
     fun observePendingOcrCount(): Flow<Int> = photoDao.observePendingOcrCount()
 
+    /** Mark all gallery images pending so the next OCR scan overwrites old text. */
+    suspend fun resetOcrForRescan(): Int = photoDao.resetOcrStatusForAll()
+
     fun observePendingEmbeddingCount(): Flow<Int> =
         embeddingDao.observePendingCount(
             OnnxEmbeddingEngine.MODEL_VERSION,

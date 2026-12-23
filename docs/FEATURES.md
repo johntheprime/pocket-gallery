@@ -1,3 +1,60 @@
+## F71 — Opt-in rooted MIUI system OCR and re-run-all OCR (1.9.0 / 137)
+
+**Request.** OCR results for mixed Chinese/English screenshots were
+unsatisfactory with the bundled ML Kit Chinese model (broken Latin words, wrong
+Chinese UI labels, unreadable terminal columns). Add a much better offline OCR
+option, allowing the rooted phone's system OCR as an advanced feature, and make
+it possible to replace existing OCR results.
+
+**Change.**
+- New opt-in **Rooted system OCR** setting under Settings → Advanced
+  (`use_system_ocr`, default off). When enabled, `Container.createOcrPipeline()`
+  selects `MiuiSystemOcrEngine`; otherwise the bundled `MlKitOcrEngine` stays the
+  default. The engine is chosen per scan/recognition so toggling applies
+  immediately.
+- `MiuiSystemOcrEngine`: stands up a root `app_process` helper
+  (`MiuiOcrHelper`, run from the installed APK's own classes via `CLASSPATH`)
+  that loads MIUI ContentExtension's system Paddle OCR (`TextRecognition` /
+  `TextRecognizer`) using a fake `Context` whose `AssetManager.addAssetPath()`
+  points at the system APK; extracts `libc++_shared.so`,
+  `libpaddle_light_api_shared.so` and `libNative.so` into
+  `/data/local/tmp/pocketgallery_miui_ocr/lib`, copies model assets into its
+  cache dir and keeps one persistent helper per batch worker. Helper startup is
+  serialized so parallel workers never race model extraction; sessions are
+  closed at scan end and one-off recognitions close their pipeline.
+- The helper decodes images upright via EXIF (capped at 4096 px), emits
+  Base64-encoded UTF-8 labels with confidence and normalized boxes over a
+  line-based stdin/stdout protocol, and logs Paddle chatter to stderr.
+- `MiuiLineBuilder` groups raw fragments into visual rows and lines: same-band
+  row clustering, left-to-right merging across gaps up to 2.6× the row height,
+  tight CJK joining with spaces between Latin fragments, averaged confidence
+  and top-to-bottom reading order. Boxes are expressed in displayed dimensions
+  and normalized by the existing pipeline.
+- Added **Re-run OCR for all photos** under Settings → Advanced with a
+  confirmation dialog and live running/disabled state from `OcrScanWorker`.
+  `PhotoDao.resetOcrStatusForAll()` marks every non-video, non-backup photo
+  `NOT_RUN`, then enqueues the OCR worker; existing OCR text stays searchable
+  until each photo is reprocessed.
+- R8 keep rules preserve `MiuiOcrHelper` and `MiuiOcrHelper$*` for the release
+  APK; all new settings strings added in all four locales.
+- Tests: `MiuiLineBuilderTest` covers Termux column merging, CJK/Latin spacing,
+  far-block splitting and ordering/filtering; `LocaleParityTest` covers the new
+  strings. Version bumped to 1.9.0 (137) with release notes in
+  `.github/release-notes/v1.9.0.md`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL
+(`MiuiLineBuilderTest`, `LocaleParityTest` green); `./scripts/build-release.sh
+--no-copy` — signed release v1.9.0 / code 137 built; `dexdump` confirms
+`MiuiOcrHelper` and `MiuiOcrHelper$HostContext` survive R8 in the release dex;
+`aapt2 dump permissions` lists no `INTERNET` or `ACCESS_NETWORK_STATE`.
+Standalone root helper probe on the connected MIUI 14 device produced clean
+LinkedIn, JD and Termux lines. On-device app installation/UI verification was
+pending because the phone went offline before the release install completed.
+
+**Commit.** `PENDING`
+
+---
+
 
 
 ## F70 — Unified background-task status strip and details dialog (1.8.0 / 135)

@@ -43,6 +43,11 @@ class OcrPipeline(
 
     suspend fun pendingCount(): Int = photoDao.pendingOcrCount()
 
+    /** Release the primary engine after a one-off recognition (not a scan). */
+    fun close() {
+        runCatching { engine.close() }
+    }
+
     /**
      * Full pass over everything lacking OCR results. Returns per-photo
      * progress through [onProgress] (done, total). [isCancelled] is polled

@@ -301,15 +301,20 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
             var ok = 0
             var failed = 0
             val images = repo.photos(ids).filterNot { it.isVideo }
-            BatchLoop.forEach(images) { photo ->
-                try {
-                    val status = Container.ocrPipeline.recognizePhoto(photo.id)
-                    if (status == OcrStatus.FAILED) failed++ else ok++
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    failed++
+            val pipeline = Container.createOcrPipeline()
+            try {
+                BatchLoop.forEach(images) { photo ->
+                    try {
+                        val status = pipeline.recognizePhoto(photo.id)
+                        if (status == OcrStatus.FAILED) failed++ else ok++
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        failed++
+                    }
                 }
+            } finally {
+                pipeline.close()
             }
             clearSelection()
             message.value = R.string.selection_ocr_done to listOf(ok, failed)

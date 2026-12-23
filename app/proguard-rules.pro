@@ -1,3 +1,8 @@
+# The MIUI root OCR helper is run via app_process from this APK and looked up
+# by its fixed class name/main method; R8 must keep it and its nested context.
+-keep class com.pocketgallery.data.ocr.MiuiOcrHelper { *; }
+-keep class com.pocketgallery.data.ocr.MiuiOcrHelper$* { *; }
+
 # ML Kit models/native libs must survive R8 (bundled OCR engine).
 -keep class com.google.mlkit.** { *; }
 -keep class com.google.android.gms.internal.mlkit_vision_text.** { *; }

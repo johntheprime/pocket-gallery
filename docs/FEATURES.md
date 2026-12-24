@@ -97,6 +97,25 @@ adjust the start or end of the selection.
 
 ---
 
+## F80 — Smarter OCR copy line-break rules (1.18.0 / 148)
+
+**Request.** When the former line is much shorter than the current line it
+signals a break; when a later line has fewer words and ends with sentence
+punctuation in the relevant language, remove the break from the current line.
+
+**Change.**
+- `OcrSmartJoin` adds `isMuchShorter` (keeps a break before a much longer line)
+  and `isSentenceTail` (joins a shorter next line that ends with sentence
+  punctuation), and expands `SENTENCE_ENDINGS` across CJK/Latin/Arabic/Myanmar
+  with trailing quotes handled.
+- Updated `OcrClipboardTest` and `OcrSelectionTest` coverage.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## F74 — Restore advanced settings to defaults (1.12.0 / 141)
 
 **Request.** Add a "Restore defaults" action in Settings → Advanced that resets the OCR engine, compression target, dock transparency, and dock item style to factory defaults, with a confirmation dialog to prevent accidental loss.

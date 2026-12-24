@@ -48,7 +48,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val compression: CompressionSettings = CompressionSettings(),
         val automation: AutomationSettings = AutomationSettings(),
         val dock: DockSettings = DockSettings(),
-        val ocrEngine: OcrEngineChoice = OcrEngineChoice.PADDLE,
+        val ocrEngine: OcrEngineChoice = OcrEngineChoice.MLKIT,
         val manageMediaGranted: Boolean = false,
         val languageTag: String = "",
         val styleKey: String = "meadow",
@@ -239,6 +239,21 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { PaddleModelStore.activeInfo(appContext) }.getOrNull()
             }
             notify(R.string.settings_paddle_model_reset_done)
+        }
+    }
+
+    /** Restore all advanced settings to factory defaults. */
+    fun restoreDefaults() {
+        viewModelScope.launch {
+            repo.settings.setOcrEngine(OcrEngineChoice.MLKIT)
+            repo.settings.setCompressionTargetKb(100)
+            repo.settings.setDockTransparencyPercent(50)
+            repo.settings.setDockItemStyle(DockItemStyle.ICON_AND_LABEL)
+            withContext(Dispatchers.IO) { PaddleModelStore.reset(appContext) }
+            modelInfoState.value = withContext(Dispatchers.IO) {
+                runCatching { PaddleModelStore.activeInfo(appContext) }.getOrNull()
+            }
+            notify(R.string.settings_restore_defaults_done)
         }
     }
 

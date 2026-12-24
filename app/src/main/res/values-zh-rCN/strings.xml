@@ -330,7 +330,11 @@
     <string name="settings_reocr_summary">选择 OCR 引擎为所有照片重新排队识别；每张完成时会替换旧文字。</string>
     <string name="settings_reocr_running">OCR 扫描进行中——请先在状态条取消</string>
     <string name="settings_reocr_confirm_title">重新识别全部照片？</string>
-    <string name="settings_reocr_confirm_body">所有照片将使用 %1$s 重新排队识别。处理完成前旧文字仍可搜索；此过程可能耗时较长。</string>
+    <string name="settings_reocr_confirm_body">所有照片将使用 %1$s 重新排队识别。预计每张照片：ML Kit OCR 约 2–4 秒，PaddleOCR 约 5–10 秒（更准确但更耗时）。处理完成前旧文字仍可搜索；此过程可能耗时较长。</string>
+    <string name="settings_restore_defaults_title">恢复默认高级设置？</string>
+    <string name="settings_restore_defaults_body">将把 OCR 引擎、压缩目标、悬浮栏透明度与项目样式重置为出厂默认值。</string>
+    <string name="settings_restore_defaults_action">恢复默认值</string>
+    <string name="settings_restore_defaults_done">已恢复默认设置</string>
     <string name="settings_reocr_action">重新识别</string>
 
     <!-- Multi-engine OCR (F72) -->
@@ -341,11 +345,11 @@
     <string name="settings_ocr_engine_title">OCR 引擎</string>
     <string name="settings_ocr_engine_sheet_hint">自动 OCR、手动识别和批量重新识别的默认引擎。</string>
     <string name="ocr_engine_paddle_label">PaddleOCR（内置）</string>
-    <string name="ocr_engine_paddle_summary">内置 PP-OCRv5 mobile，所有手机可离线使用、无需 root；中英文混排效果更好。</string>
-    <string name="ocr_engine_mlkit_label">ML Kit 中文（内置）</string>
+    <string name="ocr_engine_paddle_summary">内置 PP-OCRv5 mobile，所有手机可离线使用；中英文混排识别更准确，但速度较慢、耗时更长。</string>
+    <string name="ocr_engine_mlkit_label">ML Kit OCR 中文（内置）</string>
     <string name="ocr_engine_mlkit_summary">内置 Google ML Kit 模型；速度更快，文字覆盖范围较窄。</string>
     <string name="ocr_engine_miui_label">MIUI 系统 OCR（Root）</string>
-    <string name="ocr_engine_miui_summary">通过 root 使用 MIUI 的 Paddle OCR；仅限已 root 且带 ContentExtension 的 MIUI 设备。</string>
+    <string name="ocr_engine_miui_summary">需要已 root 的手机，并允许本应用使用 root 权限，才能调用 MIUI 的 Paddle OCR；仅限带 ContentExtension 的 MIUI 设备。</string>
     <string name="settings_paddle_model_title">PaddleOCR 模型</string>
     <string name="settings_paddle_model_summary_bundled">内置 · %1$s · %2$s 字符</string>
     <string name="settings_paddle_model_summary_custom">自定义 · %1$s · %2$s 字符</string>

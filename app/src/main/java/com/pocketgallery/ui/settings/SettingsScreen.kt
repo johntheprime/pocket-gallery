@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material.icons.filled.Tune
@@ -161,6 +162,7 @@ fun SettingsScreen(
     var engineSheet by remember { mutableStateOf(false) }
     var paddleSheet by remember { mutableStateOf(false) }
     var resetModelConfirm by remember { mutableStateOf(false) }
+    var restoreDefaultsConfirm by remember { mutableStateOf(false) }
     var advancedExpanded by rememberSaveable { mutableStateOf(false) }
     val availableEngines = remember(context) { OcrEngines.available(context) }
     val modelLauncher = rememberLauncherForActivityResult(
@@ -500,6 +502,14 @@ fun SettingsScreen(
                             },
                             onClick = { rebuildConfirm = true },
                             enabled = !rebuilding,
+                            dividerAbove = true,
+                        )
+                        SettingsRow(
+                            icon = Icons.Default.Restore,
+                            title = stringResource(R.string.settings_restore_defaults_action),
+                            subtitle = stringResource(R.string.settings_restore_defaults_body),
+                            trailing = { TrailingChevron() },
+                            onClick = { restoreDefaultsConfirm = true },
                             dividerAbove = true,
                         )
                     }
@@ -889,6 +899,29 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { rebuildConfirm = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    if (restoreDefaultsConfirm) {
+        AppAlertDialog(
+            onDismissRequest = { restoreDefaultsConfirm = false },
+            title = { Text(stringResource(R.string.settings_restore_defaults_title)) },
+            text = { Text(stringResource(R.string.settings_restore_defaults_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    restoreDefaultsConfirm = false
+                    vm.restoreDefaults()
+                    targetKb = 100f
+                    dockTransparency = 50f
+                }) {
+                    Text(stringResource(R.string.settings_restore_defaults_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { restoreDefaultsConfirm = false }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },

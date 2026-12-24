@@ -21,7 +21,7 @@ refreshed `docs/CONTEXT.md`.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `c927d18`
 
 ---
 
@@ -36,7 +36,7 @@ phone is rooted and that root access is enabled for this app.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `64a97d7`
 
 ---
 
@@ -52,7 +52,7 @@ replace leaves "Use this result" disabled.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `add273c`
 
 ---
 

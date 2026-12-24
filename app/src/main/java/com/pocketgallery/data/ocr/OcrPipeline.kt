@@ -15,29 +15,48 @@ import com.pocketgallery.data.search.SearchDocWriter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 data class ScanSummary(
     val processed: Int,
     val withText: Int,
     val watermarkOnly: Int,
     val failed: Int,
+    /** True when the scan stopped because no photo completed for [STALL_TIMEOUT_MS]. */
+    val stalled: Boolean = false,
 )
 
 /**
  * Manual-only OCR pipeline (locked decision): "scan" processes all images
  * lacking results, resumable by construction (status is written before each
  * photo; stuck RUNNING rows are reset at scan start). Never automatic.
+ *
+ * Every photo is bounded by [PHOTO_TIMEOUT_MS] and the pass has an inactivity
+ * watchdog: a single hung native model / undecodable file can never leave the
+ * worker stuck forever. A timed-out session is discarded and replaced before
+ * the worker takes its next photo.
  */
 class OcrPipeline(
-    private val context: Context,
+    private val context: Context?,
     private val engine: OcrEngine,
     private val photoDao: PhotoDao,
     private val ocrLineDao: OcrLineDao,
     private val docWriter: SearchDocWriter,
     /** Creates one isolated engine session per batch worker. */
     private val engineFactory: () -> OcrEngine = { engine },
+    private val photoTimeoutMs: Long = PHOTO_TIMEOUT_MS,
+    private val sessionTimeoutMs: Long = SESSION_TIMEOUT_MS,
+    private val stallTimeoutMs: Long = STALL_TIMEOUT_MS,
+    private val orientationReader: (PhotoEntity) -> Int = { photo ->
+        readOrientation(context, photo)
+    },
 ) {
     /** Stored on every ocr_lines row. */
     val engineVersion: String = "${engine.version}/filter-${WatermarkFilter.FILTER_VERSION}"
@@ -50,9 +69,12 @@ class OcrPipeline(
     }
 
     /**
-     * Full pass over everything lacking OCR results. Returns per-photo
-     * progress through [onProgress] (done, total). [isCancelled] is polled
-     * before every photo so WorkManager's stop request ends the scan promptly.
+     * Full pass over everything lacking OCR results, newest photo first.
+     * The queue is refreshed from the DB as the pass progresses, so photos
+     * added by a sync mid-scan jump ahead of the older backlog.
+     *
+     * [isCancelled] is polled before every photo and by the stall watchdog so
+     * WorkManager's stop request ends the scan promptly.
      */
     suspend fun scanAll(
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
@@ -62,81 +84,138 @@ class OcrPipeline(
         for (chunk in photoDao.runningOcrIds().chunked(900)) {
             photoDao.setOcrStatus(chunk, OcrStatus.NOT_RUN.name)
         }
-        // Snapshot ids before marking anything RUNNING: paging uses OFFSET, so
-        // changing status mid-page would shift the queue and skip photos.
-        val pendingIds = PagedIds.load { limit, offset ->
-            photoDao.pendingOcrIds(limit, offset)
-        }
+        val pendingIds = loadPendingIds()
         if (pendingIds.isEmpty()) return ScanSummary(0, 0, 0, 0)
         val pending = pendingIds.chunked(PagedIds.PAGE_SIZE)
             .flatMap { photoDao.byIds(it) }
         if (pending.isEmpty()) return ScanSummary(0, 0, 0, 0)
 
-        val workers = workerCount()
-        val sessions = List(workers) {
-            runCatching { engineFactory() }.getOrNull()
-                ?: runCatching { engine.newSession() }.getOrNull()
-                ?: engine
+        val sessions = ArrayList<OcrEngine>()
+        sessions.add(engine) // primary engine is dedicated to worker 0
+        repeat((workerCount() - 1).coerceAtLeast(0)) {
+            val created = OcrTimeout.run(sessionTimeoutMs) {
+                withContext(Dispatchers.IO) { runCatching { engineFactory() }.getOrNull() }
+            }
+            if (created != null) sessions.add(created)
         }
+
         val withText = AtomicInteger(0)
         val watermarkOnly = AtomicInteger(0)
         val failed = AtomicInteger(0)
+        val stalled = AtomicBoolean(false)
+        val lastProgressMs = AtomicLong(System.currentTimeMillis())
+        val total = pending.size
+
         try {
-            val done = ParallelBatch.forEach(
-                items = pending,
-                workers = workers,
-                isCancelled = isCancelled,
-                onProgress = onProgress,
-            ) { worker, photo ->
-                val status = try {
-                    recognizePhoto(photo.id, sessions[worker])
-                } catch (e: CancellationException) {
-                    // Never swallow this: it is how a cancelled worker exits.
-                    throw e
-                } catch (e: Exception) {
-                    OcrStatus.FAILED
+            val done = coroutineScope {
+                val watchdog = launch(Dispatchers.Default) {
+                    while (isActive && !stalled.get()) {
+                        delay(WATCHDOG_CHECK_MS)
+                        if (System.currentTimeMillis() - lastProgressMs.get() >= stallTimeoutMs) {
+                            stalled.set(true)
+                        }
+                    }
                 }
-                when (status) {
-                    OcrStatus.DONE -> withText.incrementAndGet()
-                    OcrStatus.WATERMARK_ONLY -> watermarkOnly.incrementAndGet()
-                    OcrStatus.FAILED -> failed.incrementAndGet()
-                    else -> Unit
+                try {
+                    ParallelBatch.forEach(
+                        items = pending,
+                        workers = sessions.size,
+                        isCancelled = { isCancelled() || stalled.get() },
+                        onProgress = { d, t ->
+                            lastProgressMs.set(System.currentTimeMillis())
+                            onProgress(d, maxOf(total, d))
+                        },
+                    ) { worker, photo ->
+                        val outcome = try {
+                            recognizePhotoOutcome(photo.id, sessions[worker])
+                        } catch (e: CancellationException) {
+                            // Never swallow real cancellation: it ends the worker.
+                            throw e
+                        } catch (e: Exception) {
+                            PhotoOutcome(OcrStatus.FAILED, timedOut = false)
+                        }
+                        when (outcome.status) {
+                            OcrStatus.DONE -> withText.incrementAndGet()
+                            OcrStatus.WATERMARK_ONLY -> watermarkOnly.incrementAndGet()
+                            OcrStatus.FAILED -> failed.incrementAndGet()
+                            else -> Unit
+                        }
+                        if (outcome.timedOut) {
+                            // A hung native call can keep its thread blocked even
+                            // after the coroutine timed out; retire this session
+                            // so the worker gets a fresh one for the next photo.
+                            retireSession(worker, sessions)
+                        }
+                    }
+                } finally {
+                    watchdog.cancel()
                 }
             }
-            return ScanSummary(done, withText.get(), watermarkOnly.get(), failed.get())
+            return ScanSummary(done, withText.get(), watermarkOnly.get(), failed.get(), stalled.get())
         } finally {
             // Sessions hold native models; always release them, including on
             // cancellation, so repeated scans don't leak memory.
             sessions.forEach { session ->
-                runCatching { session.close() }
+                val thread = Thread({ runCatching { session.close() } }, "ocr-session-close")
+                thread.isDaemon = true
+                thread.start()
             }
         }
     }
 
-    /**
-     * OCR is IO/native-bound, so four workers overlap image decoding and model
-     * inference. Low-RAM devices get two workers to avoid model pressure.
-     */
-    private fun workerCount(): Int {
-        val lowRam =
-            (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
-        return if (lowRam) 2 else Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
+    /** Close a poisoned session without blocking the scan on a hung native close. */
+    private fun retireSession(worker: Int, sessions: ArrayList<OcrEngine>) {
+        val old = sessions[worker]
+        val closer = Thread({ runCatching { old.close() } }, "ocr-retire-session")
+        closer.isDaemon = true
+        closer.start()
+        closer.join(SESSION_CLOSE_WAIT_MS)
+        sessions[worker] = runCatching { engineFactory() }.getOrNull() ?: engine
+    }
+
+    private suspend fun loadPendingIds(): List<Long> = PagedIds.load { limit, offset ->
+        photoDao.pendingOcrIds(limit, offset)
     }
 
     /**
-     * OCR one photo, persist kept lines + normalized boxes, update status,
-     * style tag and the FTS doc. Returns the resulting status.
+     * OCR is IO/native-bound, so up to four workers overlap image decoding and
+     * model inference. Low-RAM devices get two workers to avoid model pressure.
      */
-    suspend fun recognizePhoto(photoId: Long): OcrStatus = recognizePhoto(photoId, engine)
+    private fun workerCount(): Int {
+        val lowRam = context?.getSystemService(Context.ACTIVITY_SERVICE)
+            ?.let { (it as? ActivityManager)?.isLowRamDevice } == true
+        return if (lowRam) 2 else Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
+    }
 
-    private suspend fun recognizePhoto(photoId: Long, session: OcrEngine): OcrStatus =
+    /** OCR one photo, persist kept lines + normalized boxes, update status. */
+    suspend fun recognizePhoto(photoId: Long): OcrStatus =
+        recognizePhotoOutcome(photoId, engine).status
+
+    private data class PhotoOutcome(val status: OcrStatus, val timedOut: Boolean)
+
+    private suspend fun recognizePhotoOutcome(
+        photoId: Long,
+        session: OcrEngine,
+    ): PhotoOutcome {
+        val status = OcrTimeout.run(
+            timeoutMs = photoTimeoutMs,
+            onTimeout = {
+                withContext(NonCancellable) {
+                    photoDao.setOcrStatus(listOf(photoId), OcrStatus.FAILED.name)
+                }
+            },
+        ) { recognizePhotoInner(photoId, session) }
+        return PhotoOutcome(status ?: OcrStatus.FAILED, timedOut = status == null)
+    }
+
+    private suspend fun recognizePhotoInner(photoId: Long, session: OcrEngine): OcrStatus =
         withContext(Dispatchers.IO) {
             val photo = photoDao.byId(photoId) ?: return@withContext OcrStatus.FAILED
             if (photo.isVideo) return@withContext OcrStatus.NOT_RUN
 
             photoDao.setOcrStatus(listOf(photoId), OcrStatus.RUNNING.name)
             try {
-                val orientation = readOrientation(photo)
+                val orientation = orientationReader(photo)
                 val (displayedWidth, displayedHeight) =
                     BoxNormalizer.displayedSize(photo.width, photo.height, orientation)
                 val result = session.recognize(
@@ -211,8 +290,28 @@ class OcrPipeline(
             photo.id,
         )
 
-    private fun readOrientation(photo: PhotoEntity): Int = runCatching {
-        context.contentResolver.openInputStream(uri(photo))?.use { stream ->
+    companion object {
+        /** Upper bound for a single photo; prevents one bad image from hanging a scan. */
+        const val PHOTO_TIMEOUT_MS = 60_000L
+        const val SESSION_TIMEOUT_MS = 30_000L
+        const val SESSION_CLOSE_WAIT_MS = 1_000L
+        /** No completion for 3 minutes means the workers stalled; stop cleanly. */
+        const val STALL_TIMEOUT_MS = 180_000L
+        const val WATCHDOG_CHECK_MS = 10_000L
+    }
+}
+
+private fun readOrientation(context: Context?, photo: PhotoEntity): Int {
+    val resolver = context?.contentResolver ?: return ExifInterface.ORIENTATION_UNDEFINED
+    val photoId = photo.id
+    val uri = android.content.ContentUris.withAppendedId(
+        android.provider.MediaStore.Files.getContentUri(
+            android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY,
+        ),
+        photoId,
+    )
+    return runCatching {
+        resolver.openInputStream(uri)?.use { stream ->
             ExifInterface(stream).getAttributeInt(
                 ExifInterface.TAG_ORIENTATION,
                 ExifInterface.ORIENTATION_UNDEFINED,

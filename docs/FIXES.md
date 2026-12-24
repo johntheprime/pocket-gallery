@@ -1,3 +1,38 @@
+## B39 — OCR scan could hang forever on a single photo (1.12.1 / 142)
+
+**Symptom.** An OCR batch could stay stuck mid-scan on the phone indefinitely,
+with the foreground notification and progress strip never finishing; a killed
+process could also leave rows as `RUNNING` and a stale scan total.
+
+**Root cause.** `OcrPipeline.scanAll` / `ParallelBatch.forEach` had no timeout
+around a photo: a hung native model call (ML Kit `Task.await()`, ONNX Runtime
+`OrtSession.run`, MIUI helper blocking `BufferedReader.readLine()`, or
+`ContentResolver.openInputStream`) blocked its worker forever, so
+`jobs.awaitAll()` never returned. `MiuiSystemOcrEngine` had a startup timeout
+only, not for its per-image protocol reads. Session creation had no timeout and
+its fallback could share one native recognizer across workers. Stale `RUNNING`
+rows and `pendingOcrScanTotal` were only reset at the start of a *new* scan,
+with no startup recovery.
+
+**Fix.** Bounded every photo with `OcrTimeout.run` (60 s) in
+`OcrPipeline.recognizePhotoOutcome`, marking a timed-out photo `FAILED` in a
+`NonCancellable` context so manual one-off OCR and batch scans can never wait
+forever. `scanAll` bounds session creation (30 s), retires and replaces a
+worker's session after a timeout (closing the old one on a daemon thread with a
+bounded wait), and runs a 3-minute inactivity watchdog. `OcrScanWorker` adds a
+matching watchdog, shows a distinct "OCR paused" notification on stall, and
+calls `OcrRecovery.recoverStaleRows()` on cancellation/stall. `OcrRecovery`
+(`PocketGalleryApp.onCreate`) clears stale `RUNNING` rows and scan totals when
+no OCR work is active. `MiuiSystemOcrEngine` bounds every protocol line read
+(45 s) and kills the helper process on timeout. Added `OcrTimeoutTest` covering
+bounded hung operations.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B38 — Standalone "2026" year header shown for the current year (1.11.1 / 140)
 
 **Symptom.** The gallery rendered a standalone year header ("2026") above the

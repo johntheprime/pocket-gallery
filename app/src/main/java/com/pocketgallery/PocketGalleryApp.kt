@@ -20,6 +20,7 @@ import androidx.work.WorkManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -110,6 +111,8 @@ class PocketGalleryApp : Application() {
         // time as their date on the first sync; restore the capture date from
         // the linked compressed photo. Room-only, no media permission needed.
         appScope.launch { Container.originals.repairDates() }
+        // Clear OCR rows left RUNNING by a killed process / stuck scan.
+        appScope.launch { com.pocketgallery.ocr.OcrRecovery.recoverIfIdle(this@PocketGalleryApp) }
         // Indexing is triggered by the UI (phase 2 sync button), never on
         // startup without the user's media permission granted.
     }

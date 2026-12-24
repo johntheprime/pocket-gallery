@@ -74,13 +74,13 @@ class MiuiSystemOcrEngine(private val context: Context) : OcrEngine {
             startLocked()
         }
         val out = writer ?: throw IOException("MIUI OCR helper is not connected")
-        val inp = reader ?: throw IOException("MIUI OCR helper is not connected")
+        if (reader == null) throw IOException("MIUI OCR helper is not connected")
         out.write("IMG\t")
         out.write(path)
         out.write("\n")
         out.flush()
 
-        val header = inp.readLine()
+        val header = readLineWithTimeout(READ_TIMEOUT_MS)
             ?: throw IOException("MIUI OCR helper stopped unexpectedly")
         if (header.startsWith("ERROR\t")) {
             throw IOException("MIUI OCR error: ${decode(header.substringAfter('\t'))}")
@@ -94,18 +94,17 @@ class MiuiSystemOcrEngine(private val context: Context) : OcrEngine {
         val height = headerParts[2].toIntOrNull() ?: throw IOException("MIUI OCR bad bitmap height")
         val count = headerParts[3].toIntOrNull() ?: throw IOException("MIUI OCR bad item count")
         if (width <= 0 || height <= 0) throw IOException("MIUI OCR empty bitmap dimensions")
-        return parseItems(inp, count, displayWidth, displayHeight)
+        return parseItems(count, displayWidth, displayHeight)
     }
 
     private fun parseItems(
-        inp: BufferedReader,
         count: Int,
         displayWidth: Int,
         displayHeight: Int,
     ): List<MiuiOcrItem> {
         val items = ArrayList<MiuiOcrItem>(count.coerceAtLeast(0))
         while (true) {
-            val line = inp.readLine()
+            val line = readLineWithTimeout(READ_TIMEOUT_MS)
                 ?: throw IOException("MIUI OCR helper stopped mid-result")
             if (line == "END") break
             if (!line.startsWith("ITEM\t")) continue
@@ -174,6 +173,11 @@ class MiuiSystemOcrEngine(private val context: Context) : OcrEngine {
         p
     }
 
+    /**
+     * Bounded read of the helper protocol. A hung helper process must never
+     * block a worker forever; on timeout the helper is killed so the next
+     * photo starts a fresh one.
+     */
     private fun readLineWithTimeout(timeoutMs: Long): String? {
         val result = AtomicReference<String?>(null)
         val thread = Thread {
@@ -182,7 +186,10 @@ class MiuiSystemOcrEngine(private val context: Context) : OcrEngine {
         thread.isDaemon = true
         thread.start()
         thread.join(timeoutMs)
-        if (thread.isAlive) return null
+        if (thread.isAlive) {
+            destroyLocked()
+            return null
+        }
         return result.get()
     }
 
@@ -214,6 +221,8 @@ class MiuiSystemOcrEngine(private val context: Context) : OcrEngine {
         const val SYSTEM_OCR_APK =
             "/product/priv-app/MIUIContentExtension_S/MIUIContentExtension_S.apk"
         const val WORK_DIR = "/data/local/tmp/pocketgallery_miui_ocr"
+        /** Per-line protocol timeout; kills the helper instead of hanging a worker. */
+        const val READ_TIMEOUT_MS = 45_000L
 
         /**
          * MIUI system OCR only exists where MIUI's ContentExtension APK is

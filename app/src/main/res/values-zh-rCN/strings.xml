@@ -364,4 +364,8 @@
     <string name="settings_paddle_model_reset_confirm_title">重置为内置 PaddleOCR 模型？</string>
     <string name="settings_paddle_model_reset_confirm_body">已导入的自定义模型将被移除，之后的 OCR 将使用内置 PP-OCRv5 mobile。</string>
     <string name="settings_paddle_model_reset_action">重置模型</string>
+
+    <!-- OCR reliability, screen keeper and batch advice -->
+    <string name="notif_scan_stalled">OCR 已暂停，避免卡死</string>
+    <string name="notif_scan_stalled_body">识别长时间无响应，已自动停止并保存进度；重新点击识别可从最新照片继续。</string>
 </resources>

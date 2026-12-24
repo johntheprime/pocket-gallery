@@ -65,7 +65,11 @@ class GalleryRepository(
         activeSyncs.incrementAndGet()
         _syncing.value = true
         return try {
-            block()
+            val result = block()
+            // Let a running OCR pass know new photos arrived so it can put
+            // them at the front of the queue immediately.
+            if (result.inserted > 0) settings.bumpSyncGeneration()
+            result
         } finally {
             if (activeSyncs.decrementAndGet() == 0) _syncing.value = false
         }

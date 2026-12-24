@@ -67,6 +67,8 @@ class SettingsStore(private val context: Context) {
         val DOCK_ITEM_STYLE = stringPreferencesKey("dock_item_style")
         val USE_SYSTEM_OCR = booleanPreferencesKey("use_system_ocr")
         val OCR_ENGINE = stringPreferencesKey("ocr_engine")
+        /** Bumped when a media sync adds photos, so a running OCR queue reprioritizes. */
+        val SYNC_GENERATION = longPreferencesKey("sync_generation")
     }
 
     val blocklist: Flow<Set<String>> =
@@ -259,6 +261,16 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit {
             it[Keys.OCR_ENGINE] = choice.key
             it.remove(Keys.USE_SYSTEM_OCR)
+        }
+    }
+
+    /** Increments whenever new photos are indexed; OCR queue watches this. */
+    val syncGeneration: Flow<Long> =
+        context.dataStore.data.map { it[Keys.SYNC_GENERATION] ?: 0L }
+
+    suspend fun bumpSyncGeneration() {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.SYNC_GENERATION] = (prefs[Keys.SYNC_GENERATION] ?: 0L) + 1
         }
     }
 

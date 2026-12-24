@@ -56,7 +56,7 @@ interface PhotoDao {
     @Query(
         "SELECT id FROM photos WHERE NOT isVideo AND backupOfPhotoId IS NULL " +
             "AND ocrStatus IN ('NOT_RUN', 'FAILED') " +
-            "ORDER BY dateModifiedMs DESC, id DESC LIMIT :limit OFFSET :offset",
+            "ORDER BY dateModifiedMs DESC, dateTakenMs DESC, id DESC LIMIT :limit OFFSET :offset",
     )
     suspend fun pendingOcrIds(limit: Int, offset: Int): List<Long>
 

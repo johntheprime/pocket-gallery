@@ -29,6 +29,17 @@ data class OcrPos(val lineId: Long, val char: Int)
 /** Ordered selection: [start] inclusive, [end] exclusive (char index, reading order). */
 data class OcrTextSpan(val start: OcrPos, val end: OcrPos)
 
+/** Which end of a text selection is being adjusted by a positioner handle. */
+enum class OcrSelectionHandle { START, END }
+
+/** Normalized image-space anchor points of the two selection positioners. */
+data class OcrHandlePositions(
+    val startX: Float,
+    val startY: Float,
+    val endX: Float,
+    val endY: Float,
+)
+
 /** Highlight rectangle of the selected part of one line (normalized image space). */
 data class OcrRect(
     val lineId: Long,
@@ -374,6 +385,63 @@ object OcrSelection {
         val right = first.isLetterOrDigit() || first == '(' || first == '[' || first == '{' ||
             first == '"' || first == '\''
         return left && right
+    }
+
+    /** Character boundary (0..length) under a normalized image point. */
+    fun boundaryAt(
+        boxes: List<OcrLineBox>,
+        xNorm: Float,
+        yNorm: Float,
+    ): OcrPos? {
+        val pos = locate(boxes, xNorm, yNorm, margin = HIT_MARGIN * 3f) ?: return null
+        val box = boxes.firstOrNull { it.id == pos.lineId } ?: return null
+        val char = if (xNorm >= box.right - HIT_MARGIN) box.text.length else pos.char
+        return OcrPos(box.id, char)
+    }
+
+    private fun clampBoundary(ordered: List<OcrLineBox>, pos: OcrPos): OcrPos {
+        val box = ordered.firstOrNull { it.id == pos.lineId } ?: return pos
+        return OcrPos(pos.lineId, pos.char.coerceIn(0, box.text.length))
+    }
+
+    /** Move the selection start to [pos], swapping ends if dragged past the end. */
+    fun withStart(boxes: List<OcrLineBox>, span: OcrTextSpan, pos: OcrPos): OcrTextSpan {
+        val ordered = ordered(boxes)
+        val start = clampBoundary(ordered, pos)
+        val end = span.end
+        return if (comparePos(ordered, start, end) > 0) {
+            OcrTextSpan(end, start)
+        } else {
+            OcrTextSpan(start, end)
+        }
+    }
+
+    /** Move the selection end to [pos], swapping ends if dragged past the start. */
+    fun withEnd(boxes: List<OcrLineBox>, span: OcrTextSpan, pos: OcrPos): OcrTextSpan {
+        val ordered = ordered(boxes)
+        val end = clampBoundary(ordered, pos)
+        val start = span.start
+        return if (comparePos(ordered, end, start) < 0) {
+            OcrTextSpan(end, start)
+        } else {
+            OcrTextSpan(start, end)
+        }
+    }
+
+    /** Anchor points for the two draggable selection positioners. */
+    fun handlePositions(
+        boxes: List<OcrLineBox>,
+        span: OcrTextSpan,
+    ): OcrHandlePositions? {
+        val selected = rects(boxes, span)
+        val first = selected.firstOrNull() ?: return null
+        val last = selected.last()
+        return OcrHandlePositions(
+            startX = first.left,
+            startY = first.bottom,
+            endX = last.right,
+            endY = last.bottom,
+        )
     }
 
     /** Highlight rectangles for the selected character ranges. */

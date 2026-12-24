@@ -78,6 +78,25 @@ off; pausing while scrolling (or pressing to stop a fling) should not select.
 
 ---
 
+## F79 — Draggable positioners at both ends of OCR text selection (1.17.0 / 147)
+
+**Request.** Add a positioner at both ends of OCR text selection so the user can
+adjust the start or end of the selection.
+
+**Change.**
+- `OcrSelection` adds `OcrSelectionHandle`, `OcrHandlePositions`,
+  `handlePositions`, `boundaryAt`, `withStart` and `withEnd`.
+- `DetailScreen` draws bar-and-knob positioners at both ends of the selection
+  with localized accessibility labels; dragging either handle adjusts the
+  character-precise start/end without restarting the selection. Added
+  `OcrSelectionTest` cases.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## F74 — Restore advanced settings to defaults (1.12.0 / 141)
 
 **Request.** Add a "Restore defaults" action in Settings → Advanced that resets the OCR engine, compression target, dock transparency, and dock item style to factory defaults, with a confirmation dialog to prevent accidental loss.

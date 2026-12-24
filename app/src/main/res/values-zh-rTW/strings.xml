@@ -376,4 +376,6 @@
     <string name="settings_auto_ocr_batch_enable">開啟自動辨識</string>
     <string name="settings_long_press_select_title">長按選擇照片</string>
     <string name="settings_long_press_select_caption">關閉後，捲動時短暫停留不會誤觸發選擇；仍可透過「選擇」進入多選模式。</string>
+    <string name="ocr_positioner_start">調整選區起點</string>
+    <string name="ocr_positioner_end">調整選區終點</string>
 </resources>

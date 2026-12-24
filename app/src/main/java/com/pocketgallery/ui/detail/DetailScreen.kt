@@ -24,6 +24,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -89,6 +91,7 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -105,6 +108,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -179,8 +184,18 @@ fun DetailScreen(
     var ocrChooser by remember { mutableStateOf(false) }
     var restoreTarget by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     // Direct OCR selection: word picked at long-press + focus character under drag.
+    // Once a positioner handle is touched, [ocrHandleSpan] becomes the source of truth.
     var ocrWord by remember { mutableStateOf<OcrTextSpan?>(null) }
     var ocrFocus by remember { mutableStateOf<OcrPos?>(null) }
+    var ocrHandleSpan by remember { mutableStateOf<OcrTextSpan?>(null) }
+    var ocrHandle by remember { mutableStateOf<OcrSelectionHandle?>(null) }
+
+    fun clearOcrSelection() {
+        ocrWord = null
+        ocrFocus = null
+        ocrHandleSpan = null
+        ocrHandle = null
+    }
 
     val photos = state.photos
 
@@ -219,8 +234,7 @@ fun DetailScreen(
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }.collect {
             vm.setIndex(it)
-            ocrWord = null
-            ocrFocus = null
+            clearOcrSelection()
         }
     }
 
@@ -234,10 +248,7 @@ fun DetailScreen(
     BackHandler {
         when {
             state.guideVisible -> vm.dismissViewerGuide()
-            ocrWord != null -> {
-                ocrWord = null
-                ocrFocus = null
-            }
+            ocrWord != null -> clearOcrSelection()
             detailsOpen -> detailsOpen = false
             else -> leaveViewer()
         }
@@ -288,13 +299,18 @@ fun DetailScreen(
     val ocrBoxes = remember(lines, shown?.width, shown?.height) {
         OcrSelection.boxes(lines, shown?.width ?: 0, shown?.height ?: 0)
     }
-    val ocrSpan = remember(ocrWord, ocrFocus, ocrBoxes) {
-        val word = ocrWord ?: return@remember null
-        val focus = ocrFocus ?: return@remember word
-        OcrSelection.dragSpan(ocrBoxes, word, focus)
+    val ocrSpan = remember(ocrWord, ocrFocus, ocrHandleSpan, ocrBoxes) {
+        ocrHandleSpan ?: run {
+            val word = ocrWord ?: return@remember null
+            val focus = ocrFocus ?: return@remember word
+            OcrSelection.dragSpan(ocrBoxes, word, focus)
+        }
     }
     val selectedRects = remember(ocrSpan, ocrBoxes) {
         ocrSpan?.let { OcrSelection.rects(ocrBoxes, it) } ?: emptyList()
+    }
+    val ocrHandles = remember(ocrSpan, ocrBoxes) {
+        ocrSpan?.let { OcrSelection.handlePositions(ocrBoxes, it) }
     }
     val clipboard = LocalClipboardManager.current
     val selectedText = remember(ocrSpan, ocrBoxes) {
@@ -364,8 +380,7 @@ fun DetailScreen(
                     },
                     onDetails = {
                         menuOpen = false
-                        ocrWord = null
-                        ocrFocus = null
+                        clearOcrSelection()
                         detailsOpen = !detailsOpen
                     },
                     onRecognize = {
@@ -382,8 +397,7 @@ fun DetailScreen(
                             hasSelection = selectedText.isNotEmpty(),
                             onCopySelected = {
                                 copyText(selectedText)
-                                ocrWord = null
-                                ocrFocus = null
+                                clearOcrSelection()
                             },
                             onCopyAll = {
                                 copyText(
@@ -393,8 +407,7 @@ fun DetailScreen(
                                         OcrClipboard.allLines(lines.map { it.text })
                                     },
                                 )
-                                ocrWord = null
-                                ocrFocus = null
+                                clearOcrSelection()
                             },
                         )
                         detailsOpen -> InfoPanel(
@@ -410,8 +423,7 @@ fun DetailScreen(
                                 if (similarMode) vm.showSimilarGrid() else vm.findSimilar()
                             },
                             onInfo = {
-                                ocrWord = null
-                                ocrFocus = null
+                                clearOcrSelection()
                                 detailsOpen = true
                             },
                             onCompress = vm::compressCurrent,
@@ -466,8 +478,7 @@ fun DetailScreen(
                             displayedHeight = if (isCurrent) displayed.second else 0,
                             onTap = {
                                 if (ocrWord != null) {
-                                    ocrWord = null
-                                    ocrFocus = null
+                                    clearOcrSelection()
                                 } else if (detailsOpen) {
                                     detailsOpen = false
                                 }
@@ -476,16 +487,37 @@ fun DetailScreen(
                             onOcrSelectStart = { pos ->
                                 val word = OcrSelection.wordAt(ocrBoxes, pos)
                                 if (word != null) {
+                                    ocrHandleSpan = null
+                                    ocrHandle = null
                                     ocrWord = word
                                     ocrFocus = null
                                     detailsOpen = false
                                 }
                             },
-                            onOcrSelectExtend = { pos -> ocrFocus = pos },
-                            onOcrClear = {
-                                ocrWord = null
-                                ocrFocus = null
+                            onOcrSelectExtend = { pos ->
+                                if (ocrHandleSpan == null) ocrFocus = pos
                             },
+                            onOcrClear = { clearOcrSelection() },
+                            handles = if (isCurrent) ocrHandles else null,
+                            onHandleStart = { handle ->
+                                ocrSpan?.let {
+                                    ocrHandleSpan = it
+                                    ocrHandle = handle
+                                    ocrWord = null
+                                    ocrFocus = null
+                                }
+                            },
+                            onHandleDrag = { handle, pos ->
+                                ocrHandleSpan?.let { current ->
+                                    ocrHandleSpan = when (handle) {
+                                        OcrSelectionHandle.START ->
+                                            OcrSelection.withStart(ocrBoxes, current, pos)
+                                        OcrSelectionHandle.END ->
+                                            OcrSelection.withEnd(ocrBoxes, current, pos)
+                                    }
+                                }
+                            },
+                            onHandleEnd = { ocrHandle = null },
                             showSearchHits = isCurrent && ocrWord == null && showSearchHits,
                             overlayLines = lines,
                             overlayMatches = matchedLines,
@@ -1021,6 +1053,10 @@ private fun ViewerPage(
     onOcrSelectStart: (OcrPos) -> Unit,
     onOcrSelectExtend: (OcrPos) -> Unit,
     onOcrClear: () -> Unit,
+    handles: OcrHandlePositions? = null,
+    onHandleStart: (OcrSelectionHandle) -> Unit = {},
+    onHandleDrag: (OcrSelectionHandle, OcrPos) -> Unit = { _, _ -> },
+    onHandleEnd: () -> Unit = {},
     showSearchHits: Boolean = false,
     overlayLines: List<OcrLineEntity> = emptyList(),
     overlayMatches: Set<Int> = emptySet(),
@@ -1062,7 +1098,9 @@ private fun ViewerPage(
             }
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
-                if (scale > ViewerZoom.MIN) return@awaitEachGesture
+                // A positioner handle consumes the down; never treat it as a
+                // fresh long-press word selection.
+                if (down.isConsumed || scale > ViewerZoom.MIN) return@awaitEachGesture
                 var selecting = false
                 var deadline = SystemClock.uptimeMillis() + viewConfiguration.longPressTimeoutMillis
                 while (true) {
@@ -1185,6 +1223,10 @@ private fun ViewerPage(
                 selectedRects = selectedRects,
                 displayedWidth = displayedWidth,
                 displayedHeight = displayedHeight,
+                handles = handles,
+                onHandleStart = onHandleStart,
+                onHandleDrag = onHandleDrag,
+                onHandleEnd = onHandleEnd,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -1202,8 +1244,9 @@ private fun ViewerPage(
 }
 
 /**
- * Draws OCR hints and the exact selected character rectangles on top of the
- * image, using the same ContentScale.Fit placement as the photo.
+ * Draws OCR hints, selected character rectangles and the two draggable
+ * positioners at the start/end of the selection, using the same ContentScale.Fit
+ * placement as the photo.
  */
 @Composable
 private fun OcrTextLayer(
@@ -1211,53 +1254,153 @@ private fun OcrTextLayer(
     selectedRects: List<OcrRect>,
     displayedWidth: Int,
     displayedHeight: Int,
+    handles: OcrHandlePositions? = null,
+    onHandleStart: (OcrSelectionHandle) -> Unit = {},
+    onHandleDrag: (OcrSelectionHandle, OcrPos) -> Unit = { _, _ -> },
+    onHandleEnd: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    Canvas(modifier) {
-        if (boxes.isEmpty() && selectedRects.isEmpty()) return@Canvas
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier) {
         val fit = OcrSelection.fit(
-            size.width,
-            size.height,
+            with(density) { maxWidth.toPx() },
+            with(density) { maxHeight.toPx() },
             displayedWidth,
             displayedHeight,
-        ) ?: return@Canvas
-        if (selectedRects.isNotEmpty()) {
-            // Faint outlines on every recognized line show what else is selectable.
-            for (box in boxes) {
-                val left = fit.left + box.left * fit.width
-                val top = fit.top + box.top * fit.height
-                val w = (box.right - box.left) * fit.width
-                val h = (box.bottom - box.top) * fit.height
-                if (w <= 0f || h <= 0f) continue
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.30f),
-                    topLeft = Offset(left, top),
-                    size = Size(w, h),
-                    cornerRadius = CornerRadius(5f, 5f),
-                    style = Stroke(width = 1.5f),
-                )
+        )
+        Canvas(Modifier.fillMaxSize()) {
+            if (boxes.isEmpty() && selectedRects.isEmpty()) return@Canvas
+            val layout = fit ?: return@Canvas
+            if (selectedRects.isNotEmpty()) {
+                // Faint outlines on every recognized line show what else is selectable.
+                for (box in boxes) {
+                    val left = layout.left + box.left * layout.width
+                    val top = layout.top + box.top * layout.height
+                    val w = (box.right - box.left) * layout.width
+                    val h = (box.bottom - box.top) * layout.height
+                    if (w <= 0f || h <= 0f) continue
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.30f),
+                        topLeft = Offset(left, top),
+                        size = Size(w, h),
+                        cornerRadius = CornerRadius(5f, 5f),
+                        style = Stroke(width = 1.5f),
+                    )
+                }
+                for (rect in selectedRects) {
+                    val left = layout.left + rect.left * layout.width
+                    val top = layout.top + rect.top * layout.height
+                    val w = (rect.right - rect.left) * layout.width
+                    val h = (rect.bottom - rect.top) * layout.height
+                    if (w <= 0f || h <= 0f) continue
+                    drawRoundRect(
+                        color = ViewerAccent.copy(alpha = 0.28f),
+                        topLeft = Offset(left, top),
+                        size = Size(w, h),
+                        cornerRadius = CornerRadius(5f, 5f),
+                    )
+                    drawRoundRect(
+                        color = ViewerAccent,
+                        topLeft = Offset(left, top),
+                        size = Size(w, h),
+                        cornerRadius = CornerRadius(5f, 5f),
+                        style = Stroke(width = 2f),
+                    )
+                }
             }
-            for (rect in selectedRects) {
-                val left = fit.left + rect.left * fit.width
-                val top = fit.top + rect.top * fit.height
-                val w = (rect.right - rect.left) * fit.width
-                val h = (rect.bottom - rect.top) * fit.height
-                if (w <= 0f || h <= 0f) continue
-                drawRoundRect(
-                    color = ViewerAccent.copy(alpha = 0.28f),
-                    topLeft = Offset(left, top),
-                    size = Size(w, h),
-                    cornerRadius = CornerRadius(5f, 5f),
-                )
-                drawRoundRect(
-                    color = ViewerAccent,
-                    topLeft = Offset(left, top),
-                    size = Size(w, h),
-                    cornerRadius = CornerRadius(5f, 5f),
-                    style = Stroke(width = 2f),
+        }
+        if (fit != null && handles != null) {
+            fun anchorFor(layerPos: Offset): OcrPos? {
+                val x = ((layerPos.x - fit.left) / fit.width).coerceIn(0f, 1f)
+                val y = ((layerPos.y - fit.top) / fit.height).coerceIn(0f, 1f)
+                return OcrSelection.boundaryAt(boxes, x, y)
+            }
+            OcrSelectionHandle.entries.forEach { handle ->
+                val x = fit.left + (if (handle == OcrSelectionHandle.START) {
+                    handles.startX
+                } else {
+                    handles.endX
+                }) * fit.width
+                val y = fit.top + (if (handle == OcrSelectionHandle.START) {
+                    handles.startY
+                } else {
+                    handles.endY
+                }) * fit.height
+                OcrPositioner(
+                    x = x,
+                    y = y,
+                    contentDescription = stringResource(
+                        if (handle == OcrSelectionHandle.START) {
+                            R.string.ocr_positioner_start
+                        } else {
+                            R.string.ocr_positioner_end
+                        },
+                    ),
+                    onStart = { onHandleStart(handle) },
+                    onMove = { layerPos ->
+                        anchorFor(layerPos)?.let { onHandleDrag(handle, it) }
+                    },
+                    onEnd = onHandleEnd,
                 )
             }
         }
+    }
+}
+
+/** Draggable vertical bar + round knob at either end of an OCR text selection. */
+@Composable
+private fun OcrPositioner(
+    x: Float,
+    y: Float,
+    contentDescription: String,
+    onStart: () -> Unit,
+    onMove: (Offset) -> Unit,
+    onEnd: () -> Unit,
+) {
+    val density = LocalDensity.current
+    val left = x - with(density) { 12.dp.toPx() }
+    val top = y - with(density) { 2.dp.toPx() }
+    val leftState = androidx.compose.runtime.rememberUpdatedState(left)
+    val topState = androidx.compose.runtime.rememberUpdatedState(top)
+    val moveState = androidx.compose.runtime.rememberUpdatedState(onMove)
+    Box(
+        Modifier
+            .offset { IntOffset(left.roundToInt(), top.roundToInt()) }
+            .size(24.dp, 38.dp)
+            .semantics { this.contentDescription = contentDescription }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = true)
+                    down.consume()
+                    onStart()
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: continue
+                        change.consume()
+                        if (!change.pressed) break
+                        moveState.value(
+                            Offset(
+                                leftState.value + change.position.x,
+                                topState.value + change.position.y,
+                            ),
+                        )
+                    }
+                    onEnd()
+                }
+            },
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Box(
+            Modifier
+                .size(3.dp, 24.dp)
+                .background(ViewerAccent, RoundedCornerShape(2.dp)),
+        )
+        Box(
+            Modifier
+                .offset(y = 20.dp)
+                .size(14.dp)
+                .background(ViewerAccent, CircleShape),
+        )
     }
 }
 

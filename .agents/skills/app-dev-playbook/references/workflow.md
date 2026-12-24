@@ -11,7 +11,7 @@ Every user request is one delivery unit. Follow the steps in order for features,
    - **Fix** — corrects existing behaviour without adding capability.
    - **Refactor** — behavior-preserving restructuring.
    - **Docs / CI / chore** — documentation, workflows, tooling, or maintenance with no user-visible app change.
-   - **Mixed** — a single request that explicitly contains both a fix and a feature. One commit is correct for one mixed request; separate requests get separate commits.
+   - **Mixed** — a single request that explicitly contains both a fix and a feature. Split it into one commit per fix and per feature, each with its own verification gate, version bump, and ledger row (see `commits-and-versioning.md`).
 4. Restate the goal, scope (screens/files/data/contracts affected), and risks in your own working notes. For multi-step work, use a todo list and keep it updated. Mark every item completed or cancelled before ending the session.
 
 ## 1. Plan
@@ -47,9 +47,9 @@ Every user request is one delivery unit. Follow the steps in order for features,
 
 ## 5. Commit
 
-- Create **one commit per user request** after the verification gate is green. Do not bundle unrelated work.
+- Create **one commit per fix/feature** after the verification gate is green. Do not bundle unrelated work, and do not merge several fixes/features from one request into one commit.
 - Follow the project's commit-message convention; see [`commits-and-versioning.md`](commits-and-versioning.md).
-- Because a commit cannot contain its own hash, the repo records `PENDING` in the ledger row inside the feature/fix commit, then makes a small follow-up docs-only commit (`docs: record ... hash`) that replaces `PENDING` with the short hash. That follow-up is the only sanctioned extra commit for one request.
+- Because a commit cannot contain its own hash, each feature/fix commit records `PENDING` in its ledger row, then a small follow-up docs-only commit (`docs: record ... hash`) replaces the `PENDING` placeholders with the short hashes. That follow-up is the only sanctioned extra commit for a batch of split commits.
 - Never push or create tags unless the user explicitly asks.
 
 ## 6. Finish

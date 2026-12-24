@@ -9,6 +9,14 @@ Semantic versioning for this playbook:
 Every edit to `SKILL.md` or any file in `references/` must bump `version` in
 `SKILL.md` frontmatter and add an entry here.
 
+## 0.4.0 — 2026-12-24
+
+- Changed the commit rule from "one commit per request" to **one commit per
+  fix/feature**: a request bundling multiple fixes/features is split into one
+  verified, version-bumped, ledger-recorded commit per fix/feature, with one
+  docs-only hash follow-up for the whole batch. Updated `SKILL.md`,
+  `references/commits-and-versioning.md`, and `references/workflow.md`.
+
 ## 0.3.0 — 2026-12-22
 
 - Added `references/ui-ux.md`: a project-agnostic UI/UX design and

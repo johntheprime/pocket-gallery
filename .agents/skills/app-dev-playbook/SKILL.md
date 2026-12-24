@@ -1,7 +1,7 @@
 ---
 name: App Development Playbook
 description: Canonical workflow for developing, fixing, refactoring, documenting, testing, versioning, committing, and shipping app changes in this project or a new app bootstrapped from this playbook. Load before any feature, fix, refactor, release, ledger/doc update, or UI/UX design request (one-word trigger: polish).
-version: 0.3.0
+version: 0.4.0
 ---
 
 # App Development Playbook
@@ -20,8 +20,8 @@ The canonical copy lives in the tool-neutral `.agents/skills/app-dev-playbook/` 
 | UI/UX design or improvement requests, or the one-word trigger **`polish`** (calm/beautiful/confusing/ugly/slow/one-hand) | [`references/ui-ux.md`](references/ui-ux.md) |
 | Reuse this playbook for a new app, bootstrap `AGENTS.md`/`docs/`/CI, evolve the playbook | [`references/bootstrap-new-app.md`](references/bootstrap-new-app.md) |
 
-Default loop: **Plan → Implement → Verify → Record → Commit** (plus device install when the project requires it). One user request = one delivery unit. A green verification precedes the commit. User-visible app changes bump the version and update the ledger; docs/CI/tooling-only (non-code) changes do not bump the version and do not need an APK build or device install. Never commit secrets, local config, or generated build output. Never push or tag unless the user asks. Update the single owning document instead of copying rules into multiple files.
+Default loop: **Plan → Implement → Verify → Record → Commit** (plus device install when the project requires it). One fix/feature = one commit, each with its own green verification, version bump, and ledger row. A green verification precedes every commit. User-visible app changes bump the version and update the ledger; docs/CI/tooling-only (non-code) changes do not bump the version and do not need an APK build or device install. Never commit secrets, local config, or generated build output. Never push or tag unless the user asks. Update the single owning document instead of copying rules into multiple files.
 
 ## Playbook version
 
-Current version: **0.3.0** (`version` in `SKILL.md` frontmatter), tracked in [`CHANGELOG.md`](CHANGELOG.md). This skill follows semantic versioning: **PATCH** for fixes/clarifications, **MINOR** for new or changed workflow guidance, **MAJOR** for incompatible process changes. Any edit to `SKILL.md` or `references/` must bump this version and add a changelog entry.
+Current version: **0.4.0** (`version` in `SKILL.md` frontmatter), tracked in [`CHANGELOG.md`](CHANGELOG.md). This skill follows semantic versioning: **PATCH** for fixes/clarifications, **MINOR** for new or changed workflow guidance, **MAJOR** for incompatible process changes. Any edit to `SKILL.md` or `references/` must bump this version and add a changelog entry.

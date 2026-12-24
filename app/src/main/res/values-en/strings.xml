@@ -364,4 +364,8 @@
     <string name="settings_paddle_model_reset_confirm_title">Reset to bundled PaddleOCR model?</string>
     <string name="settings_paddle_model_reset_confirm_body">The imported custom model will be removed. Bundled PP-OCRv5 mobile is used for future OCR.</string>
     <string name="settings_paddle_model_reset_action">Reset model</string>
+
+    <!-- OCR reliability, screen keeper and batch advice -->
+    <string name="notif_scan_stalled">OCR paused to avoid a stall</string>
+    <string name="notif_scan_stalled_body">Recognition stopped responding; progress was saved. Start OCR again to resume from the newest pending photos.</string>
 </resources>

@@ -17,11 +17,22 @@ import com.pocketgallery.R
 import com.pocketgallery.data.ocr.OcrEngineChoice
 import com.pocketgallery.data.ocr.OcrPipeline
 import com.pocketgallery.data.ocr.ScanSummary
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Manual OCR batch (docs/PLAN.md phase 3): resumable — a killed scan resumes
  * because status is persisted per photo; the UI reads live progress from the
  * DB (pending count) + the persisted scan total, not from worker state.
+ *
+ * A watchdog stops the scan if no photo completes for [STALL_TIMEOUT_MS].
  */
 class OcrScanWorker(
     context: Context,
@@ -29,53 +40,82 @@ class OcrScanWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val requested = OcrEngineChoice.fromKey(inputData.getString(KEY_ENGINE))
-        val pipeline = Container.createOcrPipeline(requested)
-        val total = pipeline.pendingCount()
-        Container.settings.setPendingOcrScanTotal(total.toLong())
-        if (total == 0) {
-            Container.settings.setPendingOcrScanTotal(0)
-            return Result.success()
-        }
+        val watchdogScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val requested = OcrEngineChoice.fromKey(inputData.getString(KEY_ENGINE))
+            val pipeline = Container.createOcrPipeline(requested)
+            val total = pipeline.pendingCount()
+            Container.settings.setPendingOcrScanTotal(total.toLong())
+            if (total == 0) {
+                Container.settings.setPendingOcrScanTotal(0)
+                return Result.success()
+            }
 
-        runCatching { setForeground(buildForegroundInfo(0, total)) }
+            runCatching { setForeground(buildForegroundInfo(0, total)) }
 
-        var lastNotified = -1
-        val summary = pipeline.scanAll(
-            onProgress = { done, t ->
-                if (done - lastNotified >= PROGRESS_STEP) {
-                    lastNotified = done
-                    // Notification updates are non-suspending; worker/UI progress
-                    // itself is read from the DB (pending count) — see ScanViewModel.
-                    runCatching { notificationManager().notify(NOTIFICATION_ID, scanningNotification(done, t)) }
+            var lastNotified = -1
+            val lastProgressAt = AtomicLong(System.currentTimeMillis())
+            val stalled = AtomicBoolean(false)
+            val watchdog = watchdogScope.launch {
+                while (isActive) {
+                    delay(WATCHDOG_CHECK_MS)
+                    if (System.currentTimeMillis() - lastProgressAt.get() >= STALL_TIMEOUT_MS) {
+                        stalled.set(true)
+                        break
+                    }
                 }
-            },
-            isCancelled = { isStopped },
-        )
-        if (isStopped) {
-            // User cancelled: drop the foreground notification and bookkeeping
-            // instead of reporting a completed scan.
+            }
+            val summary = pipeline.scanAll(
+                onProgress = { done, t ->
+                    lastProgressAt.set(System.currentTimeMillis())
+                    if (done - lastNotified >= PROGRESS_STEP) {
+                        lastNotified = done
+                        // Notification updates are non-suspending; worker/UI progress
+                        // itself is read from the DB (pending count).
+                        runCatching {
+                            notificationManager().notify(NOTIFICATION_ID, scanningNotification(done, t))
+                        }
+                    }
+                },
+                isCancelled = { isStopped || stalled.get() },
+            )
+            watchdog.cancel()
+            val wasStalled = stalled.get() || summary.stalled
+            if (isStopped || wasStalled) {
+                // User cancelled or the scan stalled: drop the foreground
+                // notification and bookkeeping; RUNNING rows return to NOT_RUN
+                // so the next scan starts from the newest pending photos.
+                OcrRecovery.recoverStaleRows()
+                notificationManager().cancel(NOTIFICATION_ID)
+                if (wasStalled) {
+                    notificationManager().notify(NOTIFICATION_ID, stalledNotification())
+                }
+                return Result.success()
+            }
             Container.settings.setPendingOcrScanTotal(0)
-            notificationManager().cancel(NOTIFICATION_ID)
-            return Result.success()
+            notificationManager().notify(
+                NOTIFICATION_ID,
+                doneNotification(summary),
+            )
+            return Result.success(
+                workDataOf(
+                    KEY_DONE to summary.processed,
+                    KEY_WITH_TEXT to summary.withText,
+                    KEY_WATERMARK to summary.watermarkOnly,
+                    KEY_FAILED to summary.failed,
+                ),
+            )
+        } finally {
+            watchdogScope.cancel()
         }
-        Container.settings.setPendingOcrScanTotal(0)
-        notificationManager().notify(
-            NOTIFICATION_ID,
-            doneNotification(summary),
-        )
-        return Result.success(
-            workDataOf(
-                KEY_DONE to summary.processed,
-                KEY_WITH_TEXT to summary.withText,
-                KEY_WATERMARK to summary.watermarkOnly,
-                KEY_FAILED to summary.failed,
-            ),
-        )
     }
 
     private fun buildForegroundInfo(done: Int, total: Int): ForegroundInfo =
-        ForegroundInfo(NOTIFICATION_ID, scanningNotification(done, total), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        ForegroundInfo(
+            NOTIFICATION_ID,
+            scanningNotification(done, total),
+            android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+        )
 
     private fun scanningNotification(done: Int, total: Int): Notification {
         ensureChannel()
@@ -86,6 +126,16 @@ class OcrScanWorker(
             .setOngoing(true)
             .setSilent(true)
             .setProgress(total, done, false)
+            .build()
+    }
+
+    private fun stalledNotification(): Notification {
+        ensureChannel()
+        return NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle(applicationContext.getString(R.string.notif_scan_stalled))
+            .setContentText(applicationContext.getString(R.string.notif_scan_stalled_body))
+            .setAutoCancel(true)
             .build()
     }
 
@@ -133,10 +183,13 @@ class OcrScanWorker(
         const val KEY_FAILED = "failed"
         const val KEY_ENGINE = "engine"
         private const val PROGRESS_STEP = 5
+        private const val WATCHDOG_CHECK_MS = 10_000L
+        private const val STALL_TIMEOUT_MS = OcrPipeline.STALL_TIMEOUT_MS
 
         /**
          * Auto OCR and manual re-runs share one queue (KEEP = no duplicates).
          * [engine] overrides the default OCR engine for this pass only.
+         * Use [enqueueFresh] when restarting after a stall/cancel.
          */
         fun enqueue(context: Context, engine: OcrEngineChoice? = null) {
             val request = OneTimeWorkRequestBuilder<OcrScanWorker>()
@@ -147,6 +200,20 @@ class OcrScanWorker(
             WorkManager.getInstance(context).enqueueUniqueWork(
                 UNIQUE_WORK,
                 ExistingWorkPolicy.KEEP,
+                request,
+            )
+        }
+
+        /** Replace any finished/stalled work so the user can always restart a scan. */
+        fun enqueueFresh(context: Context, engine: OcrEngineChoice? = null) {
+            val request = OneTimeWorkRequestBuilder<OcrScanWorker>()
+                .apply {
+                    if (engine != null) setInputData(workDataOf(KEY_ENGINE to engine.key))
+                }
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                UNIQUE_WORK,
+                ExistingWorkPolicy.REPLACE,
                 request,
             )
         }

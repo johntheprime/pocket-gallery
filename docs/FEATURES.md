@@ -58,6 +58,26 @@ to avoid display damage.
 
 ---
 
+## F78 — Long-press selection opt-out with pause-aware scrolling (1.16.0 / 146)
+
+**Request.** Make long-press to select an advanced setting so it can be turned
+off; pausing while scrolling (or pressing to stop a fling) should not select.
+
+**Change.**
+- New Advanced switch `longPressSelect` (default on, restored by Restore
+  defaults) in all four locales.
+- `SelectionGesture` accepts `longPressEnabled` and `suppressLongPress` and
+  exposes `canLongPress()`. `GalleryScreen` suppresses long-press selection for
+  a brief cooldown after any scroll gesture, so a pause after scrolling never
+  triggers selection while taps and scrolling keep working. Added
+  `SelectionGestureTest` cases.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## F74 — Restore advanced settings to defaults (1.12.0 / 141)
 
 **Request.** Add a "Restore defaults" action in Settings → Advanced that resets the OCR engine, compression target, dock transparency, and dock item style to factory defaults, with a confirmation dialog to prevent accidental loss.

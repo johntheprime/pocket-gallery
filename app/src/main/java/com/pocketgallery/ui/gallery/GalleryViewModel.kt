@@ -89,6 +89,10 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     val gridColumns: StateFlow<Int> = repo.settings.gridColumns
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GridDensity.LEVELS.first())
 
+    /** Whether a stationary long press starts photo selection. */
+    val longPressSelect: StateFlow<Boolean> = repo.settings.longPressSelect
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
     /** Persisted default engine; prefilled in the manual OCR chooser. */
     val defaultOcrEngine: StateFlow<OcrEngineChoice> = repo.settings.ocrEngine
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OcrEngineChoice.MLKIT)

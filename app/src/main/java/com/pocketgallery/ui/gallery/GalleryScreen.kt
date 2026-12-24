@@ -153,6 +153,7 @@ fun GalleryScreen(
     val photos by vm.photos.collectAsState()
     val defaultOcrEngine by vm.defaultOcrEngine.collectAsState()
     val columns by vm.gridColumns.collectAsState()
+    val longPressSelect by vm.longPressSelect.collectAsState()
     val writeRequest by vm.writeRequest.collectAsState()
     val compressEstimate by vm.compressEstimate.collectAsState()
     val compressProgress by vm.compressProgress.collectAsState()
@@ -489,6 +490,10 @@ fun GalleryScreen(
         val topPadState = rememberUpdatedState(contentTopPx)
         val startPadState = rememberUpdatedState(contentStartPx)
         val openViewerState = rememberUpdatedState(onOpenViewer)
+    val longPressSelectState = rememberUpdatedState(longPressSelect)
+    // A press right after a scroll (e.g. stopping a fling, then pausing) must
+    // not turn into long-press selection; wait for a clean stationary press.
+    var lastScrollEndMs by remember { mutableLongStateOf(0L) }
         // The dock overlays the grid (no opaque bottom bar), so the last rows
         // reserve clearance for the capsule. In selection mode the dock is
         // hidden and the selection bar handles its own insets via padding.
@@ -542,13 +547,18 @@ fun GalleryScreen(
                                     photoCellsNow(topPad, startPad),
                                     selectMode = currentState.selectMode,
                                     selection = currentState.selection,
+                                    longPressEnabled = longPressSelectState.value,
+                                    suppressLongPress = SelectionGesture.suppressLongPressAfterScroll(
+                                        SystemClock.uptimeMillis(),
+                                        lastScrollEndMs,
+                                    ),
                                 )
                                 var deadline = SystemClock.uptimeMillis() +
                                     viewConfiguration.longPressTimeoutMillis
                                 while (true) {
                                     val remaining = deadline - SystemClock.uptimeMillis()
                                     val event = if (
-                                        gesture.state == SelectionGesture.State.PRESSED &&
+                                        gesture.canLongPress() &&
                                         remaining > 0
                                     ) {
                                         withTimeoutOrNull(remaining) { awaitPointerEvent() }
@@ -569,6 +579,9 @@ fun GalleryScreen(
                                     val change = event.changes.firstOrNull { it.id == down.id }
                                         ?: continue
                                     if (!change.pressed) {
+                                        if (gesture.state == SelectionGesture.State.SCROLLING) {
+                                            lastScrollEndMs = SystemClock.uptimeMillis()
+                                        }
                                         val painted =
                                             gesture.state == SelectionGesture.State.PAINTING
                                         val tap = gesture.onUp(change.position.x, change.position.y)
@@ -633,6 +646,9 @@ fun GalleryScreen(
                                         }
                                         else -> break
                                     }
+                                }
+                                if (gesture.state == SelectionGesture.State.SCROLLING) {
+                                    lastScrollEndMs = SystemClock.uptimeMillis()
                                 }
                             }
                         },

@@ -209,6 +209,33 @@ class SelectionGestureTest {
     }
 
     @Test
+    fun `long press can be disabled without breaking taps or scrolling`() {
+        val g = SelectionGesture(touchSlopPx = 12f)
+        g.onDown(50f, 50f, cells, longPressEnabled = false)
+        assertFalse(g.canLongPress())
+        assertNull(g.onLongPress(emptySet()))
+        assertEquals(SelectionGesture.State.PRESSED, g.state)
+        assertEquals(10L, g.onUp(50f, 50f)?.photoId)
+        val g2 = SelectionGesture(touchSlopPx = 12f)
+        g2.onDown(50f, 50f, cells, longPressEnabled = false)
+        assertEquals(SelectionGesture.MoveResult.Scroll, g2.onMove(50f, 90f, cells))
+    }
+
+    @Test
+    fun `pause right after a scroll suppresses long press selection`() {
+        assertTrue(SelectionGesture.suppressLongPressAfterScroll(5_000L, 4_800L))
+        assertFalse(SelectionGesture.suppressLongPressAfterScroll(5_500L, 4_800L))
+        val g = SelectionGesture(touchSlopPx = 12f)
+        g.onDown(
+            50f, 50f, cells,
+            suppressLongPress = SelectionGesture.suppressLongPressAfterScroll(5_000L, 4_800L),
+        )
+        assertFalse(g.canLongPress())
+        assertNull(g.onLongPress(emptySet()))
+        assertEquals(10L, g.onUp(50f, 50f)?.photoId)
+    }
+
+    @Test
     fun `selection mode down on a header keeps tap and scroll available`() {
         val g = SelectionGesture(touchSlopPx = 12f)
         g.onDown(500f, 500f, cells, selectMode = true, selection = setOf(10L))

@@ -91,7 +91,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Persisted default engine; prefilled in the manual OCR chooser. */
     val defaultOcrEngine: StateFlow<OcrEngineChoice> = repo.settings.ocrEngine
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OcrEngineChoice.PADDLE)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OcrEngineChoice.MLKIT)
 
     private val workManager = WorkManager.getInstance(app)
 

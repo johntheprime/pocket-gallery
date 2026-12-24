@@ -4,10 +4,10 @@ import android.content.Context
 
 /** User-selectable OCR engines. */
 enum class OcrEngineChoice(val key: String) {
-    /** Bundled PaddleOCR PP-OCRv5 mobile on ONNX Runtime; works on all phones. */
+    /** Bundled PaddleOCR PP-OCRv5 mobile on ONNX Runtime; works on all phones, slower. */
     PADDLE("paddle"),
 
-    /** Bundled ML Kit Chinese model; kept as the faster legacy alternative. */
+    /** Bundled ML Kit Chinese model; the default engine (faster). */
     MLKIT("mlkit"),
 
     /** Rooted MIUI ContentExtension Paddle OCR; only offered on MIUI devices. */
@@ -27,17 +27,17 @@ object OcrEngines {
     @Suppress("UNUSED_PARAMETER")
     fun available(context: Context): List<OcrEngineChoice> =
         buildList {
-            add(OcrEngineChoice.PADDLE)
             add(OcrEngineChoice.MLKIT)
+            add(OcrEngineChoice.PADDLE)
             if (MiuiSystemOcrEngine.isAvailable()) add(OcrEngineChoice.MIUI)
         }
 
     /** Never run the MIUI engine on a device that does not support it. */
     @Suppress("UNUSED_PARAMETER")
     fun resolve(context: Context, requested: OcrEngineChoice?): OcrEngineChoice {
-        val choice = requested ?: OcrEngineChoice.PADDLE
+        val choice = requested ?: OcrEngineChoice.MLKIT
         return if (choice == OcrEngineChoice.MIUI && !MiuiSystemOcrEngine.isAvailable()) {
-            OcrEngineChoice.PADDLE
+            OcrEngineChoice.MLKIT
         } else {
             choice
         }

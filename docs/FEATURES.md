@@ -49,7 +49,7 @@ the APK does not grow unless the user imports one.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 On-device verification pending.
 
-**Commit.** `PENDING`
+**Commit.** `1fa8acf`
 
 ---
 

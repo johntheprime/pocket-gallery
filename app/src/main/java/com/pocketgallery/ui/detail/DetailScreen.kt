@@ -378,11 +378,6 @@ fun DetailScreen(
                             vm.enterNeighbors()
                         }
                     },
-                    onDetails = {
-                        menuOpen = false
-                        clearOcrSelection()
-                        detailsOpen = !detailsOpen
-                    },
                     onRecognize = {
                         menuOpen = false
                         ocrChooser = true
@@ -587,7 +582,6 @@ private fun ViewerTopBar(
     onMenuDismiss: () -> Unit,
     onBack: () -> Unit,
     onToggleNeighbors: () -> Unit,
-    onDetails: () -> Unit,
     onRecognize: () -> Unit,
 ) {
     Box(
@@ -654,11 +648,6 @@ private fun ViewerTopBar(
                     )
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = onMenuDismiss) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.detail_info)) },
-                        leadingIcon = { Icon(Icons.Default.Info, null) },
-                        onClick = onDetails,
-                    )
                     if (canRecognize) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.detail_recognize_text)) },

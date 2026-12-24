@@ -552,3 +552,17 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release bu
   release permissions and logcat. **Blocked:** MIUI runtime execution and
   re-run-all execution (root revoked for the app; re-run-all resets all photo
   statuses), and non-MIUI device visibility check.
+
+## 1.19.0 — F81
+
+- [x] F81: Photo info shows which OCR engine/model produced saved text
+  (`engine_version` parsed via `OcrEngineAttributionParser`); viewer overflow
+  menu adds "Compare OCR engines" opening a non-destructive comparison sheet
+  (Saved + available engines, cached previews, diff highlight + match %, Copy,
+  Use this result).
+- [ ] F81 Verify-on-device: open a photo with OCR text → Photo info shows the
+  right engine (e.g. PaddleOCR · PP-OCRv5 mobile); overflow → Compare OCR
+  engines auto-runs another engine with progress and working Cancel; switch
+  between Saved / ML Kit / PaddleOCR pills instantly (cached ✓); diff
+  highlight toggle, saved-only strikethrough lines, Copy and "Use this result"
+  (replaces text + updates Photo info engine + search finds new text).

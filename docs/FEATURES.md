@@ -1,3 +1,59 @@
+## F81 — OCR engine attribution and non-destructive result comparison (1.19.0 / 153)
+
+**Request.** Let the user know which OCR engine produced a photo's result, and
+allow comparing OCR results between engines, with a polished UI/UX design.
+
+**Change.**
+- **Attribution in Photo info.** `OcrEngineAttributionParser`
+  (`data/ocr/OcrEngineAttribution.kt`) parses existing
+  `ocr_lines.engine_version` strings (no DB migration) into engine choice,
+  model detail (bundled PP-OCRv5 mobile, custom Paddle model, ML Kit version,
+  MIUI system OCR), and mixed-engine combinations across rows. The viewer's
+  persistent Photo info panel shows an `OCR engine` row (`OcrInfoEngineRow`),
+  or "No saved OCR text" when no lines are stored.
+- **Compare OCR sheet.** New "Compare OCR engines" item in the viewer's
+  top-right overflow menu (below Recognize text; one home for OCR actions,
+  nothing duplicated in Photo info) opens `OcrCompareSheet`
+  (`ui/detail/OcrCompareSheet.kt`, `ModalBottomSheet` with localized context):
+  - Pills with ≥44 dp touch targets for **Saved** plus every engine available
+    on the device (MIUI only on supported devices). Opening the sheet
+    auto-runs the first engine other than the saved one.
+  - Previews run non-destructively via `OcrPreviewRunner` + `OcrTimeout` and
+    `WatermarkFilter` in memory — `ocr_lines`, status and search FTS are never
+    touched while previewing. Results are cached per photo in
+    `OcrCompareController` so switching between `Saved` and already-run
+    engines is instant (check icon marks cached pills).
+  - Running state shows progress + Cancel; timeout/failure offers localized
+    Retry; no-text state explains itself and disables applying an empty
+    result. Re-run button refreshes a cached engine on demand.
+  - `OcrComparison` (pure) aligns lines by exact-line LCS with ordered gap
+    pairing into `UNCHANGED` / `MODIFIED` / `ADDED`, reports saved-only
+    lines, and computes character Dice similarity (0–100%). Summary card shows
+    line/char counts (`Format.count`), run duration, average confidence when
+    available, and a one-line diff summary; differing lines use a single
+    `primaryContainer` highlight (toggleable via a 44 dp Switch row) and
+    saved-only lines are listed below with strikethrough.
+  - Bottom sticky bar (≥48 dp buttons) offers **Copy** (smart line-break join)
+    and **Use this result**, which persists the already-computed preview via
+    `OcrPipeline.persistResult` (shared `writeResult` path writes identical
+    boxes, status, style tag and search FTS without re-running inference),
+    closes the sheet and shows a confirmation snackbar.
+- Strings added in all four locales; interactive prototype
+  `docs/ux-prototype.html` updated (attribution row, Compare OCR sheet, and
+  B41/B42 viewer menu/link parity).
+- Tests: `OcrComparisonTest` (parser, mixed/single summary, line diff,
+  missing lines, empty inputs, similarity bounds) and
+  `OcrCompareControllerTest` (cached switching without re-run, cancel,
+  apply-and-close, timeout/failure state). Version bumped to 1.19.0 (153).
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL
+(`OcrComparisonTest`, `OcrCompareControllerTest`, `LocaleParityTest` green).
+On-device comparison flow pending user verification.
+
+**Commit.** `PENDING`
+
+---
+
 ## F75 — Newest-first dynamic OCR queue (1.13.0 / 143)
 
 **Request.** All OCR processes should start from the latest photo first, even

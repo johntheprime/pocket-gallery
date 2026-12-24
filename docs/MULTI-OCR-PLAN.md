@@ -18,9 +18,10 @@ consequences that are intentionally out of scope for the first ship.
   engines are therefore fine for search, but confidence-based ranking should
   normalize scores per engine: MIUI fragments, Paddle CTC averages and ML Kit
   confidences are not directly comparable.
-- Add an engine-aware helper (e.g. `OcrEngines.describe(version)`) to surface
-  the engine/model in photo info and search debug surfaces instead of raw
-  `engine_version` strings.
+- `OcrEngineAttributionParser` (`data/ocr/OcrEngineAttribution.kt`) parses
+  `engine_version` into an engine/model attribution (custom Paddle models,
+  ML Kit model version, MIUI Paddle, mixed-engine photos); photo Info surfaces
+  it via `OcrInfoEngineRow`. Future search debug surfaces can reuse it.
 
 ## 2. Search, filters and ranking
 
@@ -74,9 +75,9 @@ consequences that are intentionally out of scope for the first ship.
 
 ## 5. UX follow-ups
 
-- Surface the active engine/model in Settings and in photo Info (e.g. "OCR:
-  PaddleOCR PP-OCRv5 · custom") and make the engine sheet reachable from search
-  empty states.
+- Surface the active engine/model in Settings and make the engine sheet
+  reachable from search empty states. (Photo Info already shows the saved
+  result's engine/model via `OcrInfoEngineRow` as of F81.)
 - Per-engine behavior hints: MIUI option is hidden on non-MIUI devices and
   resolves to Paddle if requested via an old preference, imported backup or
   worker input. Keep that invariant in all new call sites.

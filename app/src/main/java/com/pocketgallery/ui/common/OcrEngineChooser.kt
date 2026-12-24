@@ -37,6 +37,13 @@ fun OcrEngineChoice.labelRes(): Int = when (this) {
 }
 
 @StringRes
+fun OcrEngineChoice.shortLabelRes(): Int = when (this) {
+    OcrEngineChoice.PADDLE -> R.string.ocr_engine_short_paddle
+    OcrEngineChoice.MLKIT -> R.string.ocr_engine_short_mlkit
+    OcrEngineChoice.MIUI -> R.string.ocr_engine_short_miui
+}
+
+@StringRes
 fun OcrEngineChoice.summaryRes(): Int = when (this) {
     OcrEngineChoice.PADDLE -> R.string.ocr_engine_paddle_summary
     OcrEngineChoice.MLKIT -> R.string.ocr_engine_mlkit_summary

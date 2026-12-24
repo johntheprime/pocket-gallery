@@ -97,4 +97,67 @@ class OcrClipboardTest {
         assertFalse(OcrSmartJoin.isHardBreak("这是一句，", "接下来的内容", geometryHardBreak = true))
         assertFalse(OcrSmartJoin.isHardBreak("hyphenated-", "word continues", geometryHardBreak = true))
     }
+
+    @Test
+    fun `much shorter former line signals a line break before a long line`() {
+        assertTrue(OcrSmartJoin.isMuchShorter("Title", "This is the long first line of a paragraph"))
+        assertTrue(
+            OcrSmartJoin.isHardBreak(
+                "发票",
+                "这是一段更长的正文内容，需要另起一行显示",
+                geometryHardBreak = false,
+            ),
+        )
+        assertEquals(
+            "标题\n这是一段更长的正文内容，需要另起一行显示",
+            OcrClipboard.allLines(listOf("标题", "这是一段更长的正文内容，需要另起一行显示")),
+        )
+    }
+
+    @Test
+    fun `shorter next line with sentence punctuation joins the current line`() {
+        assertTrue(OcrSmartJoin.isSentenceTail(
+            "The quick brown fox jumps over the lazy",
+            "dog.",
+        ))
+        assertFalse(
+            OcrSmartJoin.isHardBreak(
+                "The quick brown fox jumps over the lazy",
+                "dog.",
+                geometryHardBreak = true,
+            ),
+        )
+        assertEquals(
+            "The quick brown fox jumps over the lazy dog.",
+            OcrClipboard.allLines(listOf("The quick brown fox jumps over the lazy", "dog.")),
+        )
+        // Chinese, full-width punctuation and trailing quote.
+        assertEquals(
+            "这是一个较长的句子被识别分成两行并显示。",
+            OcrClipboard.allLines(listOf("这是一个较长的句子被识别分成两行", "并显示。")),
+        )
+        assertEquals(
+            "He said hello.”",
+            OcrClipboard.allLines(listOf("He said", "hello.”")),
+        )
+    }
+
+    @Test
+    fun `sentence tail never joins list markers or side-by-side columns`() {
+        assertTrue(
+            OcrSmartJoin.isHardBreak(
+                "A long explanatory line before the list",
+                "1. First item.",
+                geometryHardBreak = true,
+            ),
+        )
+        assertTrue(
+            OcrSmartJoin.isHardBreak(
+                "A long explanatory line before the list",
+                "Short cell.",
+                geometryHardBreak = true,
+                sideBySide = true,
+            ),
+        )
+    }
 }

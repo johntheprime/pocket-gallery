@@ -25,9 +25,10 @@ object OcrSmartJoin {
     )
     private val circledNumber = Regex("""^[①-⑳⑴-⒇⒈-⒛㈠-㈩].*$""")
 
-    private const val SENTENCE_ENDINGS = "。！？!?；;：:…."
+    // Sentence-ending punctuation across the languages OCR commonly sees.
+    private const val SENTENCE_ENDINGS = "。！？!?；;：:….．｡،؛؟။"
     private const val CONTINUATION_ENDINGS = ",，、-–—/／([{（【「『《〈"
-    private const val TRAILING_QUOTES = "”’\"'」』】》〉"
+    private const val TRAILING_QUOTES = "”’\"'」』】》〉）)"
 
     private fun trimmedLength(text: String): Int {
         val t = text.trim()
@@ -76,14 +77,33 @@ object OcrSmartJoin {
         return kotlin.math.abs(a - b) <= LENGTH_TOLERANCE
     }
 
+    /** A much shorter line followed by a long one starts a new line/paragraph. */
+    fun isMuchShorter(prev: String, next: String): Boolean {
+        val a = trimmedLength(prev)
+        val b = trimmedLength(next)
+        return b - a >= 6 && a * 2 <= b
+    }
+
+    /**
+     * A shorter next line that ends with sentence punctuation completes the
+     * current (longer) line — the last wrapped line of a sentence.
+     */
+    fun isSentenceTail(prev: String, next: String): Boolean {
+        val a = trimmedLength(prev)
+        val b = trimmedLength(next)
+        return a >= MIN_LONG_LINE_CHARS && b < a &&
+            endsSentence(next) && !endsSentence(prev)
+    }
+
     /**
      * Final break decision for two consecutive OCR lines.
      *
-     * Hard rules win over geometry: side-by-side cells never join; short lines
-     * stay alone; a numbered/bulleted list item starts a new line; sentence
-     * punctuation ends a paragraph. Continuation punctuation and similar line
-     * lengths join even when geometry would have inserted a break. Otherwise
-     * the geometry decision is kept.
+     * Hard rules win over geometry: side-by-side cells never join; a much
+     * shorter line before a long one starts a new line; a numbered/bulleted
+     * list item starts a new line; a short line ending sentence punctuation
+     * after a longer line continues it (no break). Continuation punctuation
+     * and similar line lengths also join even when geometry inserted a break.
+     * Otherwise the geometry decision is kept.
      */
     fun isHardBreak(
         prevText: String,
@@ -95,10 +115,12 @@ object OcrSmartJoin {
         val next = nextText.trim()
         if (prev.isEmpty() || next.isEmpty()) return true
         if (sideBySide) return true
-        if (isShort(prev) || isShort(next)) return true
         if (startsListMarker(next)) return true
-        if (endsSentence(prev)) return true
         if (endsContinuation(prev)) return false
+        if (isMuchShorter(prev, next)) return true
+        if (isSentenceTail(prev, next)) return false
+        if (isShort(prev) || isShort(next)) return true
+        if (endsSentence(prev)) return true
         if (similarLength(prev, next)) return false
         return geometryHardBreak
     }

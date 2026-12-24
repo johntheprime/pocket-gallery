@@ -11,6 +11,10 @@ import com.pocketgallery.Container
 import com.pocketgallery.LocaleManager
 import com.pocketgallery.R
 import com.pocketgallery.data.compress.OriginalsSummary
+import com.pocketgallery.data.detection.YoloModelInfo
+import com.pocketgallery.data.detection.YoloModelStore
+import com.pocketgallery.data.embedding.ClipModelInfo
+import com.pocketgallery.data.embedding.ClipModelStore
 import com.pocketgallery.data.media.Blocklist
 import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.data.ocr.OcrEngineChoice
@@ -23,6 +27,7 @@ import com.pocketgallery.data.settings.CompressionSettings
 import com.pocketgallery.data.settings.DockItemStyle
 import com.pocketgallery.data.settings.DockSettings
 import com.pocketgallery.data.settings.LanguageStore
+import com.pocketgallery.detection.ObjectIndexWorker
 import com.pocketgallery.embedding.EmbeddingIndexWorker
 import com.pocketgallery.ocr.OcrScanWorker
 import kotlinx.coroutines.Dispatchers
@@ -209,8 +214,24 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val importingModelState = MutableStateFlow(false)
     val importingModel: StateFlow<Boolean> = importingModelState
 
+    /** Active replaceable semantic model (bundled or validated custom import). */
+    private val clipModelInfoState = MutableStateFlow<ClipModelInfo?>(null)
+    val clipModelInfo: StateFlow<ClipModelInfo?> = clipModelInfoState
+
+    private val clipImportingState = MutableStateFlow(false)
+    val clipImporting: StateFlow<Boolean> = clipImportingState
+
+    /** Optional imported YOLO detector; null means object search is off. */
+    private val yoloModelInfoState = MutableStateFlow<YoloModelInfo?>(null)
+    val yoloModelInfo: StateFlow<YoloModelInfo?> = yoloModelInfoState
+
+    private val yoloImportingState = MutableStateFlow(false)
+    val yoloImporting: StateFlow<Boolean> = yoloImportingState
+
     init {
         refreshPaddleModelInfo()
+        refreshClipModelInfo()
+        refreshYoloModelInfo()
     }
 
     private fun refreshPaddleModelInfo() {
@@ -246,6 +267,107 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun refreshClipModelInfo() {
+        viewModelScope.launch {
+            clipModelInfoState.value = withContext(Dispatchers.IO) {
+                runCatching { ClipModelStore.activeInfo(appContext) }.getOrNull()
+            }
+        }
+    }
+
+    private fun refreshYoloModelInfo() {
+        viewModelScope.launch {
+            yoloModelInfoState.value = withContext(Dispatchers.IO) {
+                runCatching { YoloModelStore.activeInfo(appContext) }.getOrNull()
+            }
+        }
+    }
+
+    /** Validate and install a user-supplied MobileCLIP bundle (image.onnx, text.onnx, tokenizer.json). */
+    fun importClipModel(uri: Uri) {
+        if (clipImportingState.value) return
+        clipImportingState.value = true
+        viewModelScope.launch {
+            try {
+                EmbeddingIndexWorker.cancel(appContext)
+                val info = withContext(Dispatchers.IO) {
+                    ClipModelStore.importZip(appContext, uri)
+                }
+                Container.embeddingEngine.close()
+                clipModelInfoState.value = info
+                EmbeddingIndexWorker.enqueueReplace(appContext)
+                notify(R.string.settings_clip_model_import_done, listOf(info.label))
+            } catch (e: Exception) {
+                clipModelInfoState.value = withContext(Dispatchers.IO) {
+                    runCatching { ClipModelStore.activeInfo(appContext) }.getOrNull()
+                }
+                notify(
+                    R.string.settings_clip_model_import_failed,
+                    listOf(e.message ?: e.javaClass.simpleName),
+                )
+            } finally {
+                clipImportingState.value = false
+            }
+        }
+    }
+
+    /** Remove the custom semantic model and rebuild the index with bundled MobileCLIP. */
+    fun resetClipModel() {
+        viewModelScope.launch {
+            EmbeddingIndexWorker.cancel(appContext)
+            withContext(Dispatchers.IO) { ClipModelStore.reset(appContext) }
+            Container.embeddingEngine.close()
+            clipModelInfoState.value = withContext(Dispatchers.IO) {
+                runCatching { ClipModelStore.activeInfo(appContext) }.getOrNull()
+            }
+            EmbeddingIndexWorker.enqueueReplace(appContext)
+            notify(R.string.settings_clip_model_reset_done)
+        }
+    }
+
+    /** Validate and install a user-supplied YOLO detector (yolo.onnx, labels.txt). */
+    fun importYoloModel(uri: Uri) {
+        if (yoloImportingState.value) return
+        yoloImportingState.value = true
+        viewModelScope.launch {
+            try {
+                ObjectIndexWorker.cancel(appContext)
+                val info = withContext(Dispatchers.IO) {
+                    YoloModelStore.importZip(appContext, uri)
+                }
+                Container.yoloDetector.close()
+                withContext(Dispatchers.IO) { Container.objectPipeline.clearIndex() }
+                yoloModelInfoState.value = info
+                ObjectIndexWorker.enqueueReplace(appContext)
+                notify(R.string.settings_yolo_model_import_done, listOf(info.label))
+            } catch (e: Exception) {
+                yoloModelInfoState.value = withContext(Dispatchers.IO) {
+                    runCatching { YoloModelStore.activeInfo(appContext) }.getOrNull()
+                }
+                notify(
+                    R.string.settings_yolo_model_import_failed,
+                    listOf(e.message ?: e.javaClass.simpleName),
+                )
+            } finally {
+                yoloImportingState.value = false
+            }
+        }
+    }
+
+    /** Remove the imported YOLO detector and its object index. */
+    fun resetYoloModel() {
+        viewModelScope.launch {
+            ObjectIndexWorker.cancel(appContext)
+            withContext(Dispatchers.IO) { YoloModelStore.reset(appContext) }
+            Container.yoloDetector.close()
+            withContext(Dispatchers.IO) { Container.objectPipeline.clearIndex() }
+            yoloModelInfoState.value = withContext(Dispatchers.IO) {
+                runCatching { YoloModelStore.activeInfo(appContext) }.getOrNull()
+            }
+            notify(R.string.settings_yolo_model_reset_done)
+        }
+    }
+
     /** Remove the custom model and fall back to the bundled PP-OCRv5 mobile set. */
     fun resetPaddleModel() {
         viewModelScope.launch {
@@ -260,15 +382,29 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     /** Restore all advanced settings to factory defaults. */
     fun restoreDefaults() {
         viewModelScope.launch {
+            EmbeddingIndexWorker.cancel(appContext)
+            ObjectIndexWorker.cancel(appContext)
             repo.settings.setOcrEngine(OcrEngineChoice.MLKIT)
             repo.settings.setLongPressSelect(true)
             repo.settings.setCompressionTargetKb(100)
             repo.settings.setDockTransparencyPercent(50)
             repo.settings.setDockItemStyle(DockItemStyle.ICON_AND_LABEL)
-            withContext(Dispatchers.IO) { PaddleModelStore.reset(appContext) }
+            withContext(Dispatchers.IO) {
+                PaddleModelStore.reset(appContext)
+                ClipModelStore.reset(appContext)
+                YoloModelStore.reset(appContext)
+                Container.objectPipeline.clearIndex()
+            }
+            Container.embeddingEngine.close()
+            Container.yoloDetector.close()
             modelInfoState.value = withContext(Dispatchers.IO) {
                 runCatching { PaddleModelStore.activeInfo(appContext) }.getOrNull()
             }
+            clipModelInfoState.value = withContext(Dispatchers.IO) {
+                runCatching { ClipModelStore.activeInfo(appContext) }.getOrNull()
+            }
+            yoloModelInfoState.value = null
+            EmbeddingIndexWorker.enqueueReplace(appContext)
             notify(R.string.settings_restore_defaults_done)
         }
     }

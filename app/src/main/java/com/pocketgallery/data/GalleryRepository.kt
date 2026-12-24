@@ -6,10 +6,12 @@ import android.provider.MediaStore
 import com.pocketgallery.data.db.AppDatabase
 import com.pocketgallery.data.db.PagedIds
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.detection.YoloModelStore
 import com.pocketgallery.data.embedding.EmbeddingEngine
 import com.pocketgallery.data.embedding.EmbeddingRetry
 import com.pocketgallery.data.embedding.OnnxEmbeddingEngine
 import com.pocketgallery.data.embedding.VectorMath
+import com.pocketgallery.data.search.ObjectQueryMatcher
 import com.pocketgallery.data.media.Blocklist
 import com.pocketgallery.data.media.MediaStoreIndexer
 import com.pocketgallery.data.media.MediaStoreRow
@@ -47,6 +49,7 @@ class GalleryRepository(
     private val photoDao = db.photoDao()
     private val searchDao = db.searchDao()
     private val embeddingDao = db.embeddingDao()
+    private val objectDao = db.photoObjectDao()
     private val docWriter = SearchDocWriter(photoDao, searchDao)
 
     private val indexer by lazy {
@@ -95,7 +98,8 @@ class GalleryRepository(
         photoDao.observePhotosChanged(),
         searchDao.observeSearchDocsChanged(),
         embeddingDao.observeEmbeddingsChanged(),
-    ) { _, _, _ -> Unit }.drop(1)
+        objectDao.observeScansChanged(),
+    ) { _, _, _, _ -> Unit }.drop(1)
 
     // --- gallery ----------------------------------------------------------
 
@@ -130,55 +134,92 @@ class GalleryRepository(
     }
 
     /**
-     * Exact (FTS) and semantic-only (CLIP text->image) search results, kept
-     * apart so the UI can show what actually matched in the text. A photo that
-     * matched lexically stays in [FusedSearchResults.exact] even when its
-     * embedding also scores well.
+     * Three result groups kept distinct so the UI can show why each matched:
+     * - [FusedSearchResults.exact]: OCR/filename/album FTS hits
+     * - [FusedSearchResults.related]: semantic-only CLIP hits with cosine score
+     * - [FusedSearchResults.objects]: YOLO-detected objects matching the query,
+     *   with detector confidence (never mixed into the cosine scale)
      *
-     * Falls back to FTS-only when the embedding engine/index is unavailable or
-     * the query uses a script the bundled tokenizer cannot encode.
+     * Each section falls back independently: no model/index just means that
+     * section is empty, never that the other sections disappear.
      */
     suspend fun searchFused(query: String): FusedSearchResults {
         val exact = search(query)
-        val lexicalOnly = FusedSearchResults(exact = exact)
-        // Han queries are mapped to English concepts before embedding; queries
-        // with no recognised concept (or kana/Hangul) stay lexical.
-        val semanticText = SearchQuery.semanticText(query) ?: return lexicalOnly
-        val engine = embeddingEngine ?: return lexicalOnly
-        if (!engine.isAvailable()) return lexicalOnly
-        val semantic = semanticPhotoIds(semanticText, engine) ?: return lexicalOnly
-        if (semantic.isEmpty()) return lexicalOnly
-
-        // Semantic hits are already score-descending; drop the photos the text
-        // search found (they are listed above) and any duplicate ids.
-        val relatedIds = SearchSections.relatedIds(
-            exactIds = exact.mapTo(HashSet(exact.size)) { it.id },
-            semanticIds = semantic.map { it.id },
-        )
-        if (relatedIds.isEmpty()) return lexicalOnly
-        // Room's IN query does not preserve order; rebuild in score order and
-        // keep each photo's cosine so the grid can show it.
-        val scoreById = semantic.associate { it.id to it.score }
-        val byId = photos(relatedIds).associateBy { it.id }
-        val related = relatedIds.mapNotNull { id ->
-            val photo = byId[id]?.takeIf { it.backupOfPhotoId == null } ?: return@mapNotNull null
-            SimilarPhoto(photo, scoreById[id] ?: 0f)
+        val exactIds = exact.mapTo(HashSet(exact.size)) { it.id }
+        val semanticText = SearchQuery.semanticText(query)
+        var related: List<SimilarPhoto> = emptyList()
+        val engine = embeddingEngine
+        if (semanticText != null && engine != null && engine.isAvailable()) {
+            val semantic = semanticPhotoIds(semanticText, engine)
+            if (!semantic.isNullOrEmpty()) {
+                // Semantic hits are already score-descending; drop the photos
+                // the text search found and any duplicate ids.
+                val relatedIds = SearchSections.relatedIds(
+                    exactIds = exactIds,
+                    semanticIds = semantic.map { it.id },
+                )
+                // Room's IN query does not preserve order; rebuild in score order.
+                val scoreById = semantic.associate { it.id to it.score }
+                val byId = photos(relatedIds).associateBy { it.id }
+                related = relatedIds.mapNotNull { id ->
+                    val photo = byId[id]?.takeIf { it.backupOfPhotoId == null } ?: return@mapNotNull null
+                    SimilarPhoto(photo, scoreById[id] ?: 0f)
+                }
+            }
         }
-        if (related.isEmpty()) return lexicalOnly
-        return FusedSearchResults(exact = exact, related = related)
+        val takenIds = exactIds + related.mapTo(HashSet(related.size)) { it.photo.id }
+        val objects = objectMatches(query, semanticText, takenIds)
+        return FusedSearchResults(exact = exact, related = related, objects = objects)
+    }
+
+    /** Object-label hits for queries naming a class the installed detector knows. */
+    private suspend fun objectMatches(
+        query: String,
+        semanticText: String?,
+        excludeIds: Set<Long>,
+    ): List<SimilarPhoto> = withContext(Dispatchers.IO) {
+        val version = runCatching { YoloModelStore.activeInfo(context)?.version }.getOrNull()
+            ?: return@withContext emptyList()
+        val labels = objectDao.distinctLabels(version)
+        if (labels.isEmpty()) return@withContext emptyList()
+        val matchedLabels = buildList {
+            addAll(ObjectQueryMatcher.matchingLabels(query, labels))
+            if (semanticText != null && semanticText != query) {
+                addAll(ObjectQueryMatcher.matchingLabels(semanticText, labels))
+            }
+        }.distinct()
+        if (matchedLabels.isEmpty()) return@withContext emptyList()
+        val hits = objectDao.matchLabels(matchedLabels, version, OBJECT_TOP_K)
+        // Ordered by score desc; keep each photo once at its best confidence.
+        val scoreByPhoto = LinkedHashMap<Long, Float>()
+        for (hit in hits) {
+            if (hit.photoId in excludeIds) continue
+            if (hit.photoId !in scoreByPhoto) scoreByPhoto[hit.photoId] = hit.score
+        }
+        if (scoreByPhoto.isEmpty()) return@withContext emptyList()
+        val orderedIds = scoreByPhoto.keys.toList()
+        val byId = photos(orderedIds).associateBy { it.id }
+        orderedIds.mapNotNull { id ->
+            val photo = byId[id]?.takeIf { it.backupOfPhotoId == null && !it.isVideo }
+                ?: return@mapNotNull null
+            SimilarPhoto(photo, scoreByPhoto[id] ?: 0f)
+        }
     }
 
     /**
-     * Two search result sets: photos whose text/filename/album matched, and
-     * photos that only the semantic half ranked (with their cosine scores).
-     * `all` is the viewer order.
+     * Search result sets: lexical [exact] hits, semantic-only [related] hits
+     * (CLIP cosine), and [objects] detected by YOLO (confidence). `all` is the
+     * viewer order.
      */
     data class FusedSearchResults(
         val exact: List<PhotoEntity> = emptyList(),
         val related: List<SimilarPhoto> = emptyList(),
+        val objects: List<SimilarPhoto> = emptyList(),
     ) {
-        val all: List<PhotoEntity> get() = exact + related.map { it.photo }
-        val isEmpty: Boolean get() = exact.isEmpty() && related.isEmpty()
+        val all: List<PhotoEntity>
+            get() = exact + related.map { it.photo } + objects.map { it.photo }
+        val isEmpty: Boolean
+            get() = exact.isEmpty() && related.isEmpty() && objects.isEmpty()
     }
 
     private suspend fun semanticPhotoIds(query: String, engine: EmbeddingEngine): List<VectorMath.ScoredId>? =
@@ -336,7 +377,7 @@ class GalleryRepository(
 
     fun observePendingEmbeddingCount(): Flow<Int> =
         embeddingDao.observePendingCount(
-            OnnxEmbeddingEngine.MODEL_VERSION,
+            embeddingEngine?.modelVersion ?: OnnxEmbeddingEngine.MODEL_VERSION,
             EmbeddingRetry.MAX_ATTEMPTS,
         )
 
@@ -350,6 +391,7 @@ class GalleryRepository(
         const val DB_CHUNK = 900
         const val SEMANTIC_TOP_K = 60
         const val SEMANTIC_MIN_SCORE = 0.16f
+        const val OBJECT_TOP_K = 60
         const val SIMILAR_MIN_SCORE = 0.78f
         const val SIMILAR_RELATIVE_MIN = 0.88f
         /** Grouped "Find similar" grid: explore down to the viewer slider floor. */

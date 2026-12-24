@@ -7,11 +7,14 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.pocketgallery.data.db.dao.EmbeddingDao
 import com.pocketgallery.data.db.dao.OcrLineDao
 import com.pocketgallery.data.db.dao.PhotoDao
+import com.pocketgallery.data.db.dao.PhotoObjectDao
 import com.pocketgallery.data.db.dao.SearchDao
 import com.pocketgallery.data.db.entity.EmbeddingFailureEntity
 import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEmbeddingEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.db.entity.PhotoObjectEntity
+import com.pocketgallery.data.db.entity.PhotoObjectScanEntity
 import com.pocketgallery.data.db.entity.SearchDocEntity
 import com.pocketgallery.data.db.entity.SearchIndexEntity
 
@@ -177,6 +180,46 @@ object DbMigrations {
         }
     }
 
+    /** v12 adds optional YOLO object detections and per-photo scan status. */
+    private val MIGRATION_11_12 = object : Migration(11, 12) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS photo_objects (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    photoId INTEGER NOT NULL,
+                    label TEXT NOT NULL,
+                    confidence REAL NOT NULL,
+                    x1 REAL NOT NULL,
+                    y1 REAL NOT NULL,
+                    x2 REAL NOT NULL,
+                    y2 REAL NOT NULL,
+                    detectorVersion TEXT NOT NULL,
+                    FOREIGN KEY(photoId) REFERENCES photos(id) ON DELETE CASCADE
+                )
+                """.trimIndent(),
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_photo_objects_photoId ON photo_objects(photoId)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_photo_objects_label ON photo_objects(label)")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_photo_objects_detectorVersion ON photo_objects(detectorVersion)",
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS photo_object_scans (
+                    photoId INTEGER NOT NULL,
+                    detectorVersion TEXT NOT NULL,
+                    attempts INTEGER NOT NULL,
+                    lastAttemptMs INTEGER NOT NULL,
+                    error TEXT,
+                    PRIMARY KEY(photoId),
+                    FOREIGN KEY(photoId) REFERENCES photos(id) ON DELETE CASCADE
+                )
+                """.trimIndent(),
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
@@ -188,10 +231,11 @@ object DbMigrations {
         MIGRATION_8_9,
         MIGRATION_9_10,
         MIGRATION_10_11,
+        MIGRATION_11_12,
     )
 }
 
-/** Schema v11 (F68 drops legacy video rows). */
+/** Schema v12 (object detections + scans; v11 dropped legacy video rows). */
 @Database(
     entities = [
         PhotoEntity::class,
@@ -200,8 +244,10 @@ object DbMigrations {
         SearchIndexEntity::class,
         PhotoEmbeddingEntity::class,
         EmbeddingFailureEntity::class,
+        PhotoObjectEntity::class,
+        PhotoObjectScanEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -209,4 +255,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun ocrLineDao(): OcrLineDao
     abstract fun searchDao(): SearchDao
     abstract fun embeddingDao(): EmbeddingDao
+    abstract fun photoObjectDao(): PhotoObjectDao
 }

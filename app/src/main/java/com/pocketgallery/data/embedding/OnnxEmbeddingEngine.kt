@@ -16,39 +16,35 @@ import java.nio.LongBuffer
 /**
  * MobileCLIP-S0 ONNX Runtime engine (image + text). Fully offline.
  *
- * Model assets (bundled):
- * - models/mobileclip_s0_image.onnx
- * - models/mobileclip_s0_text.onnx
- * - models/bpe_vocab.json
- * - models/bpe_merges.txt
- *
- * If assets are missing, [isAvailable] returns false and embed calls throw.
+ * Loads the active model from [ClipModelStore]: the bundled assets
+ * (`assets/models/...`) by default, or a validated custom bundle imported in
+ * Settings → Advanced (image.onnx, text.onnx, tokenizer.json). Sessions reload
+ * automatically when the active model version changes.
  */
 class OnnxEmbeddingEngine(
     private val appContext: Context,
-    override val modelVersion: String = MODEL_VERSION,
 ) : EmbeddingEngine {
 
-    override val dim: Int = 512
+    override val dim: Int get() = activeInfo()?.dim ?: ClipModelStore.BUNDLED_DIM
+
+    override val modelVersion: String get() = activeInfo()?.version ?: MODEL_VERSION
 
     /**
-     * Model files + recipe identity derived from the APK's zip entries (sizes
-     * only, no decompression). Empty when the image asset is absent.
+     * Identity of the active model files + preprocessing/codec recipe. The
+     * bundled label is unchanged from the shipped build (no silent re-index);
+     * a custom bundle adds its content-hash version so any replacement
+     * invalidates rows even when sizes match.
      */
-    override val fingerprint: String by lazy {
-        val vision = resolveImageModel() ?: return@lazy ""
-        EmbeddingFingerprint.compute(
-            visionModelBytes = assetLength(vision),
-            textModelBytes = assetLength(TEXT_MODEL),
-            tokenizerBytes = assetLength(TOKENIZER),
-        )
-    }
-
-    private fun assetLength(asset: String): Long = runCatching {
-        java.util.zip.ZipFile(appContext.packageCodePath).use { zip ->
-            zip.getEntry("assets/$asset")?.size ?: 0L
+    override val fingerprint: String
+        get() {
+            val info = activeInfo() ?: return ""
+            return EmbeddingFingerprint.compute(
+                visionModelBytes = info.imageBytes,
+                textModelBytes = info.textBytes,
+                tokenizerBytes = info.tokenizerBytes,
+                variant = if (info.custom) info.version else "",
+            )
         }
-    }.getOrDefault(0L)
 
     private val env: OrtEnvironment? = try {
         OrtEnvironment.getEnvironment()
@@ -56,6 +52,9 @@ class OnnxEmbeddingEngine(
         null
     }
 
+    private val sessionLock = Any()
+    @Volatile
+    private var loadedVersion: String? = null
     @Volatile
     private var imageSession: OrtSession? = null
     @Volatile
@@ -63,19 +62,10 @@ class OnnxEmbeddingEngine(
     @Volatile
     private var tokenizer: ClipTokenizer? = null
 
-    private val imageLock = Any()
-    private val textLock = Any()
+    private fun activeInfo(): ClipModelInfo? =
+        runCatching { ClipModelStore.activeInfo(appContext) }.getOrNull()
 
-    private fun resolveImageModel(): String? = IMAGE_MODEL_CANDIDATES.firstOrNull { hasAsset(it) }
-
-    override fun isAvailable(): Boolean = resolveImageModel() != null && hasAsset(TEXT_MODEL)
-
-    private fun hasAsset(name: String): Boolean = try {
-        appContext.assets.open(name).close()
-        true
-    } catch (_: Throwable) {
-        false
-    }
+    override fun isAvailable(): Boolean = activeInfo() != null
 
     private fun sessionOptions(): OrtSession.SessionOptions =
         OrtSession.SessionOptions().apply {
@@ -84,14 +74,25 @@ class OnnxEmbeddingEngine(
             try { setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT) } catch (_: Throwable) {}
         }
 
+    /** Drops cached sessions when the active model changed. Caller holds [sessionLock]. */
+    private fun syncVersionLocked(): ClipModelInfo {
+        val info = activeInfo() ?: error("No image embedding model asset found")
+        if (loadedVersion != info.version) {
+            closeLocked()
+            loadedVersion = info.version
+        }
+        return info
+    }
+
     private fun ensureImageSession(): OrtSession {
         imageSession?.let { return it }
-        synchronized(imageLock) {
+        synchronized(sessionLock) {
             imageSession?.let { return it }
+            syncVersionLocked()
             val e = env ?: error("ONNX Runtime unavailable")
-            val model = resolveImageModel() ?: error("No image embedding model asset found")
-            val bytes = appContext.assets.open(model).use { it.readBytes() }
-            Log.d(TAG, "loading image model $model")
+            val bytes = ClipModelStore.loadImageBytes(appContext)
+                ?: error("No image embedding model asset found")
+            Log.d(TAG, "loading image model version=$loadedVersion")
             val session = e.createSession(bytes, sessionOptions())
             imageSession = session
             return session
@@ -100,10 +101,12 @@ class OnnxEmbeddingEngine(
 
     private fun ensureTextSession(): OrtSession {
         textSession?.let { return it }
-        synchronized(textLock) {
+        synchronized(sessionLock) {
             textSession?.let { return it }
+            syncVersionLocked()
             val e = env ?: error("ONNX Runtime unavailable")
-            val bytes = appContext.assets.open(TEXT_MODEL).use { it.readBytes() }
+            val bytes = ClipModelStore.loadTextBytes(appContext)
+                ?: error("No text embedding model asset found")
             val session = e.createSession(bytes, sessionOptions())
             textSession = session
             return session
@@ -112,9 +115,12 @@ class OnnxEmbeddingEngine(
 
     private fun ensureTokenizer(): ClipTokenizer {
         tokenizer?.let { return it }
-        synchronized(textLock) {
+        synchronized(sessionLock) {
             tokenizer?.let { return it }
-            val t = ClipTokenizer.fromAssets(appContext, tokenizerJsonAsset = TOKENIZER)
+            syncVersionLocked()
+            val json = ClipModelStore.loadTokenizerJson(appContext)
+                ?: error("No tokenizer asset found")
+            val t = ClipTokenizer.fromJson(json)
             tokenizer = t
             return t
         }
@@ -154,7 +160,11 @@ class OnnxEmbeddingEngine(
                 require(VectorMath.isUsableImageEmbedding(vector)) {
                     "Invalid image embedding (norm=$norm max=${vector.maxOfOrNull { kotlin.math.abs(it) }})"
                 }
-                return EmbeddingResult(VectorMath.normalize(vector), vector.size, modelVersion)
+                return EmbeddingResult(
+                    VectorMath.normalize(vector),
+                    vector.size,
+                    loadedVersion ?: modelVersion,
+                )
             }
         }
     }
@@ -174,7 +184,11 @@ class OnnxEmbeddingEngine(
                 // Text embeddings are not unit length (norm ~10); only the
                 // shape/dominance checks apply.
                 require(VectorMath.isSaneEmbedding(vector)) { "Invalid text embedding" }
-                return@withContext EmbeddingResult(VectorMath.normalize(vector), vector.size, modelVersion)
+                return@withContext EmbeddingResult(
+                    VectorMath.normalize(vector),
+                    vector.size,
+                    loadedVersion ?: modelVersion,
+                )
             }
         }
     }
@@ -248,19 +262,22 @@ class OnnxEmbeddingEngine(
 
     override fun newSession(): EmbeddingEngine {
         // New instance with its own ONNX sessions (thread-safe per worker).
-        return OnnxEmbeddingEngine(appContext, modelVersion)
+        return OnnxEmbeddingEngine(appContext)
     }
 
     override fun close() {
-        synchronized(imageLock) {
-            try { imageSession?.close() } catch (_: Throwable) {}
-            imageSession = null
+        synchronized(sessionLock) {
+            closeLocked()
+            loadedVersion = null
         }
-        synchronized(textLock) {
-            try { textSession?.close() } catch (_: Throwable) {}
-            textSession = null
-            tokenizer = null
-        }
+    }
+
+    private fun closeLocked() {
+        runCatching { imageSession?.close() }
+        imageSession = null
+        runCatching { textSession?.close() }
+        textSession = null
+        tokenizer = null
     }
 
     companion object {

@@ -488,6 +488,16 @@ fun SettingsScreen(
                             enabled = !importingModel,
                             dividerAbove = true,
                         )
+                        SemanticModelRow(
+                            vm = vm,
+                            sheetContext = sheetContext,
+                            sheetConfig = sheetConfig,
+                        )
+                        ObjectModelRow(
+                            vm = vm,
+                            sheetContext = sheetContext,
+                            sheetConfig = sheetConfig,
+                        )
                         SettingsRow(
                             icon = Icons.Default.Refresh,
                             title = stringResource(R.string.settings_reocr_all_title),

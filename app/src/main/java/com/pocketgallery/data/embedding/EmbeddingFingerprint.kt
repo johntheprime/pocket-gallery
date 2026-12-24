@@ -31,7 +31,13 @@ object EmbeddingFingerprint {
      * contract versions. Asset sizes are a cheap, reliable proxy for "this is a
      * different model file" and avoid hashing 45 MB on every start.
      */
-    fun compute(visionModelBytes: Long, textModelBytes: Long, tokenizerBytes: Long): String {
+    fun compute(
+        visionModelBytes: Long,
+        textModelBytes: Long,
+        tokenizerBytes: Long,
+        /** Non-blank for imported models so same-size replacements still invalidate. */
+        variant: String = "",
+    ): String {
         val material = buildString {
             append("vision=").append(visionModelBytes)
             append(";text=").append(textModelBytes)
@@ -40,6 +46,7 @@ object EmbeddingFingerprint {
             append(";dim=").append(DIM)
             append(";recipe=").append(RECIPE_VERSION)
             append(";codec=").append(CODEC_VERSION)
+            if (variant.isNotBlank()) append(";variant=").append(variant)
         }
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(material.toByteArray(Charsets.UTF_8))

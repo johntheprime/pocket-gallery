@@ -17,6 +17,7 @@ import com.pocketgallery.data.ocr.BatchLoop
 import com.pocketgallery.data.ocr.OcrEngineChoice
 import com.pocketgallery.data.ocr.ParallelBatch
 import com.pocketgallery.data.settings.GridDensity
+import com.pocketgallery.detection.ObjectIndexWorker
 import com.pocketgallery.embedding.EmbeddingIndexWorker
 import com.pocketgallery.ocr.OcrScanWorker
 import com.pocketgallery.ui.common.Format
@@ -142,6 +143,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     init {
         maybeStartAutoOcr()
         maybeStartAutoEmbedIndex()
+        maybeStartAutoObjectIndex()
     }
 
     private fun maybeStartAutoOcr() {
@@ -162,6 +164,18 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                 Container.embeddingPipeline.ensureIndexFingerprint()
                 if (automation.autoEmbedIndex && Container.embeddingPipeline.isAvailable() && Container.embeddingPipeline.pendingCount() > 0) {
                     EmbeddingIndexWorker.enqueue(getApplication())
+                }
+            }
+        }
+    }
+
+    /** Detect objects in the background when the user installed a YOLO model. */
+    private fun maybeStartAutoObjectIndex() {
+        viewModelScope.launch {
+            runCatching {
+                val pipeline = Container.objectPipeline
+                if (pipeline.isAvailable() && pipeline.pendingCount() > 0) {
+                    ObjectIndexWorker.enqueue(getApplication())
                 }
             }
         }
@@ -292,6 +306,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                 token.value += 1
                 maybeStartAutoOcr()
                 maybeStartAutoEmbedIndex()
+                maybeStartAutoObjectIndex()
             } catch (e: Exception) {
                 message.value = R.string.sync_failed to listOf(e.message ?: "?")
                 token.value += 1

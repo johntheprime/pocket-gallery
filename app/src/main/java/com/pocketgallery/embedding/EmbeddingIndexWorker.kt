@@ -142,5 +142,19 @@ class EmbeddingIndexWorker(
                 OneTimeWorkRequestBuilder<EmbeddingIndexWorker>().build(),
             )
         }
+
+        /** Stops a running scan before the active model/index is replaced. */
+        fun cancel(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK)
+        }
+
+        /** Restarts the job (e.g. after switching model) so the old scan stops. */
+        fun enqueueReplace(context: Context) {
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                UNIQUE_WORK,
+                ExistingWorkPolicy.REPLACE,
+                OneTimeWorkRequestBuilder<EmbeddingIndexWorker>().build(),
+            )
+        }
     }
 }

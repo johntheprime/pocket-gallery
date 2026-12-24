@@ -364,6 +364,11 @@ fun DetailScreen(
                     similarMode = similarMode,
                     score = shown?.let { similarScores[it.id] },
                     neighborsMode = neighborsMode,
+                    showNeighborsLink = ViewerControls.showNeighborsLink(
+                        highlightQuery,
+                        neighborsMode,
+                        similarMode,
+                    ),
                     menuOpen = menuOpen,
                     canRecognize = canRecognize,
                     ocrRunning = ocrRunning,
@@ -575,6 +580,7 @@ private fun ViewerTopBar(
     similarMode: Boolean,
     score: Float?,
     neighborsMode: Boolean,
+    showNeighborsLink: Boolean,
     menuOpen: Boolean,
     canRecognize: Boolean,
     ocrRunning: Boolean,
@@ -626,18 +632,20 @@ private fun ViewerTopBar(
                 ViewerChip(stringResource(R.string.viewer_neighbors_chip))
             }
             Spacer(Modifier.weight(1f))
-            ViewerOrb(onClick = onToggleNeighbors) {
-                Icon(
-                    Icons.Default.Link,
-                    contentDescription = stringResource(
-                        if (neighborsMode) R.string.action_back_to_result
-                        else R.string.action_view_adjacent,
-                    ),
-                    tint = if (neighborsMode) ViewerAccent else Color.White,
-                    modifier = Modifier.size(20.dp),
-                )
+            if (showNeighborsLink) {
+                ViewerOrb(onClick = onToggleNeighbors) {
+                    Icon(
+                        Icons.Default.Link,
+                        contentDescription = stringResource(
+                            if (neighborsMode) R.string.action_back_to_result
+                            else R.string.action_view_adjacent,
+                        ),
+                        tint = if (neighborsMode) ViewerAccent else Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
             }
-            Spacer(Modifier.width(6.dp))
             Box {
                 ViewerOrb(onClick = onMenuOpen) {
                     Icon(

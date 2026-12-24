@@ -48,7 +48,7 @@ runtime; the manifest declares no network permission at all.
 | OCR engines | `OcrEngine` interface. **Default = bundled PaddleOCR PP-OCRv5 mobile** on ONNX Runtime (`assets/paddleocr/`, ~21.5 MB APK increase). Optional alternatives: bundled **ML Kit Chinese** (`com.google.mlkit:text-recognition-chinese:16.0.1`, ~20–40 MB) and rooted **MIUI system OCR** via ContentExtension when available (hidden on non-MIUI devices). Custom PaddleOCR models can be imported as validated `.zip` bundles in Advanced settings. Tesseract deferred. |
 | OCR trigger | **Manual only**: a scan button processes all photos lacking OCR results (resumable, progress screen); per-photo OCR from detail view. Never automatic background OCR |
 | OCR scope | OCR everything, filter after (no cheap pre-screening that could miss text) |
-| Watermark filter | **Aggressive**: drop date/time patterns, short lines, low-confidence lines, corner-band text unless enough other lines exist |
+| Watermark filter | **Aggressive**: drop date/time patterns, punctuation-only fragments, low-confidence lines, corner-band text unless enough other lines exist |
 | OCR storage | Per-line text + bounding box + confidence in Room; `engine_version` on rows; detail "text tab" with tap-to-highlight overlay |
 | Compression | WebP output; quality ladder + downscale; target **100 KB global default, per-rule override**; **floor at quality 40** (readability beats the size target); EXIF orientation/date preserved |
 | Compress originals | By default the pre-compression bytes are published as a real image in the `PocketGallery Originals` system album; the estimate's opt-in "remove original directly" tick skips that copy. No automatic purge — kept until the user explicitly restores or discards it |
@@ -120,7 +120,8 @@ Full write-up: `companion device-experiment notes`
   DataStore Settings; manual OCR and bulk re-runs can choose an engine per
   action. Custom PaddleOCR models live under `filesDir/paddleocr_custom/`.
 - `WatermarkFilter` (aggressive): date/time regex (e.g. `2022/10/01 12:00`,
-  MIUI watermark formats), short-line + low-confidence + corner-band heuristics;
+  MIUI watermark formats), punctuation-only fragment + low-confidence +
+  corner-band heuristics;
   a photo whose every line is filtered gets status `WATERMARK_ONLY`.
 - `Compressor`: decode → EXIF-fix → downscale (max-dimension ladder) → WebP
   quality ladder 95→40 floor → stop at ≤ target else keep q40 result →

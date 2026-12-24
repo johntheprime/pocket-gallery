@@ -163,7 +163,16 @@ fun CompressScreen(
                 onBack = onBack,
             )
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = {
+            // As a root tab the floating dock overlaps this Scaffold, so lift
+            // messages clear of it; pushed from Settings there is no dock.
+            SnackbarHost(
+                snackbar,
+                modifier = Modifier.padding(
+                    bottom = DockMetrics.snackbarLift(dockVisible = onBack == null),
+                ),
+            )
+        },
     ) { padding ->
         LazyColumn(
             modifier = Modifier

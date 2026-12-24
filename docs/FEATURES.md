@@ -50,7 +50,7 @@ allow comparing OCR results between engines, with a polished UI/UX design.
 (`OcrComparisonTest`, `OcrCompareControllerTest`, `LocaleParityTest` green).
 On-device comparison flow pending user verification.
 
-**Commit.** `PENDING`
+**Commit.** `7023a16`
 
 ---
 

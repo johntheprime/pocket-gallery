@@ -26,8 +26,22 @@ object OcrRecovery {
                 it.state == WorkInfo.State.ENQUEUED ||
                 it.state == WorkInfo.State.BLOCKED
         } == true
-        if (!active) recoverStaleRows()
+        if (!active) {
+            recoverStaleRows()
+            // Once per app cold start, give previously failed photos another
+            // chance; a running scan itself never retries FAILED rows, so
+            // permanently bad images cannot loop the status strip forever.
+            if (!requeuedFailedThisProcess) {
+                requeuedFailedThisProcess = true
+                withContext(Dispatchers.IO) {
+                    runCatching { Container.db.photoDao().requeueFailedOcr() }
+                }
+            }
+        }
     }
+
+    @Volatile
+    private var requeuedFailedThisProcess: Boolean = false
 
     /** Reset in-flight rows and scan bookkeeping after a stalled/aborted pass. */
     suspend fun recoverStaleRows() = withContext(Dispatchers.IO) {

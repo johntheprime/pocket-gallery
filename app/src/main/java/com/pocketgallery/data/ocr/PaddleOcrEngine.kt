@@ -8,7 +8,10 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import ai.onnxruntime.TensorInfo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.nio.FloatBuffer
@@ -70,7 +73,7 @@ class PaddleOcrEngine(context: Context) : OcrEngine {
         }
     }
 
-    private fun recognizePixels(
+    private suspend fun recognizePixels(
         pixels: IntArray,
         bitmapWidth: Int,
         bitmapHeight: Int,
@@ -78,7 +81,10 @@ class PaddleOcrEngine(context: Context) : OcrEngine {
         displayHeight: Int,
     ): OcrResult {
         if (bitmapWidth <= 0 || bitmapHeight <= 0) return OcrResult(emptyList())
+        val context = currentCoroutineContext()
+        context.ensureActive()
         val active = ensureSessions()
+        context.ensureActive()
         val env = OrtEnvironment.getEnvironment()
         val detSize = PaddlePreprocessor.detTargetSize(bitmapWidth, bitmapHeight)
         val detData = PaddlePreprocessor.detTensor(
@@ -122,28 +128,42 @@ class PaddleOcrEngine(context: Context) : OcrEngine {
         val displayH = if (displayHeight > 0) displayHeight else bitmapHeight
         val items = ArrayList<MiuiOcrItem>()
         for (box in detBoxes) {
+            // Timeout/cancel must stop between recognition boxes instead of
+            // running hundreds of native calls after the worker gave up.
+            context.ensureActive()
+            val decodedText = try {
+                val left = (box.left * detToBitmapX).coerceIn(0f, (bitmapWidth - 1).toFloat())
+                val top = (box.top * detToBitmapY).coerceIn(0f, (bitmapHeight - 1).toFloat())
+                val right = (box.right * detToBitmapX).coerceIn(left + 1f, bitmapWidth.toFloat())
+                val bottom = (box.bottom * detToBitmapY).coerceIn(top + 1f, bitmapHeight.toFloat())
+                val cropLeft = floor(left).toInt().coerceIn(0, bitmapWidth - 1)
+                val cropTop = floor(top).toInt().coerceIn(0, bitmapHeight - 1)
+                val cropRight = ceil(right).toInt().coerceIn(cropLeft + 1, bitmapWidth)
+                val cropBottom = ceil(bottom).toInt().coerceIn(cropTop + 1, bitmapHeight)
+                if (cropRight - cropLeft < 2 || cropBottom - cropTop < 2) continue
+
+                val recInput = PaddlePreprocessor.recTensor(
+                    pixels,
+                    bitmapWidth,
+                    bitmapHeight,
+                    cropLeft,
+                    cropTop,
+                    cropRight,
+                    cropBottom,
+                )
+                runRecognition(active, env, recInput)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // One degenerate crop must never fail (and discard) the whole photo.
+                continue
+            }
+            val text = decodedText.text
+            if (text.isEmpty()) continue
             val left = (box.left * detToBitmapX).coerceIn(0f, (bitmapWidth - 1).toFloat())
             val top = (box.top * detToBitmapY).coerceIn(0f, (bitmapHeight - 1).toFloat())
             val right = (box.right * detToBitmapX).coerceIn(left + 1f, bitmapWidth.toFloat())
             val bottom = (box.bottom * detToBitmapY).coerceIn(top + 1f, bitmapHeight.toFloat())
-            val cropLeft = floor(left).toInt().coerceIn(0, bitmapWidth - 1)
-            val cropTop = floor(top).toInt().coerceIn(0, bitmapHeight - 1)
-            val cropRight = ceil(right).toInt().coerceIn(cropLeft + 1, bitmapWidth)
-            val cropBottom = ceil(bottom).toInt().coerceIn(cropTop + 1, bitmapHeight)
-            if (cropRight - cropLeft < 2 || cropBottom - cropTop < 2) continue
-
-            val recInput = PaddlePreprocessor.recTensor(
-                pixels,
-                bitmapWidth,
-                bitmapHeight,
-                cropLeft,
-                cropTop,
-                cropRight,
-                cropBottom,
-            )
-            val decoded = runRecognition(active, env, recInput)
-            val text = decoded.text
-            if (text.isEmpty()) continue
             val displayBox = OcrBox(
                 left = (left * displayScaleX).roundToInt().coerceIn(0, displayW),
                 top = (top * displayScaleY).roundToInt().coerceIn(0, displayH),
@@ -151,7 +171,7 @@ class PaddleOcrEngine(context: Context) : OcrEngine {
                 bottom = (bottom * displayScaleY).roundToInt().coerceIn(0, displayH),
             )
             if (displayBox.right <= displayBox.left || displayBox.bottom <= displayBox.top) continue
-            items.add(MiuiOcrItem(text, decoded.confidence, displayBox))
+            items.add(MiuiOcrItem(text, decodedText.confidence, displayBox))
         }
         return OcrResult(MiuiLineBuilder.build(items))
     }

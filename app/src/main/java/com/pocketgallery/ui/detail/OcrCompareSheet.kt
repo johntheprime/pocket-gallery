@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -242,6 +243,11 @@ fun OcrCompareSheet(
                                     else R.string.ocr_compare_failed,
                                     label,
                                 ),
+                                hint = if (selectedChoice == OcrEngineChoice.MIUI) {
+                                    stringResource(R.string.ocr_compare_miui_root_hint)
+                                } else {
+                                    null
+                                },
                                 retryLabel = stringResource(R.string.ocr_compare_retry),
                                 onRetry = { controller.select(photo, selectedChoice, forceRerun = true) },
                             )
@@ -583,7 +589,12 @@ private fun RunningBox(runningText: String, onCancel: () -> Unit) {
 }
 
 @Composable
-private fun FailedBox(message: String, retryLabel: String, onRetry: () -> Unit) {
+private fun FailedBox(
+    message: String,
+    retryLabel: String,
+    onRetry: () -> Unit,
+    hint: String? = null,
+) {
     Column(
         Modifier.fillMaxWidth().padding(vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -593,6 +604,15 @@ private fun FailedBox(message: String, retryLabel: String, onRetry: () -> Unit) 
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error,
         )
+        if (!hint.isNullOrBlank()) {
+            Text(
+                hint,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 6.dp, start = 12.dp, end = 12.dp),
+            )
+        }
         TextButton(onClick = onRetry, modifier = Modifier.padding(top = 8.dp)) {
             Text(retryLabel)
         }

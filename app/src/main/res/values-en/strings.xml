@@ -392,6 +392,7 @@
     <string name="ocr_compare_running">Running %1$s…</string>
     <string name="ocr_compare_failed">%1$s failed to recognize. Try again.</string>
     <string name="ocr_compare_timeout">%1$s timed out. Try again.</string>
+    <string name="ocr_compare_miui_root_hint">Check that the phone is rooted and root access is enabled for this app.</string>
     <string name="ocr_compare_retry">Retry</string>
     <string name="ocr_compare_rerun_cd">Re-run</string>
     <string name="ocr_compare_no_text">This engine found no text</string>

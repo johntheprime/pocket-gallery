@@ -392,6 +392,7 @@
     <string name="ocr_compare_running">正在使用 %1$s 辨識…</string>
     <string name="ocr_compare_failed">%1$s 辨識失敗，請重試</string>
     <string name="ocr_compare_timeout">%1$s 辨識逾時，請重試</string>
+    <string name="ocr_compare_miui_root_hint">請確認手機已 root，並且已為本應用程式開啟 root 權限。</string>
     <string name="ocr_compare_retry">重試</string>
     <string name="ocr_compare_rerun_cd">重新辨識</string>
     <string name="ocr_compare_no_text">此引擎未辨識到文字</string>

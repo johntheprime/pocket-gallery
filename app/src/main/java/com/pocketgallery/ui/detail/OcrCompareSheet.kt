@@ -211,6 +211,9 @@ fun OcrCompareSheet(
 
                 val selectedChoice = state.selected
                 val preview = selectedChoice?.let { state.previews[it] }
+                val selectedDiff = remember(preview, baselineTexts) {
+                    preview?.let { OcrComparison.compare(baselineTexts, it.lines) }
+                }
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -242,10 +245,8 @@ fun OcrCompareSheet(
                                 retryLabel = stringResource(R.string.ocr_compare_retry),
                                 onRetry = { controller.select(photo, selectedChoice, forceRerun = true) },
                             )
-                        } else if (preview != null) {
-                            val diff = remember(preview, baselineTexts) {
-                                OcrComparison.compare(baselineTexts, preview.lines)
-                            }
+                        } else if (preview != null && selectedDiff != null) {
+                            val diff = selectedDiff
                             var highlightDiffs by remember(photo.id) { mutableStateOf(true) }
                             CandidateSummaryCard(
                                 preview = preview,
@@ -339,8 +340,13 @@ fun OcrCompareSheet(
                     if (selectedChoice != null) {
                         Button(
                             onClick = { controller.applySelected(photo) },
-                            enabled = preview != null && preview.lines.isNotEmpty() &&
-                                state.running == null && !state.applying,
+                            // Identical text has nothing to replace, so applying
+                            // the same result as the saved version is unavailable.
+                            enabled = preview != null &&
+                                preview.lines.isNotEmpty() &&
+                                selectedDiff?.hasDifferences == true &&
+                                state.running == null &&
+                                !state.applying,
                             modifier = Modifier.weight(1.5f).heightIn(min = 48.dp),
                         ) {
                             if (state.applying) {

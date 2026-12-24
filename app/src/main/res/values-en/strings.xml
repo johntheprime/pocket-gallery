@@ -374,4 +374,6 @@
     <string name="settings_auto_ocr_batch_charging">Charging</string>
     <string name="settings_auto_ocr_batch_not_charging">Not charging</string>
     <string name="settings_auto_ocr_batch_enable">Enable auto OCR</string>
+    <string name="settings_long_press_select_title">Long-press to select</string>
+    <string name="settings_long_press_select_caption">Turn off to avoid accidental selection when you pause while scrolling. You can still use Select to enter multi-select mode.</string>
 </resources>

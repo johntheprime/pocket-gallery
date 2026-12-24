@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.TextSnippet
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.ViewAgenda
@@ -447,6 +448,18 @@ fun SettingsScreen(
                         DockDisplayRow(
                             selected = state.dock.itemStyle,
                             onSelect = vm::setDockItemStyle,
+                        )
+                        SettingsRow(
+                            icon = Icons.Default.TouchApp,
+                            title = stringResource(R.string.settings_long_press_select_title),
+                            subtitle = stringResource(R.string.settings_long_press_select_caption),
+                            trailing = {
+                                Switch(
+                                    checked = state.longPressSelect,
+                                    onCheckedChange = vm::setLongPressSelect,
+                                )
+                            },
+                            dividerAbove = true,
                         )
                         SettingsRow(
                             icon = Icons.Default.TextSnippet,

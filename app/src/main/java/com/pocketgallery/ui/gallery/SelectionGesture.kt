@@ -50,6 +50,7 @@ class SelectionGesture(private val touchSlopPx: Float) {
     private var paintAdd = false
     private var lastPaintIndex = -1
     private var selectMode = false
+    private var longPressArmed = true
 
     /**
      * New gesture; [cells] are the visible photo cells at down time.
@@ -65,6 +66,8 @@ class SelectionGesture(private val touchSlopPx: Float) {
         cells: List<SelectionSwipe.Cell>,
         selectMode: Boolean = false,
         selection: Set<Long> = emptySet(),
+        longPressEnabled: Boolean = true,
+        suppressLongPress: Boolean = false,
     ) {
         downX = x
         downY = y
@@ -72,8 +75,12 @@ class SelectionGesture(private val touchSlopPx: Float) {
         paintAdd = false
         lastPaintIndex = -1
         this.selectMode = selectMode
+        longPressArmed = longPressEnabled && !suppressLongPress && !selectMode
         state = State.PRESSED
     }
+
+    /** Whether a stationary long press may arm selection for this gesture. */
+    fun canLongPress(): Boolean = longPressArmed && state == State.PRESSED
 
     /**
      * Pointer moved. Returns [MoveResult.Scroll] once the gesture belongs to
@@ -119,8 +126,7 @@ class SelectionGesture(private val touchSlopPx: Float) {
      * holding still must never block a later scroll).
      */
     fun onLongPress(selection: Set<Long>): Event.Paint? {
-        if (state != State.PRESSED) return null
-        if (selectMode) return null
+        if (!canLongPress()) return null
         val cell = downCell ?: run {
             state = State.SCROLLING
             return null
@@ -177,5 +183,13 @@ class SelectionGesture(private val touchSlopPx: Float) {
 
     fun onCancel() {
         state = State.IDLE
+    }
+
+    companion object {
+        /** Brief pause after a scroll while stopping a fling is not a long press. */
+        const val SCROLL_PAUSE_COOLDOWN_MS = 450L
+
+        fun suppressLongPressAfterScroll(nowMs: Long, lastScrollEndMs: Long): Boolean =
+            lastScrollEndMs > 0L && nowMs - lastScrollEndMs < SCROLL_PAUSE_COOLDOWN_MS
     }
 }

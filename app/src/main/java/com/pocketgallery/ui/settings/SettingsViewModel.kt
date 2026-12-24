@@ -47,6 +47,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val blocklistError: Boolean = false,
         val compression: CompressionSettings = CompressionSettings(),
         val automation: AutomationSettings = AutomationSettings(),
+        val longPressSelect: Boolean = true,
         val totalPhotoCount: Int = 0,
         val dock: DockSettings = DockSettings(),
         val ocrEngine: OcrEngineChoice = OcrEngineChoice.MLKIT,
@@ -77,16 +78,19 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         combine(repo.settings.automation, repo.settings.themeStyle) { automation, style ->
             automation to style
         },
-        repo.observeTotalPhotoCount(),
+        combine(repo.settings.longPressSelect, repo.observeTotalPhotoCount()) { longPress, count ->
+            longPress to count
+        },
         repo.settings.dock,
         repo.settings.ocrEngine,
-    ) { grantedAndTag, automationAndStyle, totalPhotoCount, dock, ocrEngine ->
+    ) { grantedAndTag, automationAndStyle, longPressAndCount, dock, ocrEngine ->
         Toggles(
             manageMediaGranted = grantedAndTag.first,
             languageTag = grantedAndTag.second,
             automation = automationAndStyle.first,
             styleKey = automationAndStyle.second,
-            totalPhotoCount = totalPhotoCount,
+            longPressSelect = longPressAndCount.first,
+            totalPhotoCount = longPressAndCount.second,
             dock = dock,
             ocrEngine = ocrEngine,
         )
@@ -101,6 +105,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             blocklistError = err,
             compression = compression,
             automation = toggles.automation,
+            longPressSelect = toggles.longPressSelect,
             totalPhotoCount = toggles.totalPhotoCount,
             dock = toggles.dock,
             ocrEngine = toggles.ocrEngine,
@@ -115,6 +120,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val languageTag: String,
         val automation: AutomationSettings,
         val styleKey: String,
+        val longPressSelect: Boolean,
         val totalPhotoCount: Int,
         val dock: DockSettings,
         val ocrEngine: OcrEngineChoice,
@@ -187,6 +193,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.settings.setAutoEmbedIndex(enabled) }
     }
 
+    fun setLongPressSelect(enabled: Boolean) {
+        viewModelScope.launch { repo.settings.setLongPressSelect(enabled) }
+    }
+
     fun setOcrEngine(choice: OcrEngineChoice) {
         val resolved = OcrEngines.resolve(appContext, choice)
         viewModelScope.launch { repo.settings.setOcrEngine(resolved) }
@@ -251,6 +261,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun restoreDefaults() {
         viewModelScope.launch {
             repo.settings.setOcrEngine(OcrEngineChoice.MLKIT)
+            repo.settings.setLongPressSelect(true)
             repo.settings.setCompressionTargetKb(100)
             repo.settings.setDockTransparencyPercent(50)
             repo.settings.setDockItemStyle(DockItemStyle.ICON_AND_LABEL)

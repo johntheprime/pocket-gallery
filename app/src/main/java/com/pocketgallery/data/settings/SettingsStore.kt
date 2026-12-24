@@ -69,6 +69,7 @@ class SettingsStore(private val context: Context) {
         val OCR_ENGINE = stringPreferencesKey("ocr_engine")
         /** Bumped when a media sync adds photos, so a running OCR queue reprioritizes. */
         val SYNC_GENERATION = longPreferencesKey("sync_generation")
+        val LONG_PRESS_SELECT = booleanPreferencesKey("long_press_select")
     }
 
     val blocklist: Flow<Set<String>> =
@@ -272,6 +273,14 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { prefs ->
             prefs[Keys.SYNC_GENERATION] = (prefs[Keys.SYNC_GENERATION] ?: 0L) + 1
         }
+    }
+
+    /** Long-press to start photo selection; opt-out in Advanced settings. */
+    val longPressSelect: Flow<Boolean> =
+        context.dataStore.data.map { it[Keys.LONG_PRESS_SELECT] ?: true }
+
+    suspend fun setLongPressSelect(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.LONG_PRESS_SELECT] = enabled }
     }
 
     /** First-run photo viewer tips (pull down to close, OCR selection, zoom). */

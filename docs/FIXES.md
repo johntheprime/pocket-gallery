@@ -11,7 +11,7 @@ similar mode) and kept for search results, similar results, and neighbors mode
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `034b82c`
 
 ---
 
@@ -26,7 +26,7 @@ single entry point for photo info. OCR recognition stays in the dropdown.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `372dfa9`
 
 ---
 
@@ -74,7 +74,7 @@ non-cooperative hang and nullable-result cases.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `7f84edf`
 
 ---
 

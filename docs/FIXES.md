@@ -1,3 +1,20 @@
+## B42 — Redundant Link button in viewer opened directly from gallery (1.18.3 / 151)
+
+**Symptom.** Viewing a photo opened straight from the gallery showed the top-right
+Link button ("view adjacent"), even though the pager already contains the
+adjacent gallery photos.
+
+**Fix.** Added pure `ViewerControls.showNeighborsLink`: the Link button is hidden
+when opened directly from the gallery (no highlight query, not in neighbors or
+similar mode) and kept for search results, similar results, and neighbors mode
+(where it returns to the prior result list). Added `ViewerControlsTest`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B41 — Duplicate Photo info entry in viewer overflow menu (1.18.2 / 150)
 
 **Symptom.** The photo detail top-right three-dot dropdown menu repeated "Photo

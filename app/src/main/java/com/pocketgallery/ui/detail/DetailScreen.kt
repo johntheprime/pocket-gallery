@@ -117,9 +117,9 @@ import coil.request.ImageRequest
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
-import com.pocketgallery.data.model.OcrStatus
 import com.pocketgallery.data.ocr.BoxNormalizer
 import com.pocketgallery.ui.common.AppAlertDialog
+import com.pocketgallery.ui.common.OcrEngineChooserDialog
 import com.pocketgallery.ui.common.Format
 import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.gallery.photoUri
@@ -158,6 +158,7 @@ fun DetailScreen(
     ),
 ) {
     val state by vm.state.collectAsState()
+    val defaultOcrEngine by vm.defaultOcrEngine.collectAsState()
     val lines by vm.lines.collectAsState()
     val matchedLines by vm.matchedLines.collectAsState()
     val neighborsMode by vm.neighborsMode.collectAsState()
@@ -175,6 +176,7 @@ fun DetailScreen(
     val snackbar = remember { SnackbarHostState() }
     var detailsOpen by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var ocrChooser by remember { mutableStateOf(false) }
     var restoreTarget by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     // Direct OCR selection: word picked at long-press + focus character under drag.
     var ocrWord by remember { mutableStateOf<OcrTextSpan?>(null) }
@@ -298,10 +300,9 @@ fun DetailScreen(
     val selectedText = remember(ocrSpan, ocrBoxes) {
         ocrSpan?.let { OcrSelection.text(ocrBoxes, it) } ?: ""
     }
-    val shownStatus = shown?.let { OcrStatus.from(it.ocrStatus) }
-    val canRecognize = shown != null && !shown.isVideo && lines.isEmpty() && !ocrRunning &&
-        shownStatus != OcrStatus.DONE && shownStatus != OcrStatus.WATERMARK_ONLY &&
-        shownStatus != OcrStatus.RUNNING
+    // Manual re-OCR is always available for photos; choosing an engine
+    // replaces any existing OCR text for the current photo.
+    val canRecognize = shown != null && !shown.isVideo && !ocrRunning
 
     val copyText: (String) -> Unit = { text ->
         if (text.isNotEmpty()) {
@@ -369,7 +370,7 @@ fun DetailScreen(
                     },
                     onRecognize = {
                         menuOpen = false
-                        vm.ocrCurrent()
+                        ocrChooser = true
                     },
                 )
             },
@@ -516,6 +517,19 @@ fun DetailScreen(
                     Text(stringResource(R.string.action_cancel))
                 }
             },
+        )
+    }
+
+    if (ocrChooser) {
+        OcrEngineChooserDialog(
+            title = stringResource(R.string.detail_recognize_text),
+            hint = stringResource(R.string.ocr_engine_chooser_detail_hint),
+            selected = defaultOcrEngine,
+            onSelect = { engine ->
+                ocrChooser = false
+                vm.ocrCurrent(engine)
+            },
+            onDismiss = { ocrChooser = false },
         )
     }
 }

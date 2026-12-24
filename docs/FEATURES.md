@@ -1,3 +1,57 @@
+## F72 — Bundled PaddleOCR universal default, engine chooser and custom models (1.10.0 / 138)
+
+**Request.** Make offline PaddleOCR the universal OCR engine instead of
+requiring root for good mixed Chinese/English results. Keep rooted MIUI system
+OCR as an MIUI-only advanced option, let users pick an engine for manual OCR
+(with manual results replacing existing automatic text), hide the MIUI option
+on non-MIUI phones, and allow importing custom PaddleOCR models in Advanced
+settings. Draft a separate plan for the wider multi-engine impacts.
+
+**Change.**
+- Bundled **PP-OCRv5 mobile** PaddleOCR models (`assets/paddleocr/det.onnx`,
+  `rec.onnx`, 18,383-entry `dict.txt`) run through the existing ONNX Runtime
+  dependency. New `PaddleOcrEngine` decodes upright images via `ImageDecoder`
+  (capped at 2400 px), runs detection + recognition per crop on isolated
+  per-worker sessions and groups fragments with the tested `MiuiLineBuilder`.
+- Pure Kotlin `PaddleOcrProcessing.kt` implements detection resizing/normalization
+  (max side 960 aligned to 32, ImageNet mean/std), recognition crops (height 48,
+  [-1,1] RGB), DB detection post-processing (threshold 0.3, box score 0.6,
+  8-connected components, unclip ratio 1.5) and CTC decoding (blank 0,
+  dictionary 1..N, space N+1, averaged emitted confidence).
+- `PaddleModelStore` exposes active bundled/custom model info, validates SAF
+  `.zip` imports (`det.onnx`, `rec.onnx`, `dict.txt`) with dictionary checks and
+  ONNX Runtime session/shape checks (recognition height 48, output classes =
+  dictionary + 2), enforces size caps, atomically swaps validated models and
+  supports reset-to-bundled; failed imports leave the active model untouched.
+- New `OcrEngineChoice` (`PADDLE`, `MLKIT`, `MIUI`) and `OcrEngines`
+  availability/resolution/factory. **PaddleOCR is the default** for automatic
+  scans and bulk re-runs; legacy `use_system_ocr=true` migrates to MIUI only on
+  devices where `MiuiSystemOcrEngine.isAvailable()` (arm64 + MIUI
+  ContentExtension APK) is true, otherwise to PaddleOCR. Unsupported MIUI
+  requests resolve to PaddleOCR.
+- Settings → Advanced replaces the rooted OCR switch with an **OCR engine**
+  sheet (PaddleOCR default, ML Kit, MIUI only on MIUI devices) plus a
+  **PaddleOCR model** sheet with `.zip` import, custom/bundled status and
+  reset confirmation. Strings added in all four locales.
+- Manual OCR now offers the available engines via a shared
+  `OcrEngineChooserDialog` with the persisted default engine preselected: the
+  viewer always allows recognizing/re-recognizing a non-video photo (replacing
+  existing lines only after new results succeed), and the gallery selection
+  bar asks for an engine before OCR. "Re-run OCR for all photos" asks for an
+  engine, confirms with its name and passes it to `OcrScanWorker` via
+  `KEY_ENGINE`. Cancelling a scan returns in-flight photos to `NOT_RUN`
+  (B37) instead of leaving them stuck as `RUNNING`.
+- Tests: `PaddleOcrProcessingTest` covers detection sizing/tensor math, DB box
+  unclip/connectivity/filtering, CTC collapse/blank/space/confidence, and
+  dictionary parsing; `LocaleParityTest` covers the new strings. Added
+  `docs/MULTI-OCR-PLAN.md` for broader multi-engine implications.
+
+**Verified.** PENDING
+
+**Commit.** PENDING
+
+---
+
 ## F71 — Opt-in rooted MIUI system OCR and re-run-all OCR (1.9.0 / 137)
 
 **Request.** OCR results for mixed Chinese/English screenshots were

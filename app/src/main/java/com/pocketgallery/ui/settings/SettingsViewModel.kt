@@ -1,6 +1,7 @@
 package com.pocketgallery.ui.settings
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
@@ -8,9 +9,14 @@ import androidx.work.WorkManager
 import com.pocketgallery.BuildConfig
 import com.pocketgallery.Container
 import com.pocketgallery.LocaleManager
+import com.pocketgallery.R
 import com.pocketgallery.data.compress.OriginalsSummary
 import com.pocketgallery.data.media.Blocklist
 import com.pocketgallery.data.media.MediaManageAccess
+import com.pocketgallery.data.ocr.OcrEngineChoice
+import com.pocketgallery.data.ocr.OcrEngines
+import com.pocketgallery.data.ocr.PaddleModelInfo
+import com.pocketgallery.data.ocr.PaddleModelStore
 import com.pocketgallery.data.settings.AppLanguage
 import com.pocketgallery.data.settings.AutomationSettings
 import com.pocketgallery.data.settings.CompressionSettings
@@ -19,6 +25,7 @@ import com.pocketgallery.data.settings.DockSettings
 import com.pocketgallery.data.settings.LanguageStore
 import com.pocketgallery.embedding.EmbeddingIndexWorker
 import com.pocketgallery.ocr.OcrScanWorker
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +34,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -40,7 +48,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val compression: CompressionSettings = CompressionSettings(),
         val automation: AutomationSettings = AutomationSettings(),
         val dock: DockSettings = DockSettings(),
-        val useSystemOcr: Boolean = false,
+        val ocrEngine: OcrEngineChoice = OcrEngineChoice.PADDLE,
         val manageMediaGranted: Boolean = false,
         val languageTag: String = "",
         val styleKey: String = "meadow",
@@ -69,15 +77,15 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             automation to style
         },
         repo.settings.dock,
-        repo.settings.useSystemOcr,
-    ) { grantedAndTag, automationAndStyle, dock, useSystemOcr ->
+        repo.settings.ocrEngine,
+    ) { grantedAndTag, automationAndStyle, dock, ocrEngine ->
         Toggles(
             manageMediaGranted = grantedAndTag.first,
             languageTag = grantedAndTag.second,
             automation = automationAndStyle.first,
             styleKey = automationAndStyle.second,
             dock = dock,
-            useSystemOcr = useSystemOcr,
+            ocrEngine = ocrEngine,
         )
     }
 
@@ -91,7 +99,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             compression = compression,
             automation = toggles.automation,
             dock = toggles.dock,
-            useSystemOcr = toggles.useSystemOcr,
+            ocrEngine = toggles.ocrEngine,
             manageMediaGranted = toggles.manageMediaGranted,
             languageTag = toggles.languageTag,
             styleKey = toggles.styleKey,
@@ -104,7 +112,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val automation: AutomationSettings,
         val styleKey: String,
         val dock: DockSettings,
-        val useSystemOcr: Boolean,
+        val ocrEngine: OcrEngineChoice,
     )
 
     data class SyncUi(
@@ -174,15 +182,76 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.settings.setAutoEmbedIndex(enabled) }
     }
 
-    fun setUseSystemOcr(enabled: Boolean) {
-        viewModelScope.launch { repo.settings.setUseSystemOcr(enabled) }
+    fun setOcrEngine(choice: OcrEngineChoice) {
+        val resolved = OcrEngines.resolve(appContext, choice)
+        viewModelScope.launch { repo.settings.setOcrEngine(resolved) }
     }
 
-    /** Queue every gallery photo for OCR again with the currently selected engine. */
-    fun reOcrAll() {
+    /** Active PaddleOCR model info (bundled or validated custom import). */
+    private val modelInfoState = MutableStateFlow<PaddleModelInfo?>(null)
+    val modelInfo: StateFlow<PaddleModelInfo?> = modelInfoState
+
+    private val importingModelState = MutableStateFlow(false)
+    val importingModel: StateFlow<Boolean> = importingModelState
+
+    init {
+        refreshPaddleModelInfo()
+    }
+
+    private fun refreshPaddleModelInfo() {
+        viewModelScope.launch {
+            modelInfoState.value = withContext(Dispatchers.IO) {
+                runCatching { PaddleModelStore.activeInfo(appContext) }.getOrNull()
+            }
+        }
+    }
+
+    /** Validate and install a user-supplied PaddleOCR model bundle zip. */
+    fun importPaddleModel(uri: Uri) {
+        if (importingModelState.value) return
+        importingModelState.value = true
+        viewModelScope.launch {
+            try {
+                val info = withContext(Dispatchers.IO) {
+                    PaddleModelStore.importZip(appContext, uri)
+                }
+                modelInfoState.value = info
+                notify(R.string.settings_paddle_model_import_done, listOf(info.label))
+            } catch (e: Exception) {
+                modelInfoState.value = withContext(Dispatchers.IO) {
+                    runCatching { PaddleModelStore.activeInfo(appContext) }.getOrNull()
+                }
+                notify(
+                    R.string.settings_paddle_model_import_failed,
+                    listOf(e.message ?: e.javaClass.simpleName),
+                )
+            } finally {
+                importingModelState.value = false
+            }
+        }
+    }
+
+    /** Remove the custom model and fall back to the bundled PP-OCRv5 mobile set. */
+    fun resetPaddleModel() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { PaddleModelStore.reset(appContext) }
+            modelInfoState.value = withContext(Dispatchers.IO) {
+                runCatching { PaddleModelStore.activeInfo(appContext) }.getOrNull()
+            }
+            notify(R.string.settings_paddle_model_reset_done)
+        }
+    }
+
+    private fun notify(resId: Int, args: List<Any> = emptyList()) {
+        syncMessage.post(resId to args)
+        syncUi.value = syncUi.value.copy(banner = syncMessage.value)
+    }
+
+    /** Queue every gallery photo for OCR again with the chosen engine (or default). */
+    fun reOcrAll(engine: OcrEngineChoice? = null) {
         viewModelScope.launch {
             repo.resetOcrForRescan()
-            OcrScanWorker.enqueue(appContext)
+            OcrScanWorker.enqueue(appContext, engine)
         }
     }
 

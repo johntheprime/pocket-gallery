@@ -14,6 +14,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.pocketgallery.Container
 import com.pocketgallery.R
+import com.pocketgallery.data.ocr.OcrEngineChoice
 import com.pocketgallery.data.ocr.OcrPipeline
 import com.pocketgallery.data.ocr.ScanSummary
 
@@ -28,7 +29,8 @@ class OcrScanWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val pipeline = Container.createOcrPipeline()
+        val requested = OcrEngineChoice.fromKey(inputData.getString(KEY_ENGINE))
+        val pipeline = Container.createOcrPipeline(requested)
         val total = pipeline.pendingCount()
         Container.settings.setPendingOcrScanTotal(total.toLong())
         if (total == 0) {
@@ -129,14 +131,23 @@ class OcrScanWorker(
         const val KEY_WITH_TEXT = "withText"
         const val KEY_WATERMARK = "watermark"
         const val KEY_FAILED = "failed"
+        const val KEY_ENGINE = "engine"
         private const val PROGRESS_STEP = 5
 
-        /** Auto OCR and the settings entry share one queue (KEEP = no duplicates). */
-        fun enqueue(context: Context) {
+        /**
+         * Auto OCR and manual re-runs share one queue (KEEP = no duplicates).
+         * [engine] overrides the default OCR engine for this pass only.
+         */
+        fun enqueue(context: Context, engine: OcrEngineChoice? = null) {
+            val request = OneTimeWorkRequestBuilder<OcrScanWorker>()
+                .apply {
+                    if (engine != null) setInputData(workDataOf(KEY_ENGINE to engine.key))
+                }
+                .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
                 UNIQUE_WORK,
                 ExistingWorkPolicy.KEEP,
-                OneTimeWorkRequestBuilder<OcrScanWorker>().build(),
+                request,
             )
         }
     }

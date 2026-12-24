@@ -14,6 +14,7 @@ import com.pocketgallery.data.model.StyleTag
 import com.pocketgallery.data.search.SearchDocWriter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -174,8 +175,17 @@ class OcrPipeline(
                 photoDao.setStyle(photoId, styleFor(kept.size, result.lines.size, photo))
                 docWriter.writeOcrDoc(photoId, kept.map { it.text })
                 status
+            } catch (e: CancellationException) {
+                // Cancelling mid-photo (cancel button / WorkManager stop) must
+                // not leave the row stuck as RUNNING; return it to the queue.
+                withContext(NonCancellable) {
+                    photoDao.setOcrStatus(listOf(photoId), OcrStatus.NOT_RUN.name)
+                }
+                throw e
             } catch (e: Exception) {
-                photoDao.setOcrStatus(listOf(photoId), OcrStatus.FAILED.name)
+                withContext(NonCancellable) {
+                    photoDao.setOcrStatus(listOf(photoId), OcrStatus.FAILED.name)
+                }
                 throw e
             }
         }

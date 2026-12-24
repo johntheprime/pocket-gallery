@@ -116,6 +116,7 @@ import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.ui.common.Format
 import com.pocketgallery.ui.common.AppAlertDialog
+import com.pocketgallery.ui.common.OcrEngineChooserDialog
 import com.pocketgallery.ui.common.VMFactory
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -150,6 +151,7 @@ fun GalleryScreen(
 ) {
     val state by vm.state.collectAsState()
     val photos by vm.photos.collectAsState()
+    val defaultOcrEngine by vm.defaultOcrEngine.collectAsState()
     val columns by vm.gridColumns.collectAsState()
     val writeRequest by vm.writeRequest.collectAsState()
     val compressEstimate by vm.compressEstimate.collectAsState()
@@ -252,6 +254,7 @@ fun GalleryScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val snackbar = remember { SnackbarHostState() }
     var showTasksDialog by remember { mutableStateOf(false) }
+    var ocrChooser by remember { mutableStateOf(false) }
     // Media-management settings have no result callback, so re-probe on return.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -454,7 +457,7 @@ fun GalleryScreen(
                 SelectionBar(
                     count = state.selection.size,
                     onCompress = vm::compressSelection,
-                    onOcr = vm::ocrSelection,
+                    onOcr = { ocrChooser = true },
                     onShare = {
                         val chosen = visible.filter { it.id in state.selection }
                         if (chosen.isNotEmpty()) {
@@ -751,6 +754,19 @@ fun GalleryScreen(
                 )
             }
         }
+    }
+
+    if (ocrChooser) {
+        OcrEngineChooserDialog(
+            title = stringResource(R.string.ocr_engine_chooser_title),
+            hint = stringResource(R.string.ocr_engine_chooser_selection_hint),
+            selected = defaultOcrEngine,
+            onSelect = { engine ->
+                ocrChooser = false
+                vm.ocrSelection(engine)
+            },
+            onDismiss = { ocrChooser = false },
+        )
     }
 
     if (showTasksDialog) {

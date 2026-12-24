@@ -76,6 +76,31 @@ class PaddleOcrProcessingTest {
     }
 
     @Test
+    fun `very narrow crops keep minimum width to avoid collapsed pool shape`() {
+        assertEquals(
+            PaddlePreprocessor.MIN_REC_WIDTH,
+            PaddlePreprocessor.recInputWidth(2, 200),
+        )
+        assertEquals(
+            PaddlePreprocessor.MIN_REC_WIDTH,
+            PaddlePreprocessor.recInputWidth(1, 1000),
+        )
+        // 1px-wide vertical sliver padded into a 4px-wide image.
+        val pixels = IntArray(4 * 200) { 0xFF808080.toInt() }
+        val input = PaddlePreprocessor.recTensor(
+            pixels = pixels,
+            srcWidth = 4,
+            srcHeight = 200,
+            left = 1,
+            top = 0,
+            right = 3,
+            bottom = 200,
+        )
+        assertTrue(input.width >= PaddlePreprocessor.MIN_REC_WIDTH)
+        assertEquals(3 * 48 * input.width, input.data.size)
+    }
+
+    @Test
     fun `detector unclips valid boxes and drops weak components`() {
         val width = 12
         val height = 12

@@ -19,6 +19,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -50,7 +51,7 @@ class OcrPipeline(
     private val ocrLineDao: OcrLineDao,
     private val docWriter: SearchDocWriter,
     /** Creates one isolated engine session per batch worker. */
-    private val engineFactory: () -> OcrEngine = { engine },
+    private val engineFactory: () -> OcrEngine = { engine.newSession() },
     private val photoTimeoutMs: Long = PHOTO_TIMEOUT_MS,
     private val sessionTimeoutMs: Long = SESSION_TIMEOUT_MS,
     private val stallTimeoutMs: Long = STALL_TIMEOUT_MS,
@@ -132,8 +133,9 @@ class OcrPipeline(
                             id
                         },
                     ) { worker, photoId ->
+                        val session = synchronized(sessions) { sessions[worker] }
                         val outcome = try {
-                            recognizePhotoOutcome(photoId, sessions[worker])
+                            recognizePhotoOutcome(photoId, session)
                         } catch (e: CancellationException) {
                             // Never swallow real cancellation: it ends the worker.
                             throw e
@@ -170,14 +172,21 @@ class OcrPipeline(
         }
     }
 
-    /** Close a poisoned session without blocking the scan on a hung native close. */
-    private fun retireSession(worker: Int, sessions: ArrayList<OcrEngine>) {
-        val old = sessions[worker]
+    /**
+     * Close a poisoned session without blocking the scan on a hung native close.
+     * Never falls back to the primary [engine]: workers must not share native
+     * state, and replacement creation is bounded.
+     */
+    private suspend fun retireSession(worker: Int, sessions: ArrayList<OcrEngine>) {
+        val old = synchronized(sessions) { sessions[worker] }
         val closer = Thread({ runCatching { old.close() } }, "ocr-retire-session")
         closer.isDaemon = true
         closer.start()
         closer.join(SESSION_CLOSE_WAIT_MS)
-        sessions[worker] = runCatching { engineFactory() }.getOrNull() ?: engine
+        val replacement = OcrTimeout.run(sessionTimeoutMs) {
+            withContext(Dispatchers.IO) { runCatching { engineFactory() }.getOrNull() }
+        } ?: engine.newSession()
+        synchronized(sessions) { sessions[worker] = replacement }
     }
 
     private suspend fun loadPendingIds(): List<Long> = PagedIds.load { limit, offset ->
@@ -204,18 +213,25 @@ class OcrPipeline(
         photoId: Long,
         session: OcrEngine,
     ): PhotoOutcome {
+        val timedOutFlag = AtomicBoolean(false)
         val status = OcrTimeout.run(
             timeoutMs = photoTimeoutMs,
             onTimeout = {
+                timedOutFlag.set(true)
+                android.util.Log.w(TAG, "OCR timed out after ${photoTimeoutMs}ms on photo $photoId")
                 withContext(NonCancellable) {
                     photoDao.setOcrStatus(listOf(photoId), OcrStatus.FAILED.name)
                 }
             },
-        ) { recognizePhotoInner(photoId, session) }
+        ) { recognizePhotoInner(photoId, session, timedOutFlag) }
         return PhotoOutcome(status ?: OcrStatus.FAILED, timedOut = status == null)
     }
 
-    private suspend fun recognizePhotoInner(photoId: Long, session: OcrEngine): OcrStatus =
+    private suspend fun recognizePhotoInner(
+        photoId: Long,
+        session: OcrEngine,
+        timedOutFlag: AtomicBoolean,
+    ): OcrStatus =
         withContext(Dispatchers.IO) {
             val photo = photoDao.byId(photoId) ?: return@withContext OcrStatus.FAILED
             if (photo.isVideo) return@withContext OcrStatus.NOT_RUN
@@ -228,6 +244,8 @@ class OcrPipeline(
                 val result = session.recognize(
                     OcrInput(uri(photo), displayedWidth, displayedHeight),
                 )
+                // Never let a late/zombie completion write results after timeout.
+                coroutineContext.ensureActive()
                 val kept = WatermarkFilter.keep(result.lines, displayedWidth, displayedHeight)
 
                 ocrLineDao.deleteByPhoto(photoId)
@@ -262,13 +280,15 @@ class OcrPipeline(
                 docWriter.writeOcrDoc(photoId, kept.map { it.text })
                 status
             } catch (e: CancellationException) {
-                // Cancelling mid-photo (cancel button / WorkManager stop) must
-                // not leave the row stuck as RUNNING; return it to the queue.
+                // User cancellation returns the row to the queue; a timeout
+                // keeps the FAILED status written by onTimeout (never loops).
+                val status = if (timedOutFlag.get()) OcrStatus.FAILED else OcrStatus.NOT_RUN
                 withContext(NonCancellable) {
-                    photoDao.setOcrStatus(listOf(photoId), OcrStatus.NOT_RUN.name)
+                    photoDao.setOcrStatus(listOf(photoId), status.name)
                 }
                 throw e
             } catch (e: Exception) {
+                android.util.Log.w(TAG, "OCR failed on photo $photoId: ${e.message}")
                 withContext(NonCancellable) {
                     photoDao.setOcrStatus(listOf(photoId), OcrStatus.FAILED.name)
                 }
@@ -298,6 +318,7 @@ class OcrPipeline(
         )
 
     companion object {
+        private const val TAG = "PocketGalleryOCR"
         /** Upper bound for a single photo; prevents one bad image from hanging a scan. */
         const val PHOTO_TIMEOUT_MS = 60_000L
         const val SESSION_TIMEOUT_MS = 30_000L

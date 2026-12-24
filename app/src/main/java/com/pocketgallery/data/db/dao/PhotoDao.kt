@@ -55,16 +55,27 @@ interface PhotoDao {
      */
     @Query(
         "SELECT id FROM photos WHERE NOT isVideo AND backupOfPhotoId IS NULL " +
-            "AND ocrStatus IN ('NOT_RUN', 'FAILED') " +
+            "AND ocrStatus = 'NOT_RUN' " +
             "ORDER BY dateModifiedMs DESC, dateTakenMs DESC, id DESC LIMIT :limit OFFSET :offset",
     )
     suspend fun pendingOcrIds(limit: Int, offset: Int): List<Long>
 
     @Query(
         "SELECT COUNT(*) FROM photos WHERE NOT isVideo AND backupOfPhotoId IS NULL " +
-            "AND ocrStatus IN ('NOT_RUN', 'FAILED')",
+            "AND ocrStatus = 'NOT_RUN'",
     )
     suspend fun pendingOcrCount(): Int
+
+    /**
+     * Requeue previously failed images once per cold start (never during a
+     * scan) so transient failures and historical engine bugs can recover while
+     * a single scan pass never loops over permanent failures.
+     */
+    @Query(
+        "UPDATE photos SET ocrStatus = 'NOT_RUN' WHERE NOT isVideo AND backupOfPhotoId IS NULL " +
+            "AND ocrStatus = 'FAILED'",
+    )
+    suspend fun requeueFailedOcr(): Int
 
     @Query(
         "SELECT id FROM photos WHERE NOT isVideo AND backupOfPhotoId IS NULL " +
@@ -96,7 +107,7 @@ interface PhotoDao {
 
     @Query(
         "SELECT COUNT(*) FROM photos WHERE NOT isVideo AND backupOfPhotoId IS NULL " +
-            "AND ocrStatus IN ('NOT_RUN', 'FAILED')",
+            "AND ocrStatus = 'NOT_RUN'",
     )
     fun observePendingOcrCount(): Flow<Int>
 

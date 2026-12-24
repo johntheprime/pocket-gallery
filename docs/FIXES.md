@@ -1,3 +1,51 @@
+## B40 — PaddleOCR narrow-crop crash and FAILED retry loop kept progress stuck at 3–4 of 242 (1.18.1 / 149)
+
+**Symptom.** OCR batch sat at "识别中" showing 3 or 4 of 242 indefinitely; progress
+never advanced past 3–4 and a finished pass kept restarting.
+
+**Root cause (verified on device).**
+- Logcat showed continuous ONNX Runtime errors `Conv.33 Status Message: Invalid
+  input shape: {1,0}` inside `rec.onnx`. Narrow detection boxes produce a tiny
+  `recInputWidth` (1–4); after backbone downsampling the internal 1D
+  `AveragePool(kernel=2, stride=2)` collapses to width 0 and `Conv.33` throws.
+  `PaddleOcrEngine.recognizePixels` let that one box's exception abort the whole
+  photo, so 238 large `MVIMG` / screenshot rows stayed permanently `FAILED`.
+- `PhotoDao.pendingOcrIds` / `pendingOcrCount` / `observePendingOcrCount` included
+  `'FAILED'`. Retrying those rows left them `FAILED`, so UI progress
+  `total - pending` (`242 - 238`) never moved past 3–4, and auto-OCR kept finding
+  `pendingOcrCount() > 0`.
+- `OcrTimeout.run` used plain `withTimeout` around a blocking `withContext`
+  loop: timeout could not return until every detection box finished, and
+  `recognizePixels` had no cancellation checks inside its box loop.
+- `retireSession` created replacement sessions without a timeout and fell back
+  to sharing the primary engine (`engine`).
+
+**Fix.**
+- `PaddlePreprocessor.recInputWidth` enforces `MIN_REC_WIDTH = 32`.
+- `PaddleOcrEngine.recognizePixels` runs `ensureActive()` between boxes and skips
+  a failing box in isolation (`CancellationException` still propagated) instead
+  of discarding the photo.
+- `OcrTimeout.run` bridges work via a deferred `Result` on its own supervisor
+  job so timeout returns immediately even for non-cooperative native blocking,
+  cancelling the work job and running `onTimeout` in `NonCancellable` (and never
+  treats a legitimate nullable result as a timeout). `OcrPipeline` checks
+  `ensureActive()` after `session.recognize` before writing DB results.
+- Pending OCR queries now select `NOT_RUN` only; `OcrRecovery.recoverIfIdle`
+  requeues legacy `FAILED` rows once per cold start when idle so historical
+  failures get one clean retry without per-pass loops.
+- `retireSession` is synchronized, bounded by `sessionTimeoutMs` and never
+  falls back to the shared primary session. Failures/timeouts are logged to
+  tag `PocketGalleryOCR`.
+
+**Tests.** `PaddleOcrProcessingTest` narrow-crop cases; `OcrTimeoutTest`
+non-cooperative hang and nullable-result cases.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B39 — OCR scan could hang forever on a single photo (1.12.1 / 142)
 
 **Symptom.** An OCR batch could stay stuck mid-scan on the phone indefinitely,

@@ -15,6 +15,13 @@ object PaddlePreprocessor {
 
     const val DET_MAX_SIDE = 960
     const val REC_HEIGHT = 48
+
+    /**
+     * Narrow recognition crops (outWidth near 1) collapse to width 0 in the
+     * model's internal `AveragePool(kernel=2, stride=2)` block before `Conv.33`,
+     * failing with `Invalid input shape: {1,0}`. Keep a safe minimum width.
+     */
+    const val MIN_REC_WIDTH = 32
     const val MAX_REC_WIDTH = 4096
 
     private val DET_MEAN = floatArrayOf(0.485f, 0.456f, 0.406f)
@@ -83,9 +90,9 @@ object PaddlePreprocessor {
     }
 
     fun recInputWidth(boxWidth: Int, boxHeight: Int): Int {
-        if (boxWidth <= 0 || boxHeight <= 0) return 1
+        if (boxWidth <= 0 || boxHeight <= 0) return MIN_REC_WIDTH
         val scaled = (boxWidth.toFloat() * REC_HEIGHT / boxHeight).roundToInt()
-        return scaled.coerceIn(1, MAX_REC_WIDTH)
+        return scaled.coerceIn(MIN_REC_WIDTH, MAX_REC_WIDTH)
     }
 
     /** RGB NCHW tensor for recognition from [left,right) × [top,bottom). */

@@ -376,4 +376,6 @@
     <string name="settings_auto_ocr_batch_enable">Enable auto OCR</string>
     <string name="settings_long_press_select_title">Long-press to select</string>
     <string name="settings_long_press_select_caption">Turn off to avoid accidental selection when you pause while scrolling. You can still use Select to enter multi-select mode.</string>
+    <string name="ocr_positioner_start">Adjust selection start</string>
+    <string name="ocr_positioner_end">Adjust selection end</string>
 </resources>

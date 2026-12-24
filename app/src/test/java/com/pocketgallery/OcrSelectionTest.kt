@@ -269,4 +269,37 @@ class OcrSelectionTest {
             OcrSelection.allText(boxes),
         )
     }
+
+    @Test
+    fun `positioners anchor at both ends of the selected characters`() {
+        val boxes = OcrSelection.boxes(ltrLines, 100, 100)
+        val span = OcrTextSpan(OcrPos(20, 6), OcrPos(21, 6))
+        val handles = OcrSelection.handlePositions(boxes, span)
+        assertNotNull(handles)
+        handles!!
+        assertEquals(true, handles.startX > 0.4f && handles.startX < 0.6f)
+        assertEquals(true, handles.endX > 0.4f && handles.endX < 0.6f)
+        assertEquals(true, handles.startY < handles.endY)
+        assertEquals("world second", OcrSelection.text(boxes, span))
+    }
+
+    @Test
+    fun `dragging start and end positioners adjusts character boundaries`() {
+        val boxes = OcrSelection.boxes(ltrLines, 100, 100)
+        val span = OcrTextSpan(OcrPos(20, 0), OcrPos(20, 5))
+        val extended = OcrSelection.withEnd(boxes, span, OcrPos(20, 11))
+        assertEquals("hello world", OcrSelection.text(boxes, extended))
+        val trimmed = OcrSelection.withStart(boxes, extended, OcrPos(20, 6))
+        assertEquals("world", OcrSelection.text(boxes, trimmed))
+        // Crossing the other end swaps the two bounds.
+        val swapped = OcrSelection.withStart(boxes, trimmed, OcrPos(21, 6))
+        assertEquals("second", OcrSelection.text(boxes, swapped))
+    }
+
+    @Test
+    fun `boundaryAt reaches the end of a line when dragging past its right edge`() {
+        val boxes = OcrSelection.boxes(ltrLines, 100, 100)
+        val pos = OcrSelection.boundaryAt(boxes, 0.98f, 0.15f)
+        assertEquals(OcrPos(20, 11), pos)
+    }
 }

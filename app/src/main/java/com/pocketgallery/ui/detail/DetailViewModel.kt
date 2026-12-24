@@ -426,6 +426,7 @@ class DetailViewModel(
         if (current.isVideo || ocrRunningState.value) return
         ocrRunningState.value = true
         viewModelScope.launch {
+            val screens = com.pocketgallery.ocr.OcrScreenKeeper.acquire(getApplication())
             try {
                 val status = withContext(Dispatchers.IO) {
                     val pipeline = Container.createOcrPipeline(engine)
@@ -451,6 +452,7 @@ class DetailViewModel(
             } catch (e: Exception) {
                 fail(e)
             } finally {
+                screens.close()
                 ocrRunningState.value = false
             }
         }

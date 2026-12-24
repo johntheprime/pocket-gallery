@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -69,8 +72,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -87,8 +93,10 @@ import com.pocketgallery.ui.gallery.GalleryScreen
 import com.pocketgallery.ui.originals.OriginalsScreen
 import com.pocketgallery.ui.search.SearchScreen
 import com.pocketgallery.ui.settings.SettingsScreen
+import com.pocketgallery.ocr.OcrScreenKeeper
 import com.pocketgallery.ui.theme.PocketGalleryTheme
 import com.pocketgallery.ui.theme.ThemeStyle
+import kotlinx.coroutines.launch
 
 /**
  * Manual navigation: three root destinations (Photos · Compress · Search)
@@ -96,6 +104,19 @@ import com.pocketgallery.ui.theme.ThemeStyle
  * viewer pushed on top.
  */
 class MainActivity : ComponentActivity() {
+
+    private val dimHandler = Handler(Looper.getMainLooper())
+    private var originalBrightness: Float? = null
+    private var dimScheduled = false
+    private val dimRunnable = Runnable {
+        if (OcrScreenKeeper.active.value) {
+            val attrs = window.attributes
+            if (originalBrightness == null) originalBrightness = attrs.screenBrightness
+            window.attributes = attrs.apply {
+                screenBrightness = OcrScreenKeeper.DIM_BRIGHTNESS
+            }
+        }
+    }
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(LocaleManager.wrap(base))
@@ -105,6 +126,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         LocaleManager.init(this)
+        // While OCR runs, keep the display awake; after 5 minutes dim the
+        // window to avoid a static bright screen burning in. Restore on finish.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                OcrScreenKeeper.active.collect { applyOcrScreenState(it) }
+            }
+        }
         setContent {
             val styleKey by Container.settings.themeStyle.collectAsState(initial = "meadow")
             val dockSettings by Container.settings.dock.collectAsState(initial = DockSettings())
@@ -123,6 +151,31 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun applyOcrScreenState(active: Boolean) {
+        if (active) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            if (!dimScheduled) {
+                dimScheduled = true
+                dimHandler.postDelayed(dimRunnable, OcrScreenKeeper.DIM_AFTER_MS)
+            }
+        } else {
+            dimHandler.removeCallbacks(dimRunnable)
+            dimScheduled = false
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            originalBrightness?.let { saved ->
+                window.attributes = window.attributes.apply { screenBrightness = saved }
+                originalBrightness = null
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        dimHandler.removeCallbacks(dimRunnable)
+        dimScheduled = false
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        super.onDestroy()
     }
 }
 

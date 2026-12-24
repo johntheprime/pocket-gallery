@@ -40,6 +40,24 @@ and suggest battery over 80%.
 
 ---
 
+## F77 — Keep screen on during OCR, dim after 5 minutes (1.15.0 / 145)
+
+**Request.** While OCR is running, keep the screen on and dim it after 5 minutes
+to avoid display damage.
+
+**Change.**
+- New ref-counted `OcrScreenKeeper` holds a wake lock for the duration of any
+  OCR job (batch worker, gallery selection, viewer recognition).
+- `MainActivity` observes the active state, sets `FLAG_KEEP_SCREEN_ON`, dims the
+  window to 12% brightness after 5 minutes, and restores the original
+  brightness when OCR finishes.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## F74 — Restore advanced settings to defaults (1.12.0 / 141)
 
 **Request.** Add a "Restore defaults" action in Settings → Advanced that resets the OCR engine, compression target, dock transparency, and dock item style to factory defaults, with a confirmation dialog to prevent accidental loss.

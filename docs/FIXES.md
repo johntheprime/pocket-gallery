@@ -1,4 +1,20 @@
+## B37 — Cancelling OCR left the last photos stuck as RUNNING (1.10.0 / 138)
 
+**Symptom.** Cancelling an OCR scan from the background-task dialog could
+leave the two to four photos that were being processed marked `RUNNING`
+indefinitely; reopening one showed it as recognizing with no scan running.
+
+**Cause.** `OcrPipeline.recognizePhoto` updated the failed status from a
+cancelled coroutine, so the suspend DAO write immediately threw
+`CancellationException` again and never reached the database.
+
+**Fix.** Handle `CancellationException` explicitly and write the status inside
+`withContext(NonCancellable)`: cancelled in-flight photos return to
+`NOT_RUN` so the next scan picks them up again; ordinary failures still become
+`FAILED`. Verified on device by cancelling a PaddleOCR run and confirming zero
+`RUNNING` rows in `photos`.
+
+---
 
 ## B36 — Transitive libraries declared INTERNET and ACCESS_NETWORK_STATE (1.8.1 / 136)
 

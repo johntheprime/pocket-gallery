@@ -328,9 +328,37 @@
     <string name="settings_system_ocr_title">Rooted system OCR</string>
     <string name="settings_system_ocr_summary">Use MIUI on-device Paddle OCR (requires root and MIUI ContentExtension). Better for mixed Chinese/English screenshots.</string>
     <string name="settings_reocr_all_title">Re-run OCR for all photos</string>
-    <string name="settings_reocr_summary">Queues every photo again with the selected OCR engine; existing text is replaced as each photo finishes.</string>
+    <string name="settings_reocr_summary">Choose an OCR engine, then queue every photo again; existing text is replaced as each photo finishes.</string>
     <string name="settings_reocr_running">OCR scan is running — cancel it from the status strip first</string>
     <string name="settings_reocr_confirm_title">Re-run OCR for all photos?</string>
-    <string name="settings_reocr_confirm_body">All photos will be queued for OCR again with the selected engine. Existing text stays searchable until each photo is reprocessed; this can take a long time.</string>
+    <string name="settings_reocr_confirm_body">All photos will be queued for OCR again with %1$s. Existing text stays searchable until each photo is reprocessed; this can take a long time.</string>
     <string name="settings_reocr_action">Re-run OCR</string>
+
+    <!-- Multi-engine OCR (F72) -->
+    <string name="ocr_engine_chooser_title">Choose OCR engine</string>
+    <string name="ocr_engine_chooser_detail_hint">Recognizes this photo and replaces its existing OCR text.</string>
+    <string name="ocr_engine_chooser_selection_hint">Recognizes selected photos and replaces their existing OCR text.</string>
+    <string name="ocr_engine_chooser_reocr_hint">Choose the engine for re-running OCR on all photos.</string>
+    <string name="settings_ocr_engine_title">OCR engine</string>
+    <string name="settings_ocr_engine_sheet_hint">Default engine for automatic OCR, manual scans and bulk re-runs.</string>
+    <string name="ocr_engine_paddle_label">PaddleOCR (bundled)</string>
+    <string name="ocr_engine_paddle_summary">Bundled PP-OCRv5 mobile. Fully offline on every phone with no root; strong mixed Chinese/English.</string>
+    <string name="ocr_engine_mlkit_label">ML Kit Chinese (bundled)</string>
+    <string name="ocr_engine_mlkit_summary">Bundled Google ML Kit model. Faster legacy engine with narrower text coverage.</string>
+    <string name="ocr_engine_miui_label">MIUI system OCR (root)</string>
+    <string name="ocr_engine_miui_summary">MIUI Paddle OCR via root. Only on rooted MIUI devices with ContentExtension.</string>
+    <string name="settings_paddle_model_title">PaddleOCR model</string>
+    <string name="settings_paddle_model_summary_bundled">Bundled · %1$s · %2$s characters</string>
+    <string name="settings_paddle_model_summary_custom">Custom · %1$s · %2$s characters</string>
+    <string name="settings_paddle_model_importing">Importing and validating model…</string>
+    <string name="settings_paddle_model_sheet_title">PaddleOCR model</string>
+    <string name="settings_paddle_model_sheet_hint">Replaces the bundled PP-OCRv5 model with a .zip containing det.onnx, rec.onnx and dict.txt. The active model stays unchanged if validation fails.</string>
+    <string name="settings_paddle_model_import">Import model (.zip)</string>
+    <string name="settings_paddle_model_reset">Reset to bundled model</string>
+    <string name="settings_paddle_model_import_done">Imported PaddleOCR model: %1$s</string>
+    <string name="settings_paddle_model_import_failed">Import failed: %1$s</string>
+    <string name="settings_paddle_model_reset_done">Using bundled PaddleOCR model</string>
+    <string name="settings_paddle_model_reset_confirm_title">Reset to bundled PaddleOCR model?</string>
+    <string name="settings_paddle_model_reset_confirm_body">The imported custom model will be removed. Bundled PP-OCRv5 mobile is used for future OCR.</string>
+    <string name="settings_paddle_model_reset_action">Reset model</string>
 </resources>

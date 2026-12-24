@@ -9,7 +9,7 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release bu
 
 - install → user verifies → check the box.
 
-**Status: 1.9.0 / versionCode 137 — opt-in rooted MIUI system OCR + re-run OCR (F71).**
+**Status: 1.10.0 / versionCode 138 — bundled PaddleOCR default, engine chooser and custom models (F72).**
 
 ## Fixes
 
@@ -528,3 +528,20 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release bu
   engine (for example `engineVersion` `miui-paddle-1/filter-1`); check helper
   memory during a 4-worker scan; verify default ML Kit still works with the
   toggle off and no root prompt appears.
+
+## 1.10.0 — F72
+
+- [x] F72: bundle PP-OCRv5 mobile PaddleOCR on ONNX Runtime as the universal
+  offline default (root not required); ML Kit stays selectable; rooted MIUI
+  system OCR appears only on MIUI devices; Advanced lets users choose the
+  default engine, import/reset custom PaddleOCR model zips, and re-run all OCR
+  with a chosen engine; viewer and gallery selection manual OCR ask for an
+  engine and replace existing text; broader multi-engine impacts drafted in
+  `docs/MULTI-OCR-PLAN.md`.
+- [ ] F72 Verify-on-device: check fresh/default engine is PaddleOCR and produces
+  accurate LinkedIn/JD/Termux text and boxes; switch to ML Kit and for re-run
+  all, confirm engine versions in `ocr_lines`; confirm MIUI appears only when
+  ContentExtension is present and fallback works if unavailable; manual re-OCR
+  from viewer and multi-select overrides old text; import a valid custom model
+  zip (and a bad zip leaves the previous model intact), then reset to bundled;
+  verify no `INTERNET` permission and no crash/memory pressure during a scan.

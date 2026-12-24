@@ -10,8 +10,8 @@ import com.pocketgallery.data.db.DbMigrations
 import com.pocketgallery.data.embedding.EmbeddingEngine
 import com.pocketgallery.data.embedding.EmbeddingPipeline
 import com.pocketgallery.data.embedding.OnnxEmbeddingEngine
-import com.pocketgallery.data.ocr.MlKitOcrEngine
-import com.pocketgallery.data.ocr.MiuiSystemOcrEngine
+import com.pocketgallery.data.ocr.OcrEngineChoice
+import com.pocketgallery.data.ocr.OcrEngines
 import com.pocketgallery.data.ocr.OcrPipeline
 import com.pocketgallery.data.search.SearchDocWriter
 import com.pocketgallery.data.settings.SettingsStore
@@ -46,15 +46,17 @@ object Container {
     }
 
     /**
-     * Builds an OCR pipeline for the currently selected engine: bundled ML Kit
-     * by default, or the opt-in rooted MIUI system OCR engine. Read at scan
-     * start so engine switches apply without restarting the app.
+     * Builds an OCR pipeline for [engineChoice], or the user's default engine
+     * when null. Automatic scans use the default; manual OCR can pass one
+     * chosen engine for that photo/selection/re-run without changing the
+     * default. MIUI is resolved to PaddleOCR on unsupported devices.
      */
-    suspend fun createOcrPipeline(): OcrPipeline {
-        val useSystem = settings.useSystemOcrOnce()
-        val factory = {
-            if (useSystem) MiuiSystemOcrEngine(appContext) else MlKitOcrEngine(appContext)
-        }
+    suspend fun createOcrPipeline(engineChoice: OcrEngineChoice? = null): OcrPipeline {
+        val choice = OcrEngines.resolve(
+            appContext,
+            engineChoice ?: settings.ocrEngineOnce(),
+        )
+        val factory = { OcrEngines.create(appContext, choice) }
         return OcrPipeline(
             appContext,
             factory(),

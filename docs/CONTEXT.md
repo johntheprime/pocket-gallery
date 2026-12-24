@@ -45,7 +45,7 @@ runtime; the manifest declares no network permission at all.
           if the system already owns an "archived" album) so archived photos surface
           in the system gallery too; the Room `archived` flag still filters the grid
           and the move is reversible via unarchive |
-| OCR engines | `OcrEngine` interface from day one. Engine #1 = **ML Kit Chinese bundled** (`com.google.mlkit:text-recognition-chinese:16.0.1`, models in APK, ~20–40 MB APK size — accepted). Tesseract deferred. Engine #3 = experimental MIUI-Paddle via root |
+| OCR engines | `OcrEngine` interface. **Default = bundled PaddleOCR PP-OCRv5 mobile** on ONNX Runtime (`assets/paddleocr/`, ~21.5 MB APK increase). Optional alternatives: bundled **ML Kit Chinese** (`com.google.mlkit:text-recognition-chinese:16.0.1`, ~20–40 MB) and rooted **MIUI system OCR** via ContentExtension when available (hidden on non-MIUI devices). Custom PaddleOCR models can be imported as validated `.zip` bundles in Advanced settings. Tesseract deferred. |
 | OCR trigger | **Manual only**: a scan button processes all photos lacking OCR results (resumable, progress screen); per-photo OCR from detail view. Never automatic background OCR |
 | OCR scope | OCR everything, filter after (no cheap pre-screening that could miss text) |
 | Watermark filter | **Aggressive**: drop date/time patterns, short lines, low-confidence lines, corner-band text unless enough other lines exist |
@@ -57,7 +57,7 @@ runtime; the manifest declares no network permission at all.
 | Rule execution | **Manual "run now"** per rule or all; optional scheduling explicitly not wanted for now |
 | Rule safety | Dry-run preview before applying (what would change, then confirm) |
 | Root usage | **Opt-in per feature**, each with its own toggle: (a) silent-ops `su` fallback for album ops; (b) experimental MIUI-Paddle OCR engine. App fully functional without root via `MANAGE_MEDIA` + SAF |
-| Root OCR engine | **Attempt, cut guilt-free if stuck** — ML Kit is the real default; don't sink weeks into the JNI wrapper |
+| Root OCR engine | **MIUI-only optional engine** via the existing `app_process` helper; PaddleOCR is the universal default and ML Kit remains selectable. A device without MIUI ContentExtension never sees or runs MIUI OCR. |
 | Search | FTS5 schema (CJK bigram tokenization) built in phase 1, **search UI deferred to phase 5** |
 | Network | Manifest has **no INTERNET permission**. ML Kit must be the "bundled" variant, never "latest"/"thin" (those download models at runtime) |
 
@@ -84,6 +84,10 @@ Full write-up: `companion device-experiment notes`
 
 ## 4. What each reference project contributes
 
+- Bundle PaddleOCR PP-OCRv5 mobile in-app (F72) so mixed Chinese/English
+  screenshots work offline on every phone; MIUI ContentExtension remains an
+  optional rooted accelerator on MIUI only, and custom model zips can replace
+  the bundled set in Advanced settings.
 - **`an earlier Android template project`** — the Android template: Gradle setup,
   JBR fallback on macOS (`export JAVA_HOME="/Applications/Android Studio.app/…"`;
   bare `./gradlew` fails to find Java there), bash-3.2-compatible scripts,
@@ -111,8 +115,10 @@ Full write-up: `companion device-experiment notes`
   box, confidence, language), `rules` (ordered conditions+actions JSON),
   FTS5 `search_index` (bigram-segmented CJK + ASCII words).
 - `OcrEngine` interface: `suspend fun recognize(input: OcrInput): OcrResult`
-  with implementations `MlKitOcrEngine`, (later) `TesseractOcrEngine`,
-  `PaddleRootOcrEngine`. Selection persisted in DataStore Settings.
+  with implementations `PaddleOcrEngine` (default), `MlKitOcrEngine` and
+  `MiuiSystemOcrEngine` (MIUI-only option). Default engine is persisted in
+  DataStore Settings; manual OCR and bulk re-runs can choose an engine per
+  action. Custom PaddleOCR models live under `filesDir/paddleocr_custom/`.
 - `WatermarkFilter` (aggressive): date/time regex (e.g. `2022/10/01 12:00`,
   MIUI watermark formats), short-line + low-confidence + corner-band heuristics;
   a photo whose every line is filtered gets status `WATERMARK_ONLY`.

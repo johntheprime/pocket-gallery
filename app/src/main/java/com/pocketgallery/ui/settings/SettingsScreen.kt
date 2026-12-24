@@ -2,6 +2,8 @@ package com.pocketgallery.ui.settings
 
 import android.app.Application
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -99,6 +101,9 @@ import com.pocketgallery.LocaleManager
 import com.pocketgallery.R
 import com.pocketgallery.data.compress.OriginalsSummary
 import com.pocketgallery.data.media.MediaManageAccess
+import com.pocketgallery.data.ocr.OcrEngineChoice
+import com.pocketgallery.data.ocr.OcrEngines
+import com.pocketgallery.data.ocr.PaddleModelInfo
 import com.pocketgallery.data.settings.AppLanguage
 import com.pocketgallery.data.settings.DockItemStyle
 import com.pocketgallery.ui.common.Format
@@ -109,6 +114,10 @@ import com.pocketgallery.ui.common.SettingsRow
 import com.pocketgallery.ui.common.TrailingChevron
 import com.pocketgallery.ui.common.TrailingValue
 import com.pocketgallery.ui.common.AppAlertDialog
+import com.pocketgallery.ui.common.OcrEngineChooserDialog
+import com.pocketgallery.ui.common.OcrEngineOptionRow
+import com.pocketgallery.ui.common.labelRes
+import com.pocketgallery.ui.common.summaryRes
 import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.theme.ThemeStyle
 import com.pocketgallery.ui.theme.colorSchemeFor
@@ -136,6 +145,8 @@ fun SettingsScreen(
     val rebuilding by vm.rebuilding.collectAsState()
     val ocrActive by vm.ocrActive.collectAsState()
     val originals by vm.originals.collectAsState()
+    val modelInfo by vm.modelInfo.collectAsState()
+    val importingModel by vm.importingModel.collectAsState()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -144,8 +155,22 @@ fun SettingsScreen(
     var showFolders by rememberSaveable { mutableStateOf(false) }
     var rescanConfirm by remember { mutableStateOf(false) }
     var rebuildConfirm by remember { mutableStateOf(false) }
+    var reOcrChooser by remember { mutableStateOf(false) }
     var reOcrConfirm by remember { mutableStateOf(false) }
+    var reOcrEngine by remember { mutableStateOf<OcrEngineChoice?>(null) }
+    var engineSheet by remember { mutableStateOf(false) }
+    var paddleSheet by remember { mutableStateOf(false) }
+    var resetModelConfirm by remember { mutableStateOf(false) }
     var advancedExpanded by rememberSaveable { mutableStateOf(false) }
+    val availableEngines = remember(context) { OcrEngines.available(context) }
+    val modelLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            paddleSheet = false
+            vm.importPaddleModel(uri)
+        }
+    }
     // Slider draft value for the compression target in Advanced; snaps to 10 KB.
     var targetKb by remember(state.compression.targetKb) {
         val snapped = ((state.compression.targetKb / 10f).roundToInt() * 10).coerceIn(40, 500)
@@ -407,15 +432,30 @@ fun SettingsScreen(
                             onSelect = vm::setDockItemStyle,
                         )
                         SettingsRow(
+                            icon = Icons.Default.TextSnippet,
+                            title = stringResource(R.string.settings_ocr_engine_title),
+                            subtitle = stringResource(state.ocrEngine.labelRes()) + " · " +
+                                stringResource(state.ocrEngine.summaryRes()),
+                            trailing = { TrailingChevron() },
+                            onClick = { engineSheet = true },
+                            dividerAbove = true,
+                        )
+                        SettingsRow(
                             icon = Icons.Default.Memory,
-                            title = stringResource(R.string.settings_system_ocr_title),
-                            subtitle = stringResource(R.string.settings_system_ocr_summary),
+                            title = stringResource(R.string.settings_paddle_model_title),
+                            subtitle = paddleModelSubtitle(modelInfo, importingModel),
                             trailing = {
-                                Switch(
-                                    checked = state.useSystemOcr,
-                                    onCheckedChange = vm::setUseSystemOcr,
-                                )
+                                if (importingModel) {
+                                    CircularProgressIndicator(
+                                        Modifier.size(20.dp),
+                                        strokeWidth = 2.dp,
+                                    )
+                                } else {
+                                    TrailingChevron()
+                                }
                             },
+                            onClick = { paddleSheet = true },
+                            enabled = !importingModel,
                             dividerAbove = true,
                         )
                         SettingsRow(
@@ -436,7 +476,7 @@ fun SettingsScreen(
                                     TrailingChevron()
                                 }
                             },
-                            onClick = { reOcrConfirm = true },
+                            onClick = { reOcrChooser = true },
                             enabled = !ocrActive,
                             dividerAbove = true,
                         )
@@ -614,6 +654,140 @@ fun SettingsScreen(
         }
     }
 
+
+    if (engineSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { engineSheet = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            CompositionLocalProvider(
+                LocalContext provides sheetContext,
+                LocalConfiguration provides sheetConfig,
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 24.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.settings_ocr_engine_title),
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                    Text(
+                        stringResource(R.string.settings_ocr_engine_sheet_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                    )
+                    availableEngines.forEach { choice ->
+                        OcrEngineOptionRow(
+                            choice = choice,
+                            selected = state.ocrEngine == choice,
+                            onClick = {
+                                vm.setOcrEngine(choice)
+                                engineSheet = false
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (paddleSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { paddleSheet = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            CompositionLocalProvider(
+                LocalContext provides sheetContext,
+                LocalConfiguration provides sheetConfig,
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 24.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.settings_paddle_model_sheet_title),
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                    Text(
+                        stringResource(R.string.settings_paddle_model_sheet_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                    )
+                    val info = modelInfo
+                    if (info != null) {
+                        Text(
+                            paddleModelSubtitle(info, importingModel),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(bottom = 12.dp),
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            modelLauncher.launch(
+                                arrayOf(
+                                    "application/zip",
+                                    "application/x-zip-compressed",
+                                    "application/octet-stream",
+                                ),
+                            )
+                        },
+                        enabled = !importingModel,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                    ) {
+                        if (importingModel) {
+                            CircularProgressIndicator(
+                                Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                            )
+                            Spacer(Modifier.size(8.dp))
+                        }
+                        Text(
+                            if (importingModel) {
+                                stringResource(R.string.settings_paddle_model_importing)
+                            } else {
+                                stringResource(R.string.settings_paddle_model_import)
+                            },
+                        )
+                    }
+                    if (info?.custom == true) {
+                        TextButton(
+                            onClick = {
+                                paddleSheet = false
+                                resetModelConfirm = true
+                            },
+                            enabled = !importingModel,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp),
+                        ) {
+                            Text(stringResource(R.string.settings_paddle_model_reset))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     if (rescanConfirm) {
         AppAlertDialog(
             onDismissRequest = { rescanConfirm = false },
@@ -635,21 +809,65 @@ fun SettingsScreen(
         )
     }
 
+    if (reOcrChooser) {
+        OcrEngineChooserDialog(
+            title = stringResource(R.string.ocr_engine_chooser_title),
+            hint = stringResource(R.string.ocr_engine_chooser_reocr_hint),
+            selected = state.ocrEngine,
+            onSelect = { choice ->
+                reOcrChooser = false
+                reOcrEngine = choice
+                reOcrConfirm = true
+            },
+            onDismiss = { reOcrChooser = false },
+        )
+    }
+
     if (reOcrConfirm) {
+        val chosen = reOcrEngine ?: state.ocrEngine
         AppAlertDialog(
             onDismissRequest = { reOcrConfirm = false },
             title = { Text(stringResource(R.string.settings_reocr_confirm_title)) },
-            text = { Text(stringResource(R.string.settings_reocr_confirm_body)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.settings_reocr_confirm_body,
+                        stringResource(chosen.labelRes()),
+                    ),
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     reOcrConfirm = false
-                    vm.reOcrAll()
+                    vm.reOcrAll(chosen)
+                    reOcrEngine = null
                 }) {
                     Text(stringResource(R.string.settings_reocr_action))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { reOcrConfirm = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    if (resetModelConfirm) {
+        AppAlertDialog(
+            onDismissRequest = { resetModelConfirm = false },
+            title = { Text(stringResource(R.string.settings_paddle_model_reset_confirm_title)) },
+            text = { Text(stringResource(R.string.settings_paddle_model_reset_confirm_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    resetModelConfirm = false
+                    vm.resetPaddleModel()
+                }) {
+                    Text(stringResource(R.string.settings_paddle_model_reset_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { resetModelConfirm = false }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },
@@ -995,6 +1213,26 @@ private fun SettingsTopBar(title: String, onBack: () -> Unit) {
             )
         }
     }
+}
+
+
+@Composable
+private fun paddleModelSubtitle(
+    info: PaddleModelInfo?,
+    importing: Boolean,
+): String = when {
+    importing -> stringResource(R.string.settings_paddle_model_importing)
+    info == null -> ""
+    info.custom -> stringResource(
+        R.string.settings_paddle_model_summary_custom,
+        info.label,
+        Format.count(info.dictLines),
+    )
+    else -> stringResource(
+        R.string.settings_paddle_model_summary_bundled,
+        info.label,
+        Format.count(info.dictLines),
+    )
 }
 
 @Composable

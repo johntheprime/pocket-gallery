@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import com.pocketgallery.data.media.OriginalsAlbum
+import com.pocketgallery.data.ocr.OcrEngineChoice
+import com.pocketgallery.data.ocr.OcrEngines
 import com.pocketgallery.data.search.SearchHistory
 
 private val Context.dataStore by preferencesDataStore(name = "pocketgallery_settings")
@@ -64,6 +66,7 @@ class SettingsStore(private val context: Context) {
         val DOCK_TRANSPARENCY = intPreferencesKey("dock_transparency_percent")
         val DOCK_ITEM_STYLE = stringPreferencesKey("dock_item_style")
         val USE_SYSTEM_OCR = booleanPreferencesKey("use_system_ocr")
+        val OCR_ENGINE = stringPreferencesKey("ocr_engine")
     }
 
     val blocklist: Flow<Set<String>> =
@@ -236,14 +239,27 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it[Keys.DOCK_ITEM_STYLE] = style.key }
     }
 
-    /** Opt-in rooted MIUI system OCR (advanced; default bundled ML Kit). */
-    val useSystemOcr: Flow<Boolean> =
-        context.dataStore.data.map { prefs -> prefs[Keys.USE_SYSTEM_OCR] ?: false }
+    /**
+     * Default OCR engine for automatic scans and bulk re-runs. PaddleOCR is
+     * the universal default; the legacy `use_system_ocr` boolean migrates to
+     * MIUI only where the MIUI engine is actually available.
+     */
+    val ocrEngine: Flow<OcrEngineChoice> =
+        context.dataStore.data.map { prefs ->
+            val explicit = OcrEngineChoice.fromKey(prefs[Keys.OCR_ENGINE])
+            val legacy = prefs[Keys.USE_SYSTEM_OCR] == true
+            val raw = explicit
+                ?: if (legacy) OcrEngineChoice.MIUI else OcrEngineChoice.PADDLE
+            OcrEngines.resolve(context, raw)
+        }
 
-    suspend fun useSystemOcrOnce(): Boolean = useSystemOcr.first()
+    suspend fun ocrEngineOnce(): OcrEngineChoice = ocrEngine.first()
 
-    suspend fun setUseSystemOcr(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.USE_SYSTEM_OCR] = enabled }
+    suspend fun setOcrEngine(choice: OcrEngineChoice) {
+        context.dataStore.edit {
+            it[Keys.OCR_ENGINE] = choice.key
+            it.remove(Keys.USE_SYSTEM_OCR)
+        }
     }
 
     /** First-run photo viewer tips (pull down to close, OCR selection, zoom). */

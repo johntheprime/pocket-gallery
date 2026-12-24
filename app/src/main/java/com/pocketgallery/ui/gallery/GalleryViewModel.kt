@@ -14,6 +14,7 @@ import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.data.model.OcrStatus
 import com.pocketgallery.data.ocr.BatchLoop
+import com.pocketgallery.data.ocr.OcrEngineChoice
 import com.pocketgallery.data.ocr.ParallelBatch
 import com.pocketgallery.data.settings.GridDensity
 import com.pocketgallery.embedding.EmbeddingIndexWorker
@@ -87,6 +88,10 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     /** Persisted grid density (3/4/8 columns). */
     val gridColumns: StateFlow<Int> = repo.settings.gridColumns
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GridDensity.LEVELS.first())
+
+    /** Persisted default engine; prefilled in the manual OCR chooser. */
+    val defaultOcrEngine: StateFlow<OcrEngineChoice> = repo.settings.ocrEngine
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OcrEngineChoice.PADDLE)
 
     private val workManager = WorkManager.getInstance(app)
 
@@ -294,14 +299,14 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- multi-select OCR / compress --------------------------------------
 
-    fun ocrSelection() {
+    fun ocrSelection(engine: OcrEngineChoice? = null) {
         val ids = selection.value.toList()
         if (ids.isEmpty()) return
         viewModelScope.launch {
             var ok = 0
             var failed = 0
             val images = repo.photos(ids).filterNot { it.isVideo }
-            val pipeline = Container.createOcrPipeline()
+            val pipeline = Container.createOcrPipeline(engine)
             try {
                 BatchLoop.forEach(images) { photo ->
                     try {

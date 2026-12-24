@@ -215,6 +215,16 @@ class MiuiSystemOcrEngine(private val context: Context) : OcrEngine {
             "/product/priv-app/MIUIContentExtension_S/MIUIContentExtension_S.apk"
         const val WORK_DIR = "/data/local/tmp/pocketgallery_miui_ocr"
 
+        /**
+         * MIUI system OCR only exists where MIUI's ContentExtension APK is
+         * present at the supported path and the device can run its arm64
+         * Paddle libraries. Other phones never see the engine option.
+         */
+        fun isAvailable(): Boolean {
+            val abis = runCatching { Build.SUPPORTED_ABIS }.getOrNull() ?: return false
+            return abis.any { it == "arm64-v8a" } && File(SYSTEM_OCR_APK).isFile
+        }
+
         private fun decode(value: String): String =
             String(Base64.getDecoder().decode(value), StandardCharsets.UTF_8)
 

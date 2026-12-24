@@ -9,6 +9,7 @@ import com.pocketgallery.R
 import com.pocketgallery.data.GalleryRepository
 import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.ocr.OcrEngineChoice
 import com.pocketgallery.data.ocr.OcrHighlight
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +74,14 @@ class DetailViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
     val state: StateFlow<UiState> get() = stateFlow
+
+    /** Persisted default engine; prefilled in the manual OCR chooser. */
+    val defaultOcrEngine: StateFlow<OcrEngineChoice> =
+        Container.settings.ocrEngine.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            OcrEngineChoice.PADDLE,
+        )
 
     /** Grid density for the grouped similar-results screen. */
     val gridColumns: StateFlow<Int> =
@@ -412,14 +421,14 @@ class DetailViewModel(
      * index, so it needs no MediaStore write consent and must never run the
      * compression path.
      */
-    fun ocrCurrent() {
+    fun ocrCurrent(engine: OcrEngineChoice? = null) {
         val current = photos.value.getOrNull(index.value) ?: return
         if (current.isVideo || ocrRunningState.value) return
         ocrRunningState.value = true
         viewModelScope.launch {
             try {
                 val status = withContext(Dispatchers.IO) {
-                    val pipeline = Container.createOcrPipeline()
+                    val pipeline = Container.createOcrPipeline(engine)
                     try {
                         pipeline.recognizePhoto(current.id)
                     } finally {

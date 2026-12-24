@@ -5,5 +5,6 @@ object OcrClipboard {
 
     fun oneLine(text: String): String = text
 
-    fun allLines(lines: List<String>): String = lines.joinToString("\n")
+    /** Whole-text copy with smart continuation joining and meaningful breaks. */
+    fun allLines(lines: List<String>): String = OcrSmartJoin.joinLines(lines)
 }

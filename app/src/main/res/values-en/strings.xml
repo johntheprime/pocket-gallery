@@ -237,7 +237,6 @@
     <string name="viewer_loading">Loading photo…</string>
     <string name="viewer_text_guide">Long-press text on the photo to select from that spot; drag to extend</string>
     <string name="viewer_copy_selected">Copy selection (%1$d)</string>
-    <string name="viewer_done">Done</string>
     <string name="viewer_guide_title">Photo viewer tips</string>
     <string name="viewer_guide_pull_title">Pull down to close</string>
     <string name="viewer_guide_pull_body">Drag down on the photo to return to the grid</string>
@@ -296,7 +295,7 @@
     <string name="viewer_ocr_selecting">Selected %1$s characters</string>
     <string name="viewer_info_swipe_hint">Swipe the photo to see info for the next one</string>
     <string name="text_tab">Text</string>
-    <string name="ocr_copy_all">Copy all</string>
+    <string name="ocr_copy_all">Smart copy all</string>
 
     <!-- Compress hub layout sections -->
     <string name="compress_section_overview">Overview</string>

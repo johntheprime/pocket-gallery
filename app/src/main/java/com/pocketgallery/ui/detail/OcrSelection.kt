@@ -278,7 +278,7 @@ object OcrSelection {
             if (part.isEmpty()) return
             val prev = prevBox
             if (out.isNotEmpty() && prev != null) {
-                if (isHardBreak(prev, box)) {
+                if (smartHardBreak(prev, box)) {
                     out.append('\n')
                 } else if (needsSpaceBetween(out.last(), part.first())) {
                     out.append(' ')
@@ -308,7 +308,7 @@ object OcrSelection {
             if (box.text.isEmpty()) continue
             val prev = prevBox
             if (out.isNotEmpty() && prev != null) {
-                if (isHardBreak(prev, box)) {
+                if (smartHardBreak(prev, box)) {
                     out.append('\n')
                 } else if (needsSpaceBetween(out.last(), box.text.first())) {
                     out.append(' ')
@@ -318,6 +318,27 @@ object OcrSelection {
             prevBox = box
         }
         return out.toString()
+    }
+
+    /** Geometry break overridden/extended by the content rules in [OcrSmartJoin]. */
+    private fun smartHardBreak(prev: OcrLineBox, next: OcrLineBox): Boolean =
+        OcrSmartJoin.isHardBreak(
+            prevText = prev.text,
+            nextText = next.text,
+            geometryHardBreak = isHardBreak(prev, next),
+            sideBySide = isSideBySide(prev, next),
+        )
+
+    private fun lineHeight(prev: OcrLineBox, next: OcrLineBox): Float {
+        val prevH = (prev.bottom - prev.top).coerceAtLeast(0f)
+        val nextH = (next.bottom - next.top).coerceAtLeast(0f)
+        return ((prevH + nextH) / 2f).coerceAtLeast(1e-4f)
+    }
+
+    /** Columns / table cells sit beside each other; that is never a wrap. */
+    fun isSideBySide(prev: OcrLineBox, next: OcrLineBox): Boolean {
+        val height = lineHeight(prev, next)
+        return next.left > prev.right - 0.1f * height
     }
 
     /**
@@ -331,15 +352,12 @@ object OcrSelection {
      * line height so they hold at any image resolution.
      */
     fun isHardBreak(prev: OcrLineBox, next: OcrLineBox): Boolean {
-        val prevH = (prev.bottom - prev.top).coerceAtLeast(0f)
-        val nextH = (next.bottom - next.top).coerceAtLeast(0f)
-        val height = ((prevH + nextH) / 2f).coerceAtLeast(1e-4f)
+        val height = lineHeight(prev, next)
         val leftDelta = kotlin.math.abs(next.left - prev.left)
         if (leftDelta > 0.5f * height) return true
         val step = next.top - prev.top
         if (step > 1.85f * height) return true
-        // Columns / table cells sit beside each other; that is never a wrap.
-        if (next.left > prev.right - 0.1f * height) return true
+        if (isSideBySide(prev, next)) return true
         return false
     }
 

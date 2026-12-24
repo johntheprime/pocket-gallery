@@ -380,7 +380,11 @@ fun DetailScreen(
                         ocrSpan != null && !shown.isVideo -> OcrSelectionBar(
                             selectedCount = selectedText.length,
                             hasSelection = selectedText.isNotEmpty(),
-                            onCopySelected = { copyText(selectedText) },
+                            onCopySelected = {
+                                copyText(selectedText)
+                                ocrWord = null
+                                ocrFocus = null
+                            },
                             onCopyAll = {
                                 copyText(
                                     if (ocrBoxes.isNotEmpty()) {
@@ -389,8 +393,6 @@ fun DetailScreen(
                                         OcrClipboard.allLines(lines.map { it.text })
                                     },
                                 )
-                            },
-                            onDone = {
                                 ocrWord = null
                                 ocrFocus = null
                             },
@@ -787,14 +789,13 @@ private fun ViewerActionButton(
     }
 }
 
-/** Bar shown while characters are selected: copy selection/all or finish. */
+/** Bar shown while characters are selected: copy selection or smart whole text. */
 @Composable
 private fun OcrSelectionBar(
     selectedCount: Int,
     hasSelection: Boolean,
     onCopySelected: () -> Unit,
     onCopyAll: () -> Unit,
-    onDone: () -> Unit,
 ) {
     Surface(color = ViewerChrome) {
         Column(
@@ -831,13 +832,6 @@ private fun OcrSelectionBar(
                     icon = Icons.Default.SelectAll,
                     label = stringResource(R.string.ocr_copy_all),
                     onClick = onCopyAll,
-                    modifier = Modifier.weight(1f),
-                )
-                ViewerActionButton(
-                    icon = Icons.Default.Close,
-                    label = stringResource(R.string.viewer_done),
-                    active = true,
-                    onClick = onDone,
                     modifier = Modifier.weight(1f),
                 )
             }

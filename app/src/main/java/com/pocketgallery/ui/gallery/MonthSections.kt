@@ -63,4 +63,20 @@ object MonthSections {
         }
         return out
     }
+
+    /**
+     * Gallery sections: like [group], but the current year gets no standalone
+     * year header — its month labels already carry the year, and unlike
+     * past years nothing in the current year is "history".
+     */
+    fun forGallery(photos: List<PhotoEntity>, zone: ZoneId = ZoneId.systemDefault()): List<MonthSection> {
+        val currentYear = java.time.Year.now(zone).value
+        return group(photos, zone).map { section ->
+            if (section.firstOfYear && section.year == currentYear) {
+                section.copy(firstOfYear = false)
+            } else {
+                section
+            }
+        }
+    }
 }

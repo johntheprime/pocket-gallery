@@ -266,7 +266,7 @@ fun GalleryScreen(
 
     // Archive is gone: the grid always shows every library photo.
     val visible = photos
-    val sections = remember(visible) { MonthSections.group(visible) }
+    val sections = remember(visible) { MonthSections.forGallery(visible) }
     // Select-all targets for month and year header rows (in selection mode).
     val groupIds: Map<String, List<Long>> = remember(sections) {
         buildMap {

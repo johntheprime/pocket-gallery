@@ -1,3 +1,19 @@
+## F74 — Restore advanced settings to defaults (1.12.0 / 141)
+
+**Request.** Add a "Restore defaults" action in Settings → Advanced that resets the OCR engine, compression target, dock transparency, and dock item style to factory defaults, with a confirmation dialog to prevent accidental loss.
+
+**Change.**
+- New `vm.restoreDefaults()` suspend function in `SettingsViewModel` that resets OCR engine to ML Kit, compression target to 100 KB, dock transparency to 50 %, and dock item style to icon-and-label; reverts any custom PaddleOCR model to the bundled set.
+- Confirm dialog added in Settings → Advanced section with title and body strings in all four locales (`settings_restore_defaults_title`, `settings_restore_defaults_body`, `settings_restore_defaults_action`, `settings_restore_defaults_done`).
+- New string resource `settings_restore_defaults_done` added in all four locales to surface a transient banner confirming the action completed.
+- Strings and logic updated so the default OCR engine is ML Kit (previously configurable as part of earlier multi-engine changes).
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** (to be determined)
+
+---
+
 ## F73 — Smart OCR line-break copy and auto-dismissing copy bar (1.11.0 / 139)
 
 **Request.** Make copied OCR text need as little manual line-break cleanup as

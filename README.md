@@ -20,6 +20,9 @@ Background and decisions: [docs/CONTEXT.md](docs/CONTEXT.md). Chinese README:
 - **Search the text inside your photos.** Offline OCR indexes screenshots,
   receipts, notes and documents, so the receipt from last month is one query
   away. No tags to maintain.
+- **See which engine read a photo — and compare.** Photo info shows the
+  OCR engine and model; *Compare OCR engines* previews another engine against
+  the saved text with highlighted differences before you apply it.
 - **Find photos that look alike.** On-device image embeddings group similar
   shots, so "more like this" works without a single word of metadata.
 - **Search once, get two answers.** Text matches and semantically related

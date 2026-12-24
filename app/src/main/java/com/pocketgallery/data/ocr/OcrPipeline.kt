@@ -247,38 +247,7 @@ class OcrPipeline(
                 // Never let a late/zombie completion write results after timeout.
                 coroutineContext.ensureActive()
                 val kept = WatermarkFilter.keep(result.lines, displayedWidth, displayedHeight)
-
-                ocrLineDao.deleteByPhoto(photoId)
-                if (kept.isNotEmpty()) {
-                    ocrLineDao.insertAll(
-                        kept.map { line ->
-                            val nb = BoxNormalizer.normalize(
-                                line.box,
-                                displayedWidth,
-                                displayedHeight,
-                                orientation,
-                            )
-                            OcrLineEntity(
-                                photoId = photoId,
-                                lineIndex = line.lineIndex,
-                                text = line.text,
-                                language = line.language,
-                                confidence = line.confidence,
-                                boxLeft = nb.left,
-                                boxTop = nb.top,
-                                boxRight = nb.right,
-                                boxBottom = nb.bottom,
-                                displayRotation = orientation,
-                                engineVersion = engineVersion,
-                            )
-                        },
-                    )
-                }
-                val status = if (kept.isEmpty()) OcrStatus.WATERMARK_ONLY else OcrStatus.DONE
-                photoDao.setOcrStatus(listOf(photoId), status.name)
-                photoDao.setStyle(photoId, styleFor(kept.size, result.lines.size, photo))
-                docWriter.writeOcrDoc(photoId, kept.map { it.text })
-                status
+                writeResult(photo, orientation, kept, result.lines.size, engineVersion)
             } catch (e: CancellationException) {
                 // User cancellation returns the row to the queue; a timeout
                 // keeps the FAILED status written by onTimeout (never loops).
@@ -295,6 +264,65 @@ class OcrPipeline(
                 throw e
             }
         }
+
+    /**
+     * Persists an already-computed (preview) OCR result for a photo without
+     * re-running recognition, writing the same rows/status/style/search doc
+     * as a fresh run of this pipeline's engine.
+     */
+    suspend fun persistResult(
+        photoId: Long,
+        kept: List<OcrLineResult>,
+        rawCount: Int,
+    ): OcrStatus = withContext(Dispatchers.IO) {
+        val photo = photoDao.byId(photoId) ?: return@withContext OcrStatus.FAILED
+        if (photo.isVideo) return@withContext OcrStatus.NOT_RUN
+        val orientation = orientationReader(photo)
+        writeResult(photo, orientation, kept, rawCount, engineVersion)
+    }
+
+    private suspend fun writeResult(
+        photo: PhotoEntity,
+        orientation: Int,
+        kept: List<OcrLineResult>,
+        rawCount: Int,
+        versionTag: String,
+    ): OcrStatus {
+        val photoId = photo.id
+        val (displayedWidth, displayedHeight) =
+            BoxNormalizer.displayedSize(photo.width, photo.height, orientation)
+        ocrLineDao.deleteByPhoto(photoId)
+        if (kept.isNotEmpty()) {
+            ocrLineDao.insertAll(
+                kept.map { line ->
+                    val nb = BoxNormalizer.normalize(
+                        line.box,
+                        displayedWidth,
+                        displayedHeight,
+                        orientation,
+                    )
+                    OcrLineEntity(
+                        photoId = photoId,
+                        lineIndex = line.lineIndex,
+                        text = line.text,
+                        language = line.language,
+                        confidence = line.confidence,
+                        boxLeft = nb.left,
+                        boxTop = nb.top,
+                        boxRight = nb.right,
+                        boxBottom = nb.bottom,
+                        displayRotation = orientation,
+                        engineVersion = versionTag,
+                    )
+                },
+            )
+        }
+        val status = if (kept.isEmpty()) OcrStatus.WATERMARK_ONLY else OcrStatus.DONE
+        photoDao.setOcrStatus(listOf(photoId), status.name)
+        photoDao.setStyle(photoId, styleFor(kept.size, rawCount, photo))
+        docWriter.writeOcrDoc(photoId, kept.map { it.text })
+        return status
+    }
 
     /** ≥3 kept lines = heavy text; 1–2 keep the screenshot hint if present. */
     private fun styleFor(kept: Int, raw: Int, photo: PhotoEntity): String = when {
@@ -330,7 +358,7 @@ class OcrPipeline(
     }
 }
 
-private fun readOrientation(context: Context?, photo: PhotoEntity): Int {
+internal fun readOrientation(context: Context?, photo: PhotoEntity): Int {
     val resolver = context?.contentResolver ?: return ExifInterface.ORIENTATION_UNDEFINED
     val photoId = photo.id
     val uri = android.content.ContentUris.withAppendedId(

@@ -49,6 +49,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Compress
+import androidx.compose.material.icons.filled.CompareArrows
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.Info
@@ -177,6 +178,7 @@ fun DetailScreen(
     val writeRequest by vm.writeRequest.collectAsState()
     val compressing by vm.compressing.collectAsState()
     val ocrRunning by vm.ocrRunning.collectAsState()
+    val compareUi by vm.compareOcr.state.collectAsState()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var detailsOpen by remember { mutableStateOf(false) }
@@ -375,6 +377,10 @@ fun DetailScreen(
                     onMenuOpen = { menuOpen = true },
                     onMenuDismiss = { menuOpen = false },
                     onBack = leaveViewer,
+                    onCompareOcr = {
+                        menuOpen = false
+                        shown?.let(vm.compareOcr::open)
+                    },
                     onToggleNeighbors = {
                         menuOpen = false
                         if (neighborsMode) {
@@ -413,6 +419,7 @@ fun DetailScreen(
                         detailsOpen -> InfoPanel(
                             photo = shown,
                             canSwipe = photos.size > 1,
+                            lines = lines,
                             onClose = { detailsOpen = false },
                         )
                         else -> ViewerActionBar(
@@ -566,6 +573,16 @@ fun DetailScreen(
             onDismiss = { ocrChooser = false },
         )
     }
+
+    val comparePhoto = compareUi.photoId?.let { id -> photos.firstOrNull { it.id == id } }
+    if (compareUi.open && comparePhoto != null) {
+        OcrCompareSheet(
+            photo = comparePhoto,
+            savedLines = if (comparePhoto.id == shown?.id) lines else emptyList(),
+            controller = vm.compareOcr,
+            onClose = { vm.compareOcr.close() },
+        )
+    }
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
@@ -589,6 +606,7 @@ private fun ViewerTopBar(
     onBack: () -> Unit,
     onToggleNeighbors: () -> Unit,
     onRecognize: () -> Unit,
+    onCompareOcr: () -> Unit,
 ) {
     Box(
         Modifier
@@ -661,6 +679,11 @@ private fun ViewerTopBar(
                             text = { Text(stringResource(R.string.detail_recognize_text)) },
                             leadingIcon = { Icon(Icons.Default.TextSnippet, null) },
                             onClick = onRecognize,
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.ocr_compare_menu)) },
+                            leadingIcon = { Icon(Icons.Default.CompareArrows, null) },
+                            onClick = onCompareOcr,
                         )
                     } else if (ocrRunning) {
                         DropdownMenuItem(
@@ -877,6 +900,7 @@ private fun OcrSelectionBar(
 private fun InfoPanel(
     photo: PhotoEntity,
     canSwipe: Boolean,
+    lines: List<OcrLineEntity>,
     onClose: () -> Unit,
 ) {
     val screenH = LocalConfiguration.current.screenHeightDp
@@ -931,7 +955,7 @@ private fun InfoPanel(
                         .padding(horizontal = 16.dp, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    InfoSheetContent(photo)
+                    InfoSheetContent(photo, lines)
                 }
             }
             if (canSwipe) {
@@ -1402,7 +1426,7 @@ private fun OcrPositioner(
 }
 
 @Composable
-private fun InfoSheetContent(photo: PhotoEntity) {
+private fun InfoSheetContent(photo: PhotoEntity, ocrLines: List<OcrLineEntity>) {
     val date = DateFormat.getDateTimeInstance().format(Date(photo.dateTakenMs))
     InfoLine(stringResource(R.string.detail_date), date)
     val original = photo.originalSizeBytes
@@ -1432,6 +1456,9 @@ private fun InfoSheetContent(photo: PhotoEntity) {
     InfoLine(stringResource(R.string.detail_dimensions), "${photo.width}×${photo.height}")
     InfoLine(stringResource(R.string.detail_bucket), photo.bucketName)
     InfoLine(stringResource(R.string.detail_path), photo.relativePath + photo.displayName)
+    if (!photo.isVideo) {
+        OcrInfoEngineRow(ocrLines)
+    }
     if (photo.isVideo) {
         Text(
             stringResource(R.string.detail_readonly_video),

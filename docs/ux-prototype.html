@@ -285,6 +285,24 @@ html[data-theme="dark"] .dock{border-color:rgba(255,255,255,.14);box-shadow:0 16
 .band-hdr b{font-size:13px}
 .band-hdr span{font-size:11.5px;color:var(--on-surface-2)}
 .band-hdr .show{margin-left:auto;font-size:11px;color:var(--primary);font-weight:600}
+/* OCR comparison sheet */
+.ocr-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.ocr-chips::-webkit-scrollbar{display:none}
+.ocr-chip{display:inline-flex;align-items:center;gap:5px;height:44px;padding:0 14px;border-radius:999px;border:0;background:var(--surface-2);color:var(--on-surface-2);font-size:13px;font-weight:550;white-space:nowrap;cursor:pointer;flex:none}
+.ocr-chip.on{background:var(--primary-container);color:var(--on-primary-container);font-weight:650}
+.ocr-summary{background:var(--surface-2);border-radius:16px;padding:10px 14px;margin-bottom:8px}
+.ocr-summary .t{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:600}
+.ocr-summary .m{font-size:12px;color:var(--on-surface-2);margin-top:3px}
+.ocr-summary .d{font-size:13px;font-weight:550;margin-top:6px}
+.ocr-line{font-size:13.5px;line-height:1.5;padding:4px 8px;border-radius:6px}
+.ocr-line.hl{background:var(--primary-container);color:var(--on-primary-container)}
+.ocr-missing{font-size:13px;padding:3px 8px;text-decoration:line-through;color:var(--on-surface-3)}
+.ocr-toggle{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-size:12.5px;color:var(--on-surface-2);cursor:pointer}
+.ocr-scroll{max-height:300px;overflow-y:auto;margin-bottom:12px;scrollbar-width:none}
+.ocr-scroll::-webkit-scrollbar{display:none}
+.ocr-spin{width:26px;height:26px;border:2.5px solid var(--outline);border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 10px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
 /* settings sheets / dialogs / toasts */
 #overlayRoot{position:absolute;inset:10px;border-radius:42px;overflow:hidden;z-index:95;pointer-events:none}
 #overlayRoot:empty{display:none}
@@ -390,6 +408,7 @@ const IC = {
   copy:'<rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 16V6a2 2 0 012-2h9"/>',
   selectAll:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>',
   text:'<path d="M5 6h14M12 6v13M8 19h8"/>',
+  compare:'<path d="M7 4v16M17 4v16"/><path d="M3 8h4M17 8h4M3 16h4M17 16h4"/>',
   refresh:'<path d="M4 12a8 8 0 0113.6-5.7L20 8M20 4v4h-4"/><path d="M20 12a8 8 0 01-13.6 5.7L4 16M4 20v-4h4"/>',
   rescan:'<path d="M4 4v6h6M20 20v-6h-6"/><path d="M5.5 15A7.5 7.5 0 0019 12M18.5 9A7.5 7.5 0 005 12"/>',
   folder:'<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',
@@ -448,6 +467,8 @@ function buildPhotos() {
         kind, folder, path, sizeKb,
         hue: (id * 47 + 20) % 360,
         ocr: compressedAlready ? '' : ocr,
+        ocrEngine: compressedAlready || !ocr ? '' : (id % 3 === 1 ? 'PaddleOCR · PP-OCRv5 mobile' : (id % 3 === 2 ? 'ML Kit 中文 · 16.0.1' : 'MIUI 系统 OCR')),
+        ocrChoice: compressedAlready || !ocr ? null : (id % 3 === 1 ? 'paddle' : (id % 3 === 2 ? 'mlkit' : 'miui')),
         compressed: compressedAlready,
         backup: compressedAlready,
         backupId: compressedAlready ? 9000 + id : null,
@@ -1296,6 +1317,7 @@ function viewerScreen(v) {
           <div class="info-line"><span class="k">Dimensions</span><span>${p.kind === 'photo' ? '3024×4032' : '1080×2400'}</span></div>
           <div class="info-line"><span class="k">Folder</span><span>${esc(p.folder)}</span></div>
           <div class="info-line"><span class="k">Path</span><span>${esc(p.path + p.name)}</span></div>
+          ${p.kind !== 'photo' || p.ocr ? `<div class="info-line"><span class="k">OCR engine</span><span>${esc(p.ocrEngine || (p.kind !== 'photo' ? 'Mixed / saved' : 'No saved OCR text'))}</span></div>` : `<div class="info-line"><span class="k">OCR engine</span><span>No saved OCR text</span></div>`}
         </div>
         ${count > 1 ? `<div class="hint">Swipe the photo to see info for the next one</div>` : ''}
       </div>
@@ -1313,8 +1335,8 @@ function viewerScreen(v) {
     </div></div>`;
   }
   const menu = v.menuOpen ? `<div class="v-menu" onclick="event.stopPropagation()">
-    <button onclick="openInfo()">${ic('info',18)} Photo info</button>
-    ${!p.ocr && p.kind !== 'doc' && p.kind !== 'receipt' ? `<button onclick="v.menuOpen=false;toast('No text recognized in this photo');render()">${ic('text',18)} Recognize text</button>` : ''}
+    <button onclick="v.menuOpen=false;toast('Choose an engine to re-recognize this photo');render()">${ic('text',18)} Recognize text</button>
+    <button onclick="openOcrCompare()">${ic('compare',18)} Compare OCR engines</button>
   </div>` : '';
   return `<div class="viewer">
     <div class="v-backdrop" style="background:${p.kind==='photo' ? `linear-gradient(150deg,hsl(${p.hue} 55% 55%),hsl(${p.hue+40} 45% 24%))` : '#c8d3cd'}"></div>
@@ -1325,8 +1347,8 @@ function viewerScreen(v) {
       ${score != null ? `<span class="v-chip">${score}% similar</span>` : ''}
       ${v.mode === 'neighbors' ? `<span class="v-chip">Neighbors</span>` : ''}
       <span style="flex:1"></span>
-      <button class="orb light ${v.mode==='neighbors'?'accent':''}" style="${v.mode==='neighbors'?'color:#9BE3C6':''}" onclick="linkNeighbors()" aria-label="${v.mode==='neighbors'?'Back to previous list':'Link neighbor photos'}" title="${v.mode==='neighbors'?'Back to previous list':'Link neighbor photos'}">${ic('link',20)}</button>
-      <span style="width:6px"></span>
+      ${v.mode !== 'gallery' ? `<button class="orb light ${v.mode==='neighbors'?'accent':''}" style="${v.mode==='neighbors'?'color:#9BE3C6':''}" onclick="linkNeighbors()" aria-label="${v.mode==='neighbors'?'Back to previous list':'Link neighbor photos'}" title="${v.mode==='neighbors'?'Back to previous list':'Link neighbor photos'}">${ic('link',20)}</button>
+      <span style="width:6px"></span>` : ''}
       <button class="orb light" onclick="v.menuOpen=!v.menuOpen;render()" aria-label="More actions">${ic('more',21)}</button>
     </div>
     ${menu}
@@ -1540,6 +1562,7 @@ function confirmDialog() { const d = S.dialog; S.dialog = null; renderOverlay();
 function sheetHtml() {
   const kind = S.settings.sheet;
   if (!kind) return '';
+  if (kind === 'ocrCompare') return ocrCompareSheetHtml();
   const langs = ['English', '简体中文', '繁體中文'];
   const styles = ['meadow','ocean','sunset','ink','dynamic'];
   if (kind === 'language') {
@@ -1566,6 +1589,175 @@ function dialogHtml() {
 function renderOverlay() {
   const root = $('#overlayRoot'); if (!root) return;
   root.innerHTML = sheetHtml() + dialogHtml();
+}
+
+const OCR_ENGINES_DEMO = [
+  { key: 'mlkit', label: 'ML Kit 中文' },
+  { key: 'paddle', label: 'PaddleOCR' },
+  { key: 'miui', label: 'MIUI 系统 OCR' },
+];
+function ocrEngineShortFromLabel(label) {
+  if (!label) return 'mlkit';
+  if (label.startsWith('PaddleOCR')) return 'paddle';
+  if (label.startsWith('MIUI')) return 'miui';
+  return 'mlkit';
+}
+function demoPreviewFor(p, key) {
+  const baseLines = (p.ocr || '').split(/\n/).filter(Boolean);
+  const src = baseLines.length ? baseLines : ['收货地址：上海市浦东新区世纪大道 100 号', '订单编号：2026122500188', '合计金额：¥ 268.00', '支付方式：微信支付'];
+  if (key === 'mlkit') {
+    return src.map((l, i) => i === 1 ? l.replace(/号/, '').replace(/，/, '') : l).filter((_, i) => i !== 2 || src.length < 3).concat(src.length > 3 ? ['（二维码）'] : []);
+  }
+  if (key === 'paddle') {
+    return src.map((l, i) => i === 0 && l.length > 4 ? l + '（补全）' : l);
+  }
+  return src.slice(0, Math.max(1, src.length - 1)).concat(['MIUI 补充行']);
+}
+function ocrLineDiff(base, cand) {
+  const bn = base.map(x => x.trim()), cn = cand.map(x => x.trim());
+  const n = bn.length, m = cn.length;
+  const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) {
+    dp[i][j] = (bn[i] && bn[i] === cn[j]) ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  }
+  const anchors = []; let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (bn[i] && bn[i] === cn[j]) { anchors.push([i, j]); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
+    else j++;
+  }
+  anchors.push([n, m]);
+  const statuses = new Array(m).fill('UNCHANGED'), missing = [];
+  let bf = 0, cf = 0;
+  for (const [ai, ci] of anchors) {
+    const gb = []; for (let k = bf; k < ai; k++) gb.push(k);
+    const gc = []; for (let k = cf; k < ci; k++) gc.push(k);
+    const paired = Math.min(gb.length, gc.length);
+    for (let k = 0; k < paired; k++) statuses[gc[k]] = 'MODIFIED';
+    for (let k = paired; k < gc.length; k++) statuses[gc[k]] = 'ADDED';
+    for (let k = paired; k < gb.length; k++) missing.push(base[gb[k]]);
+    if (ai < n && ci < m) statuses[ci] = 'UNCHANGED';
+    bf = ai + 1; cf = ci + 1;
+  }
+  const a = base.join('\n').slice(0, 1200), b = cand.join('\n').slice(0, 1200);
+  let sim = 100;
+  if (a || b) {
+    const prev = new Array(b.length + 1).fill(0); let cur = new Array(b.length + 1).fill(0);
+    for (let x = 1; x <= a.length; x++) {
+      for (let y = 1; y <= b.length; y++) cur[y] = a[x - 1] === b[y - 1] ? prev[y - 1] + 1 : Math.max(prev[y], cur[y - 1]);
+      for (let y = 0; y <= b.length; y++) { prev[y] = cur[y]; cur[y] = 0; }
+    }
+    sim = Math.round(200 * prev[b.length] / (a.length + b.length));
+  }
+  return { statuses, missing, sim, changed: statuses.filter(s => s !== 'UNCHANGED').length };
+}
+function openOcrCompare() {
+  const v = currentViewer(); if (!v) return;
+  const p = viewPhoto(v); if (!p) return;
+  v.menuOpen = false;
+  S.ocrCompare = { photoId: p.id, selected: null, running: null, highlight: true, previews: {} };
+  openSheet('ocrCompare');
+  const preferred = p.ocrChoice && p.ocrChoice !== 'paddle' ? 'paddle' : 'mlkit';
+  selectOcrCompare(preferred);
+}
+function closeOcrCompare() {
+  const c = S.ocrCompare;
+  if (c && c.timer) clearTimeout(c.timer);
+  S.ocrCompare = null;
+  closeSheet();
+}
+function cancelOcrPreview() {
+  const c = S.ocrCompare; if (!c) return;
+  if (c.timer) clearTimeout(c.timer);
+  c.timer = null; c.running = null;
+  renderOverlay();
+}
+function selectOcrCompare(key) {
+  const c = S.ocrCompare; if (!c) return;
+  if (key === 'saved') { c.selected = 'saved'; renderOverlay(); return; }
+  c.selected = key;
+  if (c.previews[key]) { renderOverlay(); return; }
+  if (c.timer) clearTimeout(c.timer);
+  c.running = key;
+  renderOverlay();
+  const eng = OCR_ENGINES_DEMO.find(e => e.key === key);
+  c.timer = setTimeout(() => {
+    if (!S.ocrCompare || S.ocrCompare !== c) return;
+    const v = currentViewer(); const p = v ? viewPhoto(v) : null;
+    if (!p || p.id !== c.photoId) return;
+    const lines = demoPreviewFor(p, key);
+    c.previews[key] = { lines, ms: key === 'mlkit' ? 1.1 : key === 'paddle' ? 3.4 : 2.2, label: eng.label, model: key === 'paddle' ? 'PP-OCRv5 mobile' : (key === 'mlkit' ? '16.0.1' : '') };
+    c.running = null; c.timer = null;
+    if (S.settings.sheet === 'ocrCompare') renderOverlay();
+  }, 1100);
+}
+function applyOcrCompare() {
+  const c = S.ocrCompare; if (!c || c.selected === 'saved') return;
+  const pr = c.previews[c.selected]; if (!pr || !pr.lines.length) return;
+  const v = currentViewer(); const p = v ? viewPhoto(v) : null;
+  if (p) {
+    p.ocr = pr.lines.join('\n');
+    p.ocrChoice = c.selected;
+    p.ocrEngine = pr.label + (pr.model ? ' · ' + pr.model : '');
+  }
+  closeOcrCompare();
+  render();
+  toast('OCR result updated');
+}
+function ocrCompareSheetHtml() {
+  const c = S.ocrCompare; if (!c) return '';
+  const v = currentViewer(); const p = v ? viewPhoto(v) : null;
+  if (!p) return '';
+  const baseLines = (p.ocr || '').split(/\n/).filter(Boolean);
+  const savedLabel = p.ocrEngine ? p.ocrEngine.split(' · ')[0] : 'Saved';
+  let body = '';
+  if (c.selected === 'saved') {
+    body = `<div class="ocr-summary"><div class="t">${esc(savedLabel)}</div><div class="m">${baseLines.length} lines · ${fmtCount(p.ocr.length)} chars</div></div>
+      <div class="ocr-scroll">${baseLines.map(l => `<div class="ocr-line">${esc(l)}</div>`).join('') || '<div class="ocr-line" style="color:var(--on-surface-2);text-align:center;padding:24px 0">No saved OCR text</div>'}</div>`;
+  } else if (c.running === c.selected && !c.previews[c.selected]) {
+    const eng = OCR_ENGINES_DEMO.find(e => e.key === c.running);
+    body = `<div style="text-align:center;padding:34px 0 26px"><div class="ocr-spin"></div><div style="font-size:13.5px">Running ${eng.label}…</div><button class="text-btn" style="margin:8px auto 0" onclick="cancelOcrPreview()">Cancel</button></div>`;
+  } else {
+    const pr = c.previews[c.selected];
+    if (pr) {
+      const d = ocrLineDiff(baseLines, pr.lines);
+      const meta = `${pr.lines.length} lines · ${fmtCount(pr.lines.join('').length)} chars · ${pr.ms.toFixed(1)} s`;
+      const summary = d.changed === 0 && d.missing.length === 0 ? 'Matches saved text' : `${d.sim}% match · ${d.changed} lines changed/added · ${d.missing.length} saved-only lines`;
+      body = `<div class="ocr-summary">
+          <div class="t"><span>${esc(pr.label)}${pr.model ? ' · ' + esc(pr.model) : ''}</span><button class="text-btn" style="height:32px;padding:0 8px" onclick="c_forceRun('${c.selected}')">${ic('refresh',18)}</button></div>
+          <div class="m">${meta}</div>
+          <div class="d" style="color:${d.changed || d.missing.length ? 'var(--on-surface)' : 'var(--primary)'}">${summary}</div>
+        </div>` + (d.changed || d.missing.length ? `<div class="ocr-toggle" onclick="S.ocrCompare.highlight=!S.ocrCompare.highlight;renderOverlay()"><span>Highlight differences from saved</span><div class="switch ${c.highlight ? 'on' : ''}" style="pointer-events:none"></div></div>` : '') +
+        `<div class="ocr-scroll" style="margin-top:6px">` +
+        (pr.lines.length ? pr.lines.map((l, idx) => `<div class="ocr-line ${c.highlight && d.statuses[idx] !== 'UNCHANGED' && (d.changed || d.missing.length) ? 'hl' : ''}">${esc(l)}</div>`).join('') : '<div class="ocr-line" style="text-align:center;padding:24px 0;color:var(--on-surface-2)">This engine found no text</div>') +
+        (c.highlight && d.missing.length ? `<div style="font-size:11.5px;font-weight:600;color:var(--on-surface-2);padding:10px 4px 4px">Only in saved result (${d.missing.length})</div>` + d.missing.map(l => `<div class="ocr-missing">${esc(l)}</div>`).join('') : '') +
+        `</div>`;
+    } else {
+      body = `<div class="ocr-scroll"><div class="ocr-line" style="text-align:center;padding:24px 0;color:var(--on-surface-2)">Choose an engine to compare</div></div>`;
+    }
+  }
+  const pr = c.selected !== 'saved' ? c.previews[c.selected] : null;
+  const copyTxt = c.selected === 'saved' ? (p.ocr || '') : (pr ? pr.lines.join('\n') : '');
+  return `<div class="overlay" onclick="if(event.target===this)closeOcrCompare()"><div class="sheet" style="max-height:88%;display:flex;flex-direction:column" onclick="event.stopPropagation()">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+      <div><h3>Compare OCR results</h3><div class="sh" style="margin-bottom:0">Compare another engine against the saved text. Nothing is replaced until you apply it.</div></div>
+      <button class="orb ghost" style="width:34px;height:34px" onclick="closeOcrCompare()" aria-label="Close">${ic('close',18)}</button>
+    </div>
+    <div class="ocr-chips" style="margin-top:10px">
+      <button class="ocr-chip ${c.selected === 'saved' ? 'on' : ''}" onclick="selectOcrCompare('saved')">Saved</button>
+      ${OCR_ENGINES_DEMO.map(e => `<button class="ocr-chip ${c.selected === e.key ? 'on' : ''}" onclick="selectOcrCompare('${e.key}')">${e.label}${c.previews[e.key] ? ic('check',14) : ''}</button>`).join('')}
+    </div>
+    <div style="flex:1;min-height:0">${body}</div>
+    <div style="display:flex;gap:10px;margin-top:4px">
+      <button class="btn outline" style="flex:1" ${copyTxt ? '' : 'disabled'} onclick='copyText(${JSON.stringify(copyTxt).replace(/'/g, "\\u0027")})'>Copy</button>
+      ${c.selected !== 'saved' ? `<button class="btn" style="flex:1.5" ${pr && pr.lines.length && !c.running ? '' : 'disabled'} onclick="applyOcrCompare()">Use this result</button>` : ''}
+    </div>
+  </div></div>`;
+}
+function c_forceRun(key) {
+  const c = S.ocrCompare; if (!c) return;
+  delete c.previews[key];
+  selectOcrCompare(key);
 }
 
 /* ============================================================
@@ -1629,8 +1821,9 @@ render();
 window.addEventListener('keydown', e => {
   const t = S && S.screens ? curScreen() : null; if (!t) return;
   if (t.type === 'viewer' && !e.target.closest('input')) {
-    if (e.key === 'ArrowRight') viewerNext(1);
-    if (e.key === 'ArrowLeft') viewerNext(-1);
+    if (e.key === 'Escape' && S.settings.sheet === 'ocrCompare') { closeOcrCompare(); return; }
+    if (e.key === 'ArrowRight' && !S.settings.sheet) viewerNext(1);
+    if (e.key === 'ArrowLeft' && !S.settings.sheet) viewerNext(-1);
     if (e.key === 'Escape') viewerBack();
   } else if (e.key === 'Escape') {
     if (S.dialog) closeDialog(); else if (S.settings.sheet) closeSheet();

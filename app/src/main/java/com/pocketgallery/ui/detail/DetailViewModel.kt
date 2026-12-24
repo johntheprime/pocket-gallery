@@ -107,6 +107,39 @@ class DetailViewModel(
     private val ocrRunningState = MutableStateFlow(false)
     val ocrRunning: StateFlow<Boolean> get() = ocrRunningState
 
+    private val previewRunner = com.pocketgallery.data.ocr.OcrPreviewRunner(app)
+
+    /** In-memory engine previews for the viewer's Compare OCR sheet. */
+    val compareOcr = OcrCompareController(
+        scope = viewModelScope,
+        runner = { photo, choice -> previewRunner.run(photo, choice) },
+        applier = { photo, preview -> applyPreviewResult(photo, preview) },
+    )
+
+    private suspend fun applyPreviewResult(
+        photo: PhotoEntity,
+        preview: com.pocketgallery.data.ocr.OcrPreview,
+    ): com.pocketgallery.data.model.OcrStatus {
+        val status = withContext(Dispatchers.IO) {
+            val pipeline = Container.createOcrPipeline(preview.choice)
+            try {
+                pipeline.persistResult(photo.id, preview.kept, preview.rawCount)
+            } finally {
+                pipeline.close()
+            }
+        }
+        if (status != com.pocketgallery.data.model.OcrStatus.FAILED) {
+            Container.repository.photo(photo.id)?.let { refreshed ->
+                photos.value = photos.value.map {
+                    if (it.id == refreshed.id) refreshed else it
+                }
+            }
+            message.value = R.string.ocr_compare_applied to emptyList()
+            token.value += 1
+        }
+        return status
+    }
+
     /**
      * True while browsing the full gallery around the current photo (the
      * viewer's "link neighbor photos" action). Back returns to the previous

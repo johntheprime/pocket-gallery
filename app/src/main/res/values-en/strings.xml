@@ -330,7 +330,11 @@
     <string name="settings_reocr_summary">Choose an OCR engine, then queue every photo again; existing text is replaced as each photo finishes.</string>
     <string name="settings_reocr_running">OCR scan is running — cancel it from the status strip first</string>
     <string name="settings_reocr_confirm_title">Re-run OCR for all photos?</string>
-    <string name="settings_reocr_confirm_body">All photos will be queued for OCR again with %1$s. Existing text stays searchable until each photo is reprocessed; this can take a long time.</string>
+    <string name="settings_reocr_confirm_body">All photos will be queued for OCR again with %1$s. Estimated per photo: ML Kit OCR ~2–4s, PaddleOCR ~5–10s (more accurate but slower). Existing text stays searchable until each photo is reprocessed; this can take a long time.</string>
+    <string name="settings_restore_defaults_title">Restore advanced defaults?</string>
+    <string name="settings_restore_defaults_body">Will reset OCR engine, compression target, dock transparency, and style to factory defaults.</string>
+    <string name="settings_restore_defaults_action">Restore defaults</string>
+    <string name="settings_restore_defaults_done">Defaults restored</string>
     <string name="settings_reocr_action">Re-run OCR</string>
 
     <!-- Multi-engine OCR (F72) -->
@@ -341,11 +345,11 @@
     <string name="settings_ocr_engine_title">OCR engine</string>
     <string name="settings_ocr_engine_sheet_hint">Default engine for automatic OCR, manual scans and bulk re-runs.</string>
     <string name="ocr_engine_paddle_label">PaddleOCR (bundled)</string>
-    <string name="ocr_engine_paddle_summary">Bundled PP-OCRv5 mobile. Fully offline on every phone with no root; strong mixed Chinese/English.</string>
-    <string name="ocr_engine_mlkit_label">ML Kit Chinese (bundled)</string>
+    <string name="ocr_engine_paddle_summary">Bundled PP-OCRv5 mobile. Fully offline on every phone; most accurate for mixed Chinese/English, but slower (takes longer).</string>
+    <string name="ocr_engine_mlkit_label">ML Kit OCR Chinese (bundled)</string>
     <string name="ocr_engine_mlkit_summary">Bundled Google ML Kit model. Faster legacy engine with narrower text coverage.</string>
     <string name="ocr_engine_miui_label">MIUI system OCR (root)</string>
-    <string name="ocr_engine_miui_summary">MIUI Paddle OCR via root. Only on rooted MIUI devices with ContentExtension.</string>
+    <string name="ocr_engine_miui_summary">Requires a device with root access granted to the app; only on rooted MIUI devices with ContentExtension.</string>
     <string name="settings_paddle_model_title">PaddleOCR model</string>
     <string name="settings_paddle_model_summary_bundled">Bundled · %1$s · %2$s characters</string>
     <string name="settings_paddle_model_summary_custom">Custom · %1$s · %2$s characters</string>

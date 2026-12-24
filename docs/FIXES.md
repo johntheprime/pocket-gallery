@@ -1,3 +1,19 @@
+## B44 — "Use this result" enabled when a compare preview matches saved OCR (1.19.1 / 154)
+
+**Symptom.** In the OCR result comparison sheet, selecting an engine whose
+preview was identical to the saved text still offered an active "Use this
+result" button even though the summary said it matched saved text.
+
+**Fix.** Hoisted the selected candidate diff in `OcrCompareSheet` and gated the
+apply button on `selectedDiff.hasDifferences`, so a preview with nothing to
+replace leaves "Use this result" disabled.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B43 — Sync result snackbar overlapped by the floating dock (1.18.4 / 152)
 
 **Symptom.** After a sync from the Photos tab, the result snackbar appeared at

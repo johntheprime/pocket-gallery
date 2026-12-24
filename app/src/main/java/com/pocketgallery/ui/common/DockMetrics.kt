@@ -20,4 +20,10 @@ object DockMetrics {
 
     /** Extra bottom space a scrollable root-tab list reserves for the dock. */
     val ContentClearance = Height + BottomMargin + ContentGap
+
+    /**
+     * Bottom padding that lifts a root-tab snackbar above the floating capsule,
+     * or zero when the dock is hidden (selection mode, keyboard, pushed screen).
+     */
+    fun snackbarLift(dockVisible: Boolean) = if (dockVisible) ContentClearance else 0.dp
 }

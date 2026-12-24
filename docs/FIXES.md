@@ -1,3 +1,21 @@
+## B43 — Sync result snackbar overlapped by the floating dock (1.18.4 / 152)
+
+**Symptom.** After a sync from the Photos tab, the result snackbar appeared at
+the bottom of the grid underneath the floating tab dock, so the capsule covered
+the message text.
+
+**Fix.** Added `DockMetrics.snackbarLift(dockVisible)` (zero when the dock is
+hidden) and applied it to the root-tab snackbar hosts in `GalleryScreen` (lifted
+unless selection mode hides the dock) and `CompressScreen` (lifted only as a
+root tab; pushed from Settings keeps the default position). Added
+`DockMetricsTest`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B42 — Redundant Link button in viewer opened directly from gallery (1.18.3 / 151)
 
 **Symptom.** Viewing a photo opened straight from the gallery showed the top-right

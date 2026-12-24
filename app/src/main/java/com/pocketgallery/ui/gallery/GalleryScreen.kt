@@ -452,7 +452,16 @@ fun GalleryScreen(
                 }
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = {
+            // The dock floats above this Scaffold, so lift messages clear of
+            // the capsule whenever it is visible (hidden in selection mode).
+            SnackbarHost(
+                snackbar,
+                modifier = Modifier.padding(
+                    bottom = DockMetrics.snackbarLift(dockVisible = !state.selectMode),
+                ),
+            )
+        },
         bottomBar = {
             if (state.selectMode) {
                 SelectionBar(

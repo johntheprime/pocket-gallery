@@ -1,3 +1,30 @@
+## B46 — Short genuine OCR lines dropped after a wrapped sentence (1.19.3 / 156)
+
+**Symptom.** For a photo whose sentence wraps onto a short final line, OCR
+ended before that line: the line was missing from every engine result (ML Kit,
+PaddleOCR and MIUI), even though the system gallery engine reads it. Saved
+`lineIndex` values skipped the dropped row.
+
+**Root cause.** The engines did recognize it; `WatermarkFilter` rule 3 dropped
+every line under 4 "visible characters" (CJK counted double). A short Chinese
+sentence tail scores under 4 and was filtered out for all engines because every
+engine and preview runs through the same filter. The filter version tag stayed
+`filter-1`.
+
+**Fix.** Replaced the short-line drop with a contentless-fragment check: only
+punctuation/symbol-only lines with no letter, digit or CJK character are
+dropped, so short genuine text (short words, digits, CJK sentence tails)
+survives while date/time, low-confidence and corner-band rules remain. Bumped
+`WatermarkFilter.FILTER_VERSION` to 2 (new rows tagged `filter-2`). Updated
+`WatermarkFilterTest` with short-line and wrapped-sentence regression tests and
+refreshed `docs/CONTEXT.md`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B45 — MIUI OCR failure lacks root troubleshooting hint (1.19.2 / 155)
 
 **Symptom.** When the MIUI system OCR engine failed or timed out in the compare

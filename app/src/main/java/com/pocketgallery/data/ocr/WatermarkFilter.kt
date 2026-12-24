@@ -8,14 +8,17 @@ package com.pocketgallery.data.ocr
  * 1. empty / whitespace lines;
  * 2. date/time patterns (MIUI watermark formats like `2022/10/01 12:00`,
  *    `2022年10月1日`, `12:34`);
- * 3. short lines (< 4 visible characters);
+ * 3. contentless fragments (punctuation/symbols only, no letter/digit/CJK) —
+ *    short genuine text such as `OK` or a CJK sentence tail is content and is
+ *    kept;
  * 4. low-confidence lines (< 0.5) when the engine provides confidence;
  * 5. corner-band text — dropped UNLESS enough other lines survived (>= 4),
  *    in which case corner text is trusted as real content.
  */
 object WatermarkFilter {
 
-    const val FILTER_VERSION = 1
+    /** 2: keep short meaningful lines instead of dropping <4 visible chars. */
+    const val FILTER_VERSION = 2
 
     private val DATE_TIME_PATTERNS = listOf(
         // 2022/10/01, 2022-10-01, 2022.10.01 (with optional time part)
@@ -29,7 +32,6 @@ object WatermarkFilter {
     fun isDateTimeLine(text: String): Boolean =
         DATE_TIME_PATTERNS.any { it.containsMatchIn(text) }
 
-    private const val SHORT_LINE_CHARS = 4
     private const val LOW_CONFIDENCE = 0.5f
     private const val CORNER_MIN_SURVIVORS = 4
 
@@ -49,7 +51,7 @@ object WatermarkFilter {
             val text = line.text.trim()
             text.isNotEmpty() &&
                 !isDateTimeLine(text) &&
-                visibleLength(text) >= SHORT_LINE_CHARS &&
+                hasTextContent(text) &&
                 (line.confidence == null || line.confidence >= LOW_CONFIDENCE)
         }
         if (meaningful.isEmpty() || imageWidth <= 0 || imageHeight <= 0) return emptyList()
@@ -74,9 +76,10 @@ object WatermarkFilter {
         return (inLeftX || inRightX) && (inTopY || inBottomY)
     }
 
-    /** CJK characters count double: 水印 (4 units) is worth keeping. */
-    fun visibleLength(text: String): Int =
-        text.fold(0) { acc, c ->
-            acc + if (c.code in 0x3400..0x9FFF || c.code in 0xF900..0xFAFF) 2 else 1
-        }
+    /**
+     * Letters, digits and CJK ideographs make a fragment real text; lines made
+     * only of punctuation/symbols (e.g. "。", "...") carry no OCR content.
+     */
+    private fun hasTextContent(text: String): Boolean =
+        text.any { it.isLetterOrDigit() }
 }

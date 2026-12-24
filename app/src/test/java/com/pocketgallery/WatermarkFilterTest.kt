@@ -29,10 +29,32 @@ class WatermarkFilterTest {
     }
 
     @Test
-    fun `short lines are dropped`() {
-        assertFalse(WatermarkFilter.keep(listOf(line("ab")), W, H).isNotEmpty())
-        // CJK counts double: two chars = 4 units → kept.
-        assertTrue(WatermarkFilter.keep(listOf(line("水印")), W, H).isNotEmpty())
+    fun `short meaningful lines are kept and punctuation-only fragments dropped`() {
+        assertTrue(WatermarkFilter.keep(listOf(line("短。")), W, H).isNotEmpty())
+        assertTrue(WatermarkFilter.keep(listOf(line("完。")), W, H).isNotEmpty())
+        assertTrue(WatermarkFilter.keep(listOf(line("OK")), W, H).isNotEmpty())
+        assertFalse(WatermarkFilter.keep(listOf(line("。")), W, H).isNotEmpty())
+        assertFalse(WatermarkFilter.keep(listOf(line("...")), W, H).isNotEmpty())
+    }
+
+    @Test
+    fun `wrapped sentence tail on its own line is kept`() {
+        // Regression: a short final line with CJK sentence punctuation after a
+        // wrapped body line used to be dropped by the <4 visible-character rule.
+        val wrapped = line(
+            "这是一句正常长度的示例文本，在屏幕上自动换行结束",
+            box = OcrBox(245, 1151, 959, 1190),
+            confidence = 0.97f,
+            index = 19,
+        )
+        val tail = line(
+            "短。",
+            box = OcrBox(245, 1200, 380, 1240),
+            confidence = 0.97f,
+            index = 20,
+        )
+        val kept = WatermarkFilter.keep(listOf(wrapped, tail), 1080, 2400)
+        assertEquals(listOf(wrapped.text, "短。"), kept.map { it.text })
     }
 
     @Test

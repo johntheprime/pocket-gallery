@@ -35,11 +35,12 @@ class EmbeddingPipeline(
     /** Creates one isolated engine session per batch worker. */
     private val engineFactory: () -> EmbeddingEngine = { engine },
 ) {
-    val modelVersion: String = engine.modelVersion
+    /** Resolved per call so a model imported/reset in Settings takes effect. */
+    val modelVersion: String get() = engine.modelVersion
 
     /** Model version + recipe fingerprint the rows are built under. */
-    val indexFingerprint: String =
-        EmbeddingFingerprint.indexLabel(engine.modelVersion, engine.fingerprint)
+    val indexFingerprint: String
+        get() = EmbeddingFingerprint.indexLabel(engine.modelVersion, engine.fingerprint)
 
     suspend fun pendingCount(): Int =
         embeddingDao.pendingCount(modelVersion, EmbeddingRetry.MAX_ATTEMPTS)

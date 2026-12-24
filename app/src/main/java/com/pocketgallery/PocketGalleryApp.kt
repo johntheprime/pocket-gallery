@@ -7,6 +7,8 @@ import com.pocketgallery.data.compress.Compressor
 import com.pocketgallery.data.compress.OriginalsRepository
 import com.pocketgallery.data.db.AppDatabase
 import com.pocketgallery.data.db.DbMigrations
+import com.pocketgallery.data.detection.ObjectDetectionPipeline
+import com.pocketgallery.data.detection.YoloDetector
 import com.pocketgallery.data.embedding.EmbeddingEngine
 import com.pocketgallery.data.embedding.EmbeddingPipeline
 import com.pocketgallery.data.embedding.OnnxEmbeddingEngine
@@ -80,6 +82,18 @@ object Container {
             db.embeddingDao(),
             settings,
             engineFactory = { OnnxEmbeddingEngine(appContext) },
+        )
+    }
+
+    /** Optional YOLO detector + background object index (only when imported). */
+    val yoloDetector: YoloDetector by lazy { YoloDetector(appContext) }
+
+    val objectPipeline: ObjectDetectionPipeline by lazy {
+        ObjectDetectionPipeline(
+            appContext,
+            yoloDetector,
+            db.photoDao(),
+            db.photoObjectDao(),
         )
     }
 

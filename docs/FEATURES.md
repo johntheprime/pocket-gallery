@@ -1,3 +1,58 @@
+## F82 — Replaceable MobileCLIP / YOLO models and object-aware search (1.20.0 / 157)
+
+**Request.** Follow the hybrid multi-signal architecture: keep MobileCLIP for
+semantic search, add YOLO object detection as an optional separate signal, and
+let both models be replaced from Advanced settings. No detector is bundled so
+the APK does not grow unless the user imports one.
+
+**Change.**
+- **MobileCLIP is replaceable.** New `ClipModelStore` (mirrors
+  `PaddleModelStore`'s staged/atomic import and validation) accepts a `.zip`
+  with `image.onnx`, `text.onnx` and `tokenizer.json`; it validates the
+  tokenizer, ONNX float32 `1x3x256x256` image input, int64 text input, matching
+  static tower dimensions and embedding range before swapping. `OnnxEmbeddingEngine`
+  loads the active bundle dynamically (sessions/tokenizer reload on version
+  change); bundled MobileCLIP-S0 remains the default and its version/fingerprint
+  are byte-identical to 1.19.3 so existing indexes stay valid. Custom models get
+  a content-hash version + fingerprint variant, so switching models clears and
+  rebuilds the semantic index automatically (`EmbeddingFingerprint.compute`
+  gained an optional variant; `EmbeddingPipeline` resolves version/fingerprint
+  per call).
+- **YOLO is optional and replaceable.** New `YoloModelStore` imports a `.zip`
+  with `yolo.onnx` (or `best.onnx`) + `labels.txt` (or `classes.txt`), validates
+  float32 NCHW input and rank-3 output matching the label count, supports
+  YOLOv8/YOLO11 and YOLOv5-style layouts, and resets cleanly. `YoloDetector`
+  runs the active model with EXIF-aware letterbox preprocessing and NMS; pure
+  `YoloPreprocess`/`YoloPostprocess` are unit-tested. No YOLO file ships in the
+  APK; ONNX Runtime is already present.
+- **Object index.** Room v12 adds `photo_objects` (label, confidence, normalized
+  box, detector version) and `photo_object_scans` (per-photo status, retries
+  parked after 3 attempts, invalidated by model version or file modification);
+  `ObjectDetectionPipeline` + `ObjectIndexWorker` scan in the background and
+  resume/cancel like embedding indexing. Model import/reset cancels old scans,
+  clears stale index data and restarts the worker.
+- **Object-aware search.** `ObjectQueryMatcher` matches whole-word/multi-word
+  class labels in the query (including Han queries via `SearchQuery.semanticText`)
+  and prefers longer phrases ("hot dog" does not also report "dog"). Search
+  keeps three explicit sections — text matches, semantic-only matches, and
+  object matches (sorted by detector confidence, never mixed into cosine) — with
+  a third tab in `SearchResultSections` (extracted from `SearchScreen`). Object
+  hits refresh live through the existing search index-change flow.
+- **Settings → Advanced** gains "Semantic model (MobileCLIP)" and "Object model
+  (YOLO)" rows with import/reset sheets, progress spinners, confirmation dialogs
+  and summaries (label, dimension/class count, size). Strings added in all four
+  locales; reset to defaults also restores bundled CLIP and removes YOLO data.
+- Tests: `YoloPostprocessTest` (letterbox, YOLOv8/v5 decode, coordinate mapping,
+  per-class NMS, shape mismatch), `ObjectQueryMatcherTest`, plus fingerprint
+  variant coverage in `EmbeddingFingerprintTest`. Version bumped to 1.20.0 (157).
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+On-device verification pending.
+
+**Commit.** `PENDING`
+
+---
+
 ## F81 — OCR engine attribution and non-destructive result comparison (1.19.0 / 153)
 
 **Request.** Let the user know which OCR engine produced a photo's result, and

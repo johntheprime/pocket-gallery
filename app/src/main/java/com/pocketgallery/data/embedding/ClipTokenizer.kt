@@ -134,8 +134,8 @@ class ClipTokenizer internal constructor(
             }
         }
 
-        private fun fromTokenizerJson(context: Context, asset: String): ClipTokenizer {
-            val json = context.assets.open(asset).bufferedReader().use(BufferedReader::readText)
+        /** Parse a HuggingFace `tokenizer.json` (the contract bundled with CLIP). */
+        fun fromJson(json: String): ClipTokenizer {
             val root = JSONObject(json)
             val model = root.getJSONObject("model")
             val vocabObj = model.getJSONObject("vocab")
@@ -153,6 +153,11 @@ class ClipTokenizer internal constructor(
                 if (parts.size == 2) ranks[parts[0] to parts[1]] = i
             }
             return ClipTokenizer(vocab, ranks)
+        }
+
+        private fun fromTokenizerJson(context: Context, asset: String): ClipTokenizer {
+            val json = context.assets.open(asset).bufferedReader().use(BufferedReader::readText)
+            return fromJson(json)
         }
 
         private fun fromVocabAndMerges(context: Context, vocabAsset: String, mergesAsset: String): ClipTokenizer {

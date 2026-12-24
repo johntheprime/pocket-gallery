@@ -9,6 +9,7 @@ data class SearchIndexing(
     val syncing: Boolean = false,
     val ocr: Boolean = false,
     val embedding: Boolean = false,
+    val objects: Boolean = false,
 ) {
-    val active: Boolean get() = syncing || ocr || embedding
+    val active: Boolean get() = syncing || ocr || embedding || objects
 }

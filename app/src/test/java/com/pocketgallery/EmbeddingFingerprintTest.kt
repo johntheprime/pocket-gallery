@@ -27,6 +27,15 @@ class EmbeddingFingerprintTest {
     }
 
     @Test
+    fun `custom model variant invalidates even with identical asset sizes`() {
+        val bundled = EmbeddingFingerprint.compute(10, 20, 30)
+        val custom = EmbeddingFingerprint.compute(10, 20, 30, variant = "mobileclip-custom-abc")
+        assertEquals(bundled, EmbeddingFingerprint.compute(10, 20, 30, variant = ""))
+        assertNotEquals(bundled, custom)
+        assertNotEquals(custom, EmbeddingFingerprint.compute(10, 20, 30, variant = "mobileclip-custom-def"))
+    }
+
+    @Test
     fun `index label keeps the model version readable`() {
         assertEquals("mobileclip-s0-256-v6", EmbeddingFingerprint.indexLabel("mobileclip-s0-256-v6", ""))
         assertEquals(

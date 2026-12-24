@@ -180,87 +180,17 @@ fun SearchScreen(
                     }
                 }
                 else -> {
-                    val all = results.all
-                    val hasExact = results.exact.isNotEmpty()
-                    val hasRelated = results.related.isNotEmpty()
-                    var showRelated by rememberSaveable(query) { mutableStateOf(!hasExact) }
-                    val activeRelated = hasRelated && (showRelated || !hasExact)
-                    val open: (Int) -> Unit = { index ->
-                        openingViewer = true
-                        vm.recordQuery()
-                        onOpenViewer(all, index, query)
-                    }
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(columns),
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(0.dp),
-                    ) {
-                        item(key = "summary", span = { GridItemSpan(maxLineSpan) }) {
-                            Text(
-                                stringResource(R.string.search_results, all.size),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 4.dp),
-                            )
-                        }
-                        if (indexing.active) {
-                            item(key = "indexing", span = { GridItemSpan(maxLineSpan) }) {
-                                IndexingNotice(Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-                            }
-                        }
-                        if (hasExact && hasRelated) {
-                            item(key = "section-toggle", span = { GridItemSpan(maxLineSpan) }) {
-                                SectionToggle(
-                                    exactCount = results.exact.size,
-                                    relatedCount = results.related.size,
-                                    showRelated = activeRelated,
-                                    onChange = { showRelated = it },
-                                )
-                            }
-                        }
-                        if (activeRelated) {
-                            item(key = "hdr-related", span = { GridItemSpan(maxLineSpan) }) {
-                                SectionHeader(
-                                    title = stringResource(
-                                        R.string.search_section_related,
-                                        results.related.size,
-                                    ),
-                                    hint = stringResource(R.string.search_section_related_hint),
-                                )
-                            }
-                            itemsIndexed(
-                                results.related,
-                                key = { _, entry -> "r-${entry.photo.id}" },
-                            ) { index, entry ->
-                                PhotoCell(
-                                    photo = entry.photo,
-                                    selected = false,
-                                    scorePercent = (entry.score * 100).roundToInt(),
-                                    onClick = { open(results.exact.size + index) },
-                                )
-                            }
-                        } else {
-                            item(key = "hdr-exact", span = { GridItemSpan(maxLineSpan) }) {
-                                SectionHeader(
-                                    title = stringResource(
-                                        R.string.search_section_exact,
-                                        results.exact.size,
-                                    ),
-                                )
-                            }
-                            itemsIndexed(
-                                results.exact,
-                                key = { _, photo -> "e-${photo.id}" },
-                            ) { index, photo ->
-                                PhotoCell(
-                                    photo = photo,
-                                    selected = false,
-                                    onClick = { open(index) },
-                                )
-                            }
-                        }
-                    }
+                    SearchResultsGrid(
+                        results = results,
+                        columns = columns,
+                        indexingActive = indexing.active,
+                        query = query,
+                        onOpen = { index ->
+                            openingViewer = true
+                            vm.recordQuery()
+                            onOpenViewer(results.all, index, query)
+                        },
+                    )
                 }
             }
             }
@@ -409,13 +339,18 @@ private fun SearchHistoryList(
     }
 }
 
-/** Two tabs in one full-width row: text matches left, semantic hits right. */
+private const val SECTION_EXACT = 0
+private const val SECTION_RELATED = 1
+private const val SECTION_OBJECTS = 2
+
+/** Full-width tabs for the result groups that are present (text / semantic / objects). */
 @Composable
 private fun SectionToggle(
     exactCount: Int,
     relatedCount: Int,
-    showRelated: Boolean,
-    onChange: (Boolean) -> Unit,
+    objectCount: Int,
+    selected: Int,
+    onSelect: (Int) -> Unit,
 ) {
     Row(
         Modifier
@@ -423,18 +358,30 @@ private fun SectionToggle(
             .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        SectionTab(
-            label = stringResource(R.string.search_section_exact, exactCount),
-            selected = !showRelated,
-            onClick = { onChange(false) },
-            modifier = Modifier.weight(1f),
-        )
-        SectionTab(
-            label = stringResource(R.string.search_section_related, relatedCount),
-            selected = showRelated,
-            onClick = { onChange(true) },
-            modifier = Modifier.weight(1f),
-        )
+        if (exactCount > 0) {
+            SectionTab(
+                label = stringResource(R.string.search_section_exact, exactCount),
+                selected = selected == SECTION_EXACT,
+                onClick = { onSelect(SECTION_EXACT) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (relatedCount > 0) {
+            SectionTab(
+                label = stringResource(R.string.search_section_related, relatedCount),
+                selected = selected == SECTION_RELATED,
+                onClick = { onSelect(SECTION_RELATED) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (objectCount > 0) {
+            SectionTab(
+                label = stringResource(R.string.search_section_objects, objectCount),
+                selected = selected == SECTION_OBJECTS,
+                onClick = { onSelect(SECTION_OBJECTS) },
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 
@@ -496,7 +443,7 @@ private fun SectionHeader(title: String, hint: String? = null) {
 
 /** Slim opaque indexing strip shared by idle/history/results states. */
 @Composable
-private fun IndexingNotice(modifier: Modifier = Modifier) {
+internal fun IndexingNotice(modifier: Modifier = Modifier) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,

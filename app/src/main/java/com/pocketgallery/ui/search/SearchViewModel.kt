@@ -8,6 +8,7 @@ import androidx.work.WorkManager
 import com.pocketgallery.Container
 import com.pocketgallery.data.GalleryRepository.FusedSearchResults
 import com.pocketgallery.data.settings.GridDensity
+import com.pocketgallery.detection.ObjectIndexWorker
 import com.pocketgallery.embedding.EmbeddingIndexWorker
 import com.pocketgallery.ocr.OcrScanWorker
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -60,8 +61,9 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
         repo.syncing,
         workActive(OcrScanWorker.UNIQUE_WORK),
         workActive(EmbeddingIndexWorker.UNIQUE_WORK),
-    ) { syncing, ocr, embedding ->
-        SearchIndexing(syncing = syncing, ocr = ocr, embedding = embedding)
+        workActive(ObjectIndexWorker.UNIQUE_WORK),
+    ) { syncing, ocr, embedding, objects ->
+        SearchIndexing(syncing = syncing, ocr = ocr, embedding = embedding, objects = objects)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchIndexing())
 
     val gridColumns: StateFlow<Int> = repo.settings.gridColumns

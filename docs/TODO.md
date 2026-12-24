@@ -545,3 +545,10 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release bu
   from viewer and multi-select overrides old text; import a valid custom model
   zip (and a bad zip leaves the previous model intact), then reset to bundled;
   verify no `INTERNET` permission and no crash/memory pressure during a scan.
+  **Done on device:** default PaddleOCR scan and viewer re-OCR (`paddleocr-v5-mobile/filter-1`)
+  with accurate text/boxes, gallery-selection ML Kit OCR (`mlkit-zh-16.0.1/filter-1`),
+  chooser preselection for viewer/selection/re-run-all, valid/invalid custom
+  model zip and reset, legacy MIUI migration, cancelled-scan `RUNNING` cleanup,
+  release permissions and logcat. **Blocked:** MIUI runtime execution and
+  re-run-all execution (root revoked for the app; re-run-all resets all photo
+  statuses), and non-MIUI device visibility check.

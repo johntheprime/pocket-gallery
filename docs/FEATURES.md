@@ -46,9 +46,26 @@ settings. Draft a separate plan for the wider multi-engine impacts.
   dictionary parsing; `LocaleParityTest` covers the new strings. Added
   `docs/MULTI-OCR-PLAN.md` for broader multi-engine implications.
 
-**Verified.** PENDING
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL
+(`PaddleOcrProcessingTest`, `LocaleParityTest` green); `./scripts/build-release.sh
+--no-copy` — signed release v1.10.0 / code 138 (~204 MB) with bundled PP-OCRv5
+assets, R8-kept ONNX/Paddle classes and no `INTERNET` or
+`ACCESS_NETWORK_STATE`. On-device checks on the MIUI 14 phone: default
+PaddleOCR scan wrote `paddleocr-v5-mobile/filter-1` lines; viewer re-OCR
+replaced an ML Kit screenshot's lines with 16 accurate C++ lines and normalized
+boxes; gallery selection ML Kit OCR replaced the target photo's lines with
+`mlkit-zh-16.0.1/filter-1`; the viewer, gallery selection and Settings re-run
+choosers all preselected the persisted PaddleOCR default, and the re-run confirm
+named the chosen engine; importing a valid model zip installed custom files and
+label, an invalid zip left the active custom model untouched, and reset removed
+custom files and returned to bundled; legacy `use_system_ocr` migrated to MIUI
+on this MIUI device; cancelling a scan left zero `RUNNING` photos (B37). MIUI
+runtime execution could not be re-verified because root was revoked for the app
+(picking MIUI shows the expected root-helper error and marks the photo
+`FAILED`); MIUI option visibility is covered by `MiuiSystemOcrEngine.isAvailable`.
+Final `adb logcat` check showed no app crash or ANR.
 
-**Commit.** PENDING
+**Commit.** `cf25b5b`
 
 ---
 

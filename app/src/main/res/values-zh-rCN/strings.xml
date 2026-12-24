@@ -368,4 +368,10 @@
     <!-- OCR reliability, screen keeper and batch advice -->
     <string name="notif_scan_stalled">OCR 已暂停，避免卡死</string>
     <string name="notif_scan_stalled_body">识别长时间无响应，已自动停止并保存进度；重新点击识别可从最新照片继续。</string>
+    <string name="settings_auto_ocr_batch_title">开启自动识别前，请选择引擎</string>
+    <string name="settings_auto_ocr_batch_body">图库已有超过 5,000 张照片（%1$s）。默认引擎速度更快，但准确率不如 PaddleOCR；大批量识别耗电较多，建议在电量高于 80%% 时再进行。</string>
+    <string name="settings_auto_ocr_batch_battery">当前电量 %1$d%% · 建议 ≥ 80%% · %2$s</string>
+    <string name="settings_auto_ocr_batch_charging">正在充电</string>
+    <string name="settings_auto_ocr_batch_not_charging">未充电</string>
+    <string name="settings_auto_ocr_batch_enable">开启自动识别</string>
 </resources>

@@ -19,6 +19,27 @@ for resumed tasks, and prioritize newly synced photos.
 
 ---
 
+## F76 — Auto OCR off by default and high-volume engine/power advice (1.14.0 / 144)
+
+**Request.** Default no automatic OCR in settings; when the photo count exceeds
+5,000 and the user turns on automatic OCR, remind them to choose the right
+engine (fast default vs. more accurate PaddleOCR), warn about power consumption
+and suggest battery over 80%.
+
+**Change.**
+- `SettingsStore.AutomationSettings.autoOcr` and its persisted default are now
+  `false`.
+- New `OcrBatchAdvice` (threshold 5,000 photos, recommended battery ≥80%) and
+  `AutoOcrBatchDialog` with engine rows, live battery/charging status, power
+  warning and explicit confirmation before enabling auto OCR. Strings added in
+  all four locales. Added `OcrBatchAdviceTest`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## F74 — Restore advanced settings to defaults (1.12.0 / 141)
 
 **Request.** Add a "Restore defaults" action in Settings → Advanced that resets the OCR engine, compression target, dock transparency, and dock item style to factory defaults, with a confirmation dialog to prevent accidental loss.

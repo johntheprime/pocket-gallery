@@ -1,6 +1,9 @@
 package com.pocketgallery.ui.settings
 
 import android.app.Application
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -102,6 +105,7 @@ import com.pocketgallery.LocaleManager
 import com.pocketgallery.R
 import com.pocketgallery.data.compress.OriginalsSummary
 import com.pocketgallery.data.media.MediaManageAccess
+import com.pocketgallery.data.ocr.OcrBatchAdvice
 import com.pocketgallery.data.ocr.OcrEngineChoice
 import com.pocketgallery.data.ocr.OcrEngines
 import com.pocketgallery.data.ocr.PaddleModelInfo
@@ -163,6 +167,8 @@ fun SettingsScreen(
     var paddleSheet by remember { mutableStateOf(false) }
     var resetModelConfirm by remember { mutableStateOf(false) }
     var restoreDefaultsConfirm by remember { mutableStateOf(false) }
+    var autoOcrBatchDialog by remember { mutableStateOf(false) }
+    var autoOcrBatchEngine by remember { mutableStateOf<OcrEngineChoice?>(null) }
     var advancedExpanded by rememberSaveable { mutableStateOf(false) }
     val availableEngines = remember(context) { OcrEngines.available(context) }
     val modelLauncher = rememberLauncherForActivityResult(
@@ -324,7 +330,16 @@ fun SettingsScreen(
                         trailing = {
                             Switch(
                                 checked = state.automation.autoOcr,
-                                onCheckedChange = vm::setAutoOcr,
+                                onCheckedChange = { enabled ->
+                                    if (enabled &&
+                                        OcrBatchAdvice.shouldWarn(state.totalPhotoCount)
+                                    ) {
+                                        autoOcrBatchEngine = state.ocrEngine
+                                        autoOcrBatchDialog = true
+                                    } else {
+                                        vm.setAutoOcr(enabled)
+                                    }
+                                },
                             )
                         },
                     )
@@ -664,6 +679,25 @@ fun SettingsScreen(
         }
     }
 
+
+    if (autoOcrBatchDialog) {
+        AutoOcrBatchDialog(
+            photoCount = state.totalPhotoCount,
+            selected = autoOcrBatchEngine ?: state.ocrEngine,
+            sheetContext = sheetContext,
+            onSelect = { autoOcrBatchEngine = it },
+            onEnable = {
+                autoOcrBatchEngine?.let { vm.setOcrEngine(it) }
+                vm.setAutoOcr(true)
+                autoOcrBatchDialog = false
+                autoOcrBatchEngine = null
+            },
+            onDismiss = {
+                autoOcrBatchDialog = false
+                autoOcrBatchEngine = null
+            },
+        )
+    }
 
     if (engineSheet) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)

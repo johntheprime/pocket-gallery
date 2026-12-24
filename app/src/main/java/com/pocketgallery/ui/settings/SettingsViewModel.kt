@@ -47,6 +47,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val blocklistError: Boolean = false,
         val compression: CompressionSettings = CompressionSettings(),
         val automation: AutomationSettings = AutomationSettings(),
+        val totalPhotoCount: Int = 0,
         val dock: DockSettings = DockSettings(),
         val ocrEngine: OcrEngineChoice = OcrEngineChoice.MLKIT,
         val manageMediaGranted: Boolean = false,
@@ -76,14 +77,16 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         combine(repo.settings.automation, repo.settings.themeStyle) { automation, style ->
             automation to style
         },
+        repo.observeTotalPhotoCount(),
         repo.settings.dock,
         repo.settings.ocrEngine,
-    ) { grantedAndTag, automationAndStyle, dock, ocrEngine ->
+    ) { grantedAndTag, automationAndStyle, totalPhotoCount, dock, ocrEngine ->
         Toggles(
             manageMediaGranted = grantedAndTag.first,
             languageTag = grantedAndTag.second,
             automation = automationAndStyle.first,
             styleKey = automationAndStyle.second,
+            totalPhotoCount = totalPhotoCount,
             dock = dock,
             ocrEngine = ocrEngine,
         )
@@ -98,6 +101,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             blocklistError = err,
             compression = compression,
             automation = toggles.automation,
+            totalPhotoCount = toggles.totalPhotoCount,
             dock = toggles.dock,
             ocrEngine = toggles.ocrEngine,
             manageMediaGranted = toggles.manageMediaGranted,
@@ -111,6 +115,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val languageTag: String,
         val automation: AutomationSettings,
         val styleKey: String,
+        val totalPhotoCount: Int,
         val dock: DockSettings,
         val ocrEngine: OcrEngineChoice,
     )

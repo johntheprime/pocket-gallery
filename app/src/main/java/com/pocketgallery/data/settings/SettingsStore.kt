@@ -240,16 +240,16 @@ class SettingsStore(private val context: Context) {
     }
 
     /**
-     * Default OCR engine for automatic scans and bulk re-runs. PaddleOCR is
-     * the universal default; the legacy `use_system_ocr` boolean migrates to
-     * MIUI only where the MIUI engine is actually available.
+     * Default OCR engine for automatic scans and bulk re-runs. ML Kit
+     * Chinese is the default; the legacy `use_system_ocr` boolean migrates
+     * to MIUI only where the MIUI engine is actually available.
      */
     val ocrEngine: Flow<OcrEngineChoice> =
         context.dataStore.data.map { prefs ->
             val explicit = OcrEngineChoice.fromKey(prefs[Keys.OCR_ENGINE])
             val legacy = prefs[Keys.USE_SYSTEM_OCR] == true
             val raw = explicit
-                ?: if (legacy) OcrEngineChoice.MIUI else OcrEngineChoice.PADDLE
+                ?: if (legacy) OcrEngineChoice.MIUI else OcrEngineChoice.MLKIT
             OcrEngines.resolve(context, raw)
         }
 

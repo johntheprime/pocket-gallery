@@ -1,3 +1,36 @@
+## F73 — Smart OCR line-break copy and auto-dismissing copy bar (1.11.0 / 139)
+
+**Request.** Make copied OCR text need as little manual line-break cleanup as
+possible, prefer a smart whole-text copy with minimal breaks, and dismiss the
+copy UI after copying (toast only, no Done button).
+
+**Change.**
+- New pure `OcrSmartJoin` content rules layered over the box geometry in
+  `OcrSelection`: lines shorter than 5 characters stay standalone; numbered
+  and bulleted list starts force a break (numeric `1.`/`1)`/`1）`/`1、`/`1:`/
+  `1 -`/`1 item`, CJK `一、`/`（一）`, circled numbers, bullets); sentence-ending
+  punctuation (`。！？!?；;：:….` etc.) keeps a break; continuation endings
+  (`,`/`，`/`、`/dash `/`/`/opening brackets) join; lines whose lengths differ
+  by ≤3 characters join even across a geometric break. Side-by-side table
+  cells still always break.
+- Whole-text copy (`Smart copy all` / 智能复制全文) uses the smart joiner with
+  geometry (`OcrSelection.allText`) and a geometry-free fallback
+  (`OcrClipboard.allLines` → `OcrSmartJoin.joinLines`). Character selection
+  copy uses the same rules.
+- Copying either the selection or the whole text clears the selection, so the
+  copy bar disappears and only the “Copied” toast remains; the Done button and
+  its `viewer_done` strings were removed in all four locales.
+- Tests: `OcrClipboardTest` covers short lines, list markers (including
+  full-width delimiters/CJK numbers), ±3 length joins, side-by-side columns,
+  sentence/continuation punctuation and whole-text fallback; `OcrSelectionTest`
+  covers smart overrides across boxes. `LocaleParityTest` green.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## F72 — Bundled PaddleOCR universal default, engine chooser and custom models (1.10.0 / 138)
 
 **Request.** Make offline PaddleOCR the universal OCR engine instead of

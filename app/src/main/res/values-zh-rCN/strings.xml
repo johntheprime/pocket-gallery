@@ -237,7 +237,6 @@
     <string name="viewer_loading">正在加载照片…</string>
     <string name="viewer_text_guide">长按照片上的文字，从按下的位置开始选择；拖动可扩展范围</string>
     <string name="viewer_copy_selected">复制所选（%1$d）</string>
-    <string name="viewer_done">完成</string>
     <string name="viewer_guide_title">照片查看小贴士</string>
     <string name="viewer_guide_pull_title">下拉关闭</string>
     <string name="viewer_guide_pull_body">在照片上向下拖动即可返回图库</string>
@@ -296,7 +295,7 @@
     <string name="viewer_ocr_selecting">已选 %1$s 个字符</string>
     <string name="viewer_info_swipe_hint">左右滑动照片，信息会跟着当前照片更新</string>
     <string name="text_tab">文字</string>
-    <string name="ocr_copy_all">全部复制</string>
+    <string name="ocr_copy_all">智能复制全文</string>
 
     <!-- Compress hub layout sections -->
     <string name="compress_section_overview">概览</string>

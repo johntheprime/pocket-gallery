@@ -131,8 +131,9 @@ class OcrSelectionTest {
         assertEquals("ello world", OcrSelection.text(boxes, left))
 
         // Dragging onto a following line selects whole lines in between.
+        // Equal-length lines are joined as a continuation.
         val across = OcrSelection.dragSpan(boxes, word, OcrPos(21, 1))
-        assertEquals("hello world\nse", OcrSelection.text(boxes, across))
+        assertEquals("hello world se", OcrSelection.text(boxes, across))
     }
 
     @Test
@@ -140,10 +141,10 @@ class OcrSelectionTest {
         val boxes = OcrSelection.boxes(ltrLines, 100, 100)
         val word = OcrSelection.wordAt(boxes, OcrPos(20, 0))!!
         val span = OcrSelection.dragSpan(boxes, word, OcrPos(21, 2))
-        assertEquals("hello world\nsec", OcrSelection.text(boxes, span))
+        assertEquals("hello world sec", OcrSelection.text(boxes, span))
 
         val toThird = OcrSelection.dragSpan(boxes, word, OcrPos(22, 0))
-        assertEquals("hello world\nsecond line\nt", OcrSelection.text(boxes, toThird))
+        assertEquals("hello world second line\nt", OcrSelection.text(boxes, toThird))
     }
 
     @Test
@@ -235,5 +236,37 @@ class OcrSelectionTest {
         assertFalse(OcrSelection.needsSpaceBetween('好', 'w'))
         assertFalse(OcrSelection.needsSpaceBetween('a', ' '))
         assertFalse(OcrSelection.needsSpaceBetween(' ', 'a'))
+    }
+
+    @Test
+    fun `same-length lines join even across a geometric break but lists stay split`() {
+        val lines = listOf(
+            line(70, 0, "The paragraph starts here", top = 1000, bottom = 2000, left = 1000, right = 9000),
+            line(71, 1, "and continues on this row", top = 3000, bottom = 4000, left = 3000, right = 9000),
+            line(72, 2, "1. First numbered item", top = 5000, bottom = 6000, left = 1000, right = 9000),
+            line(73, 3, "2. Second numbered item", top = 5100, bottom = 6100, left = 9300, right = 9800),
+        )
+        val boxes = OcrSelection.boxes(lines, 100, 100)
+        // Similar length joins over the left-offset/gap geometry break; the
+        // numbered item starts a new line and the side-by-side cell breaks too.
+        assertEquals(
+            "The paragraph starts here and continues on this row\n1. First numbered item\n2. Second numbered item",
+            OcrSelection.allText(boxes),
+        )
+    }
+
+    @Test
+    fun `short lines and sentence endings keep their breaks`() {
+        val lines = listOf(
+            line(80, 0, "This is a full sentence.", top = 1000, bottom = 2000),
+            line(81, 1, "Next line of body text", top = 2200, bottom = 3200),
+            line(82, 2, "Tail", top = 3400, bottom = 4400),
+            line(83, 3, "More body text here", top = 4600, bottom = 5600),
+        )
+        val boxes = OcrSelection.boxes(lines, 100, 100)
+        assertEquals(
+            "This is a full sentence.\nNext line of body text\nTail\nMore body text here",
+            OcrSelection.allText(boxes),
+        )
     }
 }

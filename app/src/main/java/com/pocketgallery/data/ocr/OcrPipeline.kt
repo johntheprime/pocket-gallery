@@ -57,6 +57,8 @@ class OcrPipeline(
     private val orientationReader: (PhotoEntity) -> Int = { photo ->
         readOrientation(context, photo)
     },
+    /** Bumped on sync so newly added photos jump ahead of the queue. */
+    private val syncGeneration: suspend () -> Long = { 0L },
 ) {
     /** Stored on every ocr_lines row. */
     val engineVersion: String = "${engine.version}/filter-${WatermarkFilter.FILTER_VERSION}"
@@ -84,11 +86,12 @@ class OcrPipeline(
         for (chunk in photoDao.runningOcrIds().chunked(900)) {
             photoDao.setOcrStatus(chunk, OcrStatus.NOT_RUN.name)
         }
-        val pendingIds = loadPendingIds()
-        if (pendingIds.isEmpty()) return ScanSummary(0, 0, 0, 0)
-        val pending = pendingIds.chunked(PagedIds.PAGE_SIZE)
-            .flatMap { photoDao.byIds(it) }
-        if (pending.isEmpty()) return ScanSummary(0, 0, 0, 0)
+        val queue = OcrQueue(
+            refreshEvery = QUEUE_REFRESH_EVERY,
+            generation = syncGeneration,
+        )
+        if (loadPendingIds().isEmpty()) return ScanSummary(0, 0, 0, 0)
+        queue.refresh { loadPendingIds() }
 
         val sessions = ArrayList<OcrEngine>()
         sessions.add(engine) // primary engine is dedicated to worker 0
@@ -98,13 +101,12 @@ class OcrPipeline(
             }
             if (created != null) sessions.add(created)
         }
-
         val withText = AtomicInteger(0)
         val watermarkOnly = AtomicInteger(0)
         val failed = AtomicInteger(0)
         val stalled = AtomicBoolean(false)
         val lastProgressMs = AtomicLong(System.currentTimeMillis())
-        val total = pending.size
+        val total = queue.initialSize
 
         try {
             val done = coroutineScope {
@@ -117,17 +119,21 @@ class OcrPipeline(
                     }
                 }
                 try {
-                    ParallelBatch.forEach(
-                        items = pending,
+                    ParallelBatch.pull(
                         workers = sessions.size,
                         isCancelled = { isCancelled() || stalled.get() },
-                        onProgress = { d, t ->
+                        onProgress = { d ->
                             lastProgressMs.set(System.currentTimeMillis())
                             onProgress(d, maxOf(total, d))
                         },
-                    ) { worker, photo ->
+                        next = {
+                            val id = queue.next { loadPendingIds() }
+                            if (id != null) lastProgressMs.set(System.currentTimeMillis())
+                            id
+                        },
+                    ) { worker, photoId ->
                         val outcome = try {
-                            recognizePhotoOutcome(photo.id, sessions[worker])
+                            recognizePhotoOutcome(photoId, sessions[worker])
                         } catch (e: CancellationException) {
                             // Never swallow real cancellation: it ends the worker.
                             throw e
@@ -146,6 +152,7 @@ class OcrPipeline(
                             // so the worker gets a fresh one for the next photo.
                             retireSession(worker, sessions)
                         }
+                        queue.complete(photoId)
                     }
                 } finally {
                     watchdog.cancel()
@@ -298,6 +305,7 @@ class OcrPipeline(
         /** No completion for 3 minutes means the workers stalled; stop cleanly. */
         const val STALL_TIMEOUT_MS = 180_000L
         const val WATCHDOG_CHECK_MS = 10_000L
+        const val QUEUE_REFRESH_EVERY = 16
     }
 }
 

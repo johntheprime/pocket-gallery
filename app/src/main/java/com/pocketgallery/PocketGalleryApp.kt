@@ -65,6 +65,7 @@ object Container {
             db.ocrLineDao(),
             SearchDocWriter(db.photoDao(), db.searchDao()),
             engineFactory = factory,
+            syncGeneration = { settings.syncGeneration.first() },
         )
     }
 

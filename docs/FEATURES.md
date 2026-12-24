@@ -1,3 +1,24 @@
+## F75 — Newest-first dynamic OCR queue (1.13.0 / 143)
+
+**Request.** All OCR processes should start from the latest photo first, even
+for resumed tasks, and prioritize newly synced photos.
+
+**Change.**
+- `PhotoDao.pendingOcrIds` orders by `dateModifiedMs DESC, dateTakenMs DESC, id DESC`.
+- New pure `OcrQueue` refreshes pending ids from the database on a
+  `syncGeneration` bump written by `GalleryRepository.trackSync`, so newly
+  synced photos jump ahead of the older backlog mid-scan without cancelling the
+  worker. `ParallelBatch.pull` lets workers pull dynamically from the queue.
+- `OcrOrder` applies the same newest-first order to manual selection OCR.
+- Resumed scans re-query pending ids, so they always start from the newest
+  remaining photo. Added `OcrQueueTest`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## F74 — Restore advanced settings to defaults (1.12.0 / 141)
 
 **Request.** Add a "Restore defaults" action in Settings → Advanced that resets the OCR engine, compression target, dock transparency, and dock item style to factory defaults, with a confirmation dialog to prevent accidental loss.

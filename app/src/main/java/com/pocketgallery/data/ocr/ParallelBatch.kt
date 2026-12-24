@@ -58,4 +58,38 @@ object ParallelBatch {
         jobs.awaitAll()
         completed.get()
     }
+
+    /**
+     * Same small fixed pool, but workers pull their next item from [next] until
+     * it returns null. Used by the OCR scan queue so newly synced photos can
+     * jump ahead of the backlog while a pass is already running.
+     */
+    suspend fun <T> pull(
+        workers: Int = DEFAULT_WORKERS,
+        dispatcher: CoroutineDispatcher = Dispatchers.IO,
+        isCancelled: () -> Boolean = { false },
+        onProgress: (done: Int) -> Unit = {},
+        next: suspend () -> T?,
+        process: suspend (worker: Int, item: T) -> Unit,
+    ): Int = coroutineScope {
+        val poolSize = workers.coerceAtLeast(1)
+        val completed = AtomicInteger(0)
+        val progressLock = Mutex()
+
+        val jobs = List(poolSize) { worker ->
+            async(dispatcher) {
+                while (true) {
+                    ensureActive()
+                    if (isCancelled()) break
+                    val item = next() ?: break
+                    if (isCancelled()) break
+                    process(worker, item)
+                    val done = completed.incrementAndGet()
+                    progressLock.withLock { onProgress(done) }
+                }
+            }
+        }
+        jobs.awaitAll()
+        completed.get()
+    }
 }

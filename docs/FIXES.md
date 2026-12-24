@@ -1,3 +1,18 @@
+## B45 — MIUI OCR failure lacks root troubleshooting hint (1.19.2 / 155)
+
+**Symptom.** When the MIUI system OCR engine failed or timed out in the compare
+sheet, the error only offered Retry with no hint that MIUI OCR needs root.
+
+**Fix.** Added `ocr_compare_miui_root_hint` in every locale and a centred hint
+line in `FailedBox`; MIUI failures/timeouts now ask the user to confirm the
+phone is rooted and that root access is enabled for this app.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B44 — "Use this result" enabled when a compare preview matches saved OCR (1.19.1 / 154)
 
 **Symptom.** In the OCR result comparison sheet, selecting an engine whose

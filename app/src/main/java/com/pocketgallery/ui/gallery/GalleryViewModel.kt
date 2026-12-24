@@ -307,6 +307,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
             var failed = 0
             val images = repo.photos(ids).filterNot { it.isVideo }
                 .sortedWith(com.pocketgallery.data.ocr.OcrOrder.comparator)
+            val screens = com.pocketgallery.ocr.OcrScreenKeeper.acquire(getApplication())
             val pipeline = Container.createOcrPipeline(engine)
             try {
                 BatchLoop.forEach(images) { photo ->
@@ -321,6 +322,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                 }
             } finally {
                 pipeline.close()
+                screens.close()
             }
             clearSelection()
             message.value = R.string.selection_ocr_done to listOf(ok, failed)

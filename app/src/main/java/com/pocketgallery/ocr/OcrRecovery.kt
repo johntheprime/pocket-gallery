@@ -36,5 +36,6 @@ object OcrRecovery {
             dao.setOcrStatus(chunk, OcrStatus.NOT_RUN.name)
         }
         Container.settings.setPendingOcrScanTotal(0)
+        OcrScreenKeeper.reset()
     }
 }

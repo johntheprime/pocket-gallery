@@ -32,7 +32,8 @@ import java.util.concurrent.atomic.AtomicLong
  * because status is persisted per photo; the UI reads live progress from the
  * DB (pending count) + the persisted scan total, not from worker state.
  *
- * A watchdog stops the scan if no photo completes for [STALL_TIMEOUT_MS].
+ * A watchdog stops the scan if no photo completes for [STALL_TIMEOUT_MS], and
+ * the screen keeper holds a wake lock (Activity dims the window after 5 min).
  */
 class OcrScanWorker(
     context: Context,
@@ -40,6 +41,7 @@ class OcrScanWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        val screens = OcrScreenKeeper.acquire(applicationContext)
         val watchdogScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
             val requested = OcrEngineChoice.fromKey(inputData.getString(KEY_ENGINE))
@@ -107,6 +109,7 @@ class OcrScanWorker(
             )
         } finally {
             watchdogScope.cancel()
+            screens.close()
         }
     }
 

@@ -1,3 +1,18 @@
+## B41 — Duplicate Photo info entry in viewer overflow menu (1.18.2 / 150)
+
+**Symptom.** The photo detail top-right three-dot dropdown menu repeated "Photo
+info" even though the bottom action bar already has the Photo info button.
+
+**Fix.** Removed the `detail_info` `DropdownMenuItem` from `ViewerTopBar` (and
+its unused `onDetails` callback); the bottom action bar button remains the
+single entry point for photo info. OCR recognition stays in the dropdown.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B40 — PaddleOCR narrow-crop crash and FAILED retry loop kept progress stuck at 3–4 of 242 (1.18.1 / 149)
 
 **Symptom.** OCR batch sat at "识别中" showing 3 or 4 of 242 indefinitely; progress

@@ -1,3 +1,19 @@
+## B38 — Standalone "2026" year header shown for the current year (1.11.1 / 140)
+
+**Symptom.** The gallery rendered a standalone year header ("2026") above the
+current year's months, duplicating the year that every month label below it
+already shows (e.g. "2026年12月" / "12/2026").
+
+**Fix.** Added `MonthSections.forGallery()`: same month grouping as `group()`,
+but the current year's first section is marked `firstOfYear = false`, so the
+big year divider only appears for past years ("history"); the current year's
+months are headed by their month labels alone. `group()` itself is unchanged
+(other callers keep the old semantics) and `sectionAtItem` stays consistent
+with the grid because it consumes the same flags. Unit tests added for
+current-year-only, mixed-year and single-month-year cases.
+
+---
+
 ## B37 — Cancelling OCR left the last photos stuck as RUNNING (1.10.0 / 138)
 
 **Symptom.** Cancelling an OCR scan from the background-task dialog could

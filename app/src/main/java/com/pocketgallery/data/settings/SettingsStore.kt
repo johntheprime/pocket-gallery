@@ -38,8 +38,8 @@ data class CompressionSettings(
 
 /** Background automation: auto OCR + semantic image indexing. */
 data class AutomationSettings(
-    /** Start the OCR scan automatically after indexing (cancellable from the strip). */
-    val autoOcr: Boolean = true,
+    /** Start the OCR scan automatically after indexing (opt-in, off by default). */
+    val autoOcr: Boolean = false,
     /** Start semantic image indexing automatically after indexing (cancellable). */
     val autoEmbedIndex: Boolean = true,
 )
@@ -147,7 +147,7 @@ class SettingsStore(private val context: Context) {
     val automation: Flow<AutomationSettings> =
         context.dataStore.data.map { prefs ->
             AutomationSettings(
-                autoOcr = prefs[Keys.AUTO_OCR] ?: true,
+                autoOcr = prefs[Keys.AUTO_OCR] ?: false,
                 autoEmbedIndex = prefs[Keys.AUTO_EMBED_INDEX] ?: true,
             )
         }

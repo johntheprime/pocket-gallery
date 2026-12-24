@@ -328,6 +328,9 @@ class GalleryRepository(
 
     fun observePendingOcrCount(): Flow<Int> = photoDao.observePendingOcrCount()
 
+    /** Total indexed photo count, used for the high-volume OCR advice. */
+    fun observeTotalPhotoCount(): Flow<Int> = photoDao.observeTotalCount()
+
     /** Mark all gallery images pending so the next OCR scan overwrites old text. */
     suspend fun resetOcrForRescan(): Int = photoDao.resetOcrStatusForAll()
 

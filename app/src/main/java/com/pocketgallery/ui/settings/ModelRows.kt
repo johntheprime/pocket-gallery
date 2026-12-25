@@ -5,19 +5,25 @@ import android.content.res.Configuration
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
@@ -166,7 +172,10 @@ fun ObjectModelRow(
         val currentInfo = info
         ModelImportSheet(
             title = stringResource(R.string.settings_yolo_model_sheet_title),
-            hint = stringResource(R.string.settings_yolo_model_sheet_hint),
+            hint = stringResource(R.string.settings_yolo_model_benefit),
+            details = stringResource(R.string.settings_yolo_model_details_benefit) +
+                "\n\n" +
+                stringResource(R.string.settings_yolo_model_sheet_hint),
             summary = yoloModelSubtitle(currentInfo, importing),
             importing = importing,
             importLabel = stringResource(R.string.settings_yolo_model_import),
@@ -344,6 +353,7 @@ private fun ModelImportSheet(
     title: String,
     hint: String,
     summary: String,
+    details: String? = null,
     importing: Boolean,
     importLabel: String,
     importingLabel: String,
@@ -357,6 +367,7 @@ private fun ModelImportSheet(
     footer: (@Composable () -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var detailsOpen by remember { mutableStateOf(false) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -371,6 +382,7 @@ private fun ModelImportSheet(
                 Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 24.dp),
             ) {
@@ -382,8 +394,39 @@ private fun ModelImportSheet(
                     hint,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                    modifier = Modifier.padding(
+                        top = 4.dp,
+                        bottom = if (details == null) 12.dp else 2.dp,
+                    ),
                 )
+                if (details != null) {
+                    TextButton(
+                        onClick = { detailsOpen = !detailsOpen },
+                        contentPadding = PaddingValues(0.dp),
+                    ) {
+                        Text(
+                            stringResource(
+                                if (detailsOpen) R.string.settings_model_details_hide
+                                else R.string.settings_model_details_show,
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        Spacer(Modifier.size(4.dp))
+                        Icon(
+                            if (detailsOpen) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    if (detailsOpen) {
+                        Text(
+                            details,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 12.dp),
+                        )
+                    }
+                }
                 if (summary.isNotBlank()) {
                     Text(
                         summary,

@@ -433,10 +433,14 @@
     <string name="settings_clip_model_reset_confirm_body">The imported custom model will be removed and the semantic index will be recomputed with bundled MobileCLIP-S0.</string>
     <string name="settings_clip_model_reset_action">Reset model</string>
     <string name="settings_yolo_model_title">Object model (YOLO)</string>
-    <string name="settings_yolo_model_summary_none">Not installed · import to enable object search</string>
+    <string name="settings_yolo_model_summary_none">Not installed · import to search objects in photos</string>
     <string name="settings_yolo_model_summary_installed">Custom · %1$s · %2$d classes · %3$s</string>
     <string name="settings_yolo_model_importing">Importing and validating model…</string>
     <string name="settings_yolo_model_sheet_title">Object model (YOLO)</string>
+    <string name="settings_yolo_model_benefit">Find photos by what\'s inside them: search for dog, car, pizza and more in English or Chinese, even when the photo has no text. Runs offline on this device.</string>
+    <string name="settings_yolo_model_details_benefit">Why it helps: object detection indexes only photos with little or no OCR text, adding searchable labels to pictures without writing. Object matches appear in their own search result group with detector confidence, while OCR, filename and semantic search keep working as before. Tune what counts as heavy text, or manually select heavy-text photos to scan them. Built-in aliases cover the 80 COCO classes in English and Chinese.</string>
+    <string name="settings_model_details_show">Tech details &amp; more</string>
+    <string name="settings_model_details_hide">Hide details</string>
     <string name="settings_yolo_model_sheet_hint">Optional: import a YOLO detector as a .zip containing yolo.onnx and labels.txt (one class name per line). Supports YOLOv8/YOLO11 and YOLOv5-style outputs with RGB 1×3×H×W input. Runs entirely on-device; automatic object indexing starts in the background after OCR for photos with little or no text.</string>
     <string name="settings_yolo_model_import">Import model (.zip)</string>
     <string name="settings_yolo_model_reset">Remove model</string>

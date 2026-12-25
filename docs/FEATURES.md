@@ -1,3 +1,28 @@
+## F88 — Object detection benefits and collapsible technical details (1.26.0 / 165)
+
+**Request.** Explain why object detection is useful and what benefits it gives
+the user, keeping short benefit copy visible while hiding longer/technical
+details behind a tap.
+
+**Change.**
+- The object model sheet now opens with a short always-visible benefit:
+  search photos by objects inside them in English or Chinese even when there
+  is no text, running offline on-device. The Settings row subtitle also
+  mentions searching objects before a model is installed.
+- Added an expandable “Tech details & more” / “Hide details” toggle to the
+  shared `ModelImportSheet`. For the YOLO sheet it reveals the longer benefit
+  explanation (OCR-aware indexing, separate object result group with
+  confidence, threshold tuning and manual selection, 80 COCO aliases) together
+  with the existing import/compatibility technical hint. The sheet content is
+  scrollable so expanded details remain reachable on small screens.
+- Updated strings in all four locales; release notes `v1.26.0.md`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## F87 — Multilingual object search aliases (1.25.0 / 164)
 
 **Request.** Let users search detected objects in languages other than English

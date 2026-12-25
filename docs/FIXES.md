@@ -1,3 +1,28 @@
+## B53 — Dimmed OCR screen was allowed to sleep instead of staying foregrounded (1.26.4 / 169)
+
+**Symptom.** After B52 dimmed the OCR screen to 1%, it also released
+`FLAG_KEEP_SCREEN_ON`, so the display turned off and the app left the
+foreground before OCR finished. The requirement is to dim the display, not let
+it close/sleep.
+
+**Root cause.** `MainActivity.applyOcrDim` and the already-dimmed resume path
+cleared `FLAG_KEEP_SCREEN_ON` to let the system screen timeout run.
+
+**Fix.** Reverted only the keep-awake release from B52 (`a733b5c`):
+`applyOcrScreenState` and `applyOcrDim` now always set
+`FLAG_KEEP_SCREEN_ON` while OCR is active, including the dimmed phase after
+five minutes, so the display stays on at `0.01` brightness and the Activity
+remains foregrounded until OCR ends. `OcrScreenKeeper` still holds no display
+wake lock, `ocrDimRemainingMs` still enforces the five-minute deadline across
+Activity recreation, and brightness is restored when OCR stops. Release notes
+`v1.26.4.md`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B52 — OCR kept the display awake and bright past 5 minutes (1.26.3 / 168)
 
 **Symptom.** During a long OCR run the screen stayed awake indefinitely, and

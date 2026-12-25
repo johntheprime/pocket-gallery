@@ -23,7 +23,7 @@ in both locales. **No version bump.**
 (`assets/paddleocr/det.onnx`, `rec.onnx`, `dict.txt`), licence URLs, heading
 and list formatting; no version bump, no APK build.
 
-**Commit.** `PENDING`
+**Commit.** `af4e97c`
 
 ---
 

@@ -710,8 +710,7 @@ fun SettingsScreen(
             sheetContext = sheetContext,
             onSelect = { autoOcrBatchEngine = it },
             onEnable = {
-                autoOcrBatchEngine?.let { vm.setOcrEngine(it) }
-                vm.setAutoOcr(true)
+                vm.setAutoOcr(true, autoOcrBatchEngine)
                 autoOcrBatchDialog = false
                 autoOcrBatchEngine = null
             },

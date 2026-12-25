@@ -123,7 +123,7 @@
     <string name="detail_restore_failed">復原原圖失敗</string>
     <string name="selection_compress_cancelled">已取消壓縮</string>
     <string name="settings_auto_ocr_title">自動辨識文字</string>
-    <string name="settings_auto_ocr_summary">索引後自動開始辨識；點擊頂部狀態列可查看進度或取消</string>
+    <string name="settings_auto_ocr_summary">開啟後立即開始辨識；關閉時會停止自動辨識。點擊頂部狀態列可查看進度或取消</string>
 
     <!-- Viewer bottom-bar order -->
 

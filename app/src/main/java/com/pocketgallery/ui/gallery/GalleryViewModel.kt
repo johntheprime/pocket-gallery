@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -195,9 +196,22 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     private var autoObjectCancelled = false
 
     init {
+        observeAutoOcrSetting()
         maybeStartAutoOcr()
         maybeStartAutoEmbedIndex()
         maybeStartAutoObjectIndex()
+    }
+
+    /** Re-enabling Automatic OCR clears a prior status-strip cancel for this session. */
+    private fun observeAutoOcrSetting() {
+        viewModelScope.launch {
+            repo.settings.automation
+                .map { it.autoOcr }
+                .distinctUntilChanged()
+                .collect { enabled ->
+                    if (enabled) autoOcrCancelled = false
+                }
+        }
     }
 
     private fun maybeStartAutoOcr() {
@@ -205,7 +219,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val automation = repo.settings.automation.first()
             if (automation.autoOcr && repo.pendingOcrCount() > 0) {
-                OcrScanWorker.enqueue(getApplication())
+                OcrScanWorker.enqueue(getApplication(), auto = true)
             }
         }
     }

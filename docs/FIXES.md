@@ -1,3 +1,31 @@
+## B50 — Automatic OCR switch did not start immediately or stop running auto OCR (1.26.1 / 166)
+
+**Symptom.** Turning on Automatic OCR in Settings only saved the preference; no
+scan began until a later Gallery start or sync. Turning the switch off while an
+automatic OCR pass was running left the worker scanning.
+
+**Root cause.** `SettingsViewModel.setAutoOcr` only persisted the flag, while
+`GalleryViewModel` started OCR on init/sync without tagging or observing the
+setting. The OCR work request had no distinction between automatically started
+and manual runs, so the switch had no way to stop only an automatic pass.
+
+**Fix.** Automatic OCR requests now carry an `auto-ocr` tag via
+`OcrScanWorker.enqueue(..., auto = true)`; `cancelAutomaticIfActive` cancels the
+unique OCR work only when the active pass has that tag, leaving manual
+`Re-run OCR` and YOLO `Run OCR` passes untouched. Turning the switch on
+persists the chosen engine (including the >5,000-photo reminder choice) and
+immediately enqueues pending OCR; turning it off cancels an active automatic
+pass and clears pending-scan bookkeeping. Gallery re-enabling clears its
+status-strip cancellation flag for the session. Updated the Automatic OCR
+summary in all four locales, added `AutoOcrWorkStateTest`, release notes
+`v1.26.1.md`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B49 — Object detection could run without OCR; manual selection ignored OCR status (1.23.1 / 162)
 
 **Symptom.** Manual selection “Detect objects” processed photos that had never

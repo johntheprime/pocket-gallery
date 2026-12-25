@@ -9,6 +9,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
@@ -25,6 +26,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
@@ -196,6 +198,8 @@ class OcrScanWorker(
         const val KEY_WATERMARK = "watermark"
         const val KEY_FAILED = "failed"
         const val KEY_ENGINE = "engine"
+        /** Marks OCR work started by the Automatic OCR setting (cancellable by that switch). */
+        const val TAG_AUTO = "auto-ocr"
         private const val PROGRESS_STEP = 5
         private const val WATCHDOG_CHECK_MS = 10_000L
         private const val STALL_TIMEOUT_MS = OcrPipeline.STALL_TIMEOUT_MS
@@ -203,12 +207,15 @@ class OcrScanWorker(
         /**
          * Auto OCR and manual re-runs share one queue (KEEP = no duplicates).
          * [engine] overrides the default OCR engine for this pass only.
+         * [auto] tags the request so turning the Automatic OCR switch off stops
+         * only an automatically started scan, not a user-started OCR run.
          * Use [enqueueFresh] when restarting after a stall/cancel.
          */
-        fun enqueue(context: Context, engine: OcrEngineChoice? = null) {
+        fun enqueue(context: Context, engine: OcrEngineChoice? = null, auto: Boolean = false) {
             val request = OneTimeWorkRequestBuilder<OcrScanWorker>()
                 .apply {
                     if (engine != null) setInputData(workDataOf(KEY_ENGINE to engine.key))
+                    if (auto) addTag(TAG_AUTO)
                 }
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
@@ -231,5 +238,31 @@ class OcrScanWorker(
                 request,
             )
         }
+
+        /**
+         * Cancel the active OCR pass only when it was started by Automatic OCR.
+         * Returns true when such a pass was active and cancelled; manual OCR
+         * (including re-run all or Run OCR from the YOLO sheet) is left alone.
+         */
+        suspend fun cancelAutomaticIfActive(context: Context): Boolean = withContext(Dispatchers.IO) {
+            val workManager = WorkManager.getInstance(context)
+            val infos = runCatching {
+                workManager.getWorkInfosForUniqueWork(UNIQUE_WORK).get()
+            }.getOrDefault(emptyList())
+            if (infos.any { isActiveAutomaticOcr(it.state, it.tags) }) {
+                workManager.cancelUniqueWork(UNIQUE_WORK)
+                true
+            } else {
+                false
+            }
+        }
     }
 }
+
+/** Active work that carries the Automatic OCR tag (queued/running/blocked). */
+internal fun isActiveAutomaticOcr(state: WorkInfo.State, tags: Set<String>): Boolean =
+    OcrScanWorker.TAG_AUTO in tags && state in setOf(
+        WorkInfo.State.ENQUEUED,
+        WorkInfo.State.RUNNING,
+        WorkInfo.State.BLOCKED,
+    )

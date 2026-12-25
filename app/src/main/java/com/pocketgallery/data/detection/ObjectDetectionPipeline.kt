@@ -6,10 +6,12 @@ import com.pocketgallery.data.db.PagedIds
 import com.pocketgallery.data.db.dao.PhotoDao
 import com.pocketgallery.data.db.dao.PhotoObjectDao
 import com.pocketgallery.data.model.OcrStatus
+import com.pocketgallery.data.settings.SettingsStore
 import com.pocketgallery.data.thermal.DeviceThermal
 import com.pocketgallery.data.thermal.ThermalGovernor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 data class ObjectSummary(
@@ -30,6 +32,7 @@ class ObjectDetectionPipeline(
     private val detector: YoloDetector,
     private val photoDao: PhotoDao,
     private val objectDao: PhotoObjectDao,
+    private val settings: SettingsStore,
     private val thermal: ThermalGovernor = DeviceThermal.governor(context),
 ) {
     val modelVersion: String? get() = YoloModelStore.activeInfo(context)?.version
@@ -38,7 +41,11 @@ class ObjectDetectionPipeline(
 
     suspend fun pendingCount(): Int {
         val version = modelVersion ?: return 0
-        return objectDao.pendingCount(version, MAX_ATTEMPTS)
+        return objectDao.pendingCount(
+            detectorVersion = version,
+            maxAttempts = MAX_ATTEMPTS,
+            heavyLines = settings.objectHeavyTextLines.first(),
+        )
     }
 
     suspend fun clearIndex() = objectDao.clearAll()
@@ -49,10 +56,12 @@ class ObjectDetectionPipeline(
     ): ObjectSummary {
         val version = modelVersion ?: return ObjectSummary(0, 0, 0, 0)
         if (!isAvailable()) return ObjectSummary(0, 0, 0, 0)
+        val heavyLines = settings.objectHeavyTextLines.first()
         val pendingIds = PagedIds.load { limit, offset ->
             objectDao.pendingPhotoIds(
                 detectorVersion = version,
                 maxAttempts = MAX_ATTEMPTS,
+                heavyLines = heavyLines,
                 limit = limit,
                 offset = offset,
             )

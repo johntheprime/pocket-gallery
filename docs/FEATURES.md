@@ -1,3 +1,33 @@
+## F86 — Configurable heavy-text threshold for automatic object detection (1.24.0 / 163)
+
+**Request.** Let the user define what counts as “heavy text” by OCR text
+quantity instead of relying on a fixed classification, so automatic object
+detection skips the right photos for their library.
+
+**Change.**
+- Added `ObjectHeavyText` as the framework-free policy: default threshold is
+  3 kept OCR lines, configurable from 0 to 10, and 0 disables heavy-text
+  skipping. A photo is heavy when its kept OCR line count is at or above the
+  threshold.
+- Persisted `objectHeavyTextLines` in `SettingsStore` (sanitized on read and
+  write). Automatic `PhotoObjectDao` pending/eligible/heavy queries now count
+  rows in `ocr_lines` with the threshold parameter instead of using the stale
+  `styleTag`, so changing the slider reclassifies existing photos immediately
+  and updates pending counts, eligibility and skipped-heavy counts live via
+  `flatMapLatest`.
+- The object model sheet in Settings shows a 0–10 slider with the current
+  threshold text and an explanation; `ObjectDetectionPipeline` reads the
+  active threshold for pending counts and automatic scans. Manual selection
+  still bypasses the heavy-text rule once OCR is complete.
+- Added `ObjectHeavyTextTest` and updated strings in all four locales; release
+  notes `v1.24.0.md`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## F85 — Adaptive thermal throttling for long scans and batches (1.23.0 / 161)
 
 **Request.** Keep the phone cooler during long OCR, semantic-index and object

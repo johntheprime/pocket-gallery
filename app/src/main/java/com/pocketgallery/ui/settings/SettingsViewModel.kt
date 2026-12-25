@@ -12,6 +12,7 @@ import com.pocketgallery.LocaleManager
 import com.pocketgallery.R
 import com.pocketgallery.data.compress.OriginalsSummary
 import com.pocketgallery.data.detection.ObjectEligibilitySummary
+import com.pocketgallery.data.detection.ObjectHeavyText
 import com.pocketgallery.data.detection.YoloModelInfo
 import com.pocketgallery.data.detection.YoloModelStore
 import com.pocketgallery.data.embedding.ClipModelInfo
@@ -173,6 +174,18 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     /** OCR completion / low-text eligibility counts for automatic object detection. */
     val objectEligibility: StateFlow<ObjectEligibilitySummary> = repo.observeObjectEligibility()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ObjectEligibilitySummary())
+
+    /** OCR line count at/above which automatic object detection treats a photo as heavy-text. */
+    val objectHeavyTextLines: StateFlow<Int> = repo.settings.objectHeavyTextLines
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            ObjectHeavyText.DEFAULT_LINES,
+        )
+
+    fun setObjectHeavyTextLines(lines: Int) {
+        viewModelScope.launch { repo.settings.setObjectHeavyTextLines(lines) }
+    }
 
     fun setInput(text: String) {
         input.value = text

@@ -22,7 +22,7 @@ summary in all four locales, added `AutoOcrWorkStateTest`, release notes
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `ed64576`
 
 ---
 

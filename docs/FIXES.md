@@ -1,3 +1,32 @@
+## B47 — READMEs lack architecture and licence attribution (no version bump)
+
+**Symptom.** The READMEs described features but not the architecture or
+third-party licences; the repo had no `LICENSE` file and declared no licence,
+even though it bundles PaddleOCR PP-OCRv5 (Apache-2.0), MobileCLIP-S0 (Apple
+ML Research Model License) and ONNX Runtime (MIT). The release status line
+also still read `1.6.0` though `v1.20.0` shipped.
+
+**Root cause.** The READMEs were written before F72 (bundled PaddleOCR) and
+F82 (MobileCLIP) landed and were never refreshed; licence declarations were
+simply never added.
+
+**Fix.** Docs-only change. Added an Architecture section to `README.md` and
+`README-zh.md` (default PaddleOCR PP-OCRv5 mobile on ONNX Runtime, ML Kit and
+MIUI alternatives, MobileCLIP-S0 embeddings, WebP compression with originals,
+Room + FTS5 bigram search index, WorkManager batches), corrected licence facts
+(ONNX Runtime is MIT, ML Kit is under Google's ML Kit terms, PaddleOCR is
+Apache-2.0), added a `LICENSE` (MIT for the project plus third-party notices
+honouring Apache-2.0 attribution), and refreshed the release status to `1.20.0`
+in both locales. **No version bump.**
+
+**Verified.** Docs-only change: checked bundled asset paths
+(`assets/paddleocr/det.onnx`, `rec.onnx`, `dict.txt`), licence URLs, heading
+and list formatting; no version bump, no APK build.
+
+**Commit.** `PENDING`
+
+---
+
 ## B46 — Short genuine OCR lines dropped after a wrapped sentence (1.19.3 / 156)
 
 **Symptom.** For a photo whose sentence wraps onto a short final line, OCR

@@ -1,3 +1,30 @@
+## F87 — Multilingual object search aliases (1.25.0 / 164)
+
+**Request.** Let users search detected objects in languages other than English
+(e.g. Chinese) instead of only typing exact English model labels. Since COCO
+has a limited, fixed set of classes, a constant alias table is enough.
+
+**Change.**
+- Added `ObjectLabelAliases` with Simplified and Traditional Chinese
+  translations plus common English synonyms for all 80 COCO classes. The table
+  also does reverse lookup, so custom models whose `labels.txt` uses a
+  localized label can still be matched by English or Chinese queries.
+- Updated `ObjectQueryMatcher` to test each stored label, its canonical COCO
+  name and its aliases longest-term-first with whole-Latin-word boundaries,
+  while covering ranges so “热狗” matches only `hot dog` rather than `dog`.
+  The matcher now returns the **original stored label** (preserving case and
+  text) so the SQL `IN (:labels)` lookup stays exact; prior code lowercased
+  labels and could miss mixed-case labels.
+- Added unit tests for Simplified/Traditional Chinese, English synonyms,
+  embedded Chinese aliases, mixed-case stored labels, localized stored labels
+  and custom labels. Release notes `v1.25.0.md`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## F86 — Configurable heavy-text threshold for automatic object detection (1.24.0 / 163)
 
 **Request.** Let the user define what counts as “heavy text” by OCR text

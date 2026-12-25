@@ -28,7 +28,7 @@ selection run object detection regardless of OCR text.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 On-device verification pending.
 
-**Commit.** `PENDING`
+**Commit.** `c4ecef3`
 
 ---
 

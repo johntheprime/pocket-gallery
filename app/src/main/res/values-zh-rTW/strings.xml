@@ -437,10 +437,10 @@
     <string name="settings_yolo_model_summary_installed">自訂 · %1$s · %2$d 類 · %3$s</string>
     <string name="settings_yolo_model_importing">正在匯入並驗證模型…</string>
     <string name="settings_yolo_model_sheet_title">物體偵測模型（YOLO）</string>
-    <string name="settings_yolo_model_sheet_hint">選用：使用包含 yolo.onnx 與 labels.txt（每行一個類別名稱）的 .zip 匯入 YOLO 偵測模型。支援 YOLOv8/YOLO11 與 YOLOv5 風格輸出，輸入為 RGB 1×3×H×W。模型僅在本機執行；匯入後會在背景為照片建立物體索引。</string>
+    <string name="settings_yolo_model_sheet_hint">選用：使用包含 yolo.onnx 與 labels.txt（每行一個類別名稱）的 .zip 匯入 YOLO 偵測模型。支援 YOLOv8/YOLO11 與 YOLOv5 風格輸出，輸入為 RGB 1×3×H×W。模型僅在本機執行；OCR 完成後會在背景自動為文字很少或沒有文字的照片建立物體索引。</string>
     <string name="settings_yolo_model_import">匯入模型（.zip）</string>
     <string name="settings_yolo_model_reset">移除模型</string>
-    <string name="settings_yolo_model_import_done">已匯入 YOLO 模型：%1$s（正在建立物體索引）</string>
+    <string name="settings_yolo_model_import_done">已匯入 YOLO 模型：%1$s</string>
     <string name="settings_yolo_model_import_failed">匯入失敗：%1$s</string>
     <string name="settings_yolo_model_reset_done">已移除 YOLO 模型與物體索引</string>
     <string name="settings_yolo_model_reset_confirm_title">移除 YOLO 模型？</string>
@@ -459,4 +459,19 @@
     <string name="settings_yolo_detect_stop">停止偵測</string>
     <string name="settings_yolo_detect_running">正在偵測物體…</string>
     <string name="settings_yolo_all_indexed">物體索引已是最新</string>
+    <string name="action_detect_objects">偵測物體</string>
+    <string name="selection_object_done">物體偵測完成：已掃描 %1$d 張 · %2$d 個物體 · 失敗 %3$d</string>
+    <string name="selection_object_cancelled">已取消物體偵測</string>
+    <string name="selection_object_busy">物體偵測已在進行中</string>
+    <string name="selection_object_no_model">尚未安裝物體模型，請在設定中匯入</string>
+    <string name="selection_object_nothing">所選內容中沒有可偵測的照片</string>
+    <string name="settings_yolo_auto_hint">自動偵測只處理 OCR 文字很少或沒有文字的照片，文字較多的照片會被略過；手動選取可偵測任意照片。</string>
+    <string name="settings_yolo_ocr_needed">還有 %1$s 張照片尚未完成 OCR，請先執行 OCR，以便自動偵測判斷這些照片。</string>
+    <string name="settings_yolo_ocr_running">OCR 正在執行，完成後會自動開始物體偵測。</string>
+    <string name="settings_yolo_run_ocr">執行 OCR</string>
+    <string name="settings_yolo_ocr_started">已加入 OCR 佇列，OCR 完成後會自動開始物體偵測</string>
+    <string name="settings_yolo_heavy_skipped">已自動略過 %1$s 張文字較多的照片（可手動選取後強制偵測）。</string>
+    <string name="settings_yolo_ocr_first">需要先對 %1$s 張照片執行 OCR，才能自動偵測物體</string>
+    <string name="settings_yolo_no_eligible">沒有符合自動物體偵測條件的照片</string>
+    <string name="settings_yolo_model_import_done_ocr">已匯入 YOLO 模型：%1$s。請先對 %2$s 張照片執行 OCR，再自動偵測物體。</string>
 </resources>

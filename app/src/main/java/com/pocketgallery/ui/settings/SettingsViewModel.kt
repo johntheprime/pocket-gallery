@@ -11,6 +11,7 @@ import com.pocketgallery.Container
 import com.pocketgallery.LocaleManager
 import com.pocketgallery.R
 import com.pocketgallery.data.compress.OriginalsSummary
+import com.pocketgallery.data.detection.ObjectEligibilitySummary
 import com.pocketgallery.data.detection.YoloModelInfo
 import com.pocketgallery.data.detection.YoloModelStore
 import com.pocketgallery.data.embedding.ClipModelInfo
@@ -30,6 +31,7 @@ import com.pocketgallery.data.settings.LanguageStore
 import com.pocketgallery.detection.ObjectIndexWorker
 import com.pocketgallery.embedding.EmbeddingIndexWorker
 import com.pocketgallery.ocr.OcrScanWorker
+import com.pocketgallery.ui.common.Format
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -167,6 +169,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             infos.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** OCR completion / low-text eligibility counts for automatic object detection. */
+    val objectEligibility: StateFlow<ObjectEligibilitySummary> = repo.observeObjectEligibility()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ObjectEligibilitySummary())
 
     fun setInput(text: String) {
         input.value = text
@@ -346,8 +352,24 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 Container.yoloDetector.close()
                 withContext(Dispatchers.IO) { Container.objectPipeline.clearIndex() }
                 yoloModelInfoState.value = info
-                ObjectIndexWorker.enqueueReplace(appContext)
-                notify(R.string.settings_yolo_model_import_done, listOf(info.label))
+                val pending = runCatching {
+                    withContext(Dispatchers.IO) { Container.objectPipeline.pendingCount() }
+                }.getOrDefault(0)
+                if (pending > 0) {
+                    ObjectIndexWorker.enqueueReplace(appContext)
+                    notify(R.string.settings_yolo_model_import_done, listOf(info.label))
+                } else {
+                    ObjectIndexWorker.cancel(appContext)
+                    val eligibility = repo.objectEligibility()
+                    if (eligibility.needsOcr > 0) {
+                        notify(
+                            R.string.settings_yolo_model_import_done_ocr,
+                            listOf(info.label, Format.count(eligibility.needsOcr)),
+                        )
+                    } else {
+                        notify(R.string.settings_yolo_model_import_done, listOf(info.label))
+                    }
+                }
             } catch (e: Exception) {
                 yoloModelInfoState.value = withContext(Dispatchers.IO) {
                     runCatching { YoloModelStore.activeInfo(appContext) }.getOrNull()
@@ -382,11 +404,29 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             val pipeline = Container.objectPipeline
             if (!pipeline.isAvailable()) return@launch
             val pending = runCatching { pipeline.pendingCount() }.getOrDefault(0)
-            if (pending <= 0) {
-                notify(R.string.settings_yolo_all_indexed)
+            if (pending > 0) {
+                ObjectIndexWorker.enqueue(appContext)
                 return@launch
             }
-            ObjectIndexWorker.enqueue(appContext)
+            val eligibility = runCatching { repo.objectEligibility() }
+                .getOrDefault(ObjectEligibilitySummary())
+            when {
+                eligibility.needsOcrFirst -> notify(
+                    R.string.settings_yolo_ocr_first,
+                    listOf(Format.count(eligibility.needsOcr)),
+                )
+                !eligibility.canStartAutomatic -> notify(R.string.settings_yolo_no_eligible)
+                else -> notify(R.string.settings_yolo_all_indexed)
+            }
+        }
+    }
+
+    /** Queue missing/failed OCR for photos needed by automatic object detection. */
+    fun runOcrForObjects() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { runCatching { repo.requeueFailedOcr() } }
+            OcrScanWorker.enqueue(appContext)
+            notify(R.string.settings_yolo_ocr_started)
         }
     }
 

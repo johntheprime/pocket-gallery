@@ -17,6 +17,7 @@ import com.pocketgallery.R
 import com.pocketgallery.data.ocr.OcrEngineChoice
 import com.pocketgallery.data.ocr.OcrPipeline
 import com.pocketgallery.data.ocr.ScanSummary
+import com.pocketgallery.detection.ObjectIndexWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -99,6 +100,15 @@ class OcrScanWorker(
                 NOTIFICATION_ID,
                 doneNotification(summary),
             )
+            // Once OCR has classified text density, chain automatic object
+            // detection for the eligible low-text photos (dormant without a
+            // YOLO model or eligible pending photos).
+            runCatching {
+                val objects = Container.objectPipeline
+                if (objects.isAvailable() && objects.pendingCount() > 0) {
+                    ObjectIndexWorker.enqueue(applicationContext)
+                }
+            }
             return Result.success(
                 workDataOf(
                     KEY_DONE to summary.processed,

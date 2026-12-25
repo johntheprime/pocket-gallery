@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.SaveAlt
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -133,7 +134,7 @@ internal fun shouldJumpToLatest(tick: Long, handledTick: Long): Boolean =
 
 /**
  * Month-grouped gallery grid: tap opens the viewer, long-press selects; the
- * selection bar offers Compress, OCR and More (Share / Export).
+ * selection bar offers Compress, OCR and More (Detect objects / Share / Export).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -480,6 +481,7 @@ fun GalleryScreen(
                     count = state.selection.size,
                     onCompress = vm::compressSelection,
                     onOcr = { ocrChooser = true },
+                    onDetectObjects = vm::detectObjectsSelection,
                     onShare = {
                         val chosen = visible.filter { it.id in state.selection }
                         if (chosen.isNotEmpty()) {
@@ -920,6 +922,7 @@ private fun SelectionBar(
     count: Int,
     onCompress: () -> Unit,
     onOcr: () -> Unit,
+    onDetectObjects: () -> Unit,
     onShare: () -> Unit,
     onExport: () -> Unit,
 ) {
@@ -967,6 +970,11 @@ private fun SelectionBar(
                     )
                 }
                 DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_detect_objects)) },
+                        leadingIcon = { Icon(Icons.Default.Search, null) },
+                        onClick = { more = false; onDetectObjects() },
+                    )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_share)) },
                         leadingIcon = { Icon(Icons.Default.Share, null) },

@@ -98,6 +98,8 @@ abstract class PhotoObjectDao {
         SELECT p.id FROM photos p
         WHERE p.backupOfPhotoId IS NULL
           AND p.isVideo = 0
+          AND p.ocrStatus IN ('DONE', 'WATERMARK_ONLY')
+          AND p.styleTag != 'HEAVY_TEXT'
           AND NOT EXISTS (
               SELECT 1 FROM photo_object_scans s
               WHERE s.photoId = p.id
@@ -123,6 +125,8 @@ abstract class PhotoObjectDao {
         SELECT COUNT(*) FROM photos p
         WHERE p.backupOfPhotoId IS NULL
           AND p.isVideo = 0
+          AND p.ocrStatus IN ('DONE', 'WATERMARK_ONLY')
+          AND p.styleTag != 'HEAVY_TEXT'
           AND NOT EXISTS (
               SELECT 1 FROM photo_object_scans s
               WHERE s.photoId = p.id
@@ -141,6 +145,8 @@ abstract class PhotoObjectDao {
         SELECT COUNT(*) FROM photos p
         WHERE p.backupOfPhotoId IS NULL
           AND p.isVideo = 0
+          AND p.ocrStatus IN ('DONE', 'WATERMARK_ONLY')
+          AND p.styleTag != 'HEAVY_TEXT'
           AND NOT EXISTS (
               SELECT 1 FROM photo_object_scans s
               WHERE s.photoId = p.id
@@ -153,6 +159,73 @@ abstract class PhotoObjectDao {
         """,
     )
     abstract fun observePendingCount(detectorVersion: String, maxAttempts: Int): Flow<Int>
+
+    /** Images whose OCR pass has not finished (NOT_RUN / RUNNING / FAILED). */
+    @Query(
+        """
+        SELECT COUNT(*) FROM photos p
+        WHERE p.backupOfPhotoId IS NULL
+          AND p.isVideo = 0
+          AND p.ocrStatus NOT IN ('DONE', 'WATERMARK_ONLY')
+        """,
+    )
+    abstract fun observeNeedsOcrCount(): Flow<Int>
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM photos p
+        WHERE p.backupOfPhotoId IS NULL
+          AND p.isVideo = 0
+          AND p.ocrStatus NOT IN ('DONE', 'WATERMARK_ONLY')
+        """,
+    )
+    abstract suspend fun needsOcrCount(): Int
+
+    /** OCR-finished images with little or no text (the automatic scan pool). */
+    @Query(
+        """
+        SELECT COUNT(*) FROM photos p
+        WHERE p.backupOfPhotoId IS NULL
+          AND p.isVideo = 0
+          AND p.ocrStatus IN ('DONE', 'WATERMARK_ONLY')
+          AND p.styleTag != 'HEAVY_TEXT'
+        """,
+    )
+    abstract fun observeEligibleCount(): Flow<Int>
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM photos p
+        WHERE p.backupOfPhotoId IS NULL
+          AND p.isVideo = 0
+          AND p.ocrStatus IN ('DONE', 'WATERMARK_ONLY')
+          AND p.styleTag != 'HEAVY_TEXT'
+        """,
+    )
+    abstract suspend fun eligibleCount(): Int
+
+    /** OCR-finished heavy-text images automatically skipped by object scans. */
+    @Query(
+        """
+        SELECT COUNT(*) FROM photos p
+        WHERE p.backupOfPhotoId IS NULL
+          AND p.isVideo = 0
+          AND p.ocrStatus IN ('DONE', 'WATERMARK_ONLY')
+          AND p.styleTag = 'HEAVY_TEXT'
+        """,
+    )
+    abstract fun observeHeavyTextCount(): Flow<Int>
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM photos p
+        WHERE p.backupOfPhotoId IS NULL
+          AND p.isVideo = 0
+          AND p.ocrStatus IN ('DONE', 'WATERMARK_ONLY')
+          AND p.styleTag = 'HEAVY_TEXT'
+        """,
+    )
+    abstract suspend fun heavyTextCount(): Int
 
     @Query("SELECT DISTINCT label FROM photo_objects WHERE detectorVersion = :detectorVersion")
     abstract suspend fun distinctLabels(detectorVersion: String): List<String>

@@ -132,6 +132,8 @@ fun ObjectModelRow(
     val info by vm.yoloModelInfo.collectAsState()
     val importing by vm.yoloImporting.collectAsState()
     val objectActive by vm.objectActive.collectAsState()
+    val ocrActive by vm.ocrActive.collectAsState()
+    val eligibility by vm.objectEligibility.collectAsState()
     var sheet by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -200,12 +202,50 @@ fun ObjectModelRow(
                                 Text(stringResource(R.string.settings_yolo_detect_stop))
                             }
                         } else {
+                            Text(
+                                stringResource(R.string.settings_yolo_auto_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (eligibility.needsOcr > 0) {
+                                Text(
+                                    if (ocrActive) {
+                                        stringResource(R.string.settings_yolo_ocr_running)
+                                    } else {
+                                        stringResource(
+                                            R.string.settings_yolo_ocr_needed,
+                                            Format.count(eligibility.needsOcr),
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.padding(top = 6.dp),
+                                )
+                                TextButton(
+                                    onClick = { vm.runOcrForObjects() },
+                                    enabled = !importing && !ocrActive,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(stringResource(R.string.settings_yolo_run_ocr))
+                                }
+                            }
+                            if (eligibility.heavyText > 0) {
+                                Text(
+                                    stringResource(
+                                        R.string.settings_yolo_heavy_skipped,
+                                        Format.count(eligibility.heavyText),
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 6.dp),
+                                )
+                            }
                             TextButton(
                                 onClick = {
                                     sheet = false
                                     vm.startObjectIndexing()
                                 },
-                                enabled = !importing,
+                                enabled = !importing && eligibility.canStartAutomatic,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(stringResource(R.string.settings_yolo_detect_start))
@@ -333,6 +373,7 @@ private fun ModelImportSheet(
                     }
                     Text(if (importing) importingLabel else importLabel)
                 }
+                footer?.invoke()
                 if (showReset) {
                     TextButton(
                         onClick = onReset,
@@ -344,7 +385,6 @@ private fun ModelImportSheet(
                         Text(resetLabel)
                     }
                 }
-                footer?.invoke()
             }
         }
     }

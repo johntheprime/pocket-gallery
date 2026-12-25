@@ -1,3 +1,37 @@
+## F84 — OCR-aware automatic object detection and manual selection scan (1.22.0 / 160)
+
+**Request.** Object detection should run automatically only on photos with
+little or no OCR text; heavy-text photos are usually not photos with objects.
+When OCR has not run for photos, suggest/require OCR first, and let manual photo
+selection run object detection regardless of OCR text.
+
+**Change.**
+- `PhotoObjectDao` automatic pending/eligibility queries now require OCR
+  `DONE`/`WATERMARK_ONLY` and `styleTag != HEAVY_TEXT`, so automatic scans skip
+  un-OCR'd and heavy-text photos. `ObjectEligibilitySummary` (with tested
+  `canStartAutomatic`/`needsOcrFirst` rules) plus live Room queries drive the
+  Settings object sheet: it explains the rule, shows how many photos still need
+  OCR with a one-tap "Run OCR" action, and reports skipped heavy-text photos.
+- Import/start messaging suggests OCR when no eligible photo is ready or some
+  photos have not been OCR'd; `OcrScanWorker` chains automatic object detection
+  after an OCR pass finishes, and `SettingsViewModel.runOcrForObjects` requeues
+  failed/missing OCR then queues the scan. `PhotoObjectDao.observePendingCount`
+  now tracks only eligible photos for progress/ETA.
+- Manual selection bypass: `ObjectDetectionPipeline.scanSelected` re-scans every
+  selected image regardless of OCR status/text density. Gallery's More menu
+  gains **Detect objects** (`GalleryViewModel.detectObjectsSelection`) with
+  combined task-strip progress/ETA, cancel, and completion/cancel snackbars;
+  missing models direct the user to Settings.
+- Added strings in all four locales, `ObjectEligibilityTest`, release notes
+  `v1.22.0.md`. Version bumped to 1.22.0 (160).
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+On-device verification pending.
+
+**Commit.** `PENDING`
+
+---
+
 ## F83 — Combined compression conditions and redesigned Compress hub (1.21.0 / 158)
 
 **Request.** Compressing by text amount, month or folder only worked one

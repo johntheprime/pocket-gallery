@@ -54,14 +54,43 @@ class ObjectDetectionPipeline(
             )
         }
         if (pendingIds.isEmpty()) return ObjectSummary(0, 0, 0, 0)
+        return scanTargets(pendingIds, version, onProgress, isCancelled)
+    }
+
+    /**
+     * Manual selection scan. Intentionally bypasses the automatic OCR/HEAVY_TEXT
+     * eligibility rule and re-scans every selected image, even if it already
+     * has a scan row from the active detector version.
+     */
+    suspend fun scanSelected(
+        photoIds: List<Long>,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+        isCancelled: () -> Boolean = { false },
+    ): ObjectSummary {
+        val version = modelVersion ?: return ObjectSummary(0, 0, 0, 0)
+        if (!isAvailable()) return ObjectSummary(0, 0, 0, 0)
+        val targets = photoIds.distinct().filter { id ->
+            val photo = withContext(Dispatchers.IO) { photoDao.byId(id) }
+            photo != null && !photo.isVideo && photo.backupOfPhotoId == null
+        }
+        if (targets.isEmpty()) return ObjectSummary(0, 0, 0, 0)
+        return scanTargets(targets, version, onProgress, isCancelled)
+    }
+
+    private suspend fun scanTargets(
+        photoIds: List<Long>,
+        version: String,
+        onProgress: (done: Int, total: Int) -> Unit,
+        isCancelled: () -> Boolean,
+    ): ObjectSummary {
         var processed = 0
         var withObjects = 0
         var objectCount = 0
         var failed = 0
-        for (photoId in pendingIds) {
+        for (photoId in photoIds) {
             if (isCancelled()) break
             val ok = try {
-                embedPhoto(photoId, version)
+                scanPhoto(photoId, version)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -84,13 +113,13 @@ class ObjectDetectionPipeline(
                 withObjects += 1
                 objectCount += ok
             }
-            onProgress(processed, pendingIds.size)
+            onProgress(processed, photoIds.size)
         }
         return ObjectSummary(processed, withObjects, objectCount, failed)
     }
 
     /** Returns the number of detections stored for this photo. */
-    private suspend fun embedPhoto(photoId: Long, version: String): Int =
+    private suspend fun scanPhoto(photoId: Long, version: String): Int =
         withContext(Dispatchers.IO) {
             val photo = photoDao.byId(photoId) ?: return@withContext 0
             if (photo.isVideo || photo.backupOfPhotoId != null) return@withContext 0

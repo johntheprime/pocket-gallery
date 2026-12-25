@@ -217,8 +217,28 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.settings.setCompressionTargetKb(kb) }
     }
 
-    fun setAutoOcr(enabled: Boolean) {
-        viewModelScope.launch { repo.settings.setAutoOcr(enabled) }
+    /**
+     * Turning Automatic OCR on starts pending OCR immediately (optionally with
+     * the engine chosen in the >5,000-photo reminder). Turning it off stops an
+     * automatically started scan; manual OCR/re-runs keep running.
+     */
+    fun setAutoOcr(enabled: Boolean, engine: OcrEngineChoice? = null) {
+        viewModelScope.launch {
+            val resolved = if (enabled) {
+                engine?.let { OcrEngines.resolve(appContext, it) }
+            } else {
+                null
+            }
+            if (resolved != null) repo.settings.setOcrEngine(resolved)
+            repo.settings.setAutoOcr(enabled)
+            if (enabled) {
+                if (repo.pendingOcrCount() > 0) {
+                    OcrScanWorker.enqueue(appContext, engine = resolved, auto = true)
+                }
+            } else if (OcrScanWorker.cancelAutomaticIfActive(appContext)) {
+                repo.settings.setPendingOcrScanTotal(0)
+            }
+        }
     }
 
     fun setAutoEmbedIndex(enabled: Boolean) {

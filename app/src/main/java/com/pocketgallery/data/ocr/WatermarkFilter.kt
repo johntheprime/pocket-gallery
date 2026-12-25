@@ -17,20 +17,41 @@ package com.pocketgallery.data.ocr
  */
 object WatermarkFilter {
 
-    /** 2: keep short meaningful lines instead of dropping <4 visible chars. */
-    const val FILTER_VERSION = 2
+    /** 3: content lines that merely contain a clock time are no longer dropped. */
+    const val FILTER_VERSION = 3
 
-    private val DATE_TIME_PATTERNS = listOf(
-        // 2022/10/01, 2022-10-01, 2022.10.01 (with optional time part)
+    private val DATE_PATTERNS = listOf(
+        // 2022年10月1日 (more specific first so the trailing 日 is consumed)
+        Regex("""\d{4}\s?年\s?\d{1,2}\s?月\s?\d{1,2}\s?日"""),
+        // 2022/10/01, 2022-10-01, 2022.10.01
         Regex("""\d{4}[-/.年]\s?\d{1,2}[-/.月]\s?\d{1,2}"""),
-        // 12:00 / 12:00:35
-        Regex("""\d{1,2}:\d{2}(:\d{2})?"""),
-        // 2022年10月1日 or 2022.10.1 followed by weekday tokens
-        Regex("""\d{4}\s?年\s?\d{1,2}\s?月\s?\d{1,2}\s?日?"""),
+    )
+    private val TIME_PATTERN = Regex("""\d{1,2}:\d{2}(:\d{2})?""")
+    /** Watermark label / weekday tokens allowed alongside a timestamp. */
+    private val WATERMARK_LABEL = Regex(
+        """拍摄于|拍摄|发布于|星期[一二三四五六日天]|周[一二三四五六日天]|礼拜[一二三四五六日天]""",
     )
 
-    fun isDateTimeLine(text: String): Boolean =
-        DATE_TIME_PATTERNS.any { it.containsMatchIn(text) }
+    /**
+     * True only when the line is a standalone date/time watermark such as
+     * `2022/10/01 12:00`, `2022年10月1日 周六` or `拍摄于 12:34`. A content
+     * line that merely contains a clock time (a trading-session range, a
+     * sentence with a time, etc.) is NOT a watermark: it keeps non-timestamp
+     * text or has more than one time group.
+     */
+    fun isDateTimeLine(text: String): Boolean {
+        val dateCount = DATE_PATTERNS.maxOf { pattern ->
+            pattern.findAll(text).count()
+        }
+        val timeCount = TIME_PATTERN.findAll(text).count()
+        if (dateCount == 0 && timeCount == 0) return false
+        if (dateCount > 1 || timeCount > 1) return false
+        var rest = text
+        for (pattern in DATE_PATTERNS) rest = pattern.replace(rest, " ")
+        rest = TIME_PATTERN.replace(rest, " ")
+        rest = WATERMARK_LABEL.replace(rest, " ")
+        return rest.none { it.isLetterOrDigit() }
+    }
 
     private const val LOW_CONFIDENCE = 0.5f
     private const val CORNER_MIN_SURVIVORS = 4

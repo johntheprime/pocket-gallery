@@ -19,7 +19,7 @@ Bumped `WatermarkFilter.FILTER_VERSION` to 3; added regression tests in
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `ddf6440`
 
 ---
 

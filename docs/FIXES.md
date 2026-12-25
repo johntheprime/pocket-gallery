@@ -23,7 +23,7 @@ Start/Stop detection controls, and all new strings ship in the four locales.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `dc84f38`
 
 ---
 

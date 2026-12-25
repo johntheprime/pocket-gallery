@@ -450,4 +450,13 @@
     <string name="notif_object_title">正在辨識照片中的物體…</string>
     <string name="notif_object_done">物體辨識完成</string>
     <string name="notif_object_summary">%1$d 張照片偵測到物體 · 共 %2$d 個 · 失敗 %3$d</string>
+    <string name="notif_object_stop">停止</string>
+    <string name="task_object">物體偵測</string>
+    <string name="task_object_progress">物體偵測 %1$s/%2$s</string>
+    <string name="task_notifications_off">通知已關閉，背景進度通知不會顯示。</string>
+    <string name="task_notifications_enable">開啟通知</string>
+    <string name="settings_yolo_detect_start">偵測物體</string>
+    <string name="settings_yolo_detect_stop">停止偵測</string>
+    <string name="settings_yolo_detect_running">正在偵測物體…</string>
+    <string name="settings_yolo_all_indexed">物體索引已是最新</string>
 </resources>

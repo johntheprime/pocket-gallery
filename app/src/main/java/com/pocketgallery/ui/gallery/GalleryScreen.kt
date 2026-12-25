@@ -114,6 +114,7 @@ import com.pocketgallery.R
 import com.pocketgallery.ui.common.DockMetrics
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.media.MediaManageAccess
+import com.pocketgallery.notifications.AppNotifications
 import com.pocketgallery.ui.common.Format
 import com.pocketgallery.ui.common.AppAlertDialog
 import com.pocketgallery.ui.common.OcrEngineChooserDialog
@@ -159,8 +160,10 @@ fun GalleryScreen(
     val compressProgress by vm.compressProgress.collectAsState()
     val ocrProgress by vm.ocrProgress.collectAsState()
     val embedProgress by vm.embedProgress.collectAsState()
+    val objectProgress by vm.objectProgress.collectAsState()
     val ocrEtaMs = rememberTaskEtaMs(ocrProgress)
     val embedEtaMs = rememberTaskEtaMs(embedProgress)
+    val objectEtaMs = rememberTaskEtaMs(objectProgress)
     val needsWriteGrant by vm.needsWriteGrant.collectAsState()
     val pinch = remember { GridPinch() }
     val gridState = rememberLazyGridState()
@@ -256,10 +259,18 @@ fun GalleryScreen(
     val snackbar = remember { SnackbarHostState() }
     var showTasksDialog by remember { mutableStateOf(false) }
     var ocrChooser by remember { mutableStateOf(false) }
+    var notificationsEnabled by remember {
+        mutableStateOf(AppNotifications.areEnabled(context))
+    }
+    LaunchedEffect(Unit) { vm.refreshObjectModel() }
     // Media-management settings have no result callback, so re-probe on return.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) vm.refreshWriteGrantState()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                vm.refreshWriteGrantState()
+                vm.refreshObjectModel()
+                notificationsEnabled = AppNotifications.areEnabled(context)
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -446,6 +457,7 @@ fun GalleryScreen(
                         syncing = state.syncing,
                         ocr = ocrProgress,
                         embed = embedProgress,
+                        objectTask = objectProgress,
                         compress = compressProgress,
                         onClick = { showTasksDialog = true },
                     )
@@ -801,10 +813,18 @@ fun GalleryScreen(
             ocrEtaMs = ocrEtaMs,
             embed = embedProgress,
             embedEtaMs = embedEtaMs,
+            objectTask = objectProgress,
+            objectEtaMs = objectEtaMs,
             compress = compressProgress,
+            notificationsBlocked = (objectProgress != null || ocrProgress != null || embedProgress != null) &&
+                !notificationsEnabled,
+            onOpenNotificationSettings = {
+                AppNotifications.openSettings(context)
+            },
             onDismiss = { showTasksDialog = false },
             onCancelOcr = vm::cancelOcr,
             onCancelEmbed = vm::cancelEmbedding,
+            onCancelObject = vm::cancelObjectIndexing,
             onCancelCompress = vm::cancelCompression,
         )
     }
@@ -969,6 +989,7 @@ private fun StatusStrip(
     syncing: Boolean,
     ocr: GalleryViewModel.TaskProgress?,
     embed: GalleryViewModel.TaskProgress?,
+    objectTask: GalleryViewModel.TaskProgress?,
     compress: GalleryViewModel.CompressProgress?,
     onClick: () -> Unit,
 ) {
@@ -989,6 +1010,15 @@ private fun StatusStrip(
                     R.string.task_embed_progress,
                     Format.count(embed.done),
                     Format.count(embed.total),
+                ),
+            )
+        }
+        if (objectTask != null) {
+            add(
+                stringResource(
+                    R.string.task_object_progress,
+                    Format.count(objectTask.done),
+                    Format.count(objectTask.total),
                 ),
             )
         }
@@ -1051,10 +1081,15 @@ private fun BackgroundTasksDialog(
     ocrEtaMs: Long?,
     embed: GalleryViewModel.TaskProgress?,
     embedEtaMs: Long?,
+    objectTask: GalleryViewModel.TaskProgress?,
+    objectEtaMs: Long?,
     compress: GalleryViewModel.CompressProgress?,
+    notificationsBlocked: Boolean,
+    onOpenNotificationSettings: () -> Unit,
     onDismiss: () -> Unit,
     onCancelOcr: () -> Unit,
     onCancelEmbed: () -> Unit,
+    onCancelObject: () -> Unit,
     onCancelCompress: () -> Unit,
 ) {
     val items = buildList {
@@ -1095,6 +1130,23 @@ private fun BackgroundTasksDialog(
                 ),
             )
         }
+        if (objectTask != null) {
+            add(
+                BackgroundTaskItem(
+                    title = stringResource(R.string.task_object),
+                    detail = stringResource(
+                        R.string.task_photo_count,
+                        Format.count(objectTask.done),
+                        Format.count(objectTask.total),
+                    ),
+                    fraction = taskFraction(objectTask.done, objectTask.total),
+                    eta = objectEtaMs?.let {
+                        stringResource(R.string.task_eta, formatEta(it))
+                    },
+                    onCancel = onCancelObject,
+                ),
+            )
+        }
         if (compress != null) {
             add(
                 BackgroundTaskItem(
@@ -1123,6 +1175,22 @@ private fun BackgroundTasksDialog(
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     items.forEach { item -> BackgroundTaskRow(item) }
+                    if (notificationsBlocked) {
+                        Column {
+                            Text(
+                                stringResource(R.string.task_notifications_off),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            TextButton(
+                                onClick = onOpenNotificationSettings,
+                                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+                                modifier = Modifier.height(32.dp),
+                            ) {
+                                Text(stringResource(R.string.task_notifications_enable))
+                            }
+                        }
+                    }
                 }
             }
         },

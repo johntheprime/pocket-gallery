@@ -3,7 +3,9 @@ package com.pocketgallery.detection
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
@@ -14,8 +16,10 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.pocketgallery.Container
+import com.pocketgallery.MainActivity
 import com.pocketgallery.R
 import com.pocketgallery.data.detection.ObjectSummary
+import kotlinx.coroutines.CancellationException
 
 /**
  * Background object-detection indexer for an optional user-imported YOLO
@@ -29,9 +33,17 @@ class ObjectIndexWorker(
 
     override suspend fun doWork(): Result {
         val pipeline = Container.objectPipeline
-        if (!pipeline.isAvailable()) return Result.success()
+        if (!pipeline.isAvailable()) {
+            Container.settings.setPendingObjectScanTotal(0)
+            return Result.success()
+        }
         val total = pipeline.pendingCount()
-        if (total == 0) return Result.success()
+        if (total == 0) {
+            Container.settings.setPendingObjectScanTotal(0)
+            return Result.success()
+        }
+
+        Container.settings.setPendingObjectScanTotal(total.toLong())
         try {
             runCatching { setForeground(buildForegroundInfo(0, total)) }
             var lastNotified = -1
@@ -61,8 +73,11 @@ class ObjectIndexWorker(
                     KEY_FAILED to summary.failed,
                 ),
             )
-        } catch (_: Throwable) {
-            return Result.retry()
+        } catch (e: CancellationException) {
+            notificationManager().cancel(NOTIFICATION_ID)
+            throw e
+        } finally {
+            Container.settings.setPendingObjectScanTotal(0)
         }
     }
 
@@ -79,6 +94,12 @@ class ObjectIndexWorker(
             .setSmallIcon(R.drawable.ic_launcher)
             .setContentTitle(applicationContext.getString(R.string.notif_object_title))
             .setContentText("$done / $total")
+            .setContentIntent(contentIntent())
+            .addAction(
+                android.R.drawable.ic_menu_close_clear_cancel,
+                applicationContext.getString(R.string.notif_object_stop),
+                stopIntent(),
+            )
             .setOngoing(true)
             .setSilent(true)
             .setProgress(total, done, false)
@@ -98,8 +119,31 @@ class ObjectIndexWorker(
                     summary.failed,
                 ),
             )
+            .setContentIntent(contentIntent())
             .setAutoCancel(true)
             .build()
+    }
+
+    private fun contentIntent(): PendingIntent {
+        val intent = Intent(applicationContext, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        return PendingIntent.getActivity(
+            applicationContext,
+            0,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun stopIntent(): PendingIntent {
+        val intent = Intent(applicationContext, ObjectIndexCancelReceiver::class.java)
+        return PendingIntent.getBroadcast(
+            applicationContext,
+            NOTIFICATION_ID,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 
     private fun ensureChannel() {
@@ -137,6 +181,8 @@ class ObjectIndexWorker(
         /** Stops a running scan before the active model/index is replaced. */
         fun cancel(context: Context) {
             WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK)
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.cancel(NOTIFICATION_ID)
         }
 
         /** Restarts the job (e.g. after switching model) so the old scan stops. */

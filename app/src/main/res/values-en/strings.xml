@@ -450,4 +450,13 @@
     <string name="notif_object_title">Detecting objects in photos…</string>
     <string name="notif_object_done">Object indexing finished</string>
     <string name="notif_object_summary">%1$d photos with objects · %2$d objects · %3$d failed</string>
+    <string name="notif_object_stop">Stop</string>
+    <string name="task_object">Object detection</string>
+    <string name="task_object_progress">Object detection %1$s/%2$s</string>
+    <string name="task_notifications_off">Notifications are off, so background progress notifications cannot appear.</string>
+    <string name="task_notifications_enable">Turn on notifications</string>
+    <string name="settings_yolo_detect_start">Detect objects</string>
+    <string name="settings_yolo_detect_stop">Stop detection</string>
+    <string name="settings_yolo_detect_running">Detecting objects…</string>
+    <string name="settings_yolo_all_indexed">Object index is up to date</string>
 </resources>

@@ -160,6 +160,14 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    /** True while background object detection is queued/running. */
+    val objectActive: StateFlow<Boolean> = WorkManager.getInstance(app)
+        .getWorkInfosForUniqueWorkFlow(ObjectIndexWorker.UNIQUE_WORK)
+        .map { infos ->
+            infos.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     fun setInput(text: String) {
         input.value = text
         error.value = false
@@ -366,6 +374,26 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             }
             notify(R.string.settings_yolo_model_reset_done)
         }
+    }
+
+    /** Queue or resume background object detection for photos pending a scan. */
+    fun startObjectIndexing() {
+        viewModelScope.launch {
+            val pipeline = Container.objectPipeline
+            if (!pipeline.isAvailable()) return@launch
+            val pending = runCatching { pipeline.pendingCount() }.getOrDefault(0)
+            if (pending <= 0) {
+                notify(R.string.settings_yolo_all_indexed)
+                return@launch
+            }
+            ObjectIndexWorker.enqueue(appContext)
+        }
+    }
+
+    /** Stop a running object-index scan from Settings. */
+    fun cancelObjectIndexing() {
+        ObjectIndexWorker.cancel(appContext)
+        viewModelScope.launch { repo.settings.setPendingObjectScanTotal(0) }
     }
 
     /** Remove the custom model and fall back to the bundled PP-OCRv5 mobile set. */

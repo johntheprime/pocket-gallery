@@ -24,12 +24,16 @@ import com.pocketgallery.ui.common.Format
 import com.pocketgallery.ui.common.ManageMediaPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicInteger
@@ -136,9 +140,43 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Detector version cached for the object-progress query; refreshed on resume/sync. */
+    private val objectModelVersion = MutableStateFlow(Container.objectPipeline.modelVersion)
+
+    fun refreshObjectModel() {
+        objectModelVersion.value = Container.objectPipeline.modelVersion
+    }
+
+    /** Non-null while object detection is running (progress mirrors OCR/semantic). */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val objectProgress: StateFlow<TaskProgress?> = combine(
+        objectModelVersion,
+        repo.settings.pendingObjectScanTotal,
+        workManager.getWorkInfosForUniqueWorkFlow(ObjectIndexWorker.UNIQUE_WORK),
+    ) { version, scanTotal, infos ->
+        val active = infos.any {
+            it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED
+        }
+        if (active && version != null && scanTotal > 0) {
+            version to scanTotal.toInt()
+        } else {
+            null
+        }
+    }.flatMapLatest { seed ->
+        if (seed == null) {
+            flowOf<TaskProgress?>(null)
+        } else {
+            repo.observePendingObjectCount(seed.first).map { pending ->
+                val total = seed.second
+                TaskProgress((total - pending).coerceIn(0, total), total)
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     /** Auto OCR starts after indexing; cancelling it does not restart this session. */
     private var autoOcrCancelled = false
     private var autoEmbedCancelled = false
+    private var autoObjectCancelled = false
 
     init {
         maybeStartAutoOcr()
@@ -171,8 +209,10 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Detect objects in the background when the user installed a YOLO model. */
     private fun maybeStartAutoObjectIndex() {
+        if (autoObjectCancelled) return
         viewModelScope.launch {
             runCatching {
+                refreshObjectModel()
                 val pipeline = Container.objectPipeline
                 if (pipeline.isAvailable() && pipeline.pendingCount() > 0) {
                     ObjectIndexWorker.enqueue(getApplication())
@@ -193,6 +233,13 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         autoEmbedCancelled = true
         workManager.cancelUniqueWork(EmbeddingIndexWorker.UNIQUE_WORK)
         viewModelScope.launch { repo.settings.setPendingEmbedScanTotal(0) }
+    }
+
+    /** Strip/dialog cancel for background object detection. */
+    fun cancelObjectIndexing() {
+        autoObjectCancelled = true
+        ObjectIndexWorker.cancel(getApplication())
+        viewModelScope.launch { repo.settings.setPendingObjectScanTotal(0) }
     }
 
     /** One "zoom out" step: 3 → 4 → 8, then clamped at 8. */
@@ -304,6 +351,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                         listOf<Any>(result.inserted, result.updated, result.deleted)
                 }
                 token.value += 1
+                refreshObjectModel()
                 maybeStartAutoOcr()
                 maybeStartAutoEmbedIndex()
                 maybeStartAutoObjectIndex()

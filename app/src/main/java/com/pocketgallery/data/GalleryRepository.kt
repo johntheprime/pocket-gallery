@@ -6,6 +6,7 @@ import android.provider.MediaStore
 import com.pocketgallery.data.db.AppDatabase
 import com.pocketgallery.data.db.PagedIds
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.detection.ObjectDetectionPipeline
 import com.pocketgallery.data.detection.YoloModelStore
 import com.pocketgallery.data.embedding.EmbeddingEngine
 import com.pocketgallery.data.embedding.EmbeddingRetry
@@ -380,6 +381,9 @@ class GalleryRepository(
             embeddingEngine?.modelVersion ?: OnnxEmbeddingEngine.MODEL_VERSION,
             EmbeddingRetry.MAX_ATTEMPTS,
         )
+
+    fun observePendingObjectCount(detectorVersion: String): Flow<Int> =
+        objectDao.observePendingCount(detectorVersion, ObjectDetectionPipeline.MAX_ATTEMPTS)
 
     /** Manual rebuild: drop rows and parked failures so every photo is retried. */
     suspend fun clearEmbeddingIndex() {

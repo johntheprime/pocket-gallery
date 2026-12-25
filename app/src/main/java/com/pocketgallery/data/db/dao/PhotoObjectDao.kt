@@ -136,6 +136,24 @@ abstract class PhotoObjectDao {
     )
     abstract suspend fun pendingCount(detectorVersion: String, maxAttempts: Int): Int
 
+    @Query(
+        """
+        SELECT COUNT(*) FROM photos p
+        WHERE p.backupOfPhotoId IS NULL
+          AND p.isVideo = 0
+          AND NOT EXISTS (
+              SELECT 1 FROM photo_object_scans s
+              WHERE s.photoId = p.id
+                AND s.detectorVersion = :detectorVersion
+                AND (
+                    s.error IS NULL
+                    OR (s.attempts >= :maxAttempts AND s.lastAttemptMs >= p.dateModifiedMs)
+                )
+          )
+        """,
+    )
+    abstract fun observePendingCount(detectorVersion: String, maxAttempts: Int): Flow<Int>
+
     @Query("SELECT DISTINCT label FROM photo_objects WHERE detectorVersion = :detectorVersion")
     abstract suspend fun distinctLabels(detectorVersion: String): List<String>
 

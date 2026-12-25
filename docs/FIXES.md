@@ -1,3 +1,32 @@
+## B48 — Object-detection notifications missing; scan had no progress/control (1.21.1 / 159)
+
+**Symptom.** The user never saw the “Detecting objects in photos…”
+notification or a completion notice. Object detection ran in the background
+without any visible progress, ETA or cancel control.
+
+**Root cause.** `POST_NOTIFICATIONS` was declared in the manifest but never
+requested at runtime, so on Android 13+ the permission stayed denied and every
+`ObjectIndexWorker` notification was silently dropped. The worker also did not
+persist its total/observed pending count, and the Gallery task strip/dialog had
+no object-detection row.
+
+**Fix.** Added `AppNotifications` plus a once-only `POST_NOTIFICATIONS` runtime
+request in `PermissionGate` after media access is granted, with a warning and
+“Turn on notifications” system-settings action in the Background tasks dialog
+while indexing runs. Persisted `pendingObjectScanTotal`, added
+`PhotoObjectDao.observePendingCount`, and wired `GalleryViewModel.objectProgress`
+into the existing task strip/dialog with percentage, ETA and cancel. The object
+worker now sets/clears the total, posts progress/completion notifications with a
+tap-to-open intent and Stop action, and cleans up the notification on
+cancellation (`ObjectIndexCancelReceiver`). Settings’ YOLO sheet gained
+Start/Stop detection controls, and all new strings ship in the four locales.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B47 — READMEs lack architecture and licence attribution (no version bump)
 
 **Symptom.** The READMEs described features but not the architecture or

@@ -86,6 +86,7 @@ import androidx.core.content.ContextCompat
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.settings.DockItemStyle
 import com.pocketgallery.data.settings.DockSettings
+import com.pocketgallery.notifications.AppNotifications
 import com.pocketgallery.ui.common.DockMetrics
 import com.pocketgallery.ui.compress.CompressScreen
 import com.pocketgallery.ui.detail.DetailScreen
@@ -569,9 +570,26 @@ private fun PermissionGate(
         granted = hasMediaPermission(app)
         deniedOnce = !granted
     }
+    // Android 13+: background OCR / embedding / object-index workers cannot
+    // show progress notifications until POST_NOTIFICATIONS is granted.
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { _ ->
+        AppNotifications.markPermissionAsked(context)
+    }
 
     LaunchedEffect(Unit) {
         if (!granted) launcher.launch(mediaPermissions())
+    }
+    LaunchedEffect(granted) {
+        if (granted &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !AppNotifications.hasPermission(context) &&
+            !AppNotifications.permissionAsked(context)
+        ) {
+            AppNotifications.markPermissionAsked(context)
+            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     if (granted) {

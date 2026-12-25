@@ -131,6 +131,7 @@ fun ObjectModelRow(
 ) {
     val info by vm.yoloModelInfo.collectAsState()
     val importing by vm.yoloImporting.collectAsState()
+    val objectActive by vm.objectActive.collectAsState()
     var sheet by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -181,6 +182,40 @@ fun ObjectModelRow(
             onDismiss = { sheet = false },
             sheetContext = sheetContext,
             sheetConfig = sheetConfig,
+            footer = if (currentInfo != null) {
+                {
+                    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                        if (objectActive) {
+                            Text(
+                                stringResource(R.string.settings_yolo_detect_running),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 4.dp),
+                            )
+                            TextButton(
+                                onClick = { vm.cancelObjectIndexing() },
+                                enabled = !importing,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(R.string.settings_yolo_detect_stop))
+                            }
+                        } else {
+                            TextButton(
+                                onClick = {
+                                    sheet = false
+                                    vm.startObjectIndexing()
+                                },
+                                enabled = !importing,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(R.string.settings_yolo_detect_start))
+                            }
+                        }
+                    }
+                }
+            } else {
+                null
+            },
         )
     }
     if (confirmReset) {
@@ -242,6 +277,7 @@ private fun ModelImportSheet(
     onDismiss: () -> Unit,
     sheetContext: Context,
     sheetConfig: Configuration,
+    footer: (@Composable () -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -308,6 +344,7 @@ private fun ModelImportSheet(
                         Text(resetLabel)
                     }
                 }
+                footer?.invoke()
             }
         }
     }

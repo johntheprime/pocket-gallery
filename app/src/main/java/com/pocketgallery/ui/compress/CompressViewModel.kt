@@ -27,20 +27,23 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Compress hub state: candidate photos, the text threshold and batch slices. */
+/** Compress hub state: candidate photos, the combined filter and matching batch. */
 data class CompressHubState(
     val targetKb: Int,
     val candidates: List<PhotoEntity>,
-    /** Text-heavy subset offered by default; empty when OCR hasn't found text. */
-    val recommended: List<PhotoEntity> = emptyList(),
-    /** Minimum recognized characters for the recommended batch. */
+    /** Minimum recognized characters persisted for the recommended default. */
     val minChars: Int = CompressCandidates.DEFAULT_MIN_CHARS,
     /** Eligible photos grouped by capture month, newest first. */
     val months: List<CompressGroup> = emptyList(),
     /** Eligible photos grouped by folder (bucket + relative path). */
     val folders: List<CompressGroup> = emptyList(),
+    /** Effective combined conditions (defaults to the recommended text threshold). */
+    val filter: CompressFilter = CompressFilter(minChars = CompressCandidates.DEFAULT_MIN_CHARS),
+    /** Eligible photos matching every active condition, in gallery order. */
+    val matched: List<PhotoEntity> = emptyList(),
 )
 
 class CompressViewModel(app: Application) : AndroidViewModel(app) {
@@ -64,24 +67,36 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
             rows.associate { it.photoId to TextStats(it.lineCount, it.charCount) }
         }
 
+    /** Null follows the persisted recommended threshold; set once customized. */
+    private val filterState = MutableStateFlow<CompressFilter?>(null)
+
     val state: StateFlow<CompressHubState> = combine(
         photos,
         repo.settings.compression,
         ocrStats,
-    ) { list, compression, stats ->
+        filterState,
+    ) { list, compression, stats, requested ->
+        val zone = ZoneId.systemDefault()
         val eligible = CompressCandidates.eligible(list, compression.targetKb)
+        val months = CompressGroups.byMonth(eligible, zone)
+        val folders = CompressGroups.byFolder(eligible)
+        val monthKeys = months.mapTo(HashSet()) { it.key }
+        val folderKeys = folders.mapTo(HashSet()) { it.key }
+        val base = requested ?: CompressFilter(minChars = compression.minChars)
+        // Drop selections whose month/folder disappeared after compression so
+        // a stale key can never pin the batch to an empty result.
+        val filter = base.copy(
+            months = base.months.filterTo(LinkedHashSet()) { it in monthKeys },
+            folders = base.folders.filterTo(LinkedHashSet()) { it in folderKeys },
+        )
         CompressHubState(
             targetKb = compression.targetKb,
             candidates = eligible,
-            recommended = CompressCandidates.recommended(
-                list,
-                compression.targetKb,
-                stats,
-                compression.minChars,
-            ),
             minChars = compression.minChars,
-            months = CompressGroups.byMonth(eligible),
-            folders = CompressGroups.byFolder(eligible),
+            months = months,
+            folders = folders,
+            filter = filter,
+            matched = CompressBatch.match(eligible, stats, filter, zone),
         )
     }.stateIn(
         viewModelScope,
@@ -119,30 +134,48 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
     /** True while a batch is running (or its workers are still stopping). */
     val running: Boolean get() = job?.isActive == true
 
-    /** Default action: only photos reaching the character threshold. */
-    fun requestCompressRecommended() {
-        requestCompressIds(state.value.recommended.map { it.id })
+    /** Compress every eligible photo matching the current combined filter. */
+    fun requestCompressMatched() {
+        requestCompressIds(state.value.matched.map { it.id })
     }
 
     fun requestCompressAll() {
         requestCompressIds(state.value.candidates.map { it.id })
     }
 
-    /** Compress one month's eligible photos. */
-    fun requestCompressMonth(key: String) {
-        val group = state.value.months.firstOrNull { it.key == key } ?: return
-        requestCompressIds(group.photos.map { it.id })
+    /** Select a recognized-character threshold; null means any text amount. */
+    fun setCharsFilter(chars: Int?) {
+        updateFilter { it.copy(minChars = chars) }
+        if (chars != null) {
+            viewModelScope.launch { repo.settings.setCompressionMinChars(chars) }
+        }
     }
 
-    /** Compress one folder's eligible photos. */
-    fun requestCompressFolder(key: String) {
-        val group = state.value.folders.firstOrNull { it.key == key } ?: return
-        requestCompressIds(group.photos.map { it.id })
+    fun toggleMonthFilter(key: String) {
+        updateFilter { it.toggleMonth(key) }
     }
 
-    /** Persist the minimum recognized-character threshold for the default batch. */
-    fun setMinChars(chars: Int) {
-        viewModelScope.launch { repo.settings.setCompressionMinChars(chars) }
+    fun clearMonthFilter() {
+        updateFilter { it.copy(months = emptySet()) }
+    }
+
+    fun toggleFolderFilter(key: String) {
+        updateFilter { it.toggleFolder(key) }
+    }
+
+    fun clearFolderFilter() {
+        updateFilter { it.copy(folders = emptySet()) }
+    }
+
+    /** Restore the recommended default: persisted text threshold, all months/folders. */
+    fun resetFilter() {
+        filterState.value = null
+    }
+
+    private fun updateFilter(transform: (CompressFilter) -> CompressFilter) {
+        // Start from the pruned effective filter so stale keys from photos that
+        // disappeared after a run never leak into the next selection.
+        filterState.value = transform(state.value.filter)
     }
 
     private fun requestCompressIds(ids: List<Long>) {

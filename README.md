@@ -32,9 +32,10 @@ Background and decisions: [docs/CONTEXT.md](docs/CONTEXT.md). Chinese README:
   and keep linking from there. Every hop is remembered by Back.
 - **Select text straight from the picture.** Long-press the text itself on a
   photo and drag to extend the selection; Copy takes the exact characters.
-- **Compress on your terms.** Start with the recommended text-heavy batch,
-  compress everything eligible, or slice by month, folder or minimum text
-  amount. Every run shows progress and can be cancelled mid-way.
+- **Compress on your terms.** Combine a minimum recognized text amount,
+  months and folders into one flexible batch — a photo must match every active
+  condition. Start from the recommended text-heavy default or compress all
+  eligible photos; every run shows progress and can be cancelled mid-way.
 - **Never lose the original.** Compression keeps full-quality copies in
   *PocketGallery Originals*. Browse them by month, year or folder, restore a
   batch, or release them once — with one explicit confirmation — to actually
@@ -48,7 +49,7 @@ Background and decisions: [docs/CONTEXT.md](docs/CONTEXT.md). Chinese README:
 
 ## Status
 
-Current release: **1.20.0**. See [docs/TODO.md](docs/TODO.md) for the per-item
+Current release: **1.21.0**. See [docs/TODO.md](docs/TODO.md) for the per-item
 build/commit trail and [docs/FIXES.md](docs/FIXES.md) for the fix log.
 
 ## Releases

@@ -165,7 +165,6 @@
     <string name="action_select">选择</string>
     <string name="selection_title">选择照片</string>
     <string name="compress_nothing_eligible">没有可压缩的照片</string>
-    <string name="compress_hub_title">有 %1$s 张照片可压缩</string>
     <string name="compress_hub_safety">压缩会用更小的副本替换图库中的照片。完整原图会保留在 PocketGallery Originals 中——在释放原图之前，压缩本身不会腾出空间。</string>
     <string name="compress_hub_compressing">正在压缩 %1$s / %2$s</string>
     <string name="compress_hub_done">已压缩 %1$s 张照片</string>
@@ -252,7 +251,6 @@
     <!-- Compression defaults and originals manager -->
     <string name="compress_hub_recommended_title">有 %1$s 张文字照片建议压缩</string>
     <string name="compress_hub_recommended_note">默认优先压缩至少识别到 %1$s 个字符的照片；仍可压缩全部可压缩照片。</string>
-    <string name="compress_hub_compress_recommended">压缩推荐的 %1$s 张</string>
     <string name="compress_hub_compress_all">压缩全部 %1$s 张</string>
     <string name="compress_hub_no_text_note">还没有达到 %1$s 字阈值的照片，可先压缩全部可压缩照片。</string>
     <string name="compress_originals_view">查看原图</string>
@@ -277,15 +275,8 @@
     <string name="action_back">返回</string>
     <string name="action_close">关闭</string>
     <string name="compress_stopping">正在停止…</string>
-    <string name="compress_options_chars_title">按文字量</string>
     <string name="compress_chars_value">至少 %1$s 字</string>
-    <string name="compress_options_chars_note">推荐压缩的照片至少需要识别到这么多字符。</string>
     <string name="compress_chars_choice">%1$s+</string>
-    <string name="compress_options_chars_result">此阈值下有 %1$s 张推荐照片</string>
-    <string name="compress_options_month_title">按月压缩</string>
-    <string name="compress_options_folder_title">按文件夹压缩</string>
-    <string name="compress_options_group_summary">%1$s 个分组 · %2$s 张照片</string>
-    <string name="compress_group_meta">%1$s 张 · %2$s → ≤ %3$s</string>
     <string name="selection_compress_cancelled_count">已取消压缩，已完成 %1$s 张</string>
     <string name="settings_compress_link_title">压缩与原图</string>
     <string name="settings_compress_link_summary">目标 %1$d KB · 已保留 %2$s 张原图</string>
@@ -302,7 +293,7 @@
     <!-- Compress hub layout sections -->
     <string name="compress_section_overview">概览</string>
     <string name="compress_section_progress">进度</string>
-    <string name="compress_section_options">批量选项</string>
+    <string name="compress_section_conditions">匹配条件</string>
     <string name="compress_section_storage">存储与原图</string>
     <string name="compress_section_handpick">手动选择</string>
     <string name="compress_hub_saves">可省 %1$s</string>
@@ -310,10 +301,28 @@
     <string name="compress_handpick_title">手动挑选照片</string>
     <string name="compress_handpick_subtitle">打开照片页并进入选择模式，由你挑选要压缩的照片</string>
 
-    <!-- Compress batch mode segments -->
-    <string name="compress_mode_text">文字量</string>
-    <string name="compress_mode_month">按月</string>
-    <string name="compress_mode_folder">按文件夹</string>
+    <!-- Compress combined conditions card -->
+    <string name="compress_conditions_title">组合条件</string>
+    <string name="compress_conditions_note">可自由组合文字量、月份和文件夹；照片需同时满足所有已选条件。</string>
+    <string name="compress_conditions_reset">重置</string>
+    <string name="compress_conditions_text_label">文字量</string>
+    <string name="compress_conditions_any_text">不限文字</string>
+    <string name="compress_conditions_chars_note">仅包含 OCR 识别文字达到该数量的照片。</string>
+    <string name="compress_conditions_month_label">月份</string>
+    <string name="compress_conditions_any_month">全部月份</string>
+    <string name="compress_conditions_folder_label">文件夹</string>
+    <string name="compress_conditions_any_folder">全部文件夹</string>
+    <string name="compress_filter_any">不限</string>
+    <string name="compress_conditions_selected">已选 %1$s 项</string>
+    <string name="compress_conditions_month_count">%1$s 个月份</string>
+    <string name="compress_conditions_folder_count">%1$s 个文件夹</string>
+    <string name="compress_group_chip">%1$s · %2$s</string>
+    <string name="compress_conditions_match">匹配 %1$s / %2$s 张可压缩照片</string>
+    <string name="compress_conditions_no_match">没有照片同时满足当前条件</string>
+    <string name="compress_condition_all">全部可压缩照片</string>
+    <string name="compress_hub_match_title">有 %1$s 张照片符合条件</string>
+    <string name="compress_hub_no_match_title">没有符合条件的照片</string>
+    <string name="compress_hub_no_match_note">请调整或重置下方的匹配条件。</string>
 
     <!-- Floating dock appearance -->
     <string name="settings_dock_transparency_title">悬浮栏透明度</string>

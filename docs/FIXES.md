@@ -22,7 +22,7 @@ brightness is restored when OCR ends. Added `OcrScreenKeeperTest`; release notes
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `a733b5c`
 
 ---
 

@@ -44,7 +44,7 @@ class OcrScanWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val screens = OcrScreenKeeper.acquire(applicationContext)
+        val screens = OcrScreenKeeper.acquire()
         val watchdogScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
             val requested = OcrEngineChoice.fromKey(inputData.getString(KEY_ENGINE))

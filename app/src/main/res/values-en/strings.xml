@@ -465,13 +465,16 @@
     <string name="selection_object_busy">Object detection is already running</string>
     <string name="selection_object_no_model">No object model installed — import one in Settings</string>
     <string name="selection_object_nothing">No photos to detect in the selection</string>
-    <string name="settings_yolo_auto_hint">Automatic detection runs only on photos with little or no OCR text; heavy-text photos are skipped. Manual selection can scan any photo.</string>
+    <string name="selection_object_ocr_first">%1$d selected photos have not finished OCR yet — run OCR first, then detect objects</string>
+    <string name="selection_object_done_skipped">Object detection done: %1$d scanned · %2$d objects · %3$d failed · skipped %4$d photos without finished OCR (run OCR first)</string>
+    <string name="settings_yolo_auto_hint">Object detection needs OCR first: automatic detection only runs on photos with completed OCR and little or no text. Manual selection can force heavy-text photos, but still skips photos without finished OCR.</string>
     <string name="settings_yolo_ocr_needed">%1$s photos have not been OCR\'d yet. Run OCR first so automatic detection can evaluate them.</string>
     <string name="settings_yolo_ocr_running">OCR is running — automatic object detection will start when it finishes.</string>
     <string name="settings_yolo_run_ocr">Run OCR</string>
     <string name="settings_yolo_ocr_started">OCR queued; object detection will start after OCR finishes</string>
     <string name="settings_yolo_heavy_skipped">%1$s heavy-text photos are skipped automatically (select them manually to scan anyway).</string>
     <string name="settings_yolo_ocr_first">%1$s photos need OCR before automatic object detection</string>
+    <string name="settings_yolo_start_skipping_ocr">Starting detection; %1$s photos without finished OCR will be skipped — run OCR first to include them</string>
     <string name="settings_yolo_no_eligible">No photos are eligible for automatic object detection</string>
-    <string name="settings_yolo_model_import_done_ocr">Imported YOLO model: %1$s. Run OCR for %2$s photos before automatic object detection.</string>
+    <string name="settings_yolo_model_import_done_ocr">Imported YOLO model: %1$s. Run OCR first for %2$s photos; object detection will start after OCR finishes.</string>
 </resources>

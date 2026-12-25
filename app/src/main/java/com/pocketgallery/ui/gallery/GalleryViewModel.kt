@@ -223,14 +223,22 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Detect objects in the background when the user installed a YOLO model. */
+    /**
+     * Detect objects in the background when the user installed a YOLO model.
+     * Automatic detection waits until every photo has finished OCR (including
+     * no-text photos, which finish as WATERMARK_ONLY); OcrScanWorker queues
+     * the object pass once an OCR run completes, and the Settings sheet shows
+     * a Run OCR action for the remaining photos.
+     */
     private fun maybeStartAutoObjectIndex() {
         if (autoObjectCancelled) return
         viewModelScope.launch {
             runCatching {
                 refreshObjectModel()
                 val pipeline = Container.objectPipeline
-                if (pipeline.isAvailable() && pipeline.pendingCount() > 0) {
+                if (!pipeline.isAvailable()) return@runCatching
+                val eligibility = repo.objectEligibility()
+                if (eligibility.needsOcr == 0 && pipeline.pendingCount() > 0) {
                     ObjectIndexWorker.enqueue(getApplication())
                 }
             }
@@ -262,8 +270,11 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Detect objects on the explicit photo selection. Bypasses the automatic
-     * OCR/HEAVY_TEXT eligibility rule and reports progress/ETA in the task strip.
+     * Detect objects on the explicit photo selection. Requires completed OCR
+     * (DONE or WATERMARK_ONLY, including no-text photos): photos still waiting
+     * for OCR are skipped and the user is told to run OCR first instead of
+     * processing them directly. Selected OCR-ready photos bypass only the
+     * heavy-text rule, and progress/ETA stays in the task strip.
      */
     fun detectObjectsSelection() {
         val ids = selection.value.toList()
@@ -279,37 +290,55 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
             token.value += 1
             return
         }
-        clearSelection()
         manualObjectJob = viewModelScope.launch {
-            val images = repo.photos(ids).filter { !it.isVideo && it.backupOfPhotoId == null }
-            if (images.isEmpty()) {
-                message.value = R.string.selection_object_nothing to emptyList()
-                token.value += 1
-                return@launch
-            }
-            refreshObjectModel()
-            manualObjectProgress.value = TaskProgress(0, images.size)
             val thisJob = coroutineContext[Job]
             try {
+                val images = repo.photos(ids).filter { !it.isVideo && it.backupOfPhotoId == null }
+                if (images.isEmpty()) {
+                    clearSelection()
+                    message.value = R.string.selection_object_nothing to emptyList()
+                    token.value += 1
+                    return@launch
+                }
+                val ready = images.filter { OcrStatus.from(it.ocrStatus).isComplete }
+                if (ready.isEmpty()) {
+                    // Keep the selection so the user can tap OCR immediately.
+                    message.value = R.string.selection_object_ocr_first to listOf<Any>(images.size)
+                    token.value += 1
+                    return@launch
+                }
+                val skippedNoOcr = images.size - ready.size
+                clearSelection()
+                refreshObjectModel()
+                manualObjectProgress.value = TaskProgress(0, ready.size)
                 val summary = pipeline.scanSelected(
-                    photoIds = images.map { it.id },
+                    photoIds = ready.map { it.id },
                     onProgress = { done, total ->
                         manualObjectProgress.value = TaskProgress(done, total)
                     },
                     isCancelled = { thisJob?.isActive != true },
                 )
-                message.value = R.string.selection_object_done to listOf<Any>(
-                    summary.processed,
-                    summary.objects,
-                    summary.failed,
-                )
+                message.value = if (skippedNoOcr > 0) {
+                    R.string.selection_object_done_skipped to listOf<Any>(
+                        summary.processed,
+                        summary.objects,
+                        summary.failed,
+                        skippedNoOcr,
+                    )
+                } else {
+                    R.string.selection_object_done to listOf<Any>(
+                        summary.processed,
+                        summary.objects,
+                        summary.failed,
+                    )
+                }
                 token.value += 1
             } catch (e: CancellationException) {
                 message.value = R.string.selection_object_cancelled to emptyList()
                 token.value += 1
                 throw e
             } finally {
-                if (manualObjectJob === coroutineContext[Job]) {
+                if (manualObjectJob === thisJob) {
                     manualObjectProgress.value = null
                     manualObjectJob = null
                 }

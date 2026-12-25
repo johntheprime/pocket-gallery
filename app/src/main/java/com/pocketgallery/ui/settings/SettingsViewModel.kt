@@ -352,21 +352,24 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 Container.yoloDetector.close()
                 withContext(Dispatchers.IO) { Container.objectPipeline.clearIndex() }
                 yoloModelInfoState.value = info
+                val eligibility = repo.objectEligibility()
                 val pending = runCatching {
                     withContext(Dispatchers.IO) { Container.objectPipeline.pendingCount() }
                 }.getOrDefault(0)
-                if (pending > 0) {
-                    ObjectIndexWorker.enqueueReplace(appContext)
-                    notify(R.string.settings_yolo_model_import_done, listOf(info.label))
-                } else {
-                    ObjectIndexWorker.cancel(appContext)
-                    val eligibility = repo.objectEligibility()
-                    if (eligibility.needsOcr > 0) {
+                when {
+                    eligibility.needsOcr > 0 -> {
+                        ObjectIndexWorker.cancel(appContext)
                         notify(
                             R.string.settings_yolo_model_import_done_ocr,
                             listOf(info.label, Format.count(eligibility.needsOcr)),
                         )
-                    } else {
+                    }
+                    pending > 0 -> {
+                        ObjectIndexWorker.enqueueReplace(appContext)
+                        notify(R.string.settings_yolo_model_import_done, listOf(info.label))
+                    }
+                    else -> {
+                        ObjectIndexWorker.cancel(appContext)
                         notify(R.string.settings_yolo_model_import_done, listOf(info.label))
                     }
                 }
@@ -403,15 +406,21 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val pipeline = Container.objectPipeline
             if (!pipeline.isAvailable()) return@launch
+            val eligibility = runCatching { repo.objectEligibility() }
+                .getOrDefault(ObjectEligibilitySummary())
             val pending = runCatching { pipeline.pendingCount() }.getOrDefault(0)
             if (pending > 0) {
                 ObjectIndexWorker.enqueue(appContext)
+                if (eligibility.needsOcr > 0) {
+                    notify(
+                        R.string.settings_yolo_start_skipping_ocr,
+                        listOf(Format.count(eligibility.needsOcr)),
+                    )
+                }
                 return@launch
             }
-            val eligibility = runCatching { repo.objectEligibility() }
-                .getOrDefault(ObjectEligibilitySummary())
             when {
-                eligibility.needsOcrFirst -> notify(
+                eligibility.needsOcr > 0 -> notify(
                     R.string.settings_yolo_ocr_first,
                     listOf(Format.count(eligibility.needsOcr)),
                 )

@@ -5,6 +5,7 @@ import android.net.Uri
 import com.pocketgallery.data.db.PagedIds
 import com.pocketgallery.data.db.dao.PhotoDao
 import com.pocketgallery.data.db.dao.PhotoObjectDao
+import com.pocketgallery.data.model.OcrStatus
 import com.pocketgallery.data.thermal.DeviceThermal
 import com.pocketgallery.data.thermal.ThermalGovernor
 import kotlinx.coroutines.CancellationException
@@ -61,9 +62,11 @@ class ObjectDetectionPipeline(
     }
 
     /**
-     * Manual selection scan. Intentionally bypasses the automatic OCR/HEAVY_TEXT
-     * eligibility rule and re-scans every selected image, even if it already
-     * has a scan row from the active detector version.
+     * Manual selection scan. Requires completed OCR (DONE or WATERMARK_ONLY,
+     * including no-text photos), skipping selected photos that still need OCR.
+     * Once OCR is done, manual selection intentionally bypasses the heavy-text
+     * rule and re-scans every selected image, even if it already has a scan
+     * row from the active detector version.
      */
     suspend fun scanSelected(
         photoIds: List<Long>,
@@ -74,7 +77,8 @@ class ObjectDetectionPipeline(
         if (!isAvailable()) return ObjectSummary(0, 0, 0, 0)
         val targets = photoIds.distinct().filter { id ->
             val photo = withContext(Dispatchers.IO) { photoDao.byId(id) }
-            photo != null && !photo.isVideo && photo.backupOfPhotoId == null
+            photo != null && !photo.isVideo && photo.backupOfPhotoId == null &&
+                OcrStatus.from(photo.ocrStatus).isComplete
         }
         if (targets.isEmpty()) return ObjectSummary(0, 0, 0, 0)
         return scanTargets(targets, version, onProgress, isCancelled)
@@ -128,6 +132,7 @@ class ObjectDetectionPipeline(
         withContext(Dispatchers.IO) {
             val photo = photoDao.byId(photoId) ?: return@withContext 0
             if (photo.isVideo || photo.backupOfPhotoId != null) return@withContext 0
+            if (!OcrStatus.from(photo.ocrStatus).isComplete) return@withContext 0
             val detections = detector.detect(context, uri(photo.id))
             objectDao.replaceForPhoto(
                 photoId = photoId,

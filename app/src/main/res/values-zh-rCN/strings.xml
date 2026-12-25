@@ -465,13 +465,16 @@
     <string name="selection_object_busy">物体检测已在进行中</string>
     <string name="selection_object_no_model">尚未安装物体模型，请在设置中导入</string>
     <string name="selection_object_nothing">所选内容中没有可检测的照片</string>
-    <string name="settings_yolo_auto_hint">自动检测只处理 OCR 文字很少或没有文字的照片，文字较多的照片会被跳过；手动选择可检测任意照片。</string>
+    <string name="selection_object_ocr_first">所选 %1$s 张照片尚未完成 OCR，请先运行 OCR，再检测物体</string>
+    <string name="selection_object_done_skipped">物体检测完成：已扫描 %1$d 张 · %2$d 个物体 · 失败 %3$d · 已跳过 %4$d 张未完成 OCR 的照片（请先运行 OCR）</string>
+    <string name="settings_yolo_auto_hint">物体检测需要先完成 OCR：自动检测只处理已完成 OCR 且文字很少或没有文字的照片；手动选择可强制检测文字较多的照片，但仍会跳过未完成 OCR 的照片。</string>
     <string name="settings_yolo_ocr_needed">还有 %1$s 张照片尚未完成 OCR，请先运行 OCR，以便自动检测判断这些照片。</string>
     <string name="settings_yolo_ocr_running">OCR 正在运行，完成后会自动开始物体检测。</string>
     <string name="settings_yolo_run_ocr">运行 OCR</string>
     <string name="settings_yolo_ocr_started">已加入 OCR 队列，OCR 完成后会自动开始物体检测</string>
     <string name="settings_yolo_heavy_skipped">已自动跳过 %1$s 张文字较多的照片（可手动选择后强制检测）。</string>
     <string name="settings_yolo_ocr_first">需要先对 %1$s 张照片运行 OCR，才能自动检测物体</string>
+    <string name="settings_yolo_start_skipping_ocr">已开始检测；%1$s 张未完成 OCR 的照片会被跳过，请先运行 OCR 以纳入它们</string>
     <string name="settings_yolo_no_eligible">没有符合自动物体检测条件的照片</string>
-    <string name="settings_yolo_model_import_done_ocr">已导入 YOLO 模型：%1$s。请先对 %2$s 张照片运行 OCR，再自动检测物体。</string>
+    <string name="settings_yolo_model_import_done_ocr">已导入 YOLO 模型：%1$s。请先对 %2$s 张照片运行 OCR；OCR 完成后会自动开始物体检测。</string>
 </resources>

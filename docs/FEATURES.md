@@ -28,7 +28,7 @@ temperature.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 On-device verification pending.
 
-**Commit.** `PENDING`
+**Commit.** `b8ccdba`
 
 ---
 

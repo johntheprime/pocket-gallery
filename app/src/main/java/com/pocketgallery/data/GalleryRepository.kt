@@ -7,6 +7,7 @@ import com.pocketgallery.data.db.AppDatabase
 import com.pocketgallery.data.db.PagedIds
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.detection.ObjectDetectionPipeline
+import com.pocketgallery.data.detection.ObjectEligibilitySummary
 import com.pocketgallery.data.detection.YoloModelStore
 import com.pocketgallery.data.embedding.EmbeddingEngine
 import com.pocketgallery.data.embedding.EmbeddingRetry
@@ -376,6 +377,9 @@ class GalleryRepository(
     /** Mark all gallery images pending so the next OCR scan overwrites old text. */
     suspend fun resetOcrForRescan(): Int = photoDao.resetOcrStatusForAll()
 
+    /** Requeue previously failed OCR rows so a user-started scan retries them. */
+    suspend fun requeueFailedOcr(): Int = photoDao.requeueFailedOcr()
+
     fun observePendingEmbeddingCount(): Flow<Int> =
         embeddingDao.observePendingCount(
             embeddingEngine?.modelVersion ?: OnnxEmbeddingEngine.MODEL_VERSION,
@@ -384,6 +388,23 @@ class GalleryRepository(
 
     fun observePendingObjectCount(detectorVersion: String): Flow<Int> =
         objectDao.observePendingCount(detectorVersion, ObjectDetectionPipeline.MAX_ATTEMPTS)
+
+    /** Live OCR-eligibility counts for automatic object detection. */
+    fun observeObjectEligibility(): Flow<ObjectEligibilitySummary> = combine(
+        objectDao.observeNeedsOcrCount(),
+        objectDao.observeEligibleCount(),
+        objectDao.observeHeavyTextCount(),
+    ) { needsOcr, eligible, heavyText ->
+        ObjectEligibilitySummary(needsOcr, eligible, heavyText)
+    }
+
+    suspend fun objectEligibility(): ObjectEligibilitySummary = withContext(Dispatchers.IO) {
+        ObjectEligibilitySummary(
+            needsOcr = objectDao.needsOcrCount(),
+            eligible = objectDao.eligibleCount(),
+            heavyText = objectDao.heavyTextCount(),
+        )
+    }
 
     /** Manual rebuild: drop rows and parked failures so every photo is retried. */
     suspend fun clearEmbeddingIndex() {

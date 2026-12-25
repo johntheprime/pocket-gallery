@@ -437,10 +437,10 @@
     <string name="settings_yolo_model_summary_installed">Custom · %1$s · %2$d classes · %3$s</string>
     <string name="settings_yolo_model_importing">Importing and validating model…</string>
     <string name="settings_yolo_model_sheet_title">Object model (YOLO)</string>
-    <string name="settings_yolo_model_sheet_hint">Optional: import a YOLO detector as a .zip containing yolo.onnx and labels.txt (one class name per line). Supports YOLOv8/YOLO11 and YOLOv5-style outputs with RGB 1×3×H×W input. Runs entirely on-device; object indexing starts in the background after import.</string>
+    <string name="settings_yolo_model_sheet_hint">Optional: import a YOLO detector as a .zip containing yolo.onnx and labels.txt (one class name per line). Supports YOLOv8/YOLO11 and YOLOv5-style outputs with RGB 1×3×H×W input. Runs entirely on-device; automatic object indexing starts in the background after OCR for photos with little or no text.</string>
     <string name="settings_yolo_model_import">Import model (.zip)</string>
     <string name="settings_yolo_model_reset">Remove model</string>
-    <string name="settings_yolo_model_import_done">Imported YOLO model: %1$s (building object index)</string>
+    <string name="settings_yolo_model_import_done">Imported YOLO model: %1$s</string>
     <string name="settings_yolo_model_import_failed">Import failed: %1$s</string>
     <string name="settings_yolo_model_reset_done">Removed YOLO model and object index</string>
     <string name="settings_yolo_model_reset_confirm_title">Remove YOLO model?</string>
@@ -459,4 +459,19 @@
     <string name="settings_yolo_detect_stop">Stop detection</string>
     <string name="settings_yolo_detect_running">Detecting objects…</string>
     <string name="settings_yolo_all_indexed">Object index is up to date</string>
+    <string name="action_detect_objects">Detect objects</string>
+    <string name="selection_object_done">Object detection done: %1$d scanned · %2$d objects · %3$d failed</string>
+    <string name="selection_object_cancelled">Object detection cancelled</string>
+    <string name="selection_object_busy">Object detection is already running</string>
+    <string name="selection_object_no_model">No object model installed — import one in Settings</string>
+    <string name="selection_object_nothing">No photos to detect in the selection</string>
+    <string name="settings_yolo_auto_hint">Automatic detection runs only on photos with little or no OCR text; heavy-text photos are skipped. Manual selection can scan any photo.</string>
+    <string name="settings_yolo_ocr_needed">%1$s photos have not been OCR\'d yet. Run OCR first so automatic detection can evaluate them.</string>
+    <string name="settings_yolo_ocr_running">OCR is running — automatic object detection will start when it finishes.</string>
+    <string name="settings_yolo_run_ocr">Run OCR</string>
+    <string name="settings_yolo_ocr_started">OCR queued; object detection will start after OCR finishes</string>
+    <string name="settings_yolo_heavy_skipped">%1$s heavy-text photos are skipped automatically (select them manually to scan anyway).</string>
+    <string name="settings_yolo_ocr_first">%1$s photos need OCR before automatic object detection</string>
+    <string name="settings_yolo_no_eligible">No photos are eligible for automatic object detection</string>
+    <string name="settings_yolo_model_import_done_ocr">Imported YOLO model: %1$s. Run OCR for %2$s photos before automatic object detection.</string>
 </resources>

@@ -149,7 +149,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Non-null while object detection is running (progress mirrors OCR/semantic). */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val objectProgress: StateFlow<TaskProgress?> = combine(
+    private val autoObjectProgress = combine(
         objectModelVersion,
         repo.settings.pendingObjectScanTotal,
         workManager.getWorkInfosForUniqueWorkFlow(ObjectIndexWorker.UNIQUE_WORK),
@@ -170,6 +170,22 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                 val total = seed.second
                 TaskProgress((total - pending).coerceIn(0, total), total)
             }
+        }
+    }
+
+    /** Manual selection object scan progress (runs in addition to background work). */
+    private val manualObjectProgress = MutableStateFlow<TaskProgress?>(null)
+    private var manualObjectJob: Job? = null
+
+    /** Combined object-detection progress: worker scan + manual selection scan. */
+    val objectProgress: StateFlow<TaskProgress?> = combine(
+        autoObjectProgress,
+        manualObjectProgress,
+    ) { auto, manual ->
+        when {
+            auto == null -> manual
+            manual == null -> auto
+            else -> TaskProgress(auto.done + manual.done, auto.total + manual.total)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -235,11 +251,70 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.settings.setPendingEmbedScanTotal(0) }
     }
 
-    /** Strip/dialog cancel for background object detection. */
+    /** Strip/dialog cancel for background and manual object detection. */
     fun cancelObjectIndexing() {
         autoObjectCancelled = true
+        manualObjectJob?.cancel()
+        manualObjectJob = null
+        manualObjectProgress.value = null
         ObjectIndexWorker.cancel(getApplication())
         viewModelScope.launch { repo.settings.setPendingObjectScanTotal(0) }
+    }
+
+    /**
+     * Detect objects on the explicit photo selection. Bypasses the automatic
+     * OCR/HEAVY_TEXT eligibility rule and reports progress/ETA in the task strip.
+     */
+    fun detectObjectsSelection() {
+        val ids = selection.value.toList()
+        if (ids.isEmpty()) return
+        if (manualObjectJob?.isActive == true) {
+            message.value = R.string.selection_object_busy to emptyList()
+            token.value += 1
+            return
+        }
+        val pipeline = Container.objectPipeline
+        if (!pipeline.isAvailable()) {
+            message.value = R.string.selection_object_no_model to emptyList()
+            token.value += 1
+            return
+        }
+        clearSelection()
+        manualObjectJob = viewModelScope.launch {
+            val images = repo.photos(ids).filter { !it.isVideo && it.backupOfPhotoId == null }
+            if (images.isEmpty()) {
+                message.value = R.string.selection_object_nothing to emptyList()
+                token.value += 1
+                return@launch
+            }
+            refreshObjectModel()
+            manualObjectProgress.value = TaskProgress(0, images.size)
+            val thisJob = coroutineContext[Job]
+            try {
+                val summary = pipeline.scanSelected(
+                    photoIds = images.map { it.id },
+                    onProgress = { done, total ->
+                        manualObjectProgress.value = TaskProgress(done, total)
+                    },
+                    isCancelled = { thisJob?.isActive != true },
+                )
+                message.value = R.string.selection_object_done to listOf<Any>(
+                    summary.processed,
+                    summary.objects,
+                    summary.failed,
+                )
+                token.value += 1
+            } catch (e: CancellationException) {
+                message.value = R.string.selection_object_cancelled to emptyList()
+                token.value += 1
+                throw e
+            } finally {
+                if (manualObjectJob === coroutineContext[Job]) {
+                    manualObjectProgress.value = null
+                    manualObjectJob = null
+                }
+            }
+        }
     }
 
     /** One "zoom out" step: 3 → 4 → 8, then clamped at 8. */

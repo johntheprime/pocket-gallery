@@ -433,10 +433,14 @@
     <string name="settings_clip_model_reset_confirm_body">已导入的自定义模型将被移除，语义索引会使用内置 MobileCLIP-S0 重新计算。</string>
     <string name="settings_clip_model_reset_action">重置模型</string>
     <string name="settings_yolo_model_title">物体检测模型（YOLO）</string>
-    <string name="settings_yolo_model_summary_none">未安装 · 导入后启用物体搜索</string>
+    <string name="settings_yolo_model_summary_none">未安装 · 导入后可搜索照片中的物体</string>
     <string name="settings_yolo_model_summary_installed">自定义 · %1$s · %2$d 类 · %3$s</string>
     <string name="settings_yolo_model_importing">正在导入并验证模型…</string>
     <string name="settings_yolo_model_sheet_title">物体检测模型（YOLO）</string>
+    <string name="settings_yolo_model_benefit">按照片中的物体找图：可用中文或英文搜索狗、汽车、披萨等物体，即使照片里没有文字；检测完全在本机离线运行。</string>
+    <string name="settings_yolo_model_details_benefit">为什么有用：物体检测只为文字很少或没有 OCR 文字的照片建立索引，为没有文字内容的照片补充可搜索的标签。搜索结果会把物体命中单独分组并显示检测置信度，OCR、文件名和语义搜索仍照常工作。你可以调整“文字较多”的判定，也可以在需要时手动选择文字较多的照片进行检测。内置物体别名支持中文和英文，可离线搜索 80 个 COCO 类别。</string>
+    <string name="settings_model_details_show">技术细节与更多说明</string>
+    <string name="settings_model_details_hide">收起详情</string>
     <string name="settings_yolo_model_sheet_hint">可选：使用包含 yolo.onnx 和 labels.txt（每行一个类别名）的 .zip 导入 YOLO 检测模型。支持 YOLOv8/YOLO11 与 YOLOv5 风格输出，输入为 RGB 1×3×H×W。模型仅在本机运行；OCR 完成后会在后台自动为文字很少或没有文字的照片建立物体索引。</string>
     <string name="settings_yolo_model_import">导入模型（.zip）</string>
     <string name="settings_yolo_model_reset">移除模型</string>

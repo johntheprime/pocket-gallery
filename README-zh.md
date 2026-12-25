@@ -23,7 +23,7 @@ PocketGallery 能读懂截图、小票和文档里的文字，找出视觉上相
 
 ## 状态
 
-当前发行版本：**1.6.0**。各条目的实现、测试、构建与提交跟踪见 [docs/TODO.md](docs/TODO.md)，修复记录见 [docs/FIXES.md](docs/FIXES.md)。
+当前发行版本：**1.20.0**。各条目的实现、测试、构建与提交跟踪见 [docs/TODO.md](docs/TODO.md)，修复记录见 [docs/FIXES.md](docs/FIXES.md)。
 
 ## 发布
 
@@ -61,8 +61,47 @@ secrets/      密钥材料，被 git 忽略，README 除外
 - Kotlin + Jetpack Compose（Material 3，风格预设 + 深色主题）+ Room。
 - 界面支持英文、简体中文与繁体中文（默认中文 `values/`）。
 - 一次提交一个话题；每次提交前运行 `./gradlew testDebugUnitTest assembleDebug`。
-- 始终离线：依赖可能联网时使用离线变体（ML Kit 用 "bundled"，不要用 "latest" 或 "thin"）。
+- 始终离线：如果依赖可能联网，使用其离线变体（ML Kit 用 "bundled"，不要用 "latest" 或 "thin"）。
+
+## 架构
+
+PocketGallery 是单模块 Kotlin 应用：Jetpack Compose Material 3 界面 +
+Room + MediaStore，所有推理均在设备端完成。
+
+- **OCR。** 默认引擎为内置 **PaddleOCR PP-OCRv5 mobile**
+  （`assets/paddleocr/`：`det.onnx`、`rec.onnx`、`dict.txt`），运行于 ONNX
+  Runtime——完全离线，中英文混排最准确。备选：内置 **ML Kit 中文**
+  文本识别，以及实验性 **MIUI 系统 Paddle OCR**（需 root，仅限带
+  ContentExtension 的 MIUI 设备）。可在高级设置中导入自定义 PaddleOCR
+  模型 `.zip`。
+- **语义 / 相似照片搜索。** 内置 MobileCLIP-S0 图文模型（ONNX）在设备端
+  生成向量，支持"视觉相似"分组与自然语言搜索。
+- **压缩。** WebP 输出，降采样 + 质量阶梯（下限 40，默认目标约 100 KB）；
+  原图保存在 *PocketGallery Originals* 相册中，可随时恢复或显式释放。
+- **存储。** Room：`photos`、`albums`、`ocr_lines`（文字 + 边界框 + 置信度
+  + 引擎版本）、`rules`，以及 CJK 二元分词的 FTS5 全文索引。扫描 / 压缩
+  批次由 WorkManager 驱动，可断点续跑。
 
 ## 多语言
 
 界面自带英文、简体中文与繁体中文三套字符串。README 本身也是双语：本文件为中文，英文见 [README.md](README.md)。代码中的各语言字符串目录保持同步——一次提交一个话题。
+
+## 许可证
+
+本项目采用 **MIT License** 授权——详见 [LICENSE](LICENSE)。
+
+内置模型许可（完整声明见 [LICENSE](LICENSE)）：
+
+- **PaddleOCR PP-OCRv5 mobile**（`det.onnx`、`rec.onnx`、`dict.txt`）—
+  Apache License 2.0，Copyright (c) PaddlePaddle Authors
+  （https://github.com/PaddlePaddle/PaddleOCR），按 Apache-2.0 条款内置分发。
+- **MobileCLIP-S0** 向量模型 — Apple ML Research Model License
+  （https://github.com/apple/ml-mobileclip/blob/main/LICENSE_MODELS）。
+- **ONNX Runtime** — MIT License，Copyright (c) Microsoft Corporation。
+- **ML Kit 中文文本识别** — Google ML Kit 服务条款
+  （https://developers.google.com/ml-kit/terms）；bundled（离线）变体。
+
+其他依赖（Kotlin 标准库、Jetpack Compose、Room、WorkManager、Gson、Coil、
+kotlinx-coroutines）按其作者发布的 Apache License 2.0 / MIT 授权。Apache-2.0
+再分发时必须保留原始许可证与归属声明
+（https://www.apache.org/licenses/LICENSE-2.0）。

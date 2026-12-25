@@ -48,7 +48,7 @@ Background and decisions: [docs/CONTEXT.md](docs/CONTEXT.md). Chinese README:
 
 ## Status
 
-Current release: **1.6.0**. See [docs/TODO.md](docs/TODO.md) for the per-item
+Current release: **1.20.0**. See [docs/TODO.md](docs/TODO.md) for the per-item
 build/commit trail and [docs/FIXES.md](docs/FIXES.md) for the fix log.
 
 ## Releases
@@ -96,9 +96,51 @@ secrets/      keystore material, gitignored except README
 - Offline always: if a dependency might call the network, use its offline variant
   (ML Kit "bundled", never "latest"/"thin").
 
+## Architecture
+
+PocketGallery is a single-module Kotlin app: Jetpack Compose Material 3 UI over
+Room + MediaStore, all inference on-device.
+
+- **OCR.** The default engine is bundled **PaddleOCR PP-OCRv5 mobile**
+  (`assets/paddleocr/`: `det.onnx`, `rec.onnx`, `dict.txt`) running on ONNX
+  Runtime — fully offline, best for mixed Chinese/English. Alternatives:
+  bundled **ML Kit Chinese** text recognition, and an experimental rooted
+  **MIUI system Paddle OCR** engine (MIUI ContentExtension only). Custom
+  PaddleOCR model `.zip`s can be imported from Advanced settings.
+- **Semantic / similar-photo search.** A bundled MobileCLIP-S0 image-text
+  model (ONNX) produces on-device embeddings for "visually similar" grouping
+  and natural-language search.
+- **Compression.** WebP output via a downscale + quality ladder (floor 40,
+  ~100 KB default target); originals are kept in the *PocketGallery
+  Originals* album and can be restored or released explicitly.
+- **Storage.** Room: `photos`, `albums`, `ocr_lines` (text + bounding boxes +
+  confidence + engine version), `rules`, and an FTS5 search index with CJK
+  bigram tokenization. WorkManager drives resumable scan/compress batches.
+
 ## i18n
 
 The UI ships with English, Simplified Chinese and Traditional Chinese string
 sets. The README itself is bilingual: this file is English; see
 [README-zh.md](README-zh.md) for the Chinese version. Code keeps the locale
 directories in sync — one topic per commit.
+
+## License
+
+This project is licensed under the **MIT License** — see [LICENSE](LICENSE).
+
+Bundled model licences (see [LICENSE](LICENSE) for the full notices):
+
+- **PaddleOCR PP-OCRv5 mobile** (`det.onnx`, `rec.onnx`, `dict.txt`) —
+  Apache License 2.0, Copyright (c) PaddlePaddle Authors
+  (https://github.com/PaddlePaddle/PaddleOCR). Bundled under the terms of the
+  Apache-2.0 license.
+- **MobileCLIP-S0** embedding model — Apple ML Research Model License
+  (https://github.com/apple/ml-mobileclip/blob/main/LICENSE_MODELS).
+- **ONNX Runtime** — MIT License, Copyright (c) Microsoft Corporation.
+- **ML Kit Chinese text recognition** — Google ML Kit Terms of Service
+  (https://developers.google.com/ml-kit/terms); bundled (offline) variant.
+
+Other dependencies (Kotlin stdlib, Jetpack Compose, Room, WorkManager,
+Gson, Coil, kotlinx-coroutines) are Apache License 2.0 / MIT as published by
+their authors. Apache-2.0 redistributions must retain the original license
+and attribution notices (https://www.apache.org/licenses/LICENSE-2.0).

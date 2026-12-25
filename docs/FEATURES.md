@@ -19,7 +19,7 @@ details behind a tap.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `7ea7c95`
 
 ---
 
@@ -46,7 +46,7 @@ has a limited, fixed set of classes, a constant alias table is enough.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `5a2840a`
 
 ---
 
@@ -76,7 +76,7 @@ detection skips the right photos for their library.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `7d4a670`
 
 ---
 

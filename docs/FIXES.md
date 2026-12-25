@@ -25,7 +25,7 @@ in all four locales; added `OcrStatusCompletionTest` and release notes
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `0d615f3`
 
 ---
 

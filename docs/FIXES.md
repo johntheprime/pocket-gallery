@@ -1,3 +1,38 @@
+## B54 — OCR dimmed screen stayed at 1% brightness even when touched (1.26.5 / 170)
+
+**Symptom.** After B53 dimmed the foreground OCR screen to 1% at the five-minute
+mark, touching or scrolling the screen never restored brightness, making the
+app unusable until OCR finished or the Activity was recreated.
+
+**Root cause.** Dimming used a one-way OCR-streak deadline (`startedAtMs`) with
+no input tracking: once `dimmed` was set, neither touch events nor timer logic
+cleared it until OCR ended. The timer also measured from OCR start rather than
+user inactivity, so an actively used phone could dim while the user was reading.
+
+**Fix.** Replaced the one-shot streak deadline with an explicit
+`OcrScreenDimController` state machine in `MainActivity`:
+- `FLAG_KEEP_SCREEN_ON` stays set for the entire OCR pass, including the dimmed
+  phase (the display never sleeps while OCR runs in the foreground).
+- Dimming now triggers only after five minutes of **user inactivity**.
+- `MainActivity.dispatchTouchEvent` and `dispatchKeyEvent` call into the
+  controller: any touch or key immediately restores saved window brightness
+  (cancelling `DIM_BRIGHTNESS`) and restarts a fresh five-minute countdown
+  (throttled to 500 ms while already bright so scrolling does not spam Handler
+  callbacks; always immediate when dimmed).
+- Stale dim timers re-check remaining inactivity time before dimming.
+- `onPause`, OCR completion, and `onDestroy` cancel callbacks, restore
+  brightness, and clear `FLAG_KEEP_SCREEN_ON`; returning to RESUMED with active
+  OCR re-arms a fresh bright five-minute window.
+- `OcrScreenKeeper` is simplified back to ref-counted active tracking with no
+  display wake lock and no `startedAtMs` deadline. Added
+  `OcrScreenDimControllerTest` (7 tests). Release notes `v1.26.5.md`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B53 — Dimmed OCR screen was allowed to sleep instead of staying foregrounded (1.26.4 / 169)
 
 **Symptom.** After B52 dimmed the OCR screen to 1%, it also released

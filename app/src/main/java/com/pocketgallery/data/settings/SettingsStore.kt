@@ -54,6 +54,7 @@ class SettingsStore(private val context: Context) {
         val COMPRESS_MIN_CHARS = intPreferencesKey("compress_min_chars")
         val PENDING_OCR_TOTAL = longPreferencesKey("pending_ocr_scan_total")
         val PENDING_EMBED_TOTAL = longPreferencesKey("pending_embed_scan_total")
+        val PENDING_OBJECT_TOTAL = longPreferencesKey("pending_object_scan_total")
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
         val AUTO_OCR = booleanPreferencesKey("auto_ocr")
         val AUTO_EMBED_INDEX = booleanPreferencesKey("auto_embed_index")
@@ -131,6 +132,14 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setPendingEmbedScanTotal(total: Long) {
         context.dataStore.edit { it[Keys.PENDING_EMBED_TOTAL] = total.coerceAtLeast(0) }
+    }
+
+    /** Total photos in the current object-detection pass; lets the UI show % and ETA. */
+    val pendingObjectScanTotal: Flow<Long> =
+        context.dataStore.data.map { it[Keys.PENDING_OBJECT_TOTAL] ?: 0L }
+
+    suspend fun setPendingObjectScanTotal(total: Long) {
+        context.dataStore.edit { it[Keys.PENDING_OBJECT_TOTAL] = total.coerceAtLeast(0) }
     }
 
     /** Gallery grid density (columns per row): 3, 4 or 8. */

@@ -54,6 +54,11 @@
             </intent-filter>
         </activity>
 
+        <!-- Notification "Stop" action for the background object-index scan. -->
+        <receiver
+            android:name=".detection.ObjectIndexCancelReceiver"
+            android:exported="false" />
+
         <!-- WorkManager foreground worker (OCR scan). targetSdk 34 / lintVital
              requires the merged SystemForegroundService to declare dataSync. -->
         <service

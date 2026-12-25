@@ -124,6 +124,13 @@
     <string name="selection_compress_cancelled">已取消压缩</string>
     <string name="settings_auto_ocr_title">自动识别文字</string>
     <string name="settings_auto_ocr_summary">开启后立即开始识别；关闭时会停止自动识别。点击顶部状态条可查看进度或取消</string>
+    <string name="settings_ocr_battery_gate_title">自动识别电量保护</string>
+    <string name="settings_ocr_battery_gate_summary">电量低于 %1$d%% 时通知充电；降至 %2$d%% 时暂停自动识别（手动识别不受影响），充电后可恢复</string>
+    <string name="notif_channel_ocr_battery">识别电量保护</string>
+    <string name="notif_ocr_battery_warn_title">电量偏低，请及时充电</string>
+    <string name="notif_ocr_battery_warn_body">当前电量 %1$d%%（低于 %2$d%%），请连接充电器；否则电量降至 %3$d%% 时将停止自动识别</string>
+    <string name="notif_ocr_battery_stopped_title">电量过低，自动识别已暂停</string>
+    <string name="notif_ocr_battery_stopped_body">电量已降至 %1$d%%，为保护电池已停止自动识别。连接充电器后即可继续自动识别。</string>
 
     <!-- Viewer bottom-bar order -->
 

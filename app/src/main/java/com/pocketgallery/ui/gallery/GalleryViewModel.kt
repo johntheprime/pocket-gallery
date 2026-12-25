@@ -14,6 +14,7 @@ import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.data.model.OcrStatus
 import com.pocketgallery.data.ocr.BatchLoop
+import com.pocketgallery.data.ocr.OcrBatteryGate
 import com.pocketgallery.data.ocr.OcrEngineChoice
 import com.pocketgallery.data.ocr.ParallelBatch
 import com.pocketgallery.data.settings.GridDensity
@@ -221,7 +222,10 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val automation = repo.settings.automation.first()
             if (automation.autoOcr && repo.pendingOcrCount() > 0) {
-                OcrScanWorker.enqueue(getApplication(), auto = true)
+                val battery = OcrBatteryGate.readSnapshot(getApplication())
+                if (!OcrBatteryGate.blocksAutoStart(battery, automation.ocrBatteryGateEnabled)) {
+                    OcrScanWorker.enqueue(getApplication(), auto = true)
+                }
             }
         }
     }

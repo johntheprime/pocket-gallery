@@ -43,6 +43,8 @@ data class AutomationSettings(
     val autoOcr: Boolean = false,
     /** Start semantic image indexing automatically after indexing (cancellable). */
     val autoEmbedIndex: Boolean = true,
+    /** Warn below 30% battery and stop automatic OCR at 25% when unplugged. */
+    val ocrBatteryGateEnabled: Boolean = true,
 )
 
 class SettingsStore(private val context: Context) {
@@ -60,6 +62,7 @@ class SettingsStore(private val context: Context) {
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
         val AUTO_OCR = booleanPreferencesKey("auto_ocr")
         val AUTO_EMBED_INDEX = booleanPreferencesKey("auto_embed_index")
+        val OCR_BATTERY_GATE_ENABLED = booleanPreferencesKey("ocr_battery_gate_enabled")
         val ORIGINALS_ALBUM_NAME = stringPreferencesKey("originals_album_name")
         val SIMILAR_MIN_SCORE_PERCENT = intPreferencesKey("similar_min_score_percent")
         val EMBEDDING_INDEX_FINGERPRINT = stringPreferencesKey("embedding_index_fingerprint")
@@ -178,6 +181,7 @@ class SettingsStore(private val context: Context) {
             AutomationSettings(
                 autoOcr = prefs[Keys.AUTO_OCR] ?: false,
                 autoEmbedIndex = prefs[Keys.AUTO_EMBED_INDEX] ?: true,
+                ocrBatteryGateEnabled = prefs[Keys.OCR_BATTERY_GATE_ENABLED] ?: true,
             )
         }
 
@@ -189,6 +193,10 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setAutoEmbedIndex(enabled: Boolean) {
         context.dataStore.edit { it[Keys.AUTO_EMBED_INDEX] = enabled }
+    }
+
+    suspend fun setOcrBatteryGateEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.OCR_BATTERY_GATE_ENABLED] = enabled }
     }
 
     /** Default minimum similarity score (%) for "Find similar" results. */

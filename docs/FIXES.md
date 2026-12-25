@@ -1,3 +1,28 @@
+## B55 — OCR dropped content lines that contained clock times (1.27.1 / 172)
+
+**Symptom.** In an OCR result, content lines following "交易时段为北京…" (the
+trading-session time lines) were missing from the saved OCR text, leaving a
+visible jump in the extracted lines while the rest of the photo was recognized.
+
+**Root cause.** `WatermarkFilter.isDateTimeLine` treated any line containing a
+`\d{1,2}:\d{2}` substring (or date pattern) as a watermark, so a line with
+meaningful text or time ranges such as `9:30-11:30` / `13:00-15:00` was
+discarded wholesale. The intended watermark formats are standalone timestamps
+only.
+
+**Fix.** `isDateTimeLine` now filters only when the line is essentially a
+single date/time group (at most one date and one time) and the remaining text
+is only whitespace, punctuation, or a small watermark label (`拍摄于`,
+weekdays). Content lines with other text or multiple time groups are kept.
+Bumped `WatermarkFilter.FILTER_VERSION` to 3; added regression tests in
+`WatermarkFilterTest`. Release notes `v1.27.1.md`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B54 — OCR dimmed screen stayed at 1% brightness even when touched (1.26.5 / 170)
 
 **Symptom.** After B53 dimmed the foreground OCR screen to 1% at the five-minute

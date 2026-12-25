@@ -81,6 +81,7 @@ class OcrScanWorker(
                     }
                 },
                 isCancelled = { isStopped || stalled.get() },
+                onCooling = { lastProgressAt.set(System.currentTimeMillis()) },
             )
             watchdog.cancel()
             val wasStalled = stalled.get() || summary.stalled

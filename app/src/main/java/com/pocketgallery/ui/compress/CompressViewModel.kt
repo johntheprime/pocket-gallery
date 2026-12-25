@@ -266,6 +266,7 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
                     items = images,
                     workers = workers,
                     dispatcher = Dispatchers.Default,
+                    thermal = Container.thermal,
                     onProgress = { done, total ->
                         progressState.value = Progress(
                             done = done,

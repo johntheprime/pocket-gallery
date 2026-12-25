@@ -5,6 +5,8 @@ import android.net.Uri
 import com.pocketgallery.data.db.PagedIds
 import com.pocketgallery.data.db.dao.PhotoDao
 import com.pocketgallery.data.db.dao.PhotoObjectDao
+import com.pocketgallery.data.thermal.DeviceThermal
+import com.pocketgallery.data.thermal.ThermalGovernor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,6 +29,7 @@ class ObjectDetectionPipeline(
     private val detector: YoloDetector,
     private val photoDao: PhotoDao,
     private val objectDao: PhotoObjectDao,
+    private val thermal: ThermalGovernor = DeviceThermal.governor(context),
 ) {
     val modelVersion: String? get() = YoloModelStore.activeInfo(context)?.version
 
@@ -88,6 +91,8 @@ class ObjectDetectionPipeline(
         var objectCount = 0
         var failed = 0
         for (photoId in photoIds) {
+            if (!thermal.ready(0, 1, isCancelled)) break
+            if (!thermal.coolDown(processed > 0, 1, isCancelled)) break
             if (isCancelled()) break
             val ok = try {
                 scanPhoto(photoId, version)

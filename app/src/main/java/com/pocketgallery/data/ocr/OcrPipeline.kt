@@ -1,6 +1,5 @@
 package com.pocketgallery.data.ocr
 
-import android.app.ActivityManager
 import android.content.Context
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
@@ -12,6 +11,8 @@ import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.model.OcrStatus
 import com.pocketgallery.data.model.StyleTag
 import com.pocketgallery.data.search.SearchDocWriter
+import com.pocketgallery.data.thermal.DeviceThermal
+import com.pocketgallery.data.thermal.ThermalGovernor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -60,6 +61,7 @@ class OcrPipeline(
     },
     /** Bumped on sync so newly added photos jump ahead of the queue. */
     private val syncGeneration: suspend () -> Long = { 0L },
+    private val thermal: ThermalGovernor = DeviceThermal.governor(context),
 ) {
     /** Stored on every ocr_lines row. */
     val engineVersion: String = "${engine.version}/filter-${WatermarkFilter.FILTER_VERSION}"
@@ -82,6 +84,8 @@ class OcrPipeline(
     suspend fun scanAll(
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
         isCancelled: () -> Boolean = { false },
+        /** Keeps worker stall watchdogs alive while thermal throttling waits. */
+        onCooling: () -> Unit = {},
     ): ScanSummary {
         // A previous pass may have died mid-photo; RUNNING rows are fair game.
         for (chunk in photoDao.runningOcrIds().chunked(900)) {
@@ -126,6 +130,11 @@ class OcrPipeline(
                         onProgress = { d ->
                             lastProgressMs.set(System.currentTimeMillis())
                             onProgress(d, maxOf(total, d))
+                        },
+                        thermal = thermal,
+                        onWait = {
+                            lastProgressMs.set(System.currentTimeMillis())
+                            onCooling()
                         },
                         next = {
                             val id = queue.next { loadPendingIds() }
@@ -194,14 +203,13 @@ class OcrPipeline(
     }
 
     /**
-     * OCR is IO/native-bound, so up to four workers overlap image decoding and
-     * model inference. Low-RAM devices get two workers to avoid model pressure.
+     * Two sessions are the ceiling: each model session already runs two
+     * intra-op threads, so four OCR workers (eight threads) saturated the CPU
+     * and heated the phone. The thermal governor drops to one worker and adds
+     * cooldowns once Android reports thermal pressure, while still using both
+     * sessions on cool devices.
      */
-    private fun workerCount(): Int {
-        val lowRam = context?.getSystemService(Context.ACTIVITY_SERVICE)
-            ?.let { (it as? ActivityManager)?.isLowRamDevice } == true
-        return if (lowRam) 2 else Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
-    }
+    private fun workerCount(): Int = MAX_OCR_WORKERS
 
     /** OCR one photo, persist kept lines + normalized boxes, update status. */
     suspend fun recognizePhoto(photoId: Long): OcrStatus =
@@ -347,6 +355,7 @@ class OcrPipeline(
 
     companion object {
         private const val TAG = "PocketGalleryOCR"
+        const val MAX_OCR_WORKERS = 2
         /** Upper bound for a single photo; prevents one bad image from hanging a scan. */
         const val PHOTO_TIMEOUT_MS = 60_000L
         const val SESSION_TIMEOUT_MS = 30_000L

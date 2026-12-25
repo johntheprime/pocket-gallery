@@ -1,5 +1,6 @@
 package com.pocketgallery.data.ocr
 
+import com.pocketgallery.data.thermal.ThermalGovernor
 import kotlinx.coroutines.delay
 
 /**
@@ -20,12 +21,20 @@ object BatchLoop {
         items: List<T>,
         isCancelled: () -> Boolean = { false },
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
-        /** Pause after each item; keeps the device responsive in long batches. */
+        /** Extra pause after each item, on top of thermal cooldowns. */
         pauseBetweenMs: Long = 0,
+        thermal: ThermalGovernor? = null,
         process: suspend (T) -> Unit,
     ): Int {
         var done = 0
         for (item in items) {
+            if (isCancelled()) break
+            if (thermal != null &&
+                (!thermal.ready(0, 1, isCancelled) ||
+                    !thermal.coolDown(done > 0, 1, isCancelled))
+            ) {
+                break
+            }
             if (isCancelled()) break
             process(item)
             done++

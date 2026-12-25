@@ -17,6 +17,8 @@ import com.pocketgallery.data.ocr.OcrEngines
 import com.pocketgallery.data.ocr.OcrPipeline
 import com.pocketgallery.data.search.SearchDocWriter
 import com.pocketgallery.data.settings.SettingsStore
+import com.pocketgallery.data.thermal.DeviceThermal
+import com.pocketgallery.data.thermal.ThermalGovernor
 import androidx.room.Room
 import androidx.work.WorkManager
 import kotlinx.coroutines.CoroutineScope
@@ -44,6 +46,9 @@ object Container {
 
     val settings: SettingsStore by lazy { SettingsStore(appContext) }
 
+    /** Shared thermal governor: cools OCR/indexing/compression under heat. */
+    val thermal: ThermalGovernor by lazy { DeviceThermal.governor(appContext) }
+
     val repository: GalleryRepository by lazy {
         GalleryRepository(appContext, db, settings, embeddingEngine)
     }
@@ -68,6 +73,7 @@ object Container {
             SearchDocWriter(db.photoDao(), db.searchDao()),
             engineFactory = factory,
             syncGeneration = { settings.syncGeneration.first() },
+            thermal = thermal,
         )
     }
 
@@ -82,6 +88,7 @@ object Container {
             db.embeddingDao(),
             settings,
             engineFactory = { OnnxEmbeddingEngine(appContext) },
+            thermal = thermal,
         )
     }
 
@@ -94,6 +101,7 @@ object Container {
             yoloDetector,
             db.photoDao(),
             db.photoObjectDao(),
+            thermal = thermal,
         )
     }
 

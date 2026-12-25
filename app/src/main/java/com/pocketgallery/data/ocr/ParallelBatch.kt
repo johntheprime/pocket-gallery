@@ -1,5 +1,6 @@
 package com.pocketgallery.data.ocr
 
+import com.pocketgallery.data.thermal.ThermalGovernor
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -19,6 +20,11 @@ import java.util.concurrent.atomic.AtomicInteger
  * [AtomicInteger], so there is no shared cursor to lock and no item is handled
  * twice.
  *
+ * When a [thermal] governor is supplied, it caps active workers and adds
+ * cooldowns between photos as Android reports heat, and pauses the batch at
+ * critical thermal levels. Workers above the current cap retire for the rest
+ * of the pass; remaining workers pick up their items.
+ *
  * Cancellation is checked before every item and [ensureActive] rethrows a
  * coroutine cancellation immediately; neither is swallowed here. Progress is
  * serialised with a mutex so callbacks always arrive in increasing `done`
@@ -34,6 +40,8 @@ object ParallelBatch {
         dispatcher: CoroutineDispatcher = Dispatchers.IO,
         isCancelled: () -> Boolean = { false },
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+        thermal: ThermalGovernor? = null,
+        onWait: () -> Unit = {},
         process: suspend (worker: Int, item: T) -> Unit,
     ): Int = coroutineScope {
         if (items.isEmpty()) return@coroutineScope 0
@@ -44,12 +52,24 @@ object ParallelBatch {
 
         val jobs = List(poolSize) { worker ->
             async(dispatcher) {
+                var processedAny = false
                 while (true) {
                     ensureActive()
                     if (isCancelled()) break
+                    if (thermal != null &&
+                        !thermal.ready(worker, poolSize, isCancelled, onWait)
+                    ) {
+                        break
+                    }
                     val index = next.getAndIncrement()
                     if (index >= items.size) break
+                    if (thermal != null &&
+                        !thermal.coolDown(processedAny, poolSize, isCancelled, onWait)
+                    ) {
+                        break
+                    }
                     process(worker, items[index])
+                    processedAny = true
                     val done = completed.incrementAndGet()
                     progressLock.withLock { onProgress(done, items.size) }
                 }
@@ -69,6 +89,8 @@ object ParallelBatch {
         dispatcher: CoroutineDispatcher = Dispatchers.IO,
         isCancelled: () -> Boolean = { false },
         onProgress: (done: Int) -> Unit = {},
+        thermal: ThermalGovernor? = null,
+        onWait: () -> Unit = {},
         next: suspend () -> T?,
         process: suspend (worker: Int, item: T) -> Unit,
     ): Int = coroutineScope {
@@ -78,12 +100,24 @@ object ParallelBatch {
 
         val jobs = List(poolSize) { worker ->
             async(dispatcher) {
+                var processedAny = false
                 while (true) {
                     ensureActive()
                     if (isCancelled()) break
+                    if (thermal != null &&
+                        !thermal.ready(worker, poolSize, isCancelled, onWait)
+                    ) {
+                        break
+                    }
                     val item = next() ?: break
                     if (isCancelled()) break
+                    if (thermal != null &&
+                        !thermal.coolDown(processedAny, poolSize, isCancelled, onWait)
+                    ) {
+                        break
+                    }
                     process(worker, item)
+                    processedAny = true
                     val done = completed.incrementAndGet()
                     progressLock.withLock { onProgress(done) }
                 }

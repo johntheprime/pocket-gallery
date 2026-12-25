@@ -10,6 +10,8 @@ import com.pocketgallery.data.db.entity.EmbeddingFailureEntity
 import com.pocketgallery.data.db.entity.PhotoEmbeddingEntity
 import com.pocketgallery.data.ocr.ParallelBatch
 import com.pocketgallery.data.settings.SettingsStore
+import com.pocketgallery.data.thermal.DeviceThermal
+import com.pocketgallery.data.thermal.ThermalGovernor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -34,6 +36,7 @@ class EmbeddingPipeline(
     private val settings: SettingsStore,
     /** Creates one isolated engine session per batch worker. */
     private val engineFactory: () -> EmbeddingEngine = { engine },
+    private val thermal: ThermalGovernor = DeviceThermal.governor(context),
 ) {
     /** Resolved per call so a model imported/reset in Settings takes effect. */
     val modelVersion: String get() = engine.modelVersion
@@ -113,6 +116,7 @@ class EmbeddingPipeline(
                 workers = workers,
                 isCancelled = isCancelled,
                 onProgress = onProgress,
+                thermal = thermal,
             ) { worker, photoId ->
                 val ok = try {
                     embedPhoto(photoId, sessions[worker])

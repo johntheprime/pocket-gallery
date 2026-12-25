@@ -1,3 +1,37 @@
+## F85 — Adaptive thermal throttling for long scans and batches (1.23.0 / 161)
+
+**Request.** Keep the phone cooler during long OCR, semantic-index and object
+detection runs without stopping useful work on cool devices. The initial draft
+used a fixed 50 ms gap and hard-capped OCR at two workers regardless of actual
+temperature.
+
+**Change.**
+- Added `ThermalPolicy`/`ThermalGovernor` (framework-free policy plus a
+  `PowerManager.currentThermalStatus` device source). At `NONE` batches run at
+  their full configured concurrency with no extra delay; `LIGHT` drops to one
+  worker with a 100 ms gap; `MODERATE` uses 400 ms; `SEVERE` uses 1.5 s; at
+  `CRITICAL` and above work pauses and polls until the device cools. Cooldowns
+  are skipped before the first item and never added after the last, and all
+  waits remain cancellation-aware.
+- `ParallelBatch` now gates worker concurrency and cooldowns through the shared
+  governor; surplus workers retire for the rest of a pass when the allowed
+  concurrency drops. Applied to OCR background scans, MobileCLIP embedding,
+  manual selection OCR (`BatchLoop`), both compression batches and object
+  detection (automatic and manual). OCR keeps at most two model sessions (each
+  already uses two intra-op threads) instead of up to four.
+- OCR stall watchdogs receive cooling callbacks, so a long critical-heat pause
+  is not misclassified as a hung scan. Added `ThermalGovernorTest` covering
+  policy thresholds, worker retirement, pacing, critical pause/resume and
+  cancellation; updated `BatchLoopTest`.
+- Added release notes `v1.23.0.md`. Version bumped to 1.23.0 (161).
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+On-device verification pending.
+
+**Commit.** `PENDING`
+
+---
+
 ## F84 — OCR-aware automatic object detection and manual selection scan (1.22.0 / 160)
 
 **Request.** Object detection should run automatically only on photos with

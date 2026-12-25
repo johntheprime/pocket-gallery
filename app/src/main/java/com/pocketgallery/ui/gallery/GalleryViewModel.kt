@@ -452,7 +452,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
             val screens = com.pocketgallery.ocr.OcrScreenKeeper.acquire(getApplication())
             val pipeline = Container.createOcrPipeline(engine)
             try {
-                BatchLoop.forEach(images) { photo ->
+                BatchLoop.forEach(images, thermal = Container.thermal) { photo ->
                     try {
                         val status = pipeline.recognizePhoto(photo.id)
                         if (status == OcrStatus.FAILED) failed++ else ok++
@@ -575,6 +575,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                     items = images,
                     workers = workers,
                     dispatcher = Dispatchers.Default,
+                    thermal = Container.thermal,
                     onProgress = { done, total ->
                         compressProgressState.value = CompressProgress(done, total)
                     },

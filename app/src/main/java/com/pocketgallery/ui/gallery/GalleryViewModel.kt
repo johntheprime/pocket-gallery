@@ -494,7 +494,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
             var failed = 0
             val images = repo.photos(ids).filterNot { it.isVideo }
                 .sortedWith(com.pocketgallery.data.ocr.OcrOrder.comparator)
-            val screens = com.pocketgallery.ocr.OcrScreenKeeper.acquire(getApplication())
+            val screens = com.pocketgallery.ocr.OcrScreenKeeper.acquire()
             val pipeline = Container.createOcrPipeline(engine)
             try {
                 BatchLoop.forEach(images, thermal = Container.thermal) { photo ->

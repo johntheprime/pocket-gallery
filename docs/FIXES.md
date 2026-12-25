@@ -1,3 +1,31 @@
+## B52 — OCR kept the display awake and bright past 5 minutes (1.26.3 / 168)
+
+**Symptom.** During a long OCR run the screen stayed awake indefinitely, and
+after the intended five-minute mark the window/system brightness did not drop
+enough to protect the display.
+
+**Root cause.** `OcrScreenKeeper.acquire` held a `SCREEN_DIM_WAKE_LOCK` for the
+whole OCR pass, which kept the display on even in the background and away from
+the Activity's window dimming. In `MainActivity`, the five-minute dim only set
+`screenBrightness = 0.12` while leaving `FLAG_KEEP_SCREEN_ON` set forever, and
+each Activity recreation restarted the five-minute timer. `0.12` also mapped to
+only a modest backlight drop on the device, and the screen never timed out.
+
+**Fix.** Removed the display wake lock from `OcrScreenKeeper` (WorkManager's CPU
+wake lock keeps OCR running with the screen off); it now only tracks active OCR
+and the elapsed streak deadline. `MainActivity` keeps `FLAG_KEEP_SCREEN_ON` for
+at most five minutes from the OCR streak start (`ocrDimRemainingMs`, so
+Activity recreation cannot reset it), then dims the window to `0.01` and clears
+`FLAG_KEEP_SCREEN_ON` so the system can turn the display off. Original window
+brightness is restored when OCR ends. Added `OcrScreenKeeperTest`; release notes
+`v1.26.3.md`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B51 — Semantic indexing stalled while OCR ran or after app restarts (1.26.2 / 167)
 
 **Symptom.** Automatic semantic indexing appeared to stop whenever OCR was

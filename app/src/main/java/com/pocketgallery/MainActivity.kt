@@ -108,15 +108,11 @@ class MainActivity : ComponentActivity() {
 
     private val dimHandler = Handler(Looper.getMainLooper())
     private var originalBrightness: Float? = null
+    private var dimmed = false
     private var dimScheduled = false
     private val dimRunnable = Runnable {
-        if (OcrScreenKeeper.active.value) {
-            val attrs = window.attributes
-            if (originalBrightness == null) originalBrightness = attrs.screenBrightness
-            window.attributes = attrs.apply {
-                screenBrightness = OcrScreenKeeper.DIM_BRIGHTNESS
-            }
-        }
+        dimScheduled = false
+        if (OcrScreenKeeper.active.value) applyOcrDim()
     }
 
     override fun attachBaseContext(base: Context) {
@@ -127,8 +123,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         LocaleManager.init(this)
-        // While OCR runs, keep the display awake; after 5 minutes dim the
-        // window to avoid a static bright screen burning in. Restore on finish.
+        // While OCR runs, keep the display awake for at most 5 minutes; then
+        // dim to minimum and drop FLAG_KEEP_SCREEN_ON so the system can turn
+        // the screen off. Restore brightness when OCR ends.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 OcrScreenKeeper.active.collect { applyOcrScreenState(it) }
@@ -155,20 +152,51 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyOcrScreenState(active: Boolean) {
-        if (active) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            if (!dimScheduled) {
-                dimScheduled = true
-                dimHandler.postDelayed(dimRunnable, OcrScreenKeeper.DIM_AFTER_MS)
-            }
-        } else {
+        if (!active) {
+            restoreAfterOcr()
+            return
+        }
+        val remaining = OcrScreenKeeper.remainingBeforeDimMs()
+        if (dimmed) {
+            // Already past the 5-minute limit (e.g. Activity recreated or
+            // resumed after screen-off): stay dim and never pin the screen awake.
             dimHandler.removeCallbacks(dimRunnable)
             dimScheduled = false
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            originalBrightness?.let { saved ->
-                window.attributes = window.attributes.apply { screenBrightness = saved }
-                originalBrightness = null
+        } else if (remaining <= 0L) {
+            applyOcrDim()
+        } else {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            if (!dimScheduled) {
+                dimScheduled = true
+                dimHandler.postDelayed(dimRunnable, remaining)
             }
+        }
+    }
+
+    /** After the 5-minute OCR grace period: minimum brightness and allow screen-off. */
+    private fun applyOcrDim() {
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (dimmed) return
+        val attrs = window.attributes
+        originalBrightness = attrs.screenBrightness
+        window.attributes = attrs.apply {
+            screenBrightness = OcrScreenKeeper.DIM_BRIGHTNESS
+        }
+        dimmed = true
+    }
+
+    private fun restoreAfterOcr() {
+        dimHandler.removeCallbacks(dimRunnable)
+        dimScheduled = false
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (dimmed) {
+            val saved = originalBrightness
+            window.attributes = window.attributes.apply {
+                screenBrightness = saved ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            }
+            originalBrightness = null
+            dimmed = false
         }
     }
 

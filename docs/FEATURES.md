@@ -1,3 +1,52 @@
+## F89 — OCR low-battery charge warning, automatic OCR stop at 25%, and Advanced battery gate switch (1.27.0 / 171)
+
+**Request.** When phone battery is below 30% and OCR is in process, notify the
+user to charge or else automatic OCR will stop at 25%; add an Advanced setting
+for the phone battery gate.
+
+**Change.**
+- New pure policy `OcrBatteryGate` (`data/ocr/OcrBatteryGate.kt`): unplugged
+  battery `< 30%` returns `WARN_CHARGE`, `<= 25%` returns `STOP_AUTO_OCR`, and
+  `>= 30%` returns `NORMAL`. A connected charger (`EXTRA_PLUGGED` or charging/full
+  status) or unknown level always returns `NORMAL` — plugging in already
+  satisfies "charge". `readSnapshot` reads the sticky `ACTION_BATTERY_CHANGED`
+  broadcast (no runtime permission, no `INTERNET`).
+- `OcrScanWorker` runs a battery monitor coroutine (10s interval, live
+  `ocrBatteryGateEnabled` from DataStore) alongside the stall watchdog:
+  - Below 30% unplugged, posts/updates a charge-reminder notification on a
+    dedicated `ocr-battery` channel (`IMPORTANCE_DEFAULT`, own notification IDs
+    separate from the foreground progress notification so canceling progress
+    never hides alerts). Re-alerts at most once per battery percentage level
+    (`setOnlyAlertOnce` for updates) and auto-dismisses the warning when battery
+    reaches 30% or charging starts.
+  - At 25% or below unplugged, only automatic OCR (`TAG_AUTO` tag) is cancelled
+    via `isCancelled`; manual OCR continues with charge warnings. On battery
+    stop it runs `OcrRecovery.recoverStaleRows()`, zeroes
+    `pendingOcrScanTotal`, cancels progress/warning notifications and posts a
+    "plug in to resume" notification on its own ID.
+  - Pre-start guard: an automatic OCR pass requested while already at/below 25%
+    unplugged does not start work, clears scan total bookkeeping and posts the
+    charge-to-resume notification immediately. Stale battery-stop notifications
+    are cleared whenever a new OCR pass actually starts.
+- `GalleryViewModel.maybeStartAutoOcr` also checks
+  `OcrBatteryGate.blocksAutoStart` before auto-enqueueing, preventing automatic
+  restart loops while battery remains at/below 25% unplugged. Once plugged in
+  (or above 25%), normal auto-OCR triggers resume it.
+- Advanced setting: `AutomationSettings.ocrBatteryGateEnabled` (DataStore
+  `ocr_battery_gate_enabled`, default `true`), new Switch row in Settings →
+  Advanced (above OCR engine) with localized 30%/25% summary;
+  `restoreDefaults()` resets it to `true`.
+- Added `OcrBatteryGateTest` (5 tests covering 30%/25% boundaries, charging,
+  unknown level and gate-switch override). Strings in all four locales
+  (`values/`, `values-en/`, `values-zh-rCN/`, `values-zh-rTW/`); release notes
+  `v1.27.0.md`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## F88 — Object detection benefits and collapsible technical details (1.26.0 / 165)
 
 **Request.** Explain why object detection is useful and what benefits it gives

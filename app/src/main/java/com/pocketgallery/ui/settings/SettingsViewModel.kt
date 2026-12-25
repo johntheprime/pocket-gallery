@@ -245,6 +245,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.settings.setAutoEmbedIndex(enabled) }
     }
 
+    fun setOcrBatteryGateEnabled(enabled: Boolean) {
+        viewModelScope.launch { repo.settings.setOcrBatteryGateEnabled(enabled) }
+    }
+
     fun setLongPressSelect(enabled: Boolean) {
         viewModelScope.launch { repo.settings.setLongPressSelect(enabled) }
     }
@@ -496,6 +500,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             ObjectIndexWorker.cancel(appContext)
             repo.settings.setOcrEngine(OcrEngineChoice.MLKIT)
             repo.settings.setLongPressSelect(true)
+            repo.settings.setOcrBatteryGateEnabled(true)
             repo.settings.setCompressionTargetKb(100)
             repo.settings.setDockTransparencyPercent(50)
             repo.settings.setDockItemStyle(DockItemStyle.ICON_AND_LABEL)

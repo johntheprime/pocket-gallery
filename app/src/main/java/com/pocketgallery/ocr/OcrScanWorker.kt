@@ -15,6 +15,8 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.pocketgallery.Container
 import com.pocketgallery.R
+import com.pocketgallery.data.ocr.OcrBatteryAction
+import com.pocketgallery.data.ocr.OcrBatteryGate
 import com.pocketgallery.data.ocr.OcrEngineChoice
 import com.pocketgallery.data.ocr.OcrPipeline
 import com.pocketgallery.data.ocr.ScanSummary
@@ -35,8 +37,10 @@ import java.util.concurrent.atomic.AtomicLong
  * because status is persisted per photo; the UI reads live progress from the
  * DB (pending count) + the persisted scan total, not from worker state.
  *
- * A watchdog stops the scan if no photo completes for [STALL_TIMEOUT_MS], and
- * the screen keeper holds a wake lock (Activity dims the window after 5 min).
+ * A watchdog stops the scan if no photo completes for [STALL_TIMEOUT_MS].
+ * While OCR runs, the foreground Activity keeps the display on and dims it to
+ * minimum brightness after 5 minutes of user inactivity. The battery gate warns
+ * below 30% (unplugged) and stops automatic OCR at 25%.
  */
 class OcrScanWorker(
     context: Context,
@@ -46,7 +50,21 @@ class OcrScanWorker(
     override suspend fun doWork(): Result {
         val screens = OcrScreenKeeper.acquire()
         val watchdogScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val isAutomatic = TAG_AUTO in tags
+        val batteryStopped = AtomicBoolean(false)
         try {
+            val initialBattery = OcrBatteryGate.readSnapshot(applicationContext)
+            val initialGateOn = Container.settings.automationOnce().ocrBatteryGateEnabled
+            if (isAutomatic && OcrBatteryGate.blocksAutoStart(initialBattery, initialGateOn)) {
+                // Already at/below the stop threshold unplugged: do not burn
+                // battery starting an automatic pass; tell the user to charge.
+                Container.settings.setPendingOcrScanTotal(0)
+                notificationManager().cancel(NOTIFICATION_ID)
+                postBatteryStoppedNotification(initialBattery.percent)
+                return Result.success()
+            }
+            notificationManager().cancel(BATTERY_STOP_NOTIFICATION_ID)
+
             val requested = OcrEngineChoice.fromKey(inputData.getString(KEY_ENGINE))
             val pipeline = Container.createOcrPipeline(requested)
             val total = pipeline.pendingCount()
@@ -70,6 +88,41 @@ class OcrScanWorker(
                     }
                 }
             }
+            val batteryMonitor = watchdogScope.launch {
+                var lastWarnPostedPercent = -1
+                while (isActive) {
+                    val gateOn = runCatching {
+                        Container.settings.automationOnce().ocrBatteryGateEnabled
+                    }.getOrDefault(true)
+                    val snapshot = OcrBatteryGate.readSnapshot(applicationContext)
+                    val action = if (gateOn) OcrBatteryGate.actionFor(snapshot) else OcrBatteryAction.NORMAL
+                    when {
+                        action == OcrBatteryAction.NORMAL -> {
+                            lastWarnPostedPercent = -1
+                            runCatching { notificationManager().cancel(BATTERY_WARN_NOTIFICATION_ID) }
+                        }
+                        action == OcrBatteryAction.WARN_CHARGE ||
+                            (action == OcrBatteryAction.STOP_AUTO_OCR && !isAutomatic) -> {
+                            // Warn for both auto and manual OCR below 30%; only
+                            // automatic OCR is stopped at 25%.
+                            if (lastWarnPostedPercent != snapshot.percent) {
+                                lastWarnPostedPercent = snapshot.percent
+                                runCatching {
+                                    notificationManager().notify(
+                                        BATTERY_WARN_NOTIFICATION_ID,
+                                        batteryWarningNotification(snapshot.percent),
+                                    )
+                                }
+                            }
+                        }
+                        action == OcrBatteryAction.STOP_AUTO_OCR -> {
+                            runCatching { notificationManager().cancel(BATTERY_WARN_NOTIFICATION_ID) }
+                            batteryStopped.compareAndSet(false, true)
+                        }
+                    }
+                    delay(BATTERY_CHECK_MS)
+                }
+            }
             val summary = pipeline.scanAll(
                 onProgress = { done, t ->
                     lastProgressAt.set(System.currentTimeMillis())
@@ -82,23 +135,36 @@ class OcrScanWorker(
                         }
                     }
                 },
-                isCancelled = { isStopped || stalled.get() },
+                isCancelled = { isStopped || stalled.get() || batteryStopped.get() },
                 onCooling = { lastProgressAt.set(System.currentTimeMillis()) },
             )
             watchdog.cancel()
+            batteryMonitor.cancel()
             val wasStalled = stalled.get() || summary.stalled
+            if (batteryStopped.get() && isAutomatic) {
+                // Battery gate stopped automatic OCR: return RUNNING rows to
+                // NOT_RUN, clear progress bookkeeping and prompt to charge.
+                OcrRecovery.recoverStaleRows()
+                Container.settings.setPendingOcrScanTotal(0)
+                notificationManager().cancel(NOTIFICATION_ID)
+                notificationManager().cancel(BATTERY_WARN_NOTIFICATION_ID)
+                postBatteryStoppedNotification(OcrBatteryGate.readSnapshot(applicationContext).percent)
+                return Result.success()
+            }
             if (isStopped || wasStalled) {
                 // User cancelled or the scan stalled: drop the foreground
                 // notification and bookkeeping; RUNNING rows return to NOT_RUN
                 // so the next scan starts from the newest pending photos.
                 OcrRecovery.recoverStaleRows()
                 notificationManager().cancel(NOTIFICATION_ID)
+                notificationManager().cancel(BATTERY_WARN_NOTIFICATION_ID)
                 if (wasStalled) {
                     notificationManager().notify(NOTIFICATION_ID, stalledNotification())
                 }
                 return Result.success()
             }
             Container.settings.setPendingOcrScanTotal(0)
+            notificationManager().cancel(BATTERY_WARN_NOTIFICATION_ID)
             notificationManager().notify(
                 NOTIFICATION_ID,
                 doneNotification(summary),
@@ -172,6 +238,60 @@ class OcrScanWorker(
             .build()
     }
 
+    private fun batteryWarningNotification(percent: Int): Notification {
+        ensureBatteryChannel()
+        val safePercent = percent.coerceIn(0, 100)
+        return NotificationCompat.Builder(applicationContext, CHANNEL_BATTERY_ID)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle(applicationContext.getString(R.string.notif_ocr_battery_warn_title))
+            .setContentText(
+                applicationContext.getString(
+                    R.string.notif_ocr_battery_warn_body,
+                    safePercent,
+                    OcrBatteryGate.WARN_PERCENT,
+                    OcrBatteryGate.STOP_PERCENT,
+                ),
+            )
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .build()
+    }
+
+    private fun batteryStoppedNotification(percent: Int): Notification {
+        ensureBatteryChannel()
+        val safePercent = percent.coerceIn(0, 100)
+        return NotificationCompat.Builder(applicationContext, CHANNEL_BATTERY_ID)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle(applicationContext.getString(R.string.notif_ocr_battery_stopped_title))
+            .setContentText(
+                applicationContext.getString(
+                    R.string.notif_ocr_battery_stopped_body,
+                    safePercent,
+                ),
+            )
+            .setAutoCancel(true)
+            .build()
+    }
+
+    private fun postBatteryStoppedNotification(percent: Int) {
+        runCatching {
+            notificationManager().notify(BATTERY_STOP_NOTIFICATION_ID, batteryStoppedNotification(percent))
+        }
+    }
+
+    private fun ensureBatteryChannel() {
+        val manager = notificationManager()
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_BATTERY_ID,
+                    applicationContext.getString(R.string.notif_channel_ocr_battery),
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ),
+            )
+        }
+    }
+
     private fun ensureChannel() {
         val manager = notificationManager()
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
@@ -191,7 +311,10 @@ class OcrScanWorker(
     companion object {
         const val UNIQUE_WORK = "ocr-scan"
         const val NOTIFICATION_ID = 4711
+        const val BATTERY_WARN_NOTIFICATION_ID = 4721
+        const val BATTERY_STOP_NOTIFICATION_ID = 4722
         const val CHANNEL_ID = "scan"
+        const val CHANNEL_BATTERY_ID = "ocr-battery"
         const val KEY_DONE = "done"
         const val KEY_TOTAL = "total"
         const val KEY_WITH_TEXT = "withText"
@@ -202,6 +325,7 @@ class OcrScanWorker(
         const val TAG_AUTO = "auto-ocr"
         private const val PROGRESS_STEP = 5
         private const val WATCHDOG_CHECK_MS = 10_000L
+        private const val BATTERY_CHECK_MS = 10_000L
         private const val STALL_TIMEOUT_MS = OcrPipeline.STALL_TIMEOUT_MS
 
         /**

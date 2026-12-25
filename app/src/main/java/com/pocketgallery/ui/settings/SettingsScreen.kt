@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Compress
@@ -107,6 +108,7 @@ import com.pocketgallery.R
 import com.pocketgallery.data.compress.OriginalsSummary
 import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.data.ocr.OcrBatchAdvice
+import com.pocketgallery.data.ocr.OcrBatteryGate
 import com.pocketgallery.data.ocr.OcrEngineChoice
 import com.pocketgallery.data.ocr.OcrEngines
 import com.pocketgallery.data.ocr.PaddleModelInfo
@@ -457,6 +459,22 @@ fun SettingsScreen(
                                 Switch(
                                     checked = state.longPressSelect,
                                     onCheckedChange = vm::setLongPressSelect,
+                                )
+                            },
+                            dividerAbove = true,
+                        )
+                        SettingsRow(
+                            icon = Icons.Default.BatteryChargingFull,
+                            title = stringResource(R.string.settings_ocr_battery_gate_title),
+                            subtitle = stringResource(
+                                R.string.settings_ocr_battery_gate_summary,
+                                OcrBatteryGate.WARN_PERCENT,
+                                OcrBatteryGate.STOP_PERCENT,
+                            ),
+                            trailing = {
+                                Switch(
+                                    checked = state.automation.ocrBatteryGateEnabled,
+                                    onCheckedChange = vm::setOcrBatteryGateEnabled,
                                 )
                             },
                             dividerAbove = true,

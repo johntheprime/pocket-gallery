@@ -124,6 +124,13 @@
     <string name="selection_compress_cancelled">Compression cancelled</string>
     <string name="settings_auto_ocr_title">Automatic OCR</string>
     <string name="settings_auto_ocr_summary">Starts OCR immediately when turned on; turning it off stops automatic OCR. Tap the status strip to view progress or cancel</string>
+    <string name="settings_ocr_battery_gate_title">Automatic OCR battery gate</string>
+    <string name="settings_ocr_battery_gate_summary">Warn to charge below %1$d%% battery; pause automatic OCR at %2$d%% until charging. Manual OCR keeps running.</string>
+    <string name="notif_channel_ocr_battery">OCR battery protection</string>
+    <string name="notif_ocr_battery_warn_title">Low battery — please charge</string>
+    <string name="notif_ocr_battery_warn_body">Battery is at %1$d%% (below %2$d%%). Plug in the charger, or automatic OCR will stop at %3$d%%.</string>
+    <string name="notif_ocr_battery_stopped_title">Automatic OCR paused — low battery</string>
+    <string name="notif_ocr_battery_stopped_body">Battery dropped to %1$d%%. Automatic OCR stopped to protect the battery; plug in to charge to resume.</string>
 
     <!-- Viewer bottom-bar order -->
 

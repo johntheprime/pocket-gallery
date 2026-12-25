@@ -535,7 +535,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun rebuildEmbeddingIndex() {
         viewModelScope.launch {
             repo.clearEmbeddingIndex()
-            EmbeddingIndexWorker.enqueue(getApplication())
+            // Explicit rebuild must stop any old pass and start immediately
+            // rather than keeping a backed-off/queued request.
+            EmbeddingIndexWorker.enqueueReplace(getApplication())
         }
     }
 

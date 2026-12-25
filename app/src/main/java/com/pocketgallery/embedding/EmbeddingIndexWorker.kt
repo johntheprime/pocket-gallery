@@ -10,12 +10,15 @@ import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.pocketgallery.Container
 import com.pocketgallery.R
 import com.pocketgallery.data.embedding.EmbedSummary
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Background embedding indexer (semantic / natural-language image search).
@@ -135,10 +138,25 @@ class EmbeddingIndexWorker(
         const val KEY_FAILED = "failed"
         private const val PROGRESS_STEP = 10
 
-        fun enqueue(context: Context) {
-            WorkManager.getInstance(context).enqueueUniqueWork(
+        /**
+         * Ensures a runnable semantic-index pass exists. Leaves a currently
+         * running pass alone; otherwise replaces queued work with a fresh
+         * immediate request. This clears WorkManager's exponential retry backoff
+         * accumulated when the process was killed/swiped away mid-pass — KEEP
+         * would preserve that backed-off request and leave pending photos idle
+         * for hours (even while OCR is running).
+         */
+        suspend fun enqueue(context: Context) {
+            val workManager = WorkManager.getInstance(context)
+            val states = withContext(Dispatchers.IO) {
+                runCatching {
+                    workManager.getWorkInfosForUniqueWork(UNIQUE_WORK).get()
+                }.getOrDefault(emptyList()).map { it.state }
+            }
+            if (!shouldStartEmbeddingPass(states)) return
+            workManager.enqueueUniqueWork(
                 UNIQUE_WORK,
-                ExistingWorkPolicy.KEEP,
+                ExistingWorkPolicy.REPLACE,
                 OneTimeWorkRequestBuilder<EmbeddingIndexWorker>().build(),
             )
         }
@@ -158,3 +176,15 @@ class EmbeddingIndexWorker(
         }
     }
 }
+
+/** True only while the worker is actually running; queued/backed-off work is not progress. */
+internal fun isEmbeddingWorkRunning(state: WorkInfo.State): Boolean =
+    state == WorkInfo.State.RUNNING
+
+/**
+ * A semantic-index request should be queued unless a pass is already running.
+ * ENQUEUED work is replaced (not kept) so WorkManager retry backoff from an
+ * interrupted process cannot park indexing for hours.
+ */
+internal fun shouldStartEmbeddingPass(states: List<WorkInfo.State>): Boolean =
+    states.none { isEmbeddingWorkRunning(it) }

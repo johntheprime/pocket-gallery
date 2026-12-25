@@ -99,7 +99,10 @@ abstract class PhotoObjectDao {
         WHERE p.backupOfPhotoId IS NULL
           AND p.isVideo = 0
           AND p.ocrStatus IN ('DONE', 'WATERMARK_ONLY')
-          AND p.styleTag != 'HEAVY_TEXT'
+          AND (
+              :heavyLines <= 0
+              OR (SELECT COUNT(*) FROM ocr_lines l WHERE l.photoId = p.id) < :heavyLines
+          )
           AND NOT EXISTS (
               SELECT 1 FROM photo_object_scans s
               WHERE s.photoId = p.id
@@ -116,6 +119,7 @@ abstract class PhotoObjectDao {
     abstract suspend fun pendingPhotoIds(
         detectorVersion: String,
         maxAttempts: Int,
+        heavyLines: Int,
         limit: Int,
         offset: Int,
     ): List<Long>
@@ -126,7 +130,10 @@ abstract class PhotoObjectDao {
         WHERE p.backupOfPhotoId IS NULL
           AND p.isVideo = 0
           AND p.ocrStatus IN ('DONE', 'WATERMARK_ONLY')
-          AND p.styleTag != 'HEAVY_TEXT'
+          AND (
+              :heavyLines <= 0
+              OR (SELECT COUNT(*) FROM ocr_lines l WHERE l.photoId = p.id) < :heavyLines
+          )
           AND NOT EXISTS (
               SELECT 1 FROM photo_object_scans s
               WHERE s.photoId = p.id
@@ -138,7 +145,7 @@ abstract class PhotoObjectDao {
           )
         """,
     )
-    abstract suspend fun pendingCount(detectorVersion: String, maxAttempts: Int): Int
+    abstract suspend fun pendingCount(detectorVersion: String, maxAttempts: Int, heavyLines: Int): Int
 
     @Query(
         """
@@ -146,7 +153,10 @@ abstract class PhotoObjectDao {
         WHERE p.backupOfPhotoId IS NULL
           AND p.isVideo = 0
           AND p.ocrStatus IN ('DONE', 'WATERMARK_ONLY')
-          AND p.styleTag != 'HEAVY_TEXT'
+          AND (
+              :heavyLines <= 0
+              OR (SELECT COUNT(*) FROM ocr_lines l WHERE l.photoId = p.id) < :heavyLines
+          )
           AND NOT EXISTS (
               SELECT 1 FROM photo_object_scans s
               WHERE s.photoId = p.id
@@ -158,7 +168,7 @@ abstract class PhotoObjectDao {
           )
         """,
     )
-    abstract fun observePendingCount(detectorVersion: String, maxAttempts: Int): Flow<Int>
+    abstract fun observePendingCount(detectorVersion: String, maxAttempts: Int, heavyLines: Int): Flow<Int>
 
     /** Images whose OCR pass has not finished (NOT_RUN / RUNNING / FAILED). */
     @Query(
@@ -188,10 +198,13 @@ abstract class PhotoObjectDao {
         WHERE p.backupOfPhotoId IS NULL
           AND p.isVideo = 0
           AND p.ocrStatus IN ('DONE', 'WATERMARK_ONLY')
-          AND p.styleTag != 'HEAVY_TEXT'
+          AND (
+              :heavyLines <= 0
+              OR (SELECT COUNT(*) FROM ocr_lines l WHERE l.photoId = p.id) < :heavyLines
+          )
         """,
     )
-    abstract fun observeEligibleCount(): Flow<Int>
+    abstract fun observeEligibleCount(heavyLines: Int): Flow<Int>
 
     @Query(
         """
@@ -199,10 +212,13 @@ abstract class PhotoObjectDao {
         WHERE p.backupOfPhotoId IS NULL
           AND p.isVideo = 0
           AND p.ocrStatus IN ('DONE', 'WATERMARK_ONLY')
-          AND p.styleTag != 'HEAVY_TEXT'
+          AND (
+              :heavyLines <= 0
+              OR (SELECT COUNT(*) FROM ocr_lines l WHERE l.photoId = p.id) < :heavyLines
+          )
         """,
     )
-    abstract suspend fun eligibleCount(): Int
+    abstract suspend fun eligibleCount(heavyLines: Int): Int
 
     /** OCR-finished heavy-text images automatically skipped by object scans. */
     @Query(
@@ -211,10 +227,11 @@ abstract class PhotoObjectDao {
         WHERE p.backupOfPhotoId IS NULL
           AND p.isVideo = 0
           AND p.ocrStatus IN ('DONE', 'WATERMARK_ONLY')
-          AND p.styleTag = 'HEAVY_TEXT'
+          AND :heavyLines > 0
+          AND (SELECT COUNT(*) FROM ocr_lines l WHERE l.photoId = p.id) >= :heavyLines
         """,
     )
-    abstract fun observeHeavyTextCount(): Flow<Int>
+    abstract fun observeHeavyTextCount(heavyLines: Int): Flow<Int>
 
     @Query(
         """
@@ -222,10 +239,11 @@ abstract class PhotoObjectDao {
         WHERE p.backupOfPhotoId IS NULL
           AND p.isVideo = 0
           AND p.ocrStatus IN ('DONE', 'WATERMARK_ONLY')
-          AND p.styleTag = 'HEAVY_TEXT'
+          AND :heavyLines > 0
+          AND (SELECT COUNT(*) FROM ocr_lines l WHERE l.photoId = p.id) >= :heavyLines
         """,
     )
-    abstract suspend fun heavyTextCount(): Int
+    abstract suspend fun heavyTextCount(heavyLines: Int): Int
 
     @Query("SELECT DISTINCT label FROM photo_objects WHERE detectorVersion = :detectorVersion")
     abstract suspend fun distinctLabels(detectorVersion: String): List<String>

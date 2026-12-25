@@ -24,6 +24,7 @@ import com.pocketgallery.data.search.SearchSections
 import com.pocketgallery.data.settings.SettingsStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +33,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicInteger
@@ -386,23 +389,35 @@ class GalleryRepository(
             EmbeddingRetry.MAX_ATTEMPTS,
         )
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun observePendingObjectCount(detectorVersion: String): Flow<Int> =
-        objectDao.observePendingCount(detectorVersion, ObjectDetectionPipeline.MAX_ATTEMPTS)
+        settings.objectHeavyTextLines.flatMapLatest { heavyLines ->
+            objectDao.observePendingCount(
+                detectorVersion,
+                ObjectDetectionPipeline.MAX_ATTEMPTS,
+                heavyLines,
+            )
+        }
 
     /** Live OCR-eligibility counts for automatic object detection. */
-    fun observeObjectEligibility(): Flow<ObjectEligibilitySummary> = combine(
-        objectDao.observeNeedsOcrCount(),
-        objectDao.observeEligibleCount(),
-        objectDao.observeHeavyTextCount(),
-    ) { needsOcr, eligible, heavyText ->
-        ObjectEligibilitySummary(needsOcr, eligible, heavyText)
-    }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeObjectEligibility(): Flow<ObjectEligibilitySummary> =
+        settings.objectHeavyTextLines.flatMapLatest { heavyLines ->
+            combine(
+                objectDao.observeNeedsOcrCount(),
+                objectDao.observeEligibleCount(heavyLines),
+                objectDao.observeHeavyTextCount(heavyLines),
+            ) { needsOcr, eligible, heavyText ->
+                ObjectEligibilitySummary(needsOcr, eligible, heavyText)
+            }
+        }
 
     suspend fun objectEligibility(): ObjectEligibilitySummary = withContext(Dispatchers.IO) {
+        val heavyLines = settings.objectHeavyTextLines.first()
         ObjectEligibilitySummary(
             needsOcr = objectDao.needsOcrCount(),
-            eligible = objectDao.eligibleCount(),
-            heavyText = objectDao.heavyTextCount(),
+            eligible = objectDao.eligibleCount(heavyLines),
+            heavyText = objectDao.heavyTextCount(heavyLines),
         )
     }
 

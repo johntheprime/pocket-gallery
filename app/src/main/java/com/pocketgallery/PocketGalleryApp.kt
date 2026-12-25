@@ -101,6 +101,7 @@ object Container {
             yoloDetector,
             db.photoDao(),
             db.photoObjectDao(),
+            settings,
             thermal = thermal,
         )
     }

@@ -20,6 +20,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -27,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,6 +45,7 @@ import com.pocketgallery.ui.common.AppAlertDialog
 import com.pocketgallery.ui.common.Format
 import com.pocketgallery.ui.common.SettingsRow
 import com.pocketgallery.ui.common.TrailingChevron
+import kotlin.math.roundToInt
 
 /**
  * Advanced rows + import/reset sheets for the two replaceable models
@@ -134,6 +137,8 @@ fun ObjectModelRow(
     val objectActive by vm.objectActive.collectAsState()
     val ocrActive by vm.ocrActive.collectAsState()
     val eligibility by vm.objectEligibility.collectAsState()
+    val heavyLines by vm.objectHeavyTextLines.collectAsState()
+    var heavyDraft by remember(heavyLines) { mutableFloatStateOf(heavyLines.toFloat()) }
     var sheet by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -207,6 +212,38 @@ fun ObjectModelRow(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                                val snapped = heavyDraft.roundToInt()
+                                Text(
+                                    if (snapped == 0) {
+                                        stringResource(R.string.settings_yolo_heavy_threshold_off)
+                                    } else {
+                                        stringResource(
+                                            R.string.settings_yolo_heavy_threshold_lines,
+                                            snapped,
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Slider(
+                                    value = heavyDraft,
+                                    onValueChange = { heavyDraft = it },
+                                    onValueChangeFinished = {
+                                        val value = heavyDraft.roundToInt()
+                                        heavyDraft = value.toFloat()
+                                        vm.setObjectHeavyTextLines(value)
+                                    },
+                                    valueRange = 0f..10f,
+                                    steps = 9,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Text(
+                                    stringResource(R.string.settings_yolo_heavy_threshold_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             if (eligibility.needsOcr > 0) {
                                 Text(
                                     if (ocrActive) {

@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import com.pocketgallery.data.media.OriginalsAlbum
+import com.pocketgallery.data.detection.ObjectHeavyText
 import com.pocketgallery.data.ocr.OcrEngineChoice
 import com.pocketgallery.data.ocr.OcrEngines
 import com.pocketgallery.data.search.SearchHistory
@@ -55,6 +56,7 @@ class SettingsStore(private val context: Context) {
         val PENDING_OCR_TOTAL = longPreferencesKey("pending_ocr_scan_total")
         val PENDING_EMBED_TOTAL = longPreferencesKey("pending_embed_scan_total")
         val PENDING_OBJECT_TOTAL = longPreferencesKey("pending_object_scan_total")
+        val OBJECT_HEAVY_TEXT_LINES = intPreferencesKey("object_heavy_text_lines")
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
         val AUTO_OCR = booleanPreferencesKey("auto_ocr")
         val AUTO_EMBED_INDEX = booleanPreferencesKey("auto_embed_index")
@@ -140,6 +142,23 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setPendingObjectScanTotal(total: Long) {
         context.dataStore.edit { it[Keys.PENDING_OBJECT_TOTAL] = total.coerceAtLeast(0) }
+    }
+
+    /**
+     * OCR line count at or above which automatic object detection skips a
+     * photo as heavy-text. 0 disables the skip; default stays 3 lines.
+     */
+    val objectHeavyTextLines: Flow<Int> =
+        context.dataStore.data.map { prefs ->
+            ObjectHeavyText.sanitize(
+                prefs[Keys.OBJECT_HEAVY_TEXT_LINES] ?: ObjectHeavyText.DEFAULT_LINES,
+            )
+        }
+
+    suspend fun setObjectHeavyTextLines(lines: Int) {
+        context.dataStore.edit {
+            it[Keys.OBJECT_HEAVY_TEXT_LINES] = ObjectHeavyText.sanitize(lines)
+        }
     }
 
     /** Gallery grid density (columns per row): 3, 4 or 8. */

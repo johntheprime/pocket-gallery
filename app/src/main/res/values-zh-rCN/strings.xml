@@ -473,6 +473,9 @@
     <string name="settings_yolo_run_ocr">运行 OCR</string>
     <string name="settings_yolo_ocr_started">已加入 OCR 队列，OCR 完成后会自动开始物体检测</string>
     <string name="settings_yolo_heavy_skipped">已自动跳过 %1$s 张文字较多的照片（可手动选择后强制检测）。</string>
+    <string name="settings_yolo_heavy_threshold_off">文字较多判定：关闭（检测所有已完成 OCR 的照片）</string>
+    <string name="settings_yolo_heavy_threshold_lines">文字较多判定：≥ %1$d 行 OCR 文字</string>
+    <string name="settings_yolo_heavy_threshold_hint">达到或超过该 OCR 行数的照片会被自动检测跳过；手动选择仍可强制检测。</string>
     <string name="settings_yolo_ocr_first">需要先对 %1$s 张照片运行 OCR，才能自动检测物体</string>
     <string name="settings_yolo_start_skipping_ocr">已开始检测；%1$s 张未完成 OCR 的照片会被跳过，请先运行 OCR 以纳入它们</string>
     <string name="settings_yolo_no_eligible">没有符合自动物体检测条件的照片</string>

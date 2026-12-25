@@ -325,6 +325,10 @@ class OcrPipeline(
                 },
             )
         }
+        // Every engine writes through this method. An empty result (zero kept
+        // lines, whether from no text at all or watermark filtering) still
+        // completes OCR as WATERMARK_ONLY so object detection can treat the
+        // photo as OCR-ready.
         val status = if (kept.isEmpty()) OcrStatus.WATERMARK_ONLY else OcrStatus.DONE
         photoDao.setOcrStatus(listOf(photoId), status.name)
         photoDao.setStyle(photoId, styleFor(kept.size, rawCount, photo))

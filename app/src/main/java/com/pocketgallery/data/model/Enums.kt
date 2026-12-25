@@ -4,8 +4,11 @@ package com.pocketgallery.data.model
  * OCR lifecycle of a photo row.
  *
  * [WATERMARK_ONLY] means OCR ran, every line was filtered out by the watermark
- * filter (date/time stamps, short corner text, ...), so the photo has no
- * meaningful text. It is terminal, like [DONE].
+ * filter (date/time stamps, short corner text, ...), or the engine returned no
+ * lines at all, so the photo has no meaningful text. It is terminal, like
+ * [DONE]. Every engine (ML Kit, PaddleOCR, MIUI) persists its result through
+ * the shared pipeline, so no-text photos always finish as WATERMARK_ONLY and
+ * count as OCR-complete.
  */
 enum class OcrStatus {
     NOT_RUN,
@@ -14,6 +17,9 @@ enum class OcrStatus {
     WATERMARK_ONLY,
     FAILED,
     ;
+
+    /** True when OCR has finished and will not be retried by the queue. */
+    val isComplete: Boolean get() = this == DONE || this == WATERMARK_ONLY
 
     companion object {
         fun from(name: String?): OcrStatus = entries.firstOrNull { it.name == name } ?: NOT_RUN

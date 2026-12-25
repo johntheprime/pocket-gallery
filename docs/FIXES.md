@@ -1,3 +1,34 @@
+## B49 — Object detection could run without OCR; manual selection ignored OCR status (1.23.1 / 162)
+
+**Symptom.** Manual selection “Detect objects” processed photos that had never
+been OCR'd, and importing a YOLO model could start automatic detection while
+other photos still needed OCR without telling the user to run OCR first.
+
+**Root cause.** `ObjectDetectionPipeline.scanSelected` only filtered videos and
+backups, deliberately bypassing OCR status; `GalleryViewModel` started manual
+selection scans without checking `ocrStatus`, the Gallery auto-start and YOLO
+import paths enqueued the object worker whenever any eligible photo existed and
+did not surface the OCR-first requirement, and `startObjectIndexing` could start
+without explaining skipped un-OCR'd photos.
+
+**Fix.** Added `OcrStatus.isComplete` (`DONE`/`WATERMARK_ONLY`) as the single
+completion rule, matching the shared `OcrPipeline.writeResult` path where every
+engine — ML Kit, PaddleOCR and MIUI — persists no-text results as terminal
+`WATERMARK_ONLY`. `scanSelected` and `scanPhoto` skip non-complete OCR rows;
+Gallery manual selection filters ready photos, keeps the selection and tells
+the user to run OCR when none are ready, and reports skipped photos otherwise.
+Automatic background detection waits until `needsOcr == 0`; YOLO import cancels
+the worker and directs the user to OCR first when photos need it; settings
+starts warn how many un-OCR'd photos are skipped. Auto hint and messages updated
+in all four locales; added `OcrStatusCompletionTest` and release notes
+`v1.23.1.md`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B48 — Object-detection notifications missing; scan had no progress/control (1.21.1 / 159)
 
 **Symptom.** The user never saw the “Detecting objects in photos…”

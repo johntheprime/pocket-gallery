@@ -1,3 +1,41 @@
+## F83 — Combined compression conditions and redesigned Compress hub (1.21.0 / 158)
+
+**Request.** Compressing by text amount, month or folder only worked one
+condition at a time; combine all three into flexible batches and extensively
+polish the Compress UI/UX.
+
+**Change.**
+- Added `CompressFilter` / `CompressBatch` plus shared `CompressGroups`
+  month/folder key helpers: text minimum, selected months and selected folders
+  intersect (a photo must match every active condition), while multiple months
+  or folders within one dimension are alternatives. `CompressFilterTest`
+  covers empty filters, intersection, multi-select alternatives, thresholds
+  and toggling.
+- `CompressViewModel` now holds the combined filter (defaulting to the
+  persisted text threshold), derives `matched` photos, prunes month/folder keys
+  that disappear after a run so stale keys cannot pin an empty batch, and
+  exposes `setCharsFilter`, `toggleMonthFilter`, `toggleFolderFilter`,
+  `resetFilter` and `requestCompressMatched`.
+- Rebuilt the Compress hub UI with a single combined-conditions card: text
+  amount radio chips, multi-select month and folder chips with counts, active
+  row summaries, a Reset action, a live match footer and a 44 dp animated
+  selected/check state for every chip. The overview card now reflects the
+  matched batch (title, condition summary or recommended note, Now → After
+  estimate, primary compress action and optional "all eligible" fallback);
+  empty matches explain how to recover. Split the former oversized screen into
+  `CompressScreen.kt`, `CompressCards.kt`, `CompressConditions.kt` and
+  `CompressOriginals.kt`, each under 500 lines.
+- Added/updated strings in all four locales, updated both READMEs, added
+  `.github/release-notes/v1.21.0.md`, and updated the interactive UX prototype
+  to match the combined-filter screen. Version bumped to 1.21.0 (158).
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+On-device verification pending.
+
+**Commit.** `PENDING`
+
+---
+
 ## F82 — Replaceable MobileCLIP / YOLO models and object-aware search (1.20.0 / 157)
 
 **Request.** Follow the hybrid multi-signal architecture: keep MobileCLIP for

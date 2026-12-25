@@ -170,29 +170,33 @@ html[data-theme="dark"] .dock{border-color:rgba(255,255,255,.14);box-shadow:0 16
 .hub-card .text-btn{display:flex;margin:6px auto 0}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 0;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
-.chip{flex:none;height:34px;padding:0 13px;border-radius:10px;border:1px solid var(--outline);background:transparent;color:var(--on-surface);font-size:12.5px;font-weight:550;cursor:pointer}
-.chip.on{background:var(--primary-container);border-color:transparent;color:var(--on-primary-container);font-weight:650}
-.seg{display:flex;gap:3px;padding:3px;margin:12px;border-radius:14px;background:color-mix(in srgb, var(--surface-2) 75%, transparent)}
-.seg-btn{flex:1;height:38px;border:0;border-radius:11px;background:transparent;color:var(--on-surface-2);font-size:13px;font-weight:500;cursor:pointer}
-.seg-btn.on{background:var(--surface);color:var(--primary);font-weight:650;box-shadow:var(--shadow-1)}
-.seg-body{border-top:1px solid var(--surface-2)}
-.opt-body{padding:16px}
-.list-hdr{padding:12px 16px 4px}
-.opt-head{display:flex;align-items:center;gap:13px}
-.opt-head .ot{flex:1;font-size:15px;font-weight:500}
-.opt-head .ov{font-size:12.5px;font-weight:650;color:var(--primary);white-space:nowrap}
+.chip{flex:none;height:40px;padding:0 13px;border-radius:13px;border:1px solid var(--outline);background:transparent;color:var(--on-surface);font-size:12.5px;font-weight:550;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:background .16s,border-color .16s,color .16s}
+.chip.on{background:var(--primary-container);border-color:color-mix(in srgb,var(--primary) 35%,transparent);color:var(--on-primary-container);font-weight:650}
+.chip .ck{color:var(--primary);display:inline-flex}
+.cond-head{display:flex;align-items:center;gap:10px;padding:12px 8px 10px 16px}
+.cond-head .ctile{width:32px;height:32px;border-radius:10px;background:var(--primary-container);color:var(--on-primary-container)}
+.cond-head .cmain{flex:1;min-width:0}
+.cond-head .ct{font-size:15px;font-weight:650}
+.cond-head .cn{font-size:11.5px;line-height:1.4;color:var(--on-surface-2);margin-top:1px}
+.cond-reset{flex:none;border:0;background:transparent;color:var(--primary);font-size:12.5px;font-weight:650;padding:9px 10px;border-radius:12px;cursor:pointer}
+.cond-block{padding:12px 16px;border-top:1px solid var(--surface-2)}
+.cond-label{display:flex;align-items:center;gap:8px}
+.cond-label .ci{color:var(--on-surface-2);display:grid;place-items:center}
+.cond-label .ci.on{color:var(--primary)}
+.cond-label .cl{flex:1;font-size:15px;font-weight:500}
+.cond-label .cv{font-size:12.5px;font-weight:650;color:var(--on-surface-2);white-space:nowrap;max-width:55%;overflow:hidden;text-overflow:ellipsis}
+.cond-label .cv.on{color:var(--primary)}
+.cond-note{font-size:11px;color:var(--on-surface-2);margin-top:8px}
+.cond-foot{display:flex;align-items:center;gap:8px;padding:12px 16px;background:color-mix(in srgb,var(--surface-2) 55%,transparent);border-top:1px solid var(--surface-2);font-size:11.5px;font-weight:600}
+.cond-foot .fi{color:var(--primary);display:grid;place-items:center}
+.cond-foot.off{color:var(--on-surface-2)}
+.cond-foot.off .fi{color:var(--on-surface-2)}
 .group-hdr{display:flex;align-items:center;gap:13px;padding:12px 16px;cursor:pointer;user-select:none;min-height:62px}
 .group-hdr h4{margin:0;font-size:15px;font-weight:500}
 .group-hdr .gsub{font-size:12px;color:var(--on-surface-2);margin-top:2px}
 .group-hdr .grow{flex:1;min-width:0}
 .group-hdr .chev{color:var(--on-surface-3);flex:none}
-.grow-row{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;border-top:1px solid var(--surface-2)}
-.grow-row .gm{flex:1;min-width:0}
-.grow-row .gt{font-size:14px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.grow-row .gp{font-size:10.5px;color:var(--on-surface-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
-.grow-row .gs{font-size:11px;color:var(--on-surface-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-.gbtn{flex:none;height:38px;padding:0 14px;border-radius:19px;border:0;background:var(--secondary-container);color:var(--on-secondary-container);font-size:13px;font-weight:650;cursor:pointer}
-.gbtn:active{transform:scale(.96)}
+
 .progress-card .pt{display:flex;align-items:center;gap:12px}
 .progress-card .pt h3{margin:0;font-size:17px;font-weight:650}
 .progress-card .pct{font-size:12px;color:var(--on-surface-2);margin-top:2px}
@@ -490,7 +494,7 @@ function freshState() {
     selectMode: false,
     dragPaint: null,
     compress: {
-      chars: 100, mode: 'text',
+      chars: 100, months: [], folders: [],
       running: null, finished: null, timer: null,
       originals: photos.filter(p => p.backup).map(p => ({ id: p.backupId, photoId: p.id }))
     },
@@ -506,7 +510,17 @@ function freshState() {
 const isImage = (p) => true;
 const targetKb = () => S.settings.target || 100;
 const eligible = () => S.photos.filter(p => !p.compressed && p.sizeKb > targetKb());
-const recommended = () => eligible().filter(p => (p.ocr || '').length >= S.compress.chars);
+const monthKeyOf = (p) => `${p.year}-${String(p.month).padStart(2,'0')}`;
+const folderKeyOf = (p) => `${p.folder}|${p.path}`;
+const compressMatches = () => {
+  const f = S.compress;
+  return eligible().filter(p => {
+    if (f.chars != null && (p.ocr || '').length < f.chars) return false;
+    if (f.months.length && !f.months.includes(monthKeyOf(p))) return false;
+    if (f.folders.length && !f.folders.includes(folderKeyOf(p))) return false;
+    return true;
+  });
+};
 const estimate = (list) => {
   const target = targetKb();
   const imgs = list.filter(p => !p.compressed && p.sizeKb > target);
@@ -517,7 +531,7 @@ const estimate = (list) => {
 const monthGroups = () => {
   const map = new Map();
   eligible().forEach(p => {
-    const k = `${p.year}-${String(p.month).padStart(2,'0')}`;
+    const k = monthKeyOf(p);
     if (!map.has(k)) map.set(k, { key: k, year: p.year, month: p.month, photos: [] });
     map.get(k).photos.push(p);
   });
@@ -526,7 +540,7 @@ const monthGroups = () => {
 const folderGroups = () => {
   const map = new Map();
   eligible().forEach(p => {
-    const k = `${p.folder}|${p.path}`;
+    const k = folderKeyOf(p);
     if (!map.has(k)) map.set(k, { key: k, folder: p.folder, path: p.path.replace(/\/$/,''), photos: [] });
     map.get(k).photos.push(p);
   });
@@ -798,12 +812,28 @@ function dockHtml(active) {
 function compressScreen(pushed) {
   const c = S.compress;
   const cand = eligible();
-  const rec = recommended();
-  const st = estimate(rec.length ? rec : cand);
+  const matched = compressMatches();
+  const st = estimate(matched);
   const running = c.running;
   const months = monthGroups();
   const folders = folderGroups();
   const target = S.settings.target || 100;
+  const isDefault = c.chars === 100 && !c.months.length && !c.folders.length;
+  const monthLabel = (g) => `${String(g.month).padStart(2, '0')}/${g.year}`;
+  const folderCounts = {};
+  folders.forEach(g => folderCounts[g.folder] = (folderCounts[g.folder] || 0) + 1);
+  const folderLabel = (g) => folderCounts[g.folder] > 1 ? `${g.folder} · ${g.path}` : g.folder;
+  const summaryParts = [];
+  if (c.chars != null) summaryParts.push(`≥ ${fmtCount(c.chars)} characters`);
+  if (c.months.length === 1) {
+    const g = months.find(x => x.key === c.months[0]);
+    if (g) summaryParts.push(monthLabel(g));
+  } else if (c.months.length > 1) summaryParts.push(`${fmtCount(c.months.length)} months`);
+  if (c.folders.length === 1) {
+    const g = folders.find(x => x.key === c.folders[0]);
+    if (g) summaryParts.push(folderLabel(g));
+  } else if (c.folders.length > 1) summaryParts.push(`${fmtCount(c.folders.length)} folders`);
+  const summary = summaryParts.length ? summaryParts.join(' · ') : 'All eligible photos';
   const SAFETY = 'Smaller copies replace them in your library. Full-quality originals are kept in PocketGallery Originals — compressing alone frees 0 bytes until you release them.';
   const statsHtml = (e) => `<div class="stats">
       <div class="sr">
@@ -841,49 +871,91 @@ function compressScreen(pushed) {
         <div class="hmain"><h3>All caught up</h3><div class="hsub">Every photo is already compressed or below the target size.</div></div>
       </div>
     </div>`;
-  const overviewCard = () => `<div class="card hub-card">
+  const overviewCard = () => {
+    const title = !matched.length ? 'No photos match'
+      : isDefault ? `${fmtCount(matched.length)} text-heavy photos recommended`
+      : `${fmtCount(matched.length)} photos match`;
+    const note = !matched.length
+      ? (isDefault
+          ? `No photos reach the ${fmtCount(c.chars)}-character threshold yet — you can compress all eligible photos first.`
+          : 'Adjust or reset the conditions below.')
+      : isDefault
+        ? `Photos with at least ${fmtCount(c.chars)} recognized characters are compressed first; you can still compress all eligible photos.`
+        : summary;
+    return `<div class="card hub-card">
       <div class="hhead">
         <span class="ctile accent">${ic('compress', 22)}</span>
-        <div class="hmain">
-          <h3>${rec.length ? `${fmtCount(st.count)} text-heavy photos recommended` : `${fmtCount(st.count)} photos can be compressed`}</h3>
-          <div class="hsub">${rec.length ? `Photos with at least ${fmtCount(c.chars)} recognized characters are compressed first; you can still compress all eligible photos.` : `No photos reach the ${fmtCount(c.chars)}-character threshold yet — you can compress all eligible photos first.`}</div>
-        </div>
+        <div class="hmain"><h3>${title}</h3><div class="hsub">${esc(note)}</div></div>
       </div>
-      ${statsHtml(st)}
-      <button class="btn" onclick="${rec.length ? "requestCompress('recommended')" : "requestCompress('all')"}">${ic('compress', 18)} ${rec.length ? `Compress ${fmtCount(st.count)} recommended` : `Compress ${fmtCount(st.count)} photos`}</button>
-      ${rec.length && cand.length > st.count ? `<button class="btn outline" onclick="requestCompress('all')">Compress all ${fmtCount(cand.length)}</button>` : ''}
+      ${matched.length
+        ? `${statsHtml(st)}
+          <button class="btn" onclick="requestCompress('matched')">${ic('compress', 18)} Compress ${fmtCount(matched.length)} photos</button>
+          ${matched.length < cand.length ? `<button class="btn outline" onclick="requestCompress('all')">Compress all ${fmtCount(cand.length)}</button>` : ''}`
+        : `<button class="btn outline" onclick="requestCompress('all')">Compress all ${fmtCount(cand.length)}</button>`}
       <div class="tiny safety">${SAFETY}</div>
     </div>`;
-  const groupRow = (key, title, sub, photos) => {
-    const e = estimate(photos);
-    return `<div class="grow-row">
-      <div class="gm"><div class="gt">${esc(title)}</div>${sub ? `<div class="gp">${esc(sub)}</div>` : ''}<div class="gs">${fmtCount(e.count)} photos · ${fmtBytes(e.current)} → ≤ ${fmtBytes(e.ceiling)}</div></div>
-      <button class="gbtn" onclick="requestGroup('${key}')">Compress</button>
-    </div>`;
   };
-  const optionsCard = () => {
-    const mode = c.mode || 'text';
-    const seg = `<div class="seg">${[['text','Text'],['months','Month'],['folders','Folder']].map(([k, l]) => `<button class="seg-btn ${mode === k ? 'on' : ''}" onclick="setBatchMode('${k}')">${l}</button>`).join('')}</div>`;
-    let body;
-    if (mode === 'months') {
-      body = `<div class="tiny list-hdr">${months.length} groups · ${fmtCount(months.reduce((a, g) => a + g.photos.length, 0))} photos</div>`
-        + months.map(g => groupRow(`month:${g.key}`, `${String(g.month).padStart(2, '0')}/${g.year}`, '', g.photos)).join('')
-        + '<div style="height:6px"></div>';
-    } else if (mode === 'folders') {
-      body = `<div class="tiny list-hdr">${folders.length} groups · ${fmtCount(folders.reduce((a, g) => a + g.photos.length, 0))} photos</div>`
-        + folders.map(g => groupRow(`folder:${g.key}`, g.folder, g.path, g.photos)).join('')
-        + '<div style="height:6px"></div>';
-    } else {
-      body = `<div class="opt-body">
-        <div class="opt-head"><span class="ot">By text amount</span><span class="ov">≥ ${fmtCount(c.chars)} characters</span></div>
-        <div class="tiny" style="margin-top:4px">Recommended photos need at least this many recognized characters.</div>
-        <div class="chips">
-          ${[20,50,100,200,500].map(n => `<button class="chip ${c.chars===n?'on':''}" onclick="setChars(${n})">${fmtCount(n)}+</button>`).join('')}
+  const filterChip = (label, selected, action, multi) => `<button class="chip ${selected ? 'on' : ''}" role="${multi ? 'checkbox' : 'radio'}" aria-checked="${selected}" onclick="${action}">${selected ? `<span class="ck">${ic('check', 14)}</span>` : ''}${esc(label)}</button>`;
+  const conditionsCard = () => {
+    const monthValue = !c.months.length ? 'All months'
+      : c.months.length === 1
+        ? (() => { const g = months.find(x => x.key === c.months[0]); return g ? monthLabel(g) : c.months[0]; })()
+        : `${fmtCount(c.months.length)} selected`;
+    const folderValue = !c.folders.length ? 'All folders'
+      : c.folders.length === 1
+        ? (() => { const g = folders.find(x => x.key === c.folders[0]); return g ? folderLabel(g) : c.folders[0]; })()
+        : `${fmtCount(c.folders.length)} selected`;
+    const textValue = c.chars == null ? 'Any text' : `≥ ${fmtCount(c.chars)} characters`;
+    const anyMonth = `<button class="chip ${!c.months.length ? 'on' : ''}" role="checkbox" aria-checked="${!c.months.length}" onclick="clearMonthFilter()">${!c.months.length ? `<span class="ck">${ic('check', 14)}</span>` : ''}Any</button>`;
+    const anyFolder = `<button class="chip ${!c.folders.length ? 'on' : ''}" role="checkbox" aria-checked="${!c.folders.length}" onclick="clearFolderFilter()">${!c.folders.length ? `<span class="ck">${ic('check', 14)}</span>` : ''}Any</button>`;
+    return `<div class="card">
+      <div class="cond-head">
+        <span class="ctile">${ic('tune', 18)}</span>
+        <div class="cmain">
+          <div class="ct">Combine conditions</div>
+          <div class="cn">Mix text amount, month and folder filters — a photo must match every active condition.</div>
         </div>
-        <div class="tiny" style="margin-top:8px">${fmtCount(rec.length)} recommended photos at this threshold</div>
-      </div>`;
-    }
-    return `<div class="card">${seg}<div class="seg-body">${body}</div></div>`;
+        ${isDefault ? '' : '<button class="cond-reset" onclick="resetCompressFilter()">Reset</button>'}
+      </div>
+      <div class="cond-block">
+        <div class="cond-label">
+          <span class="ci ${c.chars != null ? 'on' : ''}">${ic('text', 18)}</span>
+          <span class="cl">Text amount</span>
+          <span class="cv ${c.chars != null ? 'on' : ''}">${esc(textValue)}</span>
+        </div>
+        <div class="chips">
+          ${filterChip('Any', c.chars == null, 'setCharsFilter(null)', false)}
+          ${[20,50,100,200,500].map(n => filterChip(`${fmtCount(n)}+`, c.chars === n, `setCharsFilter(${n})`, false)).join('')}
+        </div>
+        <div class="cond-note">Only photos whose recognized OCR text reaches this amount.</div>
+      </div>
+      <div class="cond-block">
+        <div class="cond-label">
+          <span class="ci ${c.months.length ? 'on' : ''}">${ic('calendar', 18)}</span>
+          <span class="cl">Month</span>
+          <span class="cv ${c.months.length ? 'on' : ''}">${esc(monthValue)}</span>
+        </div>
+        <div class="chips">
+          ${anyMonth}
+          ${months.map(g => filterChip(`${monthLabel(g)} · ${fmtCount(g.photos.length)}`, c.months.includes(g.key), `toggleMonthFilter('${g.key}')`, true)).join('')}
+        </div>
+      </div>
+      <div class="cond-block">
+        <div class="cond-label">
+          <span class="ci ${c.folders.length ? 'on' : ''}">${ic('folder', 18)}</span>
+          <span class="cl">Folder</span>
+          <span class="cv ${c.folders.length ? 'on' : ''}">${esc(folderValue)}</span>
+        </div>
+        <div class="chips">
+          ${anyFolder}
+          ${folders.map(g => filterChip(`${folderLabel(g)} · ${fmtCount(g.photos.length)}`, c.folders.includes(g.key), `toggleFolderFilter('${g.key}')`, true)).join('')}
+        </div>
+      </div>
+      <div class="cond-foot ${matched.length ? '' : 'off'}">
+        <span class="fi">${ic(matched.length ? 'check' : 'tune', 17)}</span>
+        <span>${matched.length ? `Matches ${fmtCount(matched.length)} of ${fmtCount(cand.length)} eligible photos` : 'No photos match every condition'}</span>
+      </div>
+    </div>`;
   };
   const origCard = () => `<div class="card">
       <div class="row ${originalCount() ? '' : 'static'}" ${originalCount() ? 'onclick="openOriginals()"' : ''}>
@@ -921,7 +993,7 @@ function compressScreen(pushed) {
     body = section('Overview', allDoneCard()) + section('Storage &amp; originals', origCard());
   } else {
     body = section('Overview', overviewCard())
-      + section('Batch options', optionsCard())
+      + section('Match conditions', conditionsCard())
       + section('Storage &amp; originals', origCard())
       + section('Hand-pick', handPickCard());
   }
@@ -936,18 +1008,23 @@ function dockTab(active) {
   const tab = (id, label, icon) => `<button class="dock-tab ${active === id ? 'on' : ''}" onclick="gotoRoot('${id}')"><span class="di">${ic(icon, 19)}</span>${label}</button>`;
   return tab('photos','Photos','photos') + tab('compress','Compress','compress') + tab('search','Search','search');
 }
-function setBatchMode(k) { S.compress.mode = k; render(); }
-function setChars(n) { S.compress.chars = n; render(); }
-function toggleExpanded(k) { S.compress.expanded[k] = !S.compress.expanded[k]; render(); }
+function setCharsFilter(n) { S.compress.chars = n; render(); }
+function toggleMonthFilter(key) {
+  const list = S.compress.months;
+  S.compress.months = list.includes(key) ? list.filter(k => k !== key) : [...list, key];
+  render();
+}
+function toggleFolderFilter(key) {
+  const list = S.compress.folders;
+  S.compress.folders = list.includes(key) ? list.filter(k => k !== key) : [...list, key];
+  render();
+}
+function clearMonthFilter() { S.compress.months = []; render(); }
+function clearFolderFilter() { S.compress.folders = []; render(); }
+function resetCompressFilter() { S.compress.chars = 100; S.compress.months = []; S.compress.folders = []; render(); }
 function choosePhotos() { gotoRoot('photos'); S.selectMode = true; render(); }
 function requestCompress(which) {
-  let list = which === 'recommended' ? recommended() : eligible();
-  openEstimate(list);
-}
-function requestGroup(key) {
-  let list;
-  if (key.startsWith('month:')) list = eligible().filter(p => `${p.year}-${String(p.month).padStart(2,'0')}` === key.slice(6));
-  else { const k = key.slice(7); list = eligible().filter(p => `${p.folder}|${p.path}` === k); }
+  let list = which === 'matched' ? compressMatches() : eligible();
   openEstimate(list);
 }
 function openEstimate(list) {

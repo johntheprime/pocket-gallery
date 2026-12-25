@@ -22,6 +22,19 @@ data class CompressGroup(
 
 object CompressGroups {
 
+    /** Stable month group key for a photo, shared by grouping and batch filters. */
+    fun monthKey(photo: PhotoEntity, zone: ZoneId = ZoneId.systemDefault()): String {
+        val date = Instant.ofEpochMilli(photo.dateTakenMs).atZone(zone)
+        return "month-%04d-%02d".format(date.year, date.monthValue)
+    }
+
+    /** Stable folder group key (bucket + relative path) for grouping and filters. */
+    fun folderKey(photo: PhotoEntity): String {
+        val folder = photo.bucketName.takeIf { it.isNotBlank() } ?: "—"
+        val path = photo.relativePath.trim('/')
+        return "folder-$folder|$path"
+    }
+
     /** Eligible photos grouped by capture month, newest month first. */
     fun byMonth(
         photos: List<PhotoEntity>,
@@ -30,14 +43,12 @@ object CompressGroups {
         if (photos.isEmpty()) return emptyList()
         val buckets = LinkedHashMap<String, MutableList<PhotoEntity>>()
         for (photo in photos.sortedByDescending { it.dateTakenMs }) {
-            val date = Instant.ofEpochMilli(photo.dateTakenMs).atZone(zone)
-            val key = "%04d-%02d".format(date.year, date.monthValue)
-            buckets.getOrPut(key) { ArrayList() }.add(photo)
+            buckets.getOrPut(monthKey(photo, zone)) { ArrayList() }.add(photo)
         }
         return buckets.map { (key, list) ->
             val date = Instant.ofEpochMilli(list.first().dateTakenMs).atZone(zone)
             CompressGroup(
-                key = "month-$key",
+                key = key,
                 year = date.year,
                 month = date.monthValue,
                 photos = list,
@@ -54,9 +65,7 @@ object CompressGroups {
         if (photos.isEmpty()) return emptyList()
         val buckets = LinkedHashMap<String, MutableList<PhotoEntity>>()
         for (photo in photos) {
-            val folder = photo.bucketName.takeIf { it.isNotBlank() } ?: "—"
-            val path = photo.relativePath.trim('/')
-            buckets.getOrPut("$folder|$path") { ArrayList() }.add(photo)
+            buckets.getOrPut(folderKey(photo)) { ArrayList() }.add(photo)
         }
         return buckets.entries
             .sortedWith(
@@ -67,7 +76,7 @@ object CompressGroups {
             .map { (key, list) ->
                 val first = list.first()
                 CompressGroup(
-                    key = "folder-$key",
+                    key = key,
                     folder = first.bucketName.takeIf { it.isNotBlank() } ?: "—",
                     path = first.relativePath.trim('/').ifEmpty { "/" },
                     photos = list,

@@ -1,3 +1,36 @@
+## B51 — Semantic indexing stalled while OCR ran or after app restarts (1.26.2 / 167)
+
+**Symptom.** Automatic semantic indexing appeared to stop whenever OCR was
+running, and its progress strip could freeze or disappear while photos still
+lacked embeddings.
+
+**Root cause.** Every time the app process was killed, swiped away, auto-power
+killed, or replaced by an update mid-pass, WorkManager rescheduled the
+interrupted `EmbeddingIndexWorker` as `ENQUEUED` with an incremented
+`runAttemptCount` and exponential retry backoff (30s doubling to hours, capped
+at five hours). `EmbeddingIndexWorker.enqueue` used `ExistingWorkPolicy.KEEP`,
+so the auto-start path kept that delayed request instead of restarting it, and
+the UI counted any `ENQUEUED` work with a leftover `pending_embed_scan_total`
+(from a killed process whose `finally` never ran) as active progress. OCR was
+unrelated to the delay; it simply kept running while the embedding request sat
+in backoff. “Rebuild semantic index” also used `KEEP`, so manual recovery could
+not clear it.
+
+**Fix.** `EmbeddingIndexWorker.enqueue` now checks existing work: a `RUNNING`
+pass is left alone, while any other state is replaced with a fresh immediate
+request (`ExistingWorkPolicy.REPLACE`), clearing WorkManager's accumulated
+backoff. Semantic-index progress (`GalleryViewModel.embedProgress`) is shown
+only while the worker is `RUNNING`, so queued/backed-off work cannot display a
+stale frozen strip. “Rebuild semantic index” uses `enqueueReplace` so it stops
+an old pass and starts the rebuild immediately. Added
+`EmbeddingWorkStateTest`; release notes `v1.26.2.md`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B50 — Automatic OCR switch did not start immediately or stop running auto OCR (1.26.1 / 166)
 
 **Symptom.** Turning on Automatic OCR in Settings only saved the preference; no

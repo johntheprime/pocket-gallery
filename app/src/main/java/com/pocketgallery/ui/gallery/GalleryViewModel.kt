@@ -19,6 +19,7 @@ import com.pocketgallery.data.ocr.ParallelBatch
 import com.pocketgallery.data.settings.GridDensity
 import com.pocketgallery.detection.ObjectIndexWorker
 import com.pocketgallery.embedding.EmbeddingIndexWorker
+import com.pocketgallery.embedding.isEmbeddingWorkRunning
 import com.pocketgallery.ocr.OcrScanWorker
 import com.pocketgallery.ui.common.Format
 import com.pocketgallery.ui.common.ManageMediaPolicy
@@ -130,9 +131,10 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         repo.settings.pendingEmbedScanTotal,
         workManager.getWorkInfosForUniqueWorkFlow(EmbeddingIndexWorker.UNIQUE_WORK),
     ) { pending, scanTotal, infos ->
-        val active = infos.any {
-            it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED
-        }
+        // Only RUNNING is real progress; ENQUEUED may be a stale request parked
+        // in WorkManager retry backoff with a leftover scan total from a killed
+        // process, which used to leave a frozen semantic-index strip.
+        val active = infos.any { isEmbeddingWorkRunning(it.state) }
         if (active && scanTotal > 0) {
             val total = scanTotal.toInt()
             TaskProgress((total - pending).coerceIn(0, total), total)

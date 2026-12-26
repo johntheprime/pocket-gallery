@@ -1,3 +1,27 @@
+## B57 — Opening a photo flashed “Couldn't load this photo” (1.27.3 / 174)
+
+**Symptom.** When a photo was opened from the gallery or search results, the
+viewer briefly showed the “Couldn't load this photo” error state before the
+photo appeared.
+
+**Root cause.** `DetailViewModel.stateFlow` used `UiState()` as its
+`stateIn` initial value (`loading = false`, `photos = emptyList()`), even
+though the seeded photos were written into the inner `MutableStateFlow`s.
+Compose therefore saw an empty, non-loading state on its first frame and
+rendered the failure message until the `WhileSubscribed` combine emitted.
+
+**Fix.** Seeded photos and the clamped start index are now initialized directly
+in `DetailViewModel` before the state flow is created, the initial `UiState`
+carries those seeded photos, and an unseeded open starts with `loading = true`
+so only the loading indicator can appear before data arrives. Extracted
+`seedDetailPhotos` and added `DetailStartupTest`; release notes `v1.27.3.md`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B56 — App-open lag and empty-gallery hint flash (1.27.2 / 173)
 
 **Symptom.** Opening the app briefly flashed the “No photos yet” gallery hint

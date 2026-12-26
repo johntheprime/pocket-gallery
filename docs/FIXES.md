@@ -1,3 +1,26 @@
+## B62 — Compress estimation could feel frozen before the popup (1.31.3 / 182)
+
+**Symptom.** Tapping the Compress action could briefly freeze the UI before the
+estimate dialog appeared on large batches.
+
+**Root cause.** `CompressViewModel.requestCompressIds` filtered candidates with
+`it.id in ids` (a linear scan per id) and ran `CompressEstimator.of` on the
+main thread before setting `confirmState`, delaying the next frame.
+
+**Fix.** Extracted pure `CompressHubCalc.estimateBatch` (set-based lookup,
+linear in candidates) and moved it to `Dispatchers.Default`. The ViewModel now
+exposes `estimateLoading` and can cancel an in-flight estimate;
+`CompressScreen` shows a delayed, cancellable **Calculating compression
+estimate…** progress dialog (`rememberDelayedFlag` avoids flashing on fast
+computations) before the estimate popup. Added `compress_estimate_calculating`
+in all four locales, `estimateBatch` tests, and prototype parity.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug --offline` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B61 — Cancelling Compress hand-pick left the user on Photos (1.31.2 / 181)
 
 **Symptom.** Tapping **Hand-pick photos** on the Compress page and then

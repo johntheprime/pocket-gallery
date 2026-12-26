@@ -150,6 +150,25 @@ class CompressHubCalcTest {
     }
 
     @Test
+    fun `estimateBatch keeps only chosen candidates and sums their sizes`() {
+        val dec = ms(2026, 12, 5)
+        val photos = listOf(
+            photo(1, dec, sizeKb = 500),
+            photo(2, dec, sizeKb = 200),
+            photo(3, dec, sizeKb = 50),
+        )
+        val (ids, estimate) = CompressHubCalc.estimateBatch(
+            candidates = photos,
+            ids = setOf(1L, 3L, 99L),
+            targetKb = 100,
+        )
+        assertEquals(listOf(1L), ids)
+        assertEquals(1, estimate.count)
+        assertEquals(500L * 1024, estimate.currentBytes)
+        assertEquals(100L * 1024, estimate.targetCeilingBytes)
+    }
+
+    @Test
     fun `custom conditions differ from the recommended default`() {
         val recommended = CompressFilter(minChars = 100)
         assertEquals(false, recommended.isCustom(100))

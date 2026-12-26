@@ -13,10 +13,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -79,6 +82,11 @@ fun CompressScreen(
     val way by vm.way.collectAsState()
     val cachedSummary by vm.cachedSummary.collectAsState()
     val confirm by vm.confirm.collectAsState()
+    val estimateLoading by vm.estimateLoading.collectAsState()
+    val showEstimateProgress = rememberDelayedFlag(
+        active = estimateLoading && confirm == null,
+        delayMs = 120L,
+    )
     val progress by vm.progress.collectAsState()
     val finished by vm.finished.collectAsState()
     val message by vm.message.collectAsState()
@@ -314,6 +322,31 @@ fun CompressScreen(
                 }
             }
         }
+    }
+
+    if (showEstimateProgress) {
+        AppAlertDialog(
+            onDismissRequest = vm::cancelEstimate,
+            title = { Text(stringResource(R.string.compress_estimate_title)) },
+            text = {
+                Row(
+                    Modifier.padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(stringResource(R.string.compress_estimate_calculating))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = vm::cancelEstimate) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
     }
 
     confirm?.let { estimate ->

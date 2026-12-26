@@ -61,6 +61,7 @@
     <string name="detail_saved">已节省</string>
     <string name="compressed_badge">已压缩</string>
     <string name="compress_estimate_title">压缩预估</string>
+    <string name="compress_estimate_calculating">正在计算压缩预估…</string>
     <string name="compress_estimate_lines">将压缩 %1$s 张照片</string>
     <string name="compress_estimate_current">当前总大小：%1$s</string>
     <string name="compress_estimate_ceiling">目标：每张 ≤ %1$d KB，合计 ≤ %2$s</string>

@@ -1081,7 +1081,14 @@ function resetCompressFilter() { S.compress.chars = 100; S.compress.months = [];
 function choosePhotos() { gotoRoot('photos'); S.selectMode = true; render(); }
 function requestCompress(which) {
   let list = which === 'matched' ? compressMatches() : eligible();
-  openEstimate(list);
+  openDialog({
+    title: 'Compression estimate',
+    body: `<div class="pt" style="gap:10px;padding:8px 0"><span class="spinner"></span><span>Calculating compression estimate…</span></div>`,
+    cancel: 'Cancel', confirm: null,
+    onCancel: () => clearTimeout(S.compress.estimateTimer)
+  });
+  clearTimeout(S.compress.estimateTimer);
+  S.compress.estimateTimer = setTimeout(() => openEstimate(list), 360);
 }
 function openEstimate(list) {
   const e = estimate(list);
@@ -1692,6 +1699,7 @@ function chooseStyle(k) {
 function openDialog(d) { S.dialog = d; renderOverlay(); }
 function closeDialog() { S.dialog = null; renderOverlay(); }
 function confirmDialog() { const d = S.dialog; S.dialog = null; renderOverlay(); if (d && d.onConfirm) d.onConfirm(); }
+function dismissDialog() { const d = S.dialog; S.dialog = null; renderOverlay(); if (d && d.onCancel) d.onCancel(); }
 function sheetHtml() {
   const kind = S.settings.sheet;
   if (!kind) return '';
@@ -1759,7 +1767,7 @@ function dialogHtml() {
   return `<div class="overlay center" onclick="if(event.target===this)closeDialog()"><div class="dialog" onclick="event.stopPropagation()">
     <h3>${esc(d.title)}</h3><div class="dbody">${d.body}</div>
     <div class="dactions">
-      ${d.cancel === null ? '' : `<button class="text-btn" style="color:var(--on-surface-2)" onclick="closeDialog()">${esc(d.cancel || 'Cancel')}</button>`}
+      ${d.cancel === null ? '' : `<button class="text-btn" style="color:var(--on-surface-2)" onclick="dismissDialog()">${esc(d.cancel || 'Cancel')}</button>`}
       ${d.confirm === null ? '' : `<button class="text-btn" style="${d.danger ? 'color:var(--error)' : ''}" onclick="confirmDialog()">${esc(d.confirm || 'OK')}</button>`}
     </div>
   </div></div>`;

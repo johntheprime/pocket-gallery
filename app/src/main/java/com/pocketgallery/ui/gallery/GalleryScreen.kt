@@ -156,6 +156,7 @@ fun GalleryScreen(
     val defaultOcrEngine by vm.defaultOcrEngine.collectAsState()
     val columns by vm.gridColumns.collectAsState()
     val longPressSelect by vm.longPressSelect.collectAsState()
+    val selectionDragHintEnabled by vm.selectionDragHintEnabled.collectAsState()
     val writeRequest by vm.writeRequest.collectAsState()
     val compressEstimate by vm.compressEstimate.collectAsState()
     val compressProgress by vm.compressProgress.collectAsState()
@@ -389,9 +390,19 @@ fun GalleryScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                if (state.selection.isEmpty()) {
+                                val hint = when (
+                                    selectionHint(
+                                        selectionEmpty = state.selection.isEmpty(),
+                                        dragHintEnabled = selectionDragHintEnabled,
+                                    )
+                                ) {
+                                    SelectionHint.EMPTY -> R.string.selection_hint
+                                    SelectionHint.DRAG_DIRECTION -> R.string.selection_drag_hint
+                                    SelectionHint.NONE -> null
+                                }
+                                if (hint != null) {
                                     Text(
-                                        text = stringResource(R.string.selection_hint),
+                                        text = stringResource(hint),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,

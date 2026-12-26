@@ -1,3 +1,26 @@
+## F90 — Selection drag-direction hint with Advanced toggle (1.28.0 / 175)
+
+**Request.** While selecting photos, remind the user which drag direction
+selects and which scrolls, with an Advanced setting to turn the hint off.
+
+**Change.**
+- When at least one photo is selected, the selection top bar now shows
+  `selection_drag_hint` under the selected count: drag left/right to select,
+  drag up/down to scroll. The empty-selection getting-started hint stays as
+  before.
+- Added `selection_drag_hint_enabled` to `SettingsStore` (default on) and a
+  **Selection drag hints** switch in Settings → Advanced; “Restore defaults”
+  resets it to on. `SelectionHint`/`selectionHint` centralizes the empty /
+  drag-direction / hidden states, with `SelectionHintTest` covering all three.
+- Strings added in all four locales (`values/`, `values-en/`,
+  `values-zh-rCN/`, `values-zh-rTW/`); release notes `v1.28.0.md`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## F89 — OCR low-battery charge warning, automatic OCR stop at 25%, and Advanced battery gate switch (1.27.0 / 171)
 
 **Request.** When phone battery is below 30% and OCR is in process, notify the

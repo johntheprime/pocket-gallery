@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material.icons.filled.TouchApp
@@ -459,6 +460,18 @@ fun SettingsScreen(
                                 Switch(
                                     checked = state.longPressSelect,
                                     onCheckedChange = vm::setLongPressSelect,
+                                )
+                            },
+                            dividerAbove = true,
+                        )
+                        SettingsRow(
+                            icon = Icons.Default.Swipe,
+                            title = stringResource(R.string.settings_selection_drag_hint_title),
+                            subtitle = stringResource(R.string.settings_selection_drag_hint_caption),
+                            trailing = {
+                                Switch(
+                                    checked = state.selectionDragHintEnabled,
+                                    onCheckedChange = vm::setSelectionDragHintEnabled,
                                 )
                             },
                             dividerAbove = true,

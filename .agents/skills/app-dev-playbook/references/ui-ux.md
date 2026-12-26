@@ -18,6 +18,7 @@ Vague quality words are instructions, not compliments. Translate them:
 | "ugly" | Identify what it signals. A checkmark on an entry button reads as "already selected"; icons carry implied state. Prefer plain labels or state-free icons for neutral entry points. |
 | "collides", "crowded" | Separate layout regions (bars own chrome, content is inset between them); never overlay controls on primary content. |
 | "slow", "laggy" | Look for state that re-creates heavy objects, restart-inducing config changes, or unnecessary confirmation/loading steps. |
+| "flashes no results first", "results pop in", "feels broken while loading" | Model the async flow as explicit phases (idle / pending / settled-empty / results) instead of data alone; show a calm progress or loading affordance at once and render a settled empty/negative state only after the answer for the current input has actually arrived. |
 | "doesn't work on one hand" | Keep primary controls in the lower third, cluster related tabs, avoid full-width bars with distant targets. |
 
 If a genuine product trade-off remains after decoding, pick the simplest
@@ -65,6 +66,19 @@ Run these checks on every touched screen and flow:
 11. **Prototype parity.** When the project has an interactive prototype, it is
     part of the deliverable: update it to match shipped screens, flows and
     copy, and link it from the README so people can try the experience first.
+12. **Pending is not empty.** Treat "not known yet" and "known to be empty"
+    as different states, never as two visual skins of the same data. For any
+    view whose content comes from a debounced, asynchronous or background
+    computation: carry which input the data belongs to, show a loading state
+    the moment the input changes, and admit an empty/negative/zero state only
+    when a settled response matches the current input. Stale data from an
+    earlier input must not be presented as the current answer; background
+    refreshes of already-shown data update in place without dropping back to
+    loading.
+13. **Programmatic input fills keep editing intent.** When a tap fills an
+    editable field (history item, suggestion, template), move the caret to the
+    end of the inserted text and keep the rest of the field state consistent;
+    never let a programmatic fill silently reset the caret to the start.
 
 ## 3. Visual rules of thumb
 
@@ -105,5 +119,10 @@ Run these checks on every touched screen and flow:
 - Blocking taps with invisible full-screen scrims.
 - Clearing selection mode as soon as the last item is deselected.
 - Floating bars with full-width backgrounds and large empty margins.
+- Flashing an empty, "not found" or zero state while the work for the current
+  input is still pending, or showing results that still belong to an earlier
+  input.
+- Letting a programmatic fill of an editable field jump the caret back to the
+  start.
 - Renaming user-facing concepts loosely (keep terminology consistent, e.g.
   similarity means similarity, not sensitivity).

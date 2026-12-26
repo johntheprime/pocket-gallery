@@ -20,7 +20,7 @@ remove search, and offer sorting by photo count.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug --offline` — BUILD SUCCESSFUL.
 (`CompressPickerDataTest` + `LocaleParityTest` green.)
 
-**Commit.** `PENDING`
+**Commit.** `d6e06a1`
 
 ---
 

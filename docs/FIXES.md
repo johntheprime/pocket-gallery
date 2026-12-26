@@ -19,7 +19,7 @@ clearing selection. Prototype `choosePhotos`/`exitSelection` now track
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug --offline` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `2b7fe03`
 
 ---
 
@@ -48,7 +48,7 @@ updated; tests cover `showCompressAllWay`.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug --offline` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `ac6f872`
 
 ---
 

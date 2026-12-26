@@ -1230,7 +1230,13 @@ function searchScreen() {
   </div>`;
 }
 function onSearchInput(v) { S.search.query = v; S.search.tab = 'exact'; renderPreserveFocus('searchInput'); }
-function setQuery(v) { S.search.query = v; S.search.tab = 'exact'; render(); }
+function setQuery(v) {
+  S.search.query = v; S.search.tab = 'exact'; render();
+  if (v) {
+    const el = $('#searchInput');
+    if (el) { el.focus(); el.setSelectionRange(v.length, v.length); }
+  }
+}
 function removeHistory(h) { S.search.history = S.search.history.filter(x => x !== h); render(); }
 function recordQuery() {
   const q = S.search.query.trim(); if (!q) return;

@@ -43,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +59,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketgallery.R
@@ -94,6 +97,16 @@ fun SearchScreen(
     val columns by vm.gridColumns.collectAsState()
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
+    // The field owns a TextFieldValue so programmatic fills (history pick,
+    // reset) can choose where the caret lands instead of resetting to 0.
+    var fieldValue by remember {
+        mutableStateOf(TextFieldValue(query, selection = TextRange(query.length)))
+    }
+    LaunchedEffect(query) {
+        if (fieldValue.text != query) {
+            fieldValue = TextFieldValue(query, selection = TextRange(query.length))
+        }
+    }
     // Opening a result must not clear the session: coming back from the viewer
     // restores the same query and results. Any other leave (tab switch) starts
     // the next visit blank.
@@ -125,8 +138,11 @@ fun SearchScreen(
                     ),
                 ) {
                     SearchField(
-                        query = query,
-                        onQueryChange = vm::setQuery,
+                        value = fieldValue,
+                        onValueChange = { value ->
+                            fieldValue = value
+                            vm.setQuery(value.text)
+                        },
                         onSearch = {
                             keyboard?.hide()
                             vm.recordQuery()
@@ -160,7 +176,13 @@ fun SearchScreen(
                 } else {
                     SearchHistoryList(
                         entries = history,
-                        onPick = vm::setQuery,
+                        onPick = { entry ->
+                            fieldValue = TextFieldValue(
+                                entry,
+                                selection = TextRange(entry.length),
+                            )
+                            vm.setQuery(entry)
+                        },
                         onRemove = vm::removeHistoryQuery,
                         onClearAll = vm::clearHistory,
                         indexing = indexing.active,
@@ -207,8 +229,8 @@ fun SearchScreen(
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun SearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
     onSearch: () -> Unit,
     focusRequester: FocusRequester,
 ) {
@@ -232,7 +254,7 @@ private fun SearchField(
             )
             Spacer(Modifier.width(8.dp))
             Box(Modifier.weight(1f)) {
-                if (query.isEmpty()) {
+                if (value.text.isEmpty()) {
                     Text(
                         stringResource(R.string.search_hint),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -241,8 +263,8 @@ private fun SearchField(
                     )
                 }
                 BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
+                    value = value,
+                    onValueChange = onValueChange,
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(
                         color = MaterialTheme.colorScheme.onSurface,
@@ -255,9 +277,9 @@ private fun SearchField(
                         .focusRequester(focusRequester),
                 )
             }
-            if (query.isNotEmpty()) {
+            if (value.text.isNotEmpty()) {
                 IconButton(
-                    onClick = { onQueryChange("") },
+                    onClick = { onValueChange(TextFieldValue("")) },
                     modifier = Modifier.size(32.dp),
                 ) {
                     Icon(

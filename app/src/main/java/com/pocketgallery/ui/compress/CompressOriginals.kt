@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +34,7 @@ import com.pocketgallery.ui.common.TrailingChevron
 @Composable
 internal fun OriginalsCard(
     originals: OriginalsSummary?,
-    onRelease: () -> Unit,
+    onRemove: () -> Unit,
     onOpenOriginals: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -81,7 +80,7 @@ internal fun OriginalsCard(
                     )
                     Spacer(Modifier.height(12.dp))
                     OutlinedButton(
-                        onClick = onRelease,
+                        onClick = onRemove,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(44.dp),
@@ -113,22 +112,5 @@ internal fun OriginalsCard(
                 }
             }
         }
-    }
-}
-
-/**
- * Deliberate, clearly labelled exit to Photos: one settings-style row in its
- * own section below the compression options, far from the primary buttons.
- */
-@Composable
-internal fun HandPickCard(onChoosePhotos: () -> Unit) {
-    SettingsCard {
-        SettingsRow(
-            icon = Icons.Default.PhotoLibrary,
-            title = stringResource(R.string.compress_handpick_title),
-            subtitle = stringResource(R.string.compress_handpick_subtitle),
-            trailing = { TrailingChevron() },
-            onClick = onChoosePhotos,
-        )
     }
 }

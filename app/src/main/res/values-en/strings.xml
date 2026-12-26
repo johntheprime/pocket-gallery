@@ -172,7 +172,7 @@
     <string name="action_select">Select</string>
     <string name="selection_title">Select photos</string>
     <string name="compress_nothing_eligible">No photos can be compressed</string>
-    <string name="compress_hub_safety">Smaller copies replace them in your library. Full-quality originals are kept in PocketGallery Originals — compressing alone frees 0 bytes until you release them.</string>
+    <string name="compress_hub_safety">Smaller copies replace them in your library. Full-quality originals are kept in PocketGallery Originals — compressing alone frees 0 bytes until you remove them.</string>
     <string name="compress_hub_compressing">Compressing %1$s of %2$s</string>
     <string name="compress_hub_done">Compressed %1$s photos</string>
     <string name="compress_hub_open_photos">Open Photos</string>
@@ -181,7 +181,7 @@
     <string name="compress_hub_target">Target %1$d KB per photo</string>
     <string name="compress_hub_all_done">All caught up</string>
     <string name="compress_hub_all_done_body">Every photo is already compressed or below the target size.</string>
-    <string name="compress_hub_release">Release originals · frees %1$s</string>
+    <string name="compress_hub_release">Remove originals · frees %1$s</string>
     <string name="viewer_text_title">Text in this photo</string>
     <string name="viewer_text_empty_body">No text recognized in this photo.</string>
     <string name="viewer_text_hint">Press and hold the text to select a part of it with the phone’s text handles.</string>
@@ -199,7 +199,7 @@
     <string name="settings_folders_body">Photos inside these folders are skipped while indexing. Use a folder name or a path like DCIM/Private.</string>
     <string name="settings_compress_value">%1$d KB</string>
     <string name="settings_safety_title">Originals stay safe</string>
-    <string name="settings_safety_body">Compression replaces a photo with a smaller copy and keeps the full-quality original in the PocketGallery Originals system album. Compressing alone frees 0 bytes; Release originals removes only those backup copies, with one confirmation, and compressed photos stay.</string>
+    <string name="settings_safety_body">Compression replaces a photo with a smaller copy and keeps the full-quality original in the PocketGallery Originals system album. Compressing alone frees 0 bytes; Remove originals deletes only those backup copies, with one confirmation, and compressed photos stay.</string>
     <string name="settings_rescan_confirm_title">Rescan all media?</string>
     <string name="settings_rescan_confirm_body">Resets the index checkpoint and scans every photo again. OCR text and compression results are kept.</string>
     <string name="settings_rescan_action">Rescan</string>
@@ -213,13 +213,13 @@
     <string name="compress_originals_title">Kept originals</string>
     <string name="compress_originals_empty">No originals kept yet — they appear here after the first compression</string>
     <string name="compress_originals_meta">%1$s originals · %2$s in PocketGallery Originals</string>
-    <string name="compress_originals_note">Compression keeps full-quality originals in the PocketGallery Originals system album. Compressing alone frees 0 bytes; releasing originals reclaims that space.</string>
-    <string name="compress_release_title">Release originals?</string>
+    <string name="compress_originals_note">Compression keeps full-quality originals in the PocketGallery Originals system album. Compressing alone frees 0 bytes; removing originals reclaims that space.</string>
+    <string name="compress_release_title">Remove originals?</string>
     <string name="compress_release_body">Delete %1$s backup original copies (%2$s) from PocketGallery Originals? Compressed photos stay. This cannot be undone and Restore original will be unavailable.</string>
     <string name="compress_release_note">Only backup copies are deleted. Compressed photos are not affected.</string>
-    <string name="compress_release_confirm">Release originals</string>
+    <string name="compress_release_confirm">Remove originals</string>
     <string name="compress_release_hint">One confirmation · compressed photos stay</string>
-    <string name="compress_release_done">Released %1$s originals · freed %2$s</string>
+    <string name="compress_release_done">Removed %1$s originals · freed %2$s</string>
     <string name="search_idle_title">Search inside your photos</string>
 
     <!-- UX polish: style presets, fast language, friendly sizes -->
@@ -304,14 +304,11 @@
     <string name="ocr_copy_all">Smart copy all</string>
 
     <!-- Compress hub layout sections -->
-    <string name="compress_section_overview">Overview</string>
     <string name="compress_section_progress">Progress</string>
     <string name="compress_section_conditions">Match conditions</string>
-    <string name="compress_section_storage">Storage &amp; originals</string>
-    <string name="compress_section_handpick">Hand-pick</string>
     <string name="compress_refreshing">Refreshing…</string>
     <string name="compress_hub_loading_title">Calculating compressible photos…</string>
-    <string name="compress_hub_loading_body">Kept originals and hand-pick are ready; matches will update automatically.</string>
+    <string name="compress_hub_loading_body">Last calculated figures appear first; live matches update automatically.</string>
     <string name="compress_conditions_calculating">Calculating matches…</string>
     <string name="compress_hub_saves">Saves %1$s</string>
     <string name="compress_hub_background_note">You can switch tabs while it runs.</string>
@@ -340,6 +337,20 @@
     <string name="compress_hub_match_title">%1$s photos match</string>
     <string name="compress_hub_no_match_title">No photos match</string>
     <string name="compress_hub_no_match_note">Adjust or reset the conditions below.</string>
+    <string name="compress_ways_title">Choose how to compress</string>
+    <string name="compress_ways_note">Pick a way, then configure conditions or start right away</string>
+    <string name="compress_way_matched">By conditions</string>
+    <string name="compress_way_matched_sub">Only photos matching the conditions below</string>
+    <string name="compress_way_all">All eligible photos</string>
+    <string name="compress_way_all_sub">Skip conditions and process every eligible photo</string>
+    <string name="compress_way_count">%1$s photos</string>
+    <string name="compress_way_compress_matched">Compress %1$s matching</string>
+    <string name="compress_way_skips_conditions">Conditions below are skipped; all eligible photos are included.</string>
+    <string name="compress_hub_stale_hint">Last calculated figures · updating</string>
+    <string name="compress_hub_refresh">Refresh</string>
+    <string name="compress_section_ways">How to compress</string>
+    <string name="compress_section_action">Compress</string>
+    <string name="compress_section_originals">Originals</string>
 
     <!-- Floating dock appearance -->
     <string name="settings_dock_transparency_title">Dock transparency</string>

@@ -1,3 +1,37 @@
+## B59 — Compress page led with storage cleanup and recalculated on every open (1.30.1 / 178)
+
+**Symptom.** On the Compress page the user saw "Storage & originals" and
+"Hand-pick" before anything about compressing, the summary showed a blank
+"Calculating…" card on every open while candidates were scanned, and the
+backup-deletion action was called "Release originals", which hides the fact
+that it permanently deletes the backup copies.
+
+**Root cause.** F92 (commit `aa637de`) ordered cards static-first to avoid
+blinking, but put the static storage/hand-pick cards at the top and never
+persisted the last calculated figures, so every page open waited for a full
+dynamic calculation before showing a meaningful summary.
+
+**Fix.** Reordered the hub by the user's task: **How to compress** (by
+conditions / all eligible / hand-pick) → **Match conditions** → **Compress**
+action → **Originals** (separate, muted section shown only when backups exist,
+right after a finished batch so the user can remove originals there). Added
+`CompressHubSummary` (`data/compress/CompressHubSummary.kt`) persisted in
+`SettingsStore`; the action card renders the last calculated default-batch
+figures on the first frame with a "Last calculated figures · updating" hint
+and a **Refresh** button (guarded by `matchesConfig`), then updates the live
+counts/sizes/conditions in place without a layout or state flash. Renamed
+"Release originals" to **Remove originals** in all four locales and clarified
+that it deletes the backup copies in PocketGallery Originals to reclaim space.
+Extracted `CompressWaysCard` and unified live/cached figures in
+`CompressActionData`; added `CompressHubSummaryTest` and way-selection tests.
+Updated `docs/ux-prototype.html` and release notes `v1.30.1.md`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug --offline` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B58 — Release APK bundled all four ABIs (no version bump)
 
 **Symptom.** The signed release APK was a 204 MB universal package containing

@@ -348,6 +348,14 @@
     <string name="compress_way_skips_conditions">Conditions below are skipped; all eligible photos are included.</string>
     <string name="compress_hub_stale_hint">Last calculated figures · updating</string>
     <string name="compress_hub_refresh">Refresh</string>
+    <string name="compress_picker_month_title">Choose months</string>
+    <string name="compress_picker_month_hint">Pick multiple months; choose Any to include all</string>
+    <string name="compress_picker_folder_title">Choose folders</string>
+    <string name="compress_picker_folder_hint">Pick multiple folders, or search by name or path</string>
+    <string name="compress_picker_all">Select all</string>
+    <string name="compress_picker_done">Done</string>
+    <string name="compress_picker_folder_search">Search folder name or path</string>
+    <string name="compress_picker_folder_empty">No matching folders</string>
     <string name="compress_section_ways">How to compress</string>
     <string name="compress_section_action">Compress</string>
     <string name="compress_section_originals">Originals</string>

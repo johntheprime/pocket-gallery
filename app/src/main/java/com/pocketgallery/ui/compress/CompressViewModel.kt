@@ -310,12 +310,20 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
         updateFilter { it.toggleMonth(key) }
     }
 
+    fun setMonthFilter(keys: Set<String>) {
+        updateFilter { it.copy(months = keys) }
+    }
+
     fun clearMonthFilter() {
         updateFilter { it.copy(months = emptySet()) }
     }
 
     fun toggleFolderFilter(key: String) {
         updateFilter { it.toggleFolder(key) }
+    }
+
+    fun setFolderFilter(keys: Set<String>) {
+        updateFilter { it.copy(folders = keys) }
     }
 
     fun clearFolderFilter() {

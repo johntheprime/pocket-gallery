@@ -1,3 +1,35 @@
+## F93 — Multi-select month and folder pickers in Match conditions (1.31.0 / 179)
+
+**Request.** Choosing months or directories in the Compress page's matching
+conditions was hard to operate: both were horizontal chip strips that had to be
+scrolled one chip at a time, with no way to see or select many options at once.
+
+**Change.**
+- Month and Folder rows in `ConditionsCard` now open dedicated `ModalBottomSheet`
+  pickers instead of chip strips:
+  - **Month picker**: year-grouped 3-column month grid with per-month counts,
+    multi-select checkboxes, **Any** / **Select all** shortcuts and **Done**.
+  - **Folder picker**: searchable directory list (folder name or path,
+    case-insensitive), multi-select checkboxes, **Any** / **Select all**
+    (additive over the searched subset) and **Done**.
+- Added `CompressPickerData` (`ui/compress/CompressPickerData.kt`) for pure
+  year grouping, localized short month labels, folder search and additive
+  select-all; `CompressPickerDataTest` covers ordering, locale labels and
+  search/selection.
+- Sheets follow in-process language changes via `LocaleManager`, matching the
+  existing Settings sheets. ViewModel gained `setMonthFilter` / `setFolderFilter`
+  for bulk selection.
+- Strings added in all four locales (`values/`, `values-en/`,
+  `values-zh-rCN/`, `values-zh-rTW/`); prototype picker sheets and release notes
+  `v1.31.0.md` updated.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+(`CompressPickerDataTest` + `LocaleParityTest` green.)
+
+**Commit.** `PENDING`
+
+---
+
 ## F92 — Compress hub static-first layout with in-place refreshing (1.30.0 / 177)
 
 **Request.** The Compress page summary and match conditions load too slowly

@@ -182,8 +182,10 @@ fun CompressScreen(
                                 state = state,
                                 onPickChars = vm::setCharsFilter,
                                 onClearMonths = vm::clearMonthFilter,
+                                onSelectAllMonths = vm::setMonthFilter,
                                 onToggleMonth = vm::toggleMonthFilter,
                                 onClearFolders = vm::clearFolderFilter,
+                                onSelectFolders = vm::setFolderFilter,
                                 onToggleFolder = vm::toggleFolderFilter,
                                 onReset = vm::resetFilter,
                             )

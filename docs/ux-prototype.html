@@ -198,6 +198,27 @@ html[data-theme="dark"] .dock{border-color:rgba(255,255,255,.14);box-shadow:0 16
 .cond-label .cv{font-size:12.5px;font-weight:650;color:var(--on-surface-2);white-space:nowrap;max-width:55%;overflow:hidden;text-overflow:ellipsis}
 .cond-label .cv.on{color:var(--primary)}
 .cond-note{font-size:11px;color:var(--on-surface-2);margin-top:8px}
+.picker-row{cursor:pointer;min-height:40px}
+.picker-row .chev{display:inline-flex;color:var(--on-surface-3)}
+.sheet .qact{display:flex;gap:8px;margin:10px 0}
+.sheet .qact button{flex:1;height:36px;border-radius:18px;border:1px solid var(--outline);background:transparent;color:var(--on-surface);font-size:12px;font-weight:650;cursor:pointer}
+.sheet .qact button.all{background:var(--secondary-container);color:var(--on-secondary-container);border-color:transparent}
+.sheet .mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 10px}
+.sheet .yscroll{max-height:340px;overflow-y:auto;margin:6px 0 12px}
+.sheet .mtile{height:58px;border-radius:14px;border:1px solid var(--outline);padding:8px 10px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;background:transparent;color:var(--on-surface);text-align:left}
+.sheet .mtile.on{background:var(--primary-container);border-color:color-mix(in srgb,var(--primary) 35%,transparent);color:var(--on-primary-container)}
+.sheet .mtile b{font-size:13px;font-weight:650}
+.sheet .mtile span{font-size:10.5px;color:var(--on-surface-2);margin-top:2px}
+.sheet .mtile.on span{color:var(--on-primary-container)}
+.sheet .fsearch{width:100%;height:38px;border-radius:12px;border:1px solid var(--outline);padding:0 12px;background:transparent;color:var(--on-surface);font-size:12.5px;box-sizing:border-box}
+.sheet .flist{max-height:300px;overflow-y:auto;margin:8px 0 12px}
+.sheet .frow{display:flex;align-items:center;gap:10px;padding:10px 2px;cursor:pointer;border-radius:10px}
+.sheet .frow .cbox{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--outline);flex:none;display:grid;place-items:center}
+.sheet .frow.on .cbox{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.sheet .frow .fmain{flex:1;min-width:0}
+.sheet .frow b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet .frow span{font-size:10.5px;color:var(--on-surface-2)}
+.sheet .done-btn{width:100%;height:44px;border:0;border-radius:22px;background:var(--primary);color:var(--on-primary);font-size:13px;font-weight:650;cursor:pointer}
 .cond-foot{display:flex;align-items:center;gap:8px;padding:12px 16px;background:color-mix(in srgb,var(--surface-2) 55%,transparent);border-top:1px solid var(--surface-2);font-size:11.5px;font-weight:600}
 .cond-foot .fi{color:var(--primary);display:grid;place-items:center}
 .cond-foot.off{color:var(--on-surface-2)}
@@ -505,7 +526,7 @@ function freshState() {
     selectMode: false,
     dragPaint: null,
     compress: {
-      chars: 100, months: [], folders: [], way: 'matched', stale: true,
+      chars: 100, months: [], folders: [], folderQuery: '', way: 'matched', stale: true,
       cached: (() => {
         const l = photos.filter(p => !p.compressed && p.sizeKb > 100 && (p.ocr || '').length >= 100);
         const current = l.reduce((a, p) => a + p.sizeKb * 1024, 0);
@@ -950,8 +971,6 @@ function compressScreen(pushed) {
         ? (() => { const g = folders.find(x => x.key === c.folders[0]); return g ? folderLabel(g) : c.folders[0]; })()
         : `${fmtCount(c.folders.length)} selected`;
     const textValue = c.chars == null ? 'Any text' : `≥ ${fmtCount(c.chars)} characters`;
-    const anyMonth = `<button class="chip ${!c.months.length ? 'on' : ''}" role="checkbox" aria-checked="${!c.months.length}" onclick="clearMonthFilter()">${!c.months.length ? `<span class="ck">${ic('check', 14)}</span>` : ''}Any</button>`;
-    const anyFolder = `<button class="chip ${!c.folders.length ? 'on' : ''}" role="checkbox" aria-checked="${!c.folders.length}" onclick="clearFolderFilter()">${!c.folders.length ? `<span class="ck">${ic('check', 14)}</span>` : ''}Any</button>`;
     return `<div class="card">
       <div class="cond-head">
         <span class="ctile">${ic('tune', 18)}</span>
@@ -974,25 +993,19 @@ function compressScreen(pushed) {
         <div class="cond-note">Only photos whose recognized OCR text reaches this amount.</div>
       </div>
       <div class="cond-block">
-        <div class="cond-label">
+        <div class="cond-label picker-row" onclick="openSheet('compressMonths')" role="button" tabindex="0">
           <span class="ci ${c.months.length ? 'on' : ''}">${ic('calendar', 18)}</span>
           <span class="cl">Month</span>
           <span class="cv ${c.months.length ? 'on' : ''}">${esc(monthValue)}</span>
-        </div>
-        <div class="chips">
-          ${anyMonth}
-          ${months.map(g => filterChip(`${monthLabel(g)} · ${fmtCount(g.photos.length)}`, c.months.includes(g.key), `toggleMonthFilter('${g.key}')`, true)).join('')}
+          <span class="chev">${ic('chevR', 18)}</span>
         </div>
       </div>
       <div class="cond-block">
-        <div class="cond-label">
+        <div class="cond-label picker-row" onclick="openSheet('compressFolders')" role="button" tabindex="0">
           <span class="ci ${c.folders.length ? 'on' : ''}">${ic('folder', 18)}</span>
           <span class="cl">Folder</span>
           <span class="cv ${c.folders.length ? 'on' : ''}">${esc(folderValue)}</span>
-        </div>
-        <div class="chips">
-          ${anyFolder}
-          ${folders.map(g => filterChip(`${folderLabel(g)} · ${fmtCount(g.photos.length)}`, c.folders.includes(g.key), `toggleFolderFilter('${g.key}')`, true)).join('')}
+          <span class="chev">${ic('chevR', 18)}</span>
         </div>
       </div>
       <div class="cond-foot ${matched.length ? '' : 'off'}">
@@ -1053,15 +1066,15 @@ function refreshCompress() { S.compress.stale = false; S.compress.cached = null;
 function toggleMonthFilter(key) {
   const list = S.compress.months;
   S.compress.months = list.includes(key) ? list.filter(k => k !== key) : [...list, key];
-  render();
+  render(); renderOverlay();
 }
 function toggleFolderFilter(key) {
   const list = S.compress.folders;
   S.compress.folders = list.includes(key) ? list.filter(k => k !== key) : [...list, key];
-  render();
+  render(); renderOverlay();
 }
-function clearMonthFilter() { S.compress.months = []; render(); }
-function clearFolderFilter() { S.compress.folders = []; render(); }
+function clearMonthFilter() { S.compress.months = []; render(); renderOverlay(); }
+function clearFolderFilter() { S.compress.folders = []; render(); renderOverlay(); }
 function resetCompressFilter() { S.compress.chars = 100; S.compress.months = []; S.compress.folders = []; render(); }
 function choosePhotos() { gotoRoot('photos'); S.selectMode = true; render(); }
 function requestCompress(which) {
@@ -1681,6 +1694,7 @@ function sheetHtml() {
   const kind = S.settings.sheet;
   if (!kind) return '';
   if (kind === 'ocrCompare') return ocrCompareSheetHtml();
+  if (kind === 'compressMonths' || kind === 'compressFolders') return compressPickerSheetHtml(kind);
   const langs = ['English', '简体中文', '繁體中文'];
   const styles = ['meadow','ocean','sunset','ink','dynamic'];
   if (kind === 'language') {
@@ -1693,6 +1707,50 @@ function sheetHtml() {
     <h3>Choose a style</h3><div class="sh">Applies immediately — switch anytime.</div>
     ${styles.map(k => `<div class="opt-row ${S.settings.style===k?'on':''}" onclick="chooseStyle('${k}')">${STYLE_NAMES[k][0]}<span class="rd">${ic('check',14)}</span></div>`).join('')}
   </div></div>`;
+}
+function compressPickerSheetHtml(kind) {
+  const c = S.compress;
+  const months = monthGroups();
+  const folders = folderGroups();
+  const isMonth = kind === 'compressMonths';
+  const years = [];
+  months.forEach(g => {
+    let y = years.find(x => x.year === g.year);
+    if (!y) { y = { year: g.year, groups: [] }; years.push(y); }
+    y.groups.push(g);
+  });
+  const body = isMonth
+    ? years.map(y => `<div style="font-size:11px;font-weight:700;letter-spacing:.8px;color:var(--on-surface-2);margin:10px 0 4px">${y.year}</div>
+      <div class="mgrid">${y.groups.map(g => `<button class="mtile ${c.months.includes(g.key) ? 'on' : ''}" onclick="toggleMonthFilter('${g.key}')"><b>${monthLabel(g)}</b><span>${fmtCount(g.photos.length)} photos</span></button>`).join('')}</div>`).join('')
+    : `<input id="folderPickerQuery" class="fsearch" type="search" placeholder="Search folder name or path" value="${esc(c.folderQuery)}" oninput="S.compress.folderQuery = this.value; renderCompressFolderList()" />
+       <div id="folderPickerList" class="flist">${compressFolderListHtml()}</div>`;
+  return `<div class="overlay" onclick="if(event.target===this)closeSheet()"><div class="sheet" onclick="event.stopPropagation()">
+    <h3>${isMonth ? 'Choose months' : 'Choose folders'}</h3>
+    <div class="sh">${isMonth ? 'Pick multiple months; choose Any to include all' : 'Pick multiple folders, or search by name or path'}</div>
+    <div class="qact"><button onclick="${isMonth ? 'clearMonthFilter()' : 'clearFolderFilter()'}">Any</button><button class="all" onclick="${isMonth ? 'selectAllMonths()' : 'selectAllFolders()'}">Select all</button></div>
+    ${isMonth ? `<div class="yscroll">${body}</div>` : body}
+    <button class="done-btn" onclick="closeSheet()">Done</button>
+  </div></div>`;
+}
+function compressFolderListHtml() {
+  const q = (S.compress.folderQuery || '').trim().toLowerCase();
+  const all = folderGroups();
+  const list = q ? all.filter(g => g.folder.toLowerCase().includes(q) || g.path.toLowerCase().includes(q)) : all;
+  if (!list.length) return '<div class="tiny" style="padding:16px 0">No matching folders</div>';
+  return list.map(g => `<div class="frow ${S.compress.folders.includes(g.key) ? 'on' : ''}" onclick="toggleFolderFilter('${g.key}')">
+    <span class="cbox">${S.compress.folders.includes(g.key) ? ic('check', 12) : ''}</span>
+    <div class="fmain"><b>${esc(folderLabel(g))}</b><span>${fmtCount(g.photos.length)} photos</span></div>
+  </div>`).join('');
+}
+function renderCompressFolderList() {
+  const el = $('#folderPickerList'); if (el) el.innerHTML = compressFolderListHtml();
+}
+function selectAllMonths() { S.compress.months = monthGroups().map(g => g.key); render(); renderOverlay(); }
+function selectAllFolders() {
+  const q = (S.compress.folderQuery || '').trim().toLowerCase();
+  const visible = folderGroups().filter(g => !q || g.folder.toLowerCase().includes(q) || g.path.toLowerCase().includes(q));
+  S.compress.folders = [...new Set([...S.compress.folders, ...visible.map(g => g.key)])];
+  render(); renderOverlay();
 }
 function dialogHtml() {
   const d = S.dialog; if (!d) return '';

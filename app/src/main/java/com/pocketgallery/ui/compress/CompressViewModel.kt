@@ -242,6 +242,11 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
     private val confirmState = MutableStateFlow<CompressEstimate?>(null)
     val confirm: StateFlow<CompressEstimate?> = confirmState
 
+    /** True while the chosen batch's estimate is being calculated off-main. */
+    private val estimateLoadingState = MutableStateFlow(false)
+    val estimateLoading: StateFlow<Boolean> = estimateLoadingState
+    private var estimateJob: Job? = null
+
     /** Backup originals kept in the system album; null until the first query lands. */
     val originals: StateFlow<OriginalsSummary?> = repo.observeOriginalsSummary()
         .map<OriginalsSummary, OriginalsSummary?> { it }
@@ -341,19 +346,52 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
         filterState.value = transform(state.value.filter)
     }
 
+    /**
+     * Shows a progress state first and computes the estimate off-main, so a
+     * large chosen batch never blocks the UI thread before the dialog opens.
+     */
     private fun requestCompressIds(ids: List<Long>) {
-        val images = state.value.candidates.filter { it.id in ids }
-        if (images.isEmpty()) {
+        estimateJob?.cancel()
+        if (ids.isEmpty()) {
             messageState.value = Message(R.string.compress_nothing_eligible)
             return
         }
-        confirmBatchIds = images.map { it.id }
-        confirmState.value = CompressEstimator.of(images, state.value.targetKb)
+        confirmState.value = null
+        val idSet = ids.toHashSet()
+        val candidates = state.value.candidates
+        val targetKb = state.value.targetKb
+        estimateLoadingState.value = true
+        estimateJob = viewModelScope.launch {
+            try {
+                val (batchIds, estimate) = withContext(Dispatchers.Default) {
+                    CompressHubCalc.estimateBatch(candidates, idSet, targetKb)
+                }
+                confirmBatchIds = batchIds
+                estimateLoadingState.value = false
+                if (estimate.count == 0) {
+                    messageState.value = Message(R.string.compress_nothing_eligible)
+                    return@launch
+                }
+                confirmState.value = estimate
+            } finally {
+                if (estimateJob === currentCoroutineContext()[Job]) {
+                    estimateLoadingState.value = false
+                    estimateJob = null
+                }
+            }
+        }
+    }
+
+    fun cancelEstimate() {
+        estimateJob?.cancel()
+        estimateJob = null
+        estimateLoadingState.value = false
+        confirmState.value = null
+        confirmBatchIds = emptyList()
     }
 
     fun cancelConfirm() {
-        confirmState.value = null
-        confirmBatchIds = emptyList()
+        cancelEstimate()
     }
 
     /** User confirmed the estimate → ask for one system write consent. */

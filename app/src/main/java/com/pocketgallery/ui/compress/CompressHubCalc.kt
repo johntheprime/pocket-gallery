@@ -1,6 +1,8 @@
 package com.pocketgallery.ui.compress
 
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.ui.gallery.CompressEstimate
+import com.pocketgallery.ui.gallery.CompressEstimator
 import java.time.ZoneId
 
 /** Derived compress-hub data computed from the current gallery and OCR stats. */
@@ -46,6 +48,22 @@ object CompressHubCalc {
             filter = filter,
             matched = CompressBatch.match(eligible, stats, filter, zone),
         )
+    }
+
+    /**
+     * Pure, off-main-thread estimate for a chosen batch. Uses a set lookup so
+     * selecting many photos out of a large candidate list stays linear.
+     */
+    fun estimateBatch(
+        candidates: List<PhotoEntity>,
+        ids: Set<Long>,
+        targetKb: Int,
+    ): Pair<List<Long>, CompressEstimate> {
+        val targetBytes = targetKb.coerceAtLeast(20) * 1024L
+        val images = candidates.filter { it.id in ids }
+            .filterNot { it.isVideo }
+            .filter { it.compressedAtMs == null && it.sizeBytes > targetBytes }
+        return images.map { it.id } to CompressEstimator.of(images, targetKb)
     }
 }
 

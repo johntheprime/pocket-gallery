@@ -61,6 +61,7 @@
     <string name="detail_saved">已節省</string>
     <string name="compressed_badge">已壓縮</string>
     <string name="compress_estimate_title">壓縮預估</string>
+    <string name="compress_estimate_calculating">正在計算壓縮預估…</string>
     <string name="compress_estimate_lines">將壓縮 %1$s 張照片</string>
     <string name="compress_estimate_current">當前總大小：%1$s</string>
     <string name="compress_estimate_ceiling">目標：每張 ≤ %1$d KB，合計 ≤ %2$s</string>

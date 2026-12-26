@@ -61,6 +61,7 @@
     <string name="detail_saved">Saved</string>
     <string name="compressed_badge">Compressed</string>
     <string name="compress_estimate_title">Compression estimate</string>
+    <string name="compress_estimate_calculating">Calculating compression estimate…</string>
     <string name="compress_estimate_lines">Compress %1$s photos</string>
     <string name="compress_estimate_current">Current total: %1$s</string>
     <string name="compress_estimate_ceiling">Target: ≤ %1$d KB each, ≤ %2$s total</string>

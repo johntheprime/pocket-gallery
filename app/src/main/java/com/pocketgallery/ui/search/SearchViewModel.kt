@@ -37,17 +37,22 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /**
-     * Exact (text/filename/album) hits and semantic-only hits, kept apart.
-     * Index writes refresh the active query, so results appear and grow while
-     * sync, OCR or embedding indexing is still running.
+     * Exact (text/filename/album) hits and semantic-only hits, kept apart,
+     * together with which query they belong to and whether that query is still
+     * pending. Index writes refresh the active query so results appear and
+     * grow while sync, OCR or embedding indexing is still running.
      */
-    val results: StateFlow<FusedSearchResults> = SearchResults.flow(
+    val search: StateFlow<SearchSnapshot<FusedSearchResults>> = SearchResults.snapshots(
         query = query,
         indexChanges = repo.observeSearchIndexChanges(),
         blank = { FusedSearchResults() },
     ) { q ->
         repo.searchFused(q)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FusedSearchResults())
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        SearchSnapshot("", FusedSearchResults(), loading = false),
+    )
 
     private fun workActive(uniqueWork: String): Flow<Boolean> =
         workManager.getWorkInfosForUniqueWorkFlow(uniqueWork).map { infos ->

@@ -137,6 +137,8 @@ html[data-theme="dark"] .phone-meta{color:#7D9288}
 .strip .strip-label{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .spinner{width:12px;height:12px;border-radius:50%;border:2px solid var(--surface-4);border-top-color:var(--primary);animation:spin .8s linear infinite;flex:none}
 @keyframes spin{to{transform:rotate(360deg)}}
+.skel{aspect-ratio:1;border-radius:6px;background:var(--surface-2);animation:skelpulse .8s ease-in-out infinite alternate}
+@keyframes skelpulse{from{opacity:.4}to{opacity:.9}}
 /* dock */
 .dock-wrap{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;padding:0 0 10px;z-index:50;pointer-events:none;transition:transform .2s,opacity .2stransition:transform .2s ease}
 .dock-wrap.hidden{transform:translateY(24px);opacity:0;pointer-events:none}
@@ -546,7 +548,7 @@ function freshState() {
       running: null, finished: null, timer: null,
       originals: photos.filter(p => p.backup).map(p => ({ id: p.backupId, photoId: p.id }))
     },
-    search: { query: '', history: ['receipt', 'sunset', 'meeting'], tab: 'exact' },
+    search: { query: '', history: ['receipt', 'sunset', 'meeting'], tab: 'exact', loading: false, timer: null },
     settings: { language: 'English', style: document.documentElement.dataset.style || 'meadow', sheet: null, advanced: false, target: 100, folders:['Downloads'], releases: false },
     dialog: null,
     tasks: null,
@@ -1183,8 +1185,8 @@ function searchResults(q) {
 }
 function searchScreen() {
   const s = S.search;
-  const res = searchResults(s.query);
   const q = s.query;
+  const res = q.trim() ? searchResults(q) : null;
   let body = '';
   if (!q.trim()) {
     if (s.history.length) {
@@ -1193,6 +1195,11 @@ function searchScreen() {
     } else {
       body = `<div class="idle">${ic('search',40)}<h3>Search inside your photos</h3><p>Search OCR text, filenames…</p></div>`;
     }
+  } else if (s.loading) {
+    body = `<div style="padding:10px 12px">
+      <div style="display:flex;align-items:center;gap:10px;padding:4px 4px 12px;color:var(--on-surface-2);font-size:12px"><span class="spinner"></span><span>Searching…</span></div>
+      ${[0,1,2].map(() => `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:4px">${[0,1,2,3].map(() => `<div class="skel"></div>`).join('')}</div>`).join('')}
+    </div>`;
   } else if (!res.exact.length && !res.related.length) {
     body = `<div class="idle">${ic('search',36)}<p>No photos match “${esc(q)}”</p></div>`;
   } else {
@@ -1229,12 +1236,29 @@ function searchScreen() {
     <div class="dock-wrap ${q ? '' : ''}" id="searchDock">${dockHtml('search')}</div>
   </div>`;
 }
-function onSearchInput(v) { S.search.query = v; S.search.tab = 'exact'; renderPreserveFocus('searchInput'); }
+function onSearchInput(v) {
+  S.search.query = v; S.search.tab = 'exact';
+  clearTimeout(S.search.timer);
+  S.search.loading = v.trim().length > 0;
+  if (S.search.loading) {
+    S.search.timer = setTimeout(() => { S.search.loading = false; renderPreserveFocus('searchInput'); }, 360);
+  }
+  renderPreserveFocus('searchInput');
+}
 function setQuery(v) {
-  S.search.query = v; S.search.tab = 'exact'; render();
+  S.search.query = v; S.search.tab = 'exact';
+  clearTimeout(S.search.timer);
+  S.search.loading = v.trim().length > 0;
+  render();
   if (v) {
     const el = $('#searchInput');
     if (el) { el.focus(); el.setSelectionRange(v.length, v.length); }
+  }
+  if (S.search.loading) {
+    S.search.timer = setTimeout(() => {
+      S.search.loading = false;
+      if (S.search.query === v) renderPreserveFocus('searchInput');
+    }, 360);
   }
 }
 function removeHistory(h) { S.search.history = S.search.history.filter(x => x !== h); render(); }

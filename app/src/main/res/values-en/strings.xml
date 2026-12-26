@@ -34,6 +34,7 @@
     <string name="search_no_results">No photos match “%1$s”</string>
     <string name="search_indexing_banner">Indexing in progress — results update automatically</string>
     <string name="search_indexing_hint">Still indexing — matching photos will appear automatically…</string>
+    <string name="search_searching">Searching…</string>
     <string name="search_section_exact">Text matches (%1$d)</string>
     <string name="search_section_related">Related by meaning (%1$d)</string>
     <string name="search_section_related_hint">No text match — ranked by semantic similarity</string>

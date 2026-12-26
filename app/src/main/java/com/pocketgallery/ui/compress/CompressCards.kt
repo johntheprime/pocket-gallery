@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Compress
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -78,49 +79,81 @@ internal fun CompressSurface(
 }
 
 /**
- * Overview of the current matching batch: one summary card owning the primary
- * compress action, its optional "all eligible" fallback and the safety note.
+ * Display figures for the compress action card. Built either from the live
+ * calculation or, on first open, from the persisted last-calculated summary so
+ * the same layout paints instantly and updates in place without a flash.
+ */
+internal data class CompressActionData(
+    val way: CompressWay,
+    val matchedCount: Int,
+    val candidateCount: Int,
+    val estimate: CompressEstimate,
+    val recommended: Boolean,
+    val note: String,
+    val stale: Boolean = false,
+    val actionsEnabled: Boolean = true,
+) {
+    val primaryCount: Int get() = if (way == CompressWay.ALL) candidateCount else matchedCount
+    val alternativeCount: Int get() = if (way == CompressWay.ALL) matchedCount else candidateCount
+}
+
+/**
+ * The compress action: one primary button for the chosen way, its optional
+ * alternative, the before/after size estimate, and an honest safety note.
  */
 @Composable
-internal fun OverviewCard(
-    state: CompressHubState,
-    estimate: CompressEstimate,
-    onCompressMatched: () -> Unit,
-    onCompressAll: () -> Unit,
+internal fun CompressActionCard(
+    data: CompressActionData,
+    onRefresh: () -> Unit,
+    onCompressPrimary: () -> Unit,
+    onCompressAlternative: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val filter = state.filter
-    val matchedCount = state.matched.size
-    val allCount = state.candidates.size
-    val activeChars = filter.minChars
-    val isRecommended = filter == CompressFilter(minChars = state.minChars)
-    val pattern = stringResource(R.string.month_pattern)
-    val summary = conditionSummary(state, pattern)
-
+    val primaryCount = data.primaryCount
     val title = when {
-        matchedCount == 0 -> stringResource(R.string.compress_hub_no_match_title)
-        isRecommended -> stringResource(
+        primaryCount == 0 && data.way == CompressWay.ALL ->
+            stringResource(R.string.compress_hub_all_done)
+        primaryCount == 0 -> stringResource(R.string.compress_hub_no_match_title)
+        data.way == CompressWay.MATCHED && data.recommended -> stringResource(
             R.string.compress_hub_recommended_title,
-            Format.count(matchedCount),
+            Format.count(primaryCount),
         )
-        else -> stringResource(R.string.compress_hub_match_title, Format.count(matchedCount))
-    }
-    val note = when {
-        matchedCount == 0 && filter.months.isEmpty() && filter.folders.isEmpty() &&
-            activeChars != null -> stringResource(
-            R.string.compress_hub_no_text_note,
-            Format.count(activeChars),
-        )
-        matchedCount == 0 -> stringResource(R.string.compress_hub_no_match_note)
-        isRecommended -> stringResource(
-            R.string.compress_hub_recommended_note,
-            Format.count(state.minChars),
-        )
-        else -> summary
+        data.way == CompressWay.ALL ->
+            stringResource(R.string.compress_hub_compress_all, Format.count(primaryCount))
+        else -> stringResource(R.string.compress_hub_match_title, Format.count(primaryCount))
     }
 
     CompressSurface {
         Column(Modifier.padding(16.dp)) {
+            if (data.stale) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(scheme.secondaryContainer.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                        .padding(start = 10.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Default.Refresh,
+                        contentDescription = null,
+                        tint = scheme.onSecondaryContainer,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        stringResource(R.string.compress_hub_stale_hint),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                        color = scheme.onSecondaryContainer,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    TextButton(onClick = onRefresh) {
+                        Text(stringResource(R.string.compress_hub_refresh))
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconTile(
                     icon = Icons.Default.Compress,
@@ -142,7 +175,7 @@ internal fun OverviewCard(
                         ),
                     )
                     Text(
-                        note,
+                        data.note,
                         style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp),
                         color = scheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp),
@@ -150,12 +183,13 @@ internal fun OverviewCard(
                 }
             }
 
-            if (matchedCount > 0) {
+            if (primaryCount > 0) {
                 Spacer(Modifier.height(14.dp))
-                StatsBox(estimate)
+                StatsBox(data.estimate)
                 Spacer(Modifier.height(14.dp))
                 Button(
-                    onClick = onCompressMatched,
+                    onClick = onCompressPrimary,
+                    enabled = data.actionsEnabled,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp),
@@ -169,10 +203,11 @@ internal fun OverviewCard(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        stringResource(
-                            R.string.compress_estimate_lines,
-                            Format.count(matchedCount),
-                        ),
+                        if (data.way == CompressWay.ALL) {
+                            stringResource(R.string.compress_hub_compress_all, Format.count(primaryCount))
+                        } else {
+                            stringResource(R.string.compress_estimate_lines, Format.count(primaryCount))
+                        },
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = FontWeight.SemiBold,
                         ),
@@ -180,30 +215,12 @@ internal fun OverviewCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (matchedCount < allCount) {
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = onCompressAll,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(46.dp),
-                        shape = RoundedCornerShape(23.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                    ) {
-                        Text(
-                            stringResource(R.string.compress_hub_compress_all, Format.count(allCount)),
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontWeight = FontWeight.Medium,
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            } else {
-                Spacer(Modifier.height(14.dp))
+            }
+            if (data.alternativeCount > 0 && data.alternativeCount != primaryCount) {
+                Spacer(Modifier.height(if (primaryCount > 0) 8.dp else 14.dp))
                 OutlinedButton(
-                    onClick = onCompressAll,
+                    onClick = onCompressAlternative,
+                    enabled = data.actionsEnabled,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(46.dp),
@@ -211,7 +228,17 @@ internal fun OverviewCard(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                 ) {
                     Text(
-                        stringResource(R.string.compress_hub_compress_all, Format.count(allCount)),
+                        if (data.way == CompressWay.ALL) {
+                            stringResource(
+                                R.string.compress_way_compress_matched,
+                                Format.count(data.alternativeCount),
+                            )
+                        } else {
+                            stringResource(
+                                R.string.compress_hub_compress_all,
+                                Format.count(data.alternativeCount),
+                            )
+                        },
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = FontWeight.Medium,
                         ),
@@ -232,7 +259,7 @@ internal fun OverviewCard(
 }
 
 @Composable
-private fun StatsBox(estimate: CompressEstimate) {
+internal fun StatsBox(estimate: CompressEstimate) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(16.dp),

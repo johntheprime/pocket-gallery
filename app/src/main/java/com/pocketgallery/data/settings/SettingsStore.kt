@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import com.pocketgallery.data.compress.CompressHubSummary
 import com.pocketgallery.data.media.OriginalsAlbum
 import com.pocketgallery.data.detection.ObjectHeavyText
 import com.pocketgallery.data.ocr.OcrEngineChoice
@@ -55,6 +56,7 @@ class SettingsStore(private val context: Context) {
         val INDEX_MAX_MODIFIED = longPreferencesKey("index_max_modified_sec")
         val COMPRESS_TARGET_KB = intPreferencesKey("compress_target_kb")
         val COMPRESS_MIN_CHARS = intPreferencesKey("compress_min_chars")
+        val COMPRESS_HUB_SUMMARY = stringPreferencesKey("compress_hub_summary")
         val PENDING_OCR_TOTAL = longPreferencesKey("pending_ocr_scan_total")
         val PENDING_EMBED_TOTAL = longPreferencesKey("pending_embed_scan_total")
         val PENDING_OBJECT_TOTAL = longPreferencesKey("pending_object_scan_total")
@@ -120,6 +122,16 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setCompressionMinChars(chars: Int) {
         context.dataStore.edit { it[Keys.COMPRESS_MIN_CHARS] = chars.coerceIn(0, 2000) }
+    }
+
+    /** Last calculated Compress hub summary, null on first-ever open. */
+    val compressHubSummary: Flow<CompressHubSummary?> =
+        context.dataStore.data.map { prefs ->
+            CompressHubSummary.decode(prefs[Keys.COMPRESS_HUB_SUMMARY])
+        }
+
+    suspend fun setCompressHubSummary(summary: CompressHubSummary) {
+        context.dataStore.edit { it[Keys.COMPRESS_HUB_SUMMARY] = summary.encode() }
     }
 
     /**

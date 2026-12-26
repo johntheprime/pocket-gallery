@@ -167,6 +167,17 @@ html[data-theme="dark"] .dock{border-color:rgba(255,255,255,.14);box-shadow:0 16
 .hub-card .btn{margin-top:14px}
 .hub-card .btn + .btn{margin-top:8px}
 .hub-card .safety{margin-top:12px}
+.ways-opt{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--surface-2);cursor:pointer}
+.ways-opt .radio{width:19px;height:19px;border-radius:50%;border:2px solid var(--outline);flex:none;display:grid;place-items:center}
+.ways-opt.on .radio{border-color:var(--primary)}
+.ways-opt.on .radio::after{content:"";width:9px;height:9px;border-radius:50%;background:var(--primary)}
+.ways-opt .wt{flex:1;min-width:0}
+.ways-opt .wt b{display:block;font-size:14px;font-weight:600}
+.ways-opt.on .wt b{color:var(--primary)}
+.ways-opt .wt span{display:block;font-size:11px;color:var(--on-surface-2);margin-top:2px}
+.ways-opt .wc{font-size:11.5px;font-weight:650;color:var(--on-surface-2);white-space:nowrap}
+.ways-opt.on .wc{color:var(--primary)}
+.stale-hint{display:flex;align-items:center;gap:6px;margin:0 0 12px;padding:5px 4px 5px 10px;border-radius:12px;background:color-mix(in srgb,var(--secondary-container) 80%,transparent);font-size:11px;font-weight:600;color:var(--on-secondary-container)}
 .hub-card .text-btn{display:flex;margin:6px auto 0}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 0;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
@@ -494,7 +505,13 @@ function freshState() {
     selectMode: false,
     dragPaint: null,
     compress: {
-      chars: 100, months: [], folders: [],
+      chars: 100, months: [], folders: [], way: 'matched', stale: true,
+      cached: (() => {
+        const l = photos.filter(p => !p.compressed && p.sizeKb > 100 && (p.ocr || '').length >= 100);
+        const current = l.reduce((a, p) => a + p.sizeKb * 1024, 0);
+        const ceiling = l.length * 100 * 1024;
+        return { count: l.length, current, ceiling, saved: Math.max(0, current - ceiling) };
+      })(),
       running: null, finished: null, timer: null,
       originals: photos.filter(p => p.backup).map(p => ({ id: p.backupId, photoId: p.id }))
     },
@@ -788,7 +805,7 @@ function selectionCompress() {
     body: `<div>Compress <b>${fmtCount(est.count)}</b> photos</div>
       <div style="margin-top:6px">Current total: <b>${fmtBytes(est.current)}</b></div>
       <div>Target: ≤ <b>${targetKb()} KB</b> each, ≤ <b>${fmtBytes(est.ceiling)}</b> total</div>
-      <div style="margin-top:8px;font-size:12px">Smaller copies replace them in your library. Full-quality originals are kept in PocketGallery Originals — compressing alone frees 0 bytes until you release them.</div>`,
+      <div style="margin-top:8px;font-size:12px">Smaller copies replace them in your library. Full-quality originals are kept in PocketGallery Originals — compressing alone frees 0 bytes until you remove them.</div>`,
     confirm: 'Compress selected', cancel: 'Cancel',
     onConfirm: () => { S.selectMode = false; S.selected = new Set(); runCompress(list.map(p => p.id)); }
   });
@@ -834,7 +851,7 @@ function compressScreen(pushed) {
     if (g) summaryParts.push(folderLabel(g));
   } else if (c.folders.length > 1) summaryParts.push(`${fmtCount(c.folders.length)} folders`);
   const summary = summaryParts.length ? summaryParts.join(' · ') : 'All eligible photos';
-  const SAFETY = 'Smaller copies replace them in your library. Full-quality originals are kept in PocketGallery Originals — compressing alone frees 0 bytes until you release them.';
+  const SAFETY = 'Smaller copies replace them in your library. Full-quality originals are kept in PocketGallery Originals — compressing alone frees 0 bytes until you remove them.';
   const statsHtml = (e) => `<div class="stats">
       <div class="sr">
         <div><div class="sl">Now</div><div class="sv">${fmtBytes(e.current)}</div></div>
@@ -871,28 +888,55 @@ function compressScreen(pushed) {
         <div class="hmain"><h3>All caught up</h3><div class="hsub">Every photo is already compressed or below the target size.</div></div>
       </div>
     </div>`;
-  const overviewCard = () => {
-    const title = !matched.length ? 'No photos match'
-      : isDefault ? `${fmtCount(matched.length)} text-heavy photos recommended`
-      : `${fmtCount(matched.length)} photos match`;
-    const note = !matched.length
-      ? (isDefault
-          ? `No photos reach the ${fmtCount(c.chars)}-character threshold yet — you can compress all eligible photos first.`
-          : 'Adjust or reset the conditions below.')
-      : isDefault
-        ? `Photos with at least ${fmtCount(c.chars)} recognized characters are compressed first; you can still compress all eligible photos.`
-        : summary;
+  const stale = c.stale && c.cached;
+  const shown = stale ? c.cached : { ...st, count: c.way === 'all' ? cand.length : matched.length };
+  const primaryCount = c.way === 'all' ? cand.length : matched.length;
+  const altCount = c.way === 'all' ? matched.length : cand.length;
+  const actionCard = () => {
+    const title = !primaryCount ? (c.way === 'all' ? 'All caught up' : 'No photos match')
+      : c.way === 'all' ? `Compress all ${fmtCount(primaryCount)} photos`
+      : isDefault ? `${fmtCount(primaryCount)} text-heavy photos recommended`
+      : `${fmtCount(primaryCount)} photos match`;
+    const note = stale ? 'Last calculated figures · updating'
+      : c.way === 'all' ? 'Conditions below are skipped; all eligible photos are included.'
+      : !matched.length
+        ? (isDefault
+            ? `No photos reach the ${fmtCount(c.chars)}-character threshold yet — you can compress all eligible photos first.`
+            : 'Adjust or reset the conditions below.')
+        : isDefault
+          ? `Photos with at least ${fmtCount(c.chars)} recognized characters are compressed first; you can still compress all eligible photos.`
+          : summary;
     return `<div class="card hub-card">
+      ${stale ? `<div class="stale-hint">${ic('refresh', 14)} <span style="flex:1">Last calculated figures · updating</span><button class="cond-reset" onclick="refreshCompress()">Refresh</button></div>` : ''}
       <div class="hhead">
         <span class="ctile accent">${ic('compress', 22)}</span>
         <div class="hmain"><h3>${title}</h3><div class="hsub">${esc(note)}</div></div>
       </div>
-      ${matched.length
-        ? `${statsHtml(st)}
-          <button class="btn" onclick="requestCompress('matched')">${ic('compress', 18)} Compress ${fmtCount(matched.length)} photos</button>
-          ${matched.length < cand.length ? `<button class="btn outline" onclick="requestCompress('all')">Compress all ${fmtCount(cand.length)}</button>` : ''}`
-        : `<button class="btn outline" onclick="requestCompress('all')">Compress all ${fmtCount(cand.length)}</button>`}
+      ${primaryCount
+        ? `${statsHtml(shown)}
+          <button class="btn" ${stale ? 'disabled' : ''} onclick="requestCompress('${c.way}')">${ic('compress', 18)} ${c.way === 'all' ? `Compress all ${fmtCount(primaryCount)} photos` : `Compress ${fmtCount(primaryCount)} photos`}</button>
+          ${altCount > 0 && altCount !== primaryCount ? `<button class="btn outline" ${stale ? 'disabled' : ''} onclick="requestCompress('${c.way === 'all' ? 'matched' : 'all'}')">${c.way === 'all' ? `Compress ${fmtCount(altCount)} matching` : `Compress all ${fmtCount(altCount)}`}</button>` : ''}`
+        : (altCount ? `<button class="btn outline" ${stale ? 'disabled' : ''} onclick="requestCompress('all')">Compress all ${fmtCount(altCount)}</button>` : '')}
       <div class="tiny safety">${SAFETY}</div>
+    </div>`;
+  };
+  const waysCard = () => {
+    const opt = (key, title, sub, count) => `<div class="ways-opt ${c.way === key ? 'on' : ''}" role="radio" aria-checked="${c.way === key}" onclick="setCompressWay('${key}')">
+      <span class="radio"></span>
+      <div class="wt"><b>${title}</b><span>${sub}</span></div>
+      ${count != null ? `<span class="wc">${fmtCount(count)} photos</span>` : ''}
+    </div>`;
+    return `<div class="card">
+      <div class="cond-head"><span class="ctile">${ic('compress', 18)}</span>
+        <div class="cmain"><div class="ct">Choose how to compress</div><div class="cn">Pick a way, then configure conditions or start right away</div></div>
+      </div>
+      ${opt('matched', 'By conditions', 'Only photos matching the conditions below', matched.length)}
+      ${opt('all', 'All eligible photos', 'Skip conditions and process every eligible photo', cand.length)}
+      <div class="row" onclick="choosePhotos()">
+        <span class="tile">${ic('photos', 20)}</span>
+        <div class="row-main"><div class="row-title">Hand-pick photos</div><div class="row-sub">Opens Photos in selection mode so you choose exactly what to compress</div></div>
+        <span class="chev">${ic('chevR', 20)}</span>
+      </div>
     </div>`;
   };
   const filterChip = (label, selected, action, multi) => `<button class="chip ${selected ? 'on' : ''}" role="${multi ? 'checkbox' : 'radio'}" aria-checked="${selected}" onclick="${action}">${selected ? `<span class="ck">${ic('check', 14)}</span>` : ''}${esc(label)}</button>`;
@@ -965,16 +1009,9 @@ function compressScreen(pushed) {
       </div>
       ${originalCount() ? `<div class="orig-actions">
         <div class="tiny">Compression keeps full-quality originals in the PocketGallery Originals system album. Compressing alone frees 0 bytes; releasing originals reclaims that space.</div>
-        <button class="btn danger-outline" onclick="askReleaseOriginals()">Release originals · frees ${fmtBytes(originalBytes())}</button>
+        <button class="btn danger-outline" onclick="askRemoveOriginals()">Remove originals · frees ${fmtBytes(originalBytes())}</button>
         <div class="tiny" style="text-align:center;margin-top:6px">One confirmation · compressed photos stay</div>
       </div>` : ''}
-    </div>`;
-  const handPickCard = () => `<div class="card">
-      <div class="row" onclick="choosePhotos()">
-        <span class="tile">${ic('photos', 20)}</span>
-        <div class="row-main"><div class="row-title">Hand-pick photos</div><div class="row-sub">Opens Photos in selection mode so you choose exactly what to compress</div></div>
-        <span class="chev">${ic('chevR', 20)}</span>
-      </div>
     </div>`;
   const topBar = pushed ? `
     <div class="topbar" style="padding-left:4px;gap:2px">
@@ -988,18 +1025,16 @@ function compressScreen(pushed) {
   if (running) {
     body = section('Progress', progressCard());
   } else if (c.finished != null && !cand.length) {
-    body = section('Storage &amp; originals', origCard()) + section('Overview', doneCard());
+    body = section('Compress', doneCard()) + section('Originals', origCard());
   } else if (!cand.length) {
-    body = section('Storage &amp; originals', origCard())
-      + section('Hand-pick', handPickCard())
-      + section('Overview', allDoneCard());
+    body = section('Compress', allDoneCard())
+      + (originalCount() ? section('Originals', origCard()) : '');
   } else {
-    // Static cards first so the page is useful immediately; dynamic candidate
-    // summary and match conditions sit below them.
-    body = section('Storage &amp; originals', origCard())
-      + section('Hand-pick', handPickCard())
-      + section('Overview', overviewCard())
-      + section('Match conditions', conditionsCard());
+    // Task-first order: ways -> conditions -> action -> originals.
+    body = section('How to compress', waysCard())
+      + section('Match conditions', conditionsCard())
+      + section('Compress', actionCard())
+      + (originalCount() ? section('Originals', origCard()) : '');
   }
   return `<div class="page">
     <div class="statusbar"><span>9:41</span><span class="sb-icons">${ic('search', 14)}${ic('photos', 14)}</span></div>
@@ -1013,6 +1048,8 @@ function dockTab(active) {
   return tab('photos','Photos','photos') + tab('compress','Compress','compress') + tab('search','Search','search');
 }
 function setCharsFilter(n) { S.compress.chars = n; render(); }
+function setCompressWay(way) { S.compress.way = way; render(); }
+function refreshCompress() { S.compress.stale = false; S.compress.cached = null; render(); }
 function toggleMonthFilter(key) {
   const list = S.compress.months;
   S.compress.months = list.includes(key) ? list.filter(k => k !== key) : [...list, key];
@@ -1038,7 +1075,7 @@ function openEstimate(list) {
     body: `<div>Compress <b>${fmtCount(e.count)}</b> photos</div>
       <div style="margin-top:6px">Current total: <b>${fmtBytes(e.current)}</b></div>
       <div>Target: ≤ <b>${targetKb()} KB</b> each, ≤ <b>${fmtBytes(e.ceiling)}</b> total</div>
-      <div style="margin-top:8px;font-size:12px">Smaller copies replace them in your library. Full-quality originals are kept in PocketGallery Originals — compressing alone frees 0 bytes until you release them.</div>`,
+      <div style="margin-top:8px;font-size:12px">Smaller copies replace them in your library. Full-quality originals are kept in PocketGallery Originals — compressing alone frees 0 bytes until you remove them.</div>`,
     confirm: 'Compress', cancel: 'Cancel',
     onConfirm: () => runCompress(list.map(p => p.id))
   });
@@ -1080,14 +1117,14 @@ function cancelCompress() {
 }
 function askReleaseOriginals() {
   openDialog({
-    title: 'Release originals?',
+    title: 'Remove originals?',
     body: `<div>Delete <b>${fmtCount(originalCount())} backup original copies (${fmtBytes(originalBytes())})</b> from PocketGallery Originals? Compressed photos stay. This cannot be undone and Restore original will be unavailable.</div>`,
-    confirm: 'Release originals', cancel: 'Cancel', danger: true,
+    confirm: 'Remove originals', cancel: 'Cancel', danger: true,
     onConfirm: () => {
       const n = originalCount(); const b = originalBytes();
       S.compress.originals = [];
       S.photos.forEach(p => { p.backup = false; p.backupId = null; });
-      render(); toast(`Released ${fmtCount(n)} originals · freed ${fmtBytes(b)}`);
+      render(); toast(`Removed ${fmtCount(n)} originals · freed ${fmtBytes(b)}`);
     }
   });
 }

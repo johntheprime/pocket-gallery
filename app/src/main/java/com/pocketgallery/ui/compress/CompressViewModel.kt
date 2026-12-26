@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.pocketgallery.Container
 import com.pocketgallery.R
 import com.pocketgallery.data.compress.CompressionMath
+import com.pocketgallery.data.compress.CompressHubSummary
 import com.pocketgallery.data.compress.OriginalsSummary
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.ocr.ParallelBatch
@@ -35,6 +36,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicInteger
+
+/** The two ways the Compress hub can pick a batch (Hand-pick exits to Photos). */
+enum class CompressWay {
+    /** Apply the matching conditions below. */
+    MATCHED,
+
+    /** Skip conditions and process every eligible photo. */
+    ALL,
+}
 
 /** Compress hub state: candidate photos, the combined filter and matching batch. */
 data class CompressHubState(
@@ -125,6 +135,20 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
     /** Null follows the persisted recommended threshold; set once customized. */
     private val filterState = MutableStateFlow<CompressFilter?>(null)
 
+    /** Incremented by [refresh] to force a fresh candidate/match calculation. */
+    private val refreshTick = MutableStateFlow(0)
+
+    /** Last calculated default-batch summary, available on the first frame. */
+    val cachedSummary: StateFlow<CompressHubSummary?> =
+        repo.settings.compressHubSummary.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            null,
+        )
+
+    private val wayState = MutableStateFlow(CompressWay.MATCHED)
+    val way: StateFlow<CompressWay> = wayState
+
     /**
      * Static settings (target size, default text threshold) and filter edits
      * update the visible state immediately; the expensive candidate/group/match
@@ -138,7 +162,8 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
         repo.settings.compression,
         ocrStats,
         filterState,
-    ) { list, compression, stats, requested ->
+        refreshTick,
+    ) { list, compression, stats, requested, _ ->
         if (list == null) {
             null
         } else {
@@ -189,6 +214,31 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
             CompressHubState(),
         )
 
+    init {
+        // Persist the default-batch summary so the next page open shows real
+        // figures immediately while the fresh calculation runs in the background.
+        viewModelScope.launch {
+            var lastKey: List<Any>? = null
+            state.collect { s ->
+                if (s.filter != CompressFilter(minChars = s.minChars)) return@collect
+                val matchedBytes = s.matched.sumOf { it.sizeBytes }
+                val key = listOf(s.targetKb, s.minChars, s.candidates.size, s.matched.size, matchedBytes)
+                if (key == lastKey) return@collect
+                lastKey = key
+                repo.settings.setCompressHubSummary(
+                    CompressHubSummary(
+                        targetKb = s.targetKb,
+                        minChars = s.minChars,
+                        candidateCount = s.candidates.size,
+                        matchedCount = s.matched.size,
+                        matchedBytes = matchedBytes,
+                        calculatedAtMs = System.currentTimeMillis(),
+                    ),
+                )
+            }
+        }
+    }
+
     private val confirmState = MutableStateFlow<CompressEstimate?>(null)
     val confirm: StateFlow<CompressEstimate?> = confirmState
 
@@ -197,8 +247,8 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
         .map<OriginalsSummary, OriginalsSummary?> { it }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    private val releaseConfirmState = MutableStateFlow(false)
-    val releaseConfirm: StateFlow<Boolean> = releaseConfirmState
+    private val removeConfirmState = MutableStateFlow(false)
+    val removeConfirm: StateFlow<Boolean> = removeConfirmState
 
     private val progressState = MutableStateFlow<Progress?>(null)
     val progress: StateFlow<Progress?> = progressState
@@ -219,6 +269,25 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
 
     /** True while a batch is running (or its workers are still stopping). */
     val running: Boolean get() = job?.isActive == true
+
+    fun setWay(way: CompressWay) {
+        wayState.value = way
+    }
+
+    /** Force a fresh candidate/match calculation from the last shown figures. */
+    fun refresh() {
+        refreshTick.value += 1
+    }
+
+    /** Compress the batch selected by [way]. */
+    fun requestCompressCurrent() {
+        val ids = if (wayState.value == CompressWay.ALL) {
+            state.value.candidates.map { it.id }
+        } else {
+            state.value.matched.map { it.id }
+        }
+        requestCompressIds(ids)
+    }
 
     /** Compress every eligible photo matching the current combined filter. */
     fun requestCompressMatched() {
@@ -308,17 +377,17 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
         start(ids)
     }
 
-    fun requestReleaseOriginals() {
-        if ((originals.value?.count ?: 0) > 0) releaseConfirmState.value = true
+    fun requestRemoveOriginals() {
+        if ((originals.value?.count ?: 0) > 0) removeConfirmState.value = true
     }
 
-    fun cancelReleaseOriginals() {
-        releaseConfirmState.value = false
+    fun cancelRemoveOriginals() {
+        removeConfirmState.value = false
     }
 
-    /** One explicitly confirmed release: deletes only backup originals; compressed photos stay. */
-    fun confirmReleaseOriginals() {
-        releaseConfirmState.value = false
+    /** One explicitly confirmed removal: deletes only backup originals; compressed photos stay. */
+    fun confirmRemoveOriginals() {
+        removeConfirmState.value = false
         val before = originals.value ?: OriginalsSummary()
         viewModelScope.launch {
             val removed = Container.originals.discardAll()

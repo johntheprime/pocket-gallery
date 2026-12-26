@@ -1,12 +1,15 @@
 package com.pocketgallery
 
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.ui.compress.CompressActionData
 import com.pocketgallery.ui.compress.CompressFilter
 import com.pocketgallery.ui.compress.CompressGroups
 import com.pocketgallery.ui.compress.CompressHubCalc
 import com.pocketgallery.ui.compress.CompressPhase
+import com.pocketgallery.ui.compress.CompressWay
 import com.pocketgallery.ui.compress.TextStats
 import com.pocketgallery.ui.compress.compressPhase
+import com.pocketgallery.ui.gallery.CompressEstimate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -123,5 +126,22 @@ class CompressHubCalcTest {
             CompressPhase.Running,
             compressPhase(running = true, finished = 3, loaded = true, candidateCount = 0),
         )
+    }
+
+    @Test
+    fun `compress way picks the primary batch and offers the other as alternative`() {
+        val base = CompressActionData(
+            way = CompressWay.MATCHED,
+            matchedCount = 7,
+            candidateCount = 20,
+            estimate = CompressEstimate(7, 700L, 100),
+            recommended = true,
+            note = "",
+        )
+        assertEquals(7, base.primaryCount)
+        assertEquals(20, base.alternativeCount)
+        val all = base.copy(way = CompressWay.ALL)
+        assertEquals(20, all.primaryCount)
+        assertEquals(7, all.alternativeCount)
     }
 }

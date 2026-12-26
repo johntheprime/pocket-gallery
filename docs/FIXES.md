@@ -1,3 +1,28 @@
+## B64 — Back during hand-pick stayed on Photos instead of cancelling to Compress (1.32.2 / 185)
+
+**Symptom.** After **Hand-pick photos** from the Compress page, pressing the
+system Back gesture did not cancel selection/return to Compress (only the X
+button did); the prototype also left the user on Photos when cancelling.
+
+**Root cause.** Two gaps: (1) the interactive prototype's
+`exitSelection()` only cleared the selection and stayed on Photos — the
+prototype never tracked that hand-pick had started from Compress; (2) the
+route-level `BackHandler` in `MainActivity` was not explicitly disabled while
+selection mode owned Back, so in pushed/non-Photos states it could outrank the
+selection handler instead of cancelling selection and returning to Compress.
+
+**Fix.** Disabled the route `BackHandler` while `selectionMode` is true so the
+selection handler always owns Back: it calls `cancelSelection()`, which notifies
+`onSelectionCancelled()` (returning to `Tab.Compress` for hand-pick) before
+clearing selection. Prototype `choosePhotos`/`exitSelection` now track
+`selectFromCompress` and return to the Compress screen on cancel.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug --offline` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B63 — Compress ways were still one selector and "Compress all" survived conditions (1.32.1 / 184)
 
 **Symptom.** B60 still presented Manual, All and By conditions as one card of

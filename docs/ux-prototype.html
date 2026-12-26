@@ -220,6 +220,13 @@ html[data-theme="dark"] .dock{border-color:rgba(255,255,255,.14);box-shadow:0 16
 .sheet .frow .fmain{flex:1;min-width:0}
 .sheet .frow b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sheet .frow span{font-size:10.5px;color:var(--on-surface-2)}
+.sheet .yhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 6px}
+.sheet .yhead b{display:block;font-size:15px;font-weight:700}
+.sheet .yhead span{display:block;font-size:10.5px;color:var(--on-surface-2)}
+.sheet .yb{height:32px;padding:0 12px;border-radius:16px;border:0;background:var(--secondary-container);color:var(--on-secondary-container);font-size:11.5px;font-weight:650;cursor:pointer;white-space:nowrap}
+.sheet .srow{display:flex;gap:8px;margin-top:10px}
+.sheet .schip{height:34px;padding:0 14px;border-radius:14px;border:1px solid var(--outline);background:transparent;color:var(--on-surface);font-size:11.5px;font-weight:600;cursor:pointer}
+.sheet .schip.on{background:var(--primary-container);border-color:color-mix(in srgb,var(--primary) 35%,transparent);color:var(--on-primary-container);font-weight:700}
 .sheet .done-btn{width:100%;height:44px;border:0;border-radius:22px;background:var(--primary);color:var(--on-primary);font-size:13px;font-weight:650;cursor:pointer}
 .cond-foot{display:flex;align-items:center;gap:8px;padding:12px 16px;background:color-mix(in srgb,var(--surface-2) 55%,transparent);border-top:1px solid var(--surface-2);font-size:11.5px;font-weight:600}
 .cond-foot .fi{color:var(--primary);display:grid;place-items:center}
@@ -529,7 +536,7 @@ function freshState() {
     selectFromCompress: false,
     dragPaint: null,
     compress: {
-      chars: 100, months: [], folders: [], folderQuery: '', way: 'matched', condOpen: false, stale: true,
+      chars: 100, months: [], folders: [], folderSort: 'count', way: 'matched', condOpen: false, stale: true,
       cached: (() => {
         const l = photos.filter(p => !p.compressed && p.sizeKb > 100 && (p.ocr || '').length >= 100);
         const current = l.reduce((a, p) => a + p.sizeKb * 1024, 0);
@@ -1740,37 +1747,49 @@ function compressPickerSheetHtml(kind) {
     if (!y) { y = { year: g.year, groups: [] }; years.push(y); }
     y.groups.push(g);
   });
+  const selCount = isMonth ? c.months.length : c.folders.length;
   const body = isMonth
-    ? years.map(y => `<div style="font-size:11px;font-weight:700;letter-spacing:.8px;color:var(--on-surface-2);margin:10px 0 4px">${y.year}</div>
-      <div class="mgrid">${y.groups.map(g => `<button class="mtile ${c.months.includes(g.key) ? 'on' : ''}" onclick="toggleMonthFilter('${g.key}')"><b>${monthLabel(g)}</b><span>${fmtCount(g.photos.length)} photos</span></button>`).join('')}</div>`).join('')
-    : `<input id="folderPickerQuery" class="fsearch" type="search" placeholder="Search folder name or path" value="${esc(c.folderQuery)}" oninput="S.compress.folderQuery = this.value; renderCompressFolderList()" />
-       <div id="folderPickerList" class="flist">${compressFolderListHtml()}</div>`;
+    ? years.map(y => {
+        const keys = y.groups.map(g => g.key);
+        const all = keys.every(k => c.months.includes(k));
+        const total = y.groups.reduce((a, g) => a + g.photos.length, 0);
+        return `<div class="yhead"><div><b>${y.year}</b><span>${fmtCount(total)} photos</span></div>
+          <button class="yb" onclick="toggleYearMonths(${y.year})">${all ? `Clear ${y.year}` : `Select all ${y.year}`}</button></div>
+        <div class="mgrid">${y.groups.map(g => `<button class="mtile ${c.months.includes(g.key) ? 'on' : ''}" onclick="toggleMonthFilter('${g.key}')"><b>${monthLabel(g)} ${c.months.includes(g.key) ? '✓' : ''}</b><span>${fmtCount(g.photos.length)} photos</span></button>`).join('')}</div>`;
+      }).join('')
+    : `<div class="srow">
+         <button class="schip ${c.folderSort === 'count' ? 'on' : ''}" onclick="setFolderSort('count')">Most photos</button>
+         <button class="schip ${c.folderSort === 'name' ? 'on' : ''}" onclick="setFolderSort('name')">Name A–Z</button>
+       </div>
+       <div class="flist">${compressFolderListHtml()}</div>`;
   return `<div class="overlay" onclick="if(event.target===this)closeSheet()"><div class="sheet" onclick="event.stopPropagation()">
-    <h3>${isMonth ? 'Choose months' : 'Choose folders'}</h3>
-    <div class="sh">${isMonth ? 'Pick multiple months; choose Any to include all' : 'Pick multiple folders, or search by name or path'}</div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <h3 style="flex:1;margin:0">${isMonth ? 'Choose months' : 'Choose folders'}</h3>
+      ${selCount ? `<span class="all-pill">${selCount} selected</span>` : ''}
+    </div>
+    <div class="sh">${isMonth ? 'Pick multiple months, or select a whole year' : 'Pick multiple folders; sorted by photo count by default'}</div>
     <div class="qact"><button onclick="${isMonth ? 'clearMonthFilter()' : 'clearFolderFilter()'}">Any</button><button class="all" onclick="${isMonth ? 'selectAllMonths()' : 'selectAllFolders()'}">Select all</button></div>
     ${isMonth ? `<div class="yscroll">${body}</div>` : body}
-    <button class="done-btn" onclick="closeSheet()">Done</button>
+    <button class="done-btn" onclick="closeSheet()">${selCount ? `Done · ${selCount} selected` : 'Done'}</button>
   </div></div>`;
 }
 function compressFolderListHtml() {
-  const q = (S.compress.folderQuery || '').trim().toLowerCase();
   const all = folderGroups();
-  const list = q ? all.filter(g => g.folder.toLowerCase().includes(q) || g.path.toLowerCase().includes(q)) : all;
-  if (!list.length) return '<div class="tiny" style="padding:16px 0">No matching folders</div>';
+  const list = [...all].sort((a, b) => S.compress.folderSort === 'count'
+    ? (b.photos.length - a.photos.length || a.folder.localeCompare(b.folder) || a.path.localeCompare(b.path))
+    : (a.folder.localeCompare(b.folder) || a.path.localeCompare(b.path)));
+  if (!list.length) return '<div class="tiny" style="padding:16px 0">No folders</div>';
   return list.map(g => `<div class="frow ${S.compress.folders.includes(g.key) ? 'on' : ''}" onclick="toggleFolderFilter('${g.key}')">
     <span class="cbox">${S.compress.folders.includes(g.key) ? ic('check', 12) : ''}</span>
-    <div class="fmain"><b>${esc(folderLabel(g))}</b><span>${fmtCount(g.photos.length)} photos</span></div>
+    <div class="fmain"><b>${esc(folderLabel(g))}</b><span>${esc(g.path)}</span></div>
+    <span class="all-pill" style="margin-left:0">${fmtCount(g.photos.length)}</span>
   </div>`).join('');
 }
-function renderCompressFolderList() {
-  const el = $('#folderPickerList'); if (el) el.innerHTML = compressFolderListHtml();
-}
-function selectAllMonths() { S.compress.months = monthGroups().map(g => g.key); render(); renderOverlay(); }
-function selectAllFolders() {
-  const q = (S.compress.folderQuery || '').trim().toLowerCase();
-  const visible = folderGroups().filter(g => !q || g.folder.toLowerCase().includes(q) || g.path.toLowerCase().includes(q));
-  S.compress.folders = [...new Set([...S.compress.folders, ...visible.map(g => g.key)])];
+function setFolderSort(sort) { S.compress.folderSort = sort; renderOverlay(); }
+function toggleYearMonths(year) {
+  const keys = monthGroups().filter(g => g.year === year).map(g => g.key);
+  const all = keys.length && keys.every(k => S.compress.months.includes(k));
+  S.compress.months = all ? S.compress.months.filter(k => !keys.includes(k)) : [...new Set([...S.compress.months, ...keys])];
   render(); renderOverlay();
 }
 function dialogHtml() {

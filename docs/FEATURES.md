@@ -1,3 +1,29 @@
+## F95 — Year selection in month picker and count-sorted folder picker (1.33.0 / 186)
+
+**Request.** In the Compress conditions pickers, add a button to select a whole
+year of months and polish the month picker UI. For directories, polish the UI,
+remove search, and offer sorting by photo count.
+
+**Change.**
+- Month picker: each year header shows the year’s photo count and a **Select
+  all YYYY / Clear YYYY** button (`CompressPickerData.toggleYear` /
+  `isYearSelected`); tiles and headers restyled, selected count shown in the
+  sheet header and on the Done button.
+- Folder picker: removed the search field; folders show name, path and a count
+  pill with a leading folder tile and trailing selection indicator; added
+  **Most photos** / **Name A–Z** sort chips backed by
+  `CompressPickerData.sortFolders`.
+- Strings updated in all four locales; `CompressPickerDataTest` covers year
+  toggling, photo counts and both folder sort orders; prototype picker sheets
+  updated; release notes `v1.33.0.md`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug --offline` — BUILD SUCCESSFUL.
+(`CompressPickerDataTest` + `LocaleParityTest` green.)
+
+**Commit.** `PENDING`
+
+---
+
 ## F94 — Floating dock auto-hides on scroll (1.32.0 / 183)
 
 **Request.** The dock should hide when scrolling up (swiping up to browse

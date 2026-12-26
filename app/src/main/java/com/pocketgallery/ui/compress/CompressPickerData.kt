@@ -8,7 +8,18 @@ import java.util.Locale
 data class CompressMonthYear(
     val year: Int,
     val groups: List<CompressGroup>,
-)
+) {
+    val photoCount: Int get() = groups.sumOf { it.photos.size }
+}
+
+/** How the folder picker orders its directories. */
+enum class FolderSort {
+    /** Most photos first, then by name. */
+    COUNT,
+
+    /** Folder name A–Z (then path). */
+    NAME,
+}
 
 /**
  * Pure data shaping for the month and folder picker sheets, shared by the UI
@@ -30,19 +41,27 @@ object CompressPickerData {
     fun shortMonthLabel(month: Int, locale: Locale): String =
         Month.of(month.coerceIn(1, 12)).getDisplayName(TextStyle.SHORT, locale)
 
-    /** Case-insensitive folder name/path search; blank query returns all groups. */
-    fun filterFolders(groups: List<CompressGroup>, query: String): List<CompressGroup> {
-        val q = query.trim().lowercase(Locale.ROOT)
-        if (q.isEmpty()) return groups
-        return groups.filter { group ->
-            group.folder.lowercase(Locale.ROOT).contains(q) ||
-                group.path.lowercase(Locale.ROOT).contains(q)
-        }
+    /** True when every month of [yearGroups] is currently selected. */
+    fun isYearSelected(selected: Set<String>, yearGroups: List<CompressGroup>): Boolean =
+        yearGroups.isNotEmpty() && yearGroups.all { it.key in selected }
+
+    /** Select every month of one year, or clear them all when the whole year is selected. */
+    fun toggleYear(selected: Set<String>, yearGroups: List<CompressGroup>): Set<String> {
+        val keys = yearGroups.mapTo(LinkedHashSet()) { it.key }
+        return if (isYearSelected(selected, yearGroups)) selected - keys else selected + keys
     }
 
-    /** Additive "select all" for a (possibly searched) folder list. */
-    fun selectAllFolders(
-        visible: List<CompressGroup>,
-        selected: Set<String>,
-    ): Set<String> = selected + visible.mapTo(LinkedHashSet()) { it.key }
+    /** Orders folders by photo count (descending) or by folder name. */
+    fun sortFolders(groups: List<CompressGroup>, sort: FolderSort): List<CompressGroup> =
+        when (sort) {
+            FolderSort.COUNT -> groups.sortedWith(
+                compareByDescending<CompressGroup> { it.photos.size }
+                    .thenBy { it.folder.lowercase(Locale.ROOT) }
+                    .thenBy { it.path.lowercase(Locale.ROOT) },
+            )
+            FolderSort.NAME -> groups.sortedWith(
+                compareBy<CompressGroup> { it.folder.lowercase(Locale.ROOT) }
+                    .thenBy { it.path.lowercase(Locale.ROOT) },
+            )
+        }
 }

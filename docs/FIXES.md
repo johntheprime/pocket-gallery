@@ -1,3 +1,25 @@
+## B61 — Cancelling Compress hand-pick left the user on Photos (1.31.2 / 181)
+
+**Symptom.** Tapping **Hand-pick photos** on the Compress page and then
+cancelling selection (X or Back) stranded the user on the Photos tab instead of
+returning to Compress.
+
+**Root cause.** `MainActivity` only switched `tab` to Photos with
+`enterSelectionTick`; `GalleryScreen` cleared selection silently without
+telling the host where selection had been entered from.
+
+**Fix.** Added `selectionFromCompress` in `MainActivity` and an
+`onSelectionCancelled` callback to `GalleryScreen`, invoked before
+`clearSelection()` from both the X button and the selection BackHandler. When
+the selection came from either Compress entry point, cancelling switches back
+to `Tab.Compress`; other selection uses keep their existing behaviour.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug --offline` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B60 — Compress ways mixed method with conditions and offered a mis-tappable "Compress all" (1.31.1 / 180)
 
 **Symptom.** The first method choice put "By conditions" together with "All"

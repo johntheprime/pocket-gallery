@@ -259,7 +259,6 @@
     <!-- Compression defaults and originals manager -->
     <string name="compress_hub_recommended_title">有 %1$s 張文字照片建議壓縮</string>
     <string name="compress_hub_recommended_note">預設優先壓縮至少辨識到 %1$s 個字元的照片；仍可壓縮全部可壓縮照片。</string>
-    <string name="compress_hub_compress_all">壓縮全部 %1$s 張</string>
     <string name="compress_hub_no_text_note">尚未有達到 %1$s 字門檻的照片，可先壓縮全部可壓縮照片。</string>
     <string name="compress_originals_view">查看原圖</string>
     <string name="originals_summary_meta">%1$d 張原圖 · %2$s</string>
@@ -316,7 +315,6 @@
     <string name="compress_handpick_subtitle">開啟照片頁並進入選取模式，由你挑選要壓縮的照片</string>
 
     <!-- Compress combined conditions card -->
-    <string name="compress_conditions_title">組合條件</string>
     <string name="compress_conditions_note">可自由組合文字量、月份與資料夾；照片需同時符合所有已選條件。</string>
     <string name="compress_conditions_reset">重設</string>
     <string name="compress_conditions_text_label">文字量</string>
@@ -340,12 +338,10 @@
     <string name="compress_ways_title">選擇壓縮方式</string>
     <string name="compress_ways_note">先選處理方式，再依下方條件或直接開始壓縮</string>
     <string name="compress_way_matched">依條件壓縮</string>
-    <string name="compress_way_matched_sub">只處理符合下方匹配條件的照片</string>
     <string name="compress_way_all">壓縮全部可壓縮照片</string>
+    <string name="compress_way_all_action">壓縮</string>
     <string name="compress_way_all_sub">略過篩選條件，處理所有可壓縮的照片</string>
     <string name="compress_way_count">%1$s 張</string>
-    <string name="compress_way_compress_matched">依條件壓縮 %1$s 張</string>
-    <string name="compress_way_skips_conditions">已略過下方匹配條件，處理所有可壓縮照片。</string>
     <string name="compress_hub_stale_hint">上次計算的結果 · 正在更新</string>
     <string name="compress_hub_refresh">重新整理</string>
     <string name="compress_picker_month_title">選擇月份</string>

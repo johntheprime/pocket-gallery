@@ -37,15 +37,6 @@ import kotlinx.coroutines.withContext
 import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicInteger
 
-/** The two ways the Compress hub can pick a batch (Hand-pick exits to Photos). */
-enum class CompressWay {
-    /** Apply the matching conditions below. */
-    MATCHED,
-
-    /** Skip conditions and process every eligible photo. */
-    ALL,
-}
-
 /** Compress hub state: candidate photos, the combined filter and matching batch. */
 data class CompressHubState(
     val targetKb: Int = 100,
@@ -145,9 +136,6 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
             SharingStarted.WhileSubscribed(5_000),
             null,
         )
-
-    private val wayState = MutableStateFlow(CompressWay.MATCHED)
-    val way: StateFlow<CompressWay> = wayState
 
     /**
      * Static settings (target size, default text threshold) and filter edits
@@ -275,23 +263,9 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
     /** True while a batch is running (or its workers are still stopping). */
     val running: Boolean get() = job?.isActive == true
 
-    fun setWay(way: CompressWay) {
-        wayState.value = way
-    }
-
     /** Force a fresh candidate/match calculation from the last shown figures. */
     fun refresh() {
         refreshTick.value += 1
-    }
-
-    /** Compress the batch selected by [way]. */
-    fun requestCompressCurrent() {
-        val ids = if (wayState.value == CompressWay.ALL) {
-            state.value.candidates.map { it.id }
-        } else {
-            state.value.matched.map { it.id }
-        }
-        requestCompressIds(ids)
     }
 
     /** Compress every eligible photo matching the current combined filter. */
@@ -299,6 +273,7 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
         requestCompressIds(state.value.matched.map { it.id })
     }
 
+    /** Compress every eligible photo, ignoring the conditions. */
     fun requestCompressAll() {
         requestCompressIds(state.value.candidates.map { it.id })
     }

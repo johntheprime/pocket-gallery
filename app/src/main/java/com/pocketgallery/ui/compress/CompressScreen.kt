@@ -83,7 +83,6 @@ fun CompressScreen(
     vm: CompressViewModel = viewModel(factory = VMFactory.of { CompressViewModel(app) }),
 ) {
     val state by vm.state.collectAsState()
-    val way by vm.way.collectAsState()
     val cachedSummary by vm.cachedSummary.collectAsState()
     val confirm by vm.confirm.collectAsState()
     val estimateLoading by vm.estimateLoading.collectAsState()
@@ -178,27 +177,22 @@ fun CompressScreen(
                     }
                 }
                 else -> {
-                    // 1. Ways to compress — Manual → All → Conditions (folded by default).
+                    // 1. Three distinct ways: Manual → All (direct) → Conditions (folded).
+                    val conditionsActive = state.filter.isCustom(state.minChars)
                     item { SectionLabel(stringResource(R.string.compress_section_ways)) }
                     item {
                         CompressWaysCard(
-                            way = way,
+                            conditionsActive = conditionsActive,
+                            conditionsExpanded = conditionsExpanded,
                             matchedCount = if (state.loaded) state.matched.size else null,
                             candidateCount = if (state.loaded) state.candidates.size else null,
-                            conditionsExpanded = conditionsExpanded,
                             conditionSummary = conditionNote,
-                            onPickAll = {
-                                conditionsExpanded = false
-                                vm.setWay(CompressWay.ALL)
-                            },
-                            onToggleConditions = {
-                                conditionsExpanded = !conditionsExpanded
-                                vm.setWay(CompressWay.MATCHED)
-                            },
-                            onChoosePhotos = onChoosePhotos,
+                            onPickManual = onChoosePhotos,
+                            onCompressAll = vm::requestCompressAll,
+                            onToggleConditions = { conditionsExpanded = !conditionsExpanded },
                             conditions = {
                                 if (phase == CompressPhase.Loading || phase == CompressPhase.Ready) {
-                                    ConditionsCard(
+                                    ConditionsPanel(
                                         state = state,
                                         onPickChars = vm::setCharsFilter,
                                         onClearMonths = vm::clearMonthFilter,
@@ -229,9 +223,7 @@ fun CompressScreen(
                                 if (cached != null) {
                                     CompressActionCard(
                                         data = CompressActionData(
-                                            way = way,
-                                            matchedCount = cached.matchedCount,
-                                            candidateCount = cached.candidateCount,
+                                            count = cached.matchedCount,
                                             estimate = CompressEstimate(
                                                 count = cached.matchedCount,
                                                 currentBytes = cached.matchedBytes,
@@ -243,8 +235,7 @@ fun CompressScreen(
                                             actionsEnabled = false,
                                         ),
                                         onRefresh = vm::refresh,
-                                        onCompressPrimary = vm::requestCompressCurrent,
-                                        onCompressAlternative = vm::requestCompressCurrent,
+                                        onCompress = vm::requestCompressMatched,
                                     )
                                 } else {
                                     OverviewLoadingCard()
@@ -256,14 +247,9 @@ fun CompressScreen(
                                 val matchedEstimate = remember(state.matched, state.targetKb) {
                                     CompressEstimator.of(state.matched, state.targetKb)
                                 }
-                                val allEstimate = remember(state.candidates, state.targetKb) {
-                                    CompressEstimator.of(state.candidates, state.targetKb)
-                                }
                                 val recommended = state.filter == CompressFilter(minChars = state.minChars)
                                 val activeChars = state.filter.minChars
                                 val note = when {
-                                    way == CompressWay.ALL ->
-                                        stringResource(R.string.compress_way_skips_conditions)
                                     state.matched.isEmpty() &&
                                         state.filter.months.isEmpty() &&
                                         state.filter.folders.isEmpty() &&
@@ -282,20 +268,13 @@ fun CompressScreen(
                                 }
                                 CompressActionCard(
                                     data = CompressActionData(
-                                        way = way,
-                                        matchedCount = state.matched.size,
-                                        candidateCount = state.candidates.size,
-                                        estimate = if (way == CompressWay.ALL) allEstimate else matchedEstimate,
+                                        count = state.matched.size,
+                                        estimate = matchedEstimate,
                                         recommended = recommended,
                                         note = note,
-                                        conditionsActive = state.filter.isCustom(state.minChars),
                                     ),
                                     onRefresh = vm::refresh,
-                                    onCompressPrimary = vm::requestCompressCurrent,
-                                    onCompressAlternative = {
-                                        if (way == CompressWay.ALL) vm.requestCompressMatched()
-                                        else vm.requestCompressAll()
-                                    },
+                                    onCompress = vm::requestCompressMatched,
                                 )
                             }
                         }

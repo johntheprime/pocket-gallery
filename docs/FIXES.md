@@ -26,9 +26,9 @@ selections). Dock tab switches reset it. Prototype `gotoRoot` now resets
 Escape handles active selection before popping routes. Added
 `HandPickReturnTrackerTest` regression tests.
 
-**Verified.** `./gradlew testDebugUnitTest assembleDebug --offline` — BUILD SUCCESSFUL.
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL (5/5 new tests pass).
 
-**Commit.** `PENDING`
+**Commit.** `7d2303d`
 
 ---
 

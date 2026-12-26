@@ -16,6 +16,7 @@ import com.pocketgallery.ui.gallery.CompressEstimate
 import com.pocketgallery.ui.gallery.CompressEstimator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
@@ -23,17 +24,22 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Compress hub state: candidate photos, the combined filter and matching batch. */
 data class CompressHubState(
-    val targetKb: Int,
-    val candidates: List<PhotoEntity>,
+    val targetKb: Int = 100,
+    val candidates: List<PhotoEntity> = emptyList(),
     /** Minimum recognized characters persisted for the recommended default. */
     val minChars: Int = CompressCandidates.DEFAULT_MIN_CHARS,
     /** Eligible photos grouped by capture month, newest first. */
@@ -44,7 +50,55 @@ data class CompressHubState(
     val filter: CompressFilter = CompressFilter(minChars = CompressCandidates.DEFAULT_MIN_CHARS),
     /** Eligible photos matching every active condition, in gallery order. */
     val matched: List<PhotoEntity> = emptyList(),
+    /** True once the first dynamic candidate/matching result has arrived. */
+    val loaded: Boolean = false,
+    /** True while a newer dynamic result is being calculated off the main thread. */
+    val refreshing: Boolean = true,
 )
+
+private data class CompressHubInput(
+    val photos: List<PhotoEntity>,
+    val targetKb: Int,
+    val minChars: Int,
+    val stats: Map<Long, TextStats>,
+    val requested: CompressFilter?,
+    val zone: ZoneId,
+)
+
+private sealed interface CompressHubUpdate {
+    data class Refreshing(
+        val targetKb: Int,
+        val minChars: Int,
+        val filter: CompressFilter,
+    ) : CompressHubUpdate
+
+    data class Ready(
+        val targetKb: Int,
+        val minChars: Int,
+        val result: CompressHubResult,
+    ) : CompressHubUpdate
+}
+
+private fun reduceHub(previous: CompressHubState, update: CompressHubUpdate): CompressHubState =
+    when (update) {
+        is CompressHubUpdate.Refreshing -> previous.copy(
+            targetKb = update.targetKb,
+            minChars = update.minChars,
+            filter = update.filter,
+            refreshing = true,
+        )
+        is CompressHubUpdate.Ready -> previous.copy(
+            targetKb = update.targetKb,
+            minChars = update.minChars,
+            candidates = update.result.candidates,
+            months = update.result.months,
+            folders = update.result.folders,
+            filter = update.result.filter,
+            matched = update.result.matched,
+            loaded = true,
+            refreshing = false,
+        )
+    }
 
 class CompressViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = Container.repository
@@ -57,10 +111,11 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
     data class Progress(val done: Int, val total: Int, val cancelling: Boolean = false)
     data class Message(val res: Int, val args: List<Any> = emptyList())
 
-    /** Every library photo, observed with the same pricing rules as selection. */
-    val photos: StateFlow<List<PhotoEntity>> =
+    /** Every library photo; null until Room's first real gallery emission. */
+    val photos: StateFlow<List<PhotoEntity>?> =
         repo.observeGallery()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+            .map<List<PhotoEntity>, List<PhotoEntity>?> { it }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val ocrStats: Flow<Map<Long, TextStats>> =
         Container.db.ocrLineDao().observeStats().map { rows ->
@@ -70,46 +125,77 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
     /** Null follows the persisted recommended threshold; set once customized. */
     private val filterState = MutableStateFlow<CompressFilter?>(null)
 
+    /**
+     * Static settings (target size, default text threshold) and filter edits
+     * update the visible state immediately; the expensive candidate/group/match
+     * calculation runs on [Dispatchers.Default] and keeps the previous result
+     * visible with `refreshing = true` until the new one lands. That makes
+     * recomputes feel stable instead of flashing empty/loading states.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<CompressHubState> = combine(
         photos,
         repo.settings.compression,
         ocrStats,
         filterState,
     ) { list, compression, stats, requested ->
-        val zone = ZoneId.systemDefault()
-        val eligible = CompressCandidates.eligible(list, compression.targetKb)
-        val months = CompressGroups.byMonth(eligible, zone)
-        val folders = CompressGroups.byFolder(eligible)
-        val monthKeys = months.mapTo(HashSet()) { it.key }
-        val folderKeys = folders.mapTo(HashSet()) { it.key }
-        val base = requested ?: CompressFilter(minChars = compression.minChars)
-        // Drop selections whose month/folder disappeared after compression so
-        // a stale key can never pin the batch to an empty result.
-        val filter = base.copy(
-            months = base.months.filterTo(LinkedHashSet()) { it in monthKeys },
-            folders = base.folders.filterTo(LinkedHashSet()) { it in folderKeys },
+        if (list == null) {
+            null
+        } else {
+            CompressHubInput(
+                photos = list,
+                targetKb = compression.targetKb,
+                minChars = compression.minChars,
+                stats = stats,
+                requested = requested,
+                zone = ZoneId.systemDefault(),
+            )
+        }
+    }
+        .filterNotNull()
+        .transformLatest { input ->
+            val requestedFilter = input.requested
+                ?: CompressFilter(minChars = input.minChars)
+            emit(
+                CompressHubUpdate.Refreshing(
+                    targetKb = input.targetKb,
+                    minChars = input.minChars,
+                    filter = requestedFilter,
+                ),
+            )
+            val result = withContext(Dispatchers.Default) {
+                CompressHubCalc.compute(
+                    photos = input.photos,
+                    targetKb = input.targetKb,
+                    minChars = input.minChars,
+                    stats = input.stats,
+                    requested = input.requested,
+                    zone = input.zone,
+                )
+            }
+            emit(
+                CompressHubUpdate.Ready(
+                    targetKb = input.targetKb,
+                    minChars = input.minChars,
+                    result = result,
+                ),
+            )
+        }
+        .flowOn(Dispatchers.Default)
+        .runningFold(CompressHubState(), ::reduceHub)
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            CompressHubState(),
         )
-        CompressHubState(
-            targetKb = compression.targetKb,
-            candidates = eligible,
-            minChars = compression.minChars,
-            months = months,
-            folders = folders,
-            filter = filter,
-            matched = CompressBatch.match(eligible, stats, filter, zone),
-        )
-    }.stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(5_000),
-        CompressHubState(100, emptyList()),
-    )
 
     private val confirmState = MutableStateFlow<CompressEstimate?>(null)
     val confirm: StateFlow<CompressEstimate?> = confirmState
 
-    /** Backup originals kept in the system album; drives the Originals card. */
-    val originals: StateFlow<OriginalsSummary> = repo.observeOriginalsSummary()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OriginalsSummary())
+    /** Backup originals kept in the system album; null until the first query lands. */
+    val originals: StateFlow<OriginalsSummary?> = repo.observeOriginalsSummary()
+        .map<OriginalsSummary, OriginalsSummary?> { it }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val releaseConfirmState = MutableStateFlow(false)
     val releaseConfirm: StateFlow<Boolean> = releaseConfirmState
@@ -223,7 +309,7 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun requestReleaseOriginals() {
-        if (originals.value.count > 0) releaseConfirmState.value = true
+        if ((originals.value?.count ?: 0) > 0) releaseConfirmState.value = true
     }
 
     fun cancelReleaseOriginals() {
@@ -233,7 +319,7 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
     /** One explicitly confirmed release: deletes only backup originals; compressed photos stay. */
     fun confirmReleaseOriginals() {
         releaseConfirmState.value = false
-        val before = originals.value
+        val before = originals.value ?: OriginalsSummary()
         viewModelScope.launch {
             val removed = Container.originals.discardAll()
             messageState.value = Message(

@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketgallery.R
+import com.pocketgallery.data.compress.OriginalsSummary
 import com.pocketgallery.ui.common.AppAlertDialog
 import com.pocketgallery.ui.common.DockMetrics
 import com.pocketgallery.ui.common.Format
@@ -48,13 +49,11 @@ import com.pocketgallery.ui.gallery.CompressEstimator
 /**
  * Compress hub in the calm, sectioned Settings visual language:
  *
- *  - Overview: one summary card owning the primary compress action for the
- *    current matching batch, its optional "all eligible" fallback and safety.
- *  - Match conditions: one card combining text amount, month and folder
- *    filters; photos must satisfy every active condition, and the live match
- *    count updates as chips are toggled.
- *  - Storage & originals: kept originals manager with an explicit release.
- *  - Hand-pick: deliberate exit to Photos selection mode at the bottom.
+ *  - Storage & originals and Hand-pick: fast static cards painted first so
+ *    the page is useful before candidate scanning finishes.
+ *  - Overview and Match conditions: dynamic candidate cards in the lower half;
+ *    previous values stay visible with a refreshing pill while recalculating,
+ *    and the first load shows a stable placeholder instead of flashing states.
  *
  * While a batch runs only its progress card is shown (with Cancel and a note
  * that other tabs are safe); after it finishes the primary action is replaced
@@ -104,7 +103,12 @@ fun CompressScreen(
 
     val candidates = state.candidates
     val running = progress
-    val done = running == null && finished != null && candidates.isEmpty()
+    val phase = compressPhase(
+        running = running != null,
+        finished = finished,
+        loaded = state.loaded,
+        candidateCount = candidates.size,
+    )
     // As a tab the page must clear the floating dock; pushed from Settings
     // there is no dock and only a normal bottom margin is needed.
     val bottomClearance = if (onBack == null) DockMetrics.ContentClearance else 32.dp
@@ -135,63 +139,21 @@ fun CompressScreen(
                 .padding(padding),
             contentPadding = PaddingValues(top = 2.dp, bottom = bottomClearance),
         ) {
-            when {
-                running != null -> {
+            when (phase) {
+                CompressPhase.Running -> {
                     item { SectionLabel(stringResource(R.string.compress_section_progress)) }
                     item {
-                        ProgressCard(progress = running, onCancel = vm::cancelCompression)
-                    }
-                }
-                done -> {
-                    item { SectionLabel(stringResource(R.string.compress_section_overview)) }
-                    item {
-                        DoneCard(
-                            compressed = finished ?: 0,
-                            originalsCount = originals.count,
-                            onOpenOriginals = onOpenOriginals,
-                            onOpenPhotos = onOpenPhotos,
-                        )
-                    }
-                }
-                candidates.isNotEmpty() -> {
-                    item { SectionLabel(stringResource(R.string.compress_section_overview)) }
-                    item {
-                        val estimate = remember(state.matched, state.targetKb) {
-                            CompressEstimator.of(state.matched, state.targetKb)
+                        if (running != null) {
+                            ProgressCard(
+                                progress = running,
+                                onCancel = vm::cancelCompression,
+                            )
                         }
-                        OverviewCard(
-                            state = state,
-                            estimate = estimate,
-                            onCompressMatched = vm::requestCompressMatched,
-                            onCompressAll = vm::requestCompressAll,
-                        )
                     }
-                    item { SectionLabel(stringResource(R.string.compress_section_conditions)) }
-                    item {
-                        ConditionsCard(
-                            state = state,
-                            onPickChars = vm::setCharsFilter,
-                            onClearMonths = vm::clearMonthFilter,
-                            onToggleMonth = vm::toggleMonthFilter,
-                            onClearFolders = vm::clearFolderFilter,
-                            onToggleFolder = vm::toggleFolderFilter,
-                            onReset = vm::resetFilter,
-                        )
-                    }
-                    item { SectionLabel(stringResource(R.string.compress_section_storage)) }
-                    item {
-                        OriginalsCard(
-                            originals = originals,
-                            onRelease = vm::requestReleaseOriginals,
-                            onOpenOriginals = onOpenOriginals,
-                        )
-                    }
-                    item { SectionLabel(stringResource(R.string.compress_section_handpick)) }
-                    item { HandPickCard(onChoosePhotos = onChoosePhotos) }
                 }
                 else -> {
-                    item { SectionLabel(stringResource(R.string.compress_section_overview)) }
-                    item { AllDoneCard() }
+                    // Static cards (fast queries, no candidate scanning) paint
+                    // first so the page is useful immediately.
                     item { SectionLabel(stringResource(R.string.compress_section_storage)) }
                     item {
                         OriginalsCard(
@@ -199,6 +161,69 @@ fun CompressScreen(
                             onRelease = vm::requestReleaseOriginals,
                             onOpenOriginals = onOpenOriginals,
                         )
+                    }
+                    if (phase != CompressPhase.Done) {
+                        item { SectionLabel(stringResource(R.string.compress_section_handpick)) }
+                        item { HandPickCard(onChoosePhotos = onChoosePhotos) }
+                    }
+                    // Dynamic cards sit below the static region; stale values
+                    // stay visible with a refreshing pill while recalculating.
+                    item {
+                        DynamicSectionLabel(
+                            text = stringResource(R.string.compress_section_overview),
+                            refreshing = state.refreshing && state.loaded,
+                        )
+                    }
+                    when (phase) {
+                        CompressPhase.Loading, CompressPhase.AllDone -> {
+                            item {
+                                if (phase == CompressPhase.Loading) OverviewLoadingCard()
+                                else AllDoneCard()
+                            }
+                        }
+                        CompressPhase.Done -> {
+                            item {
+                                DoneCard(
+                                    compressed = finished ?: 0,
+                                    originalsCount = originals?.count ?: 0,
+                                    onOpenOriginals = onOpenOriginals,
+                                    onOpenPhotos = onOpenPhotos,
+                                )
+                            }
+                        }
+                        CompressPhase.Ready -> {
+                            item {
+                                val estimate = remember(state.matched, state.targetKb) {
+                                    CompressEstimator.of(state.matched, state.targetKb)
+                                }
+                                OverviewCard(
+                                    state = state,
+                                    estimate = estimate,
+                                    onCompressMatched = vm::requestCompressMatched,
+                                    onCompressAll = vm::requestCompressAll,
+                                )
+                            }
+                        }
+                        CompressPhase.Running -> Unit
+                    }
+                    if (phase == CompressPhase.Loading || phase == CompressPhase.Ready) {
+                        item {
+                            DynamicSectionLabel(
+                                text = stringResource(R.string.compress_section_conditions),
+                                refreshing = state.refreshing && state.loaded,
+                            )
+                        }
+                        item {
+                            ConditionsCard(
+                                state = state,
+                                onPickChars = vm::setCharsFilter,
+                                onClearMonths = vm::clearMonthFilter,
+                                onToggleMonth = vm::toggleMonthFilter,
+                                onClearFolders = vm::clearFolderFilter,
+                                onToggleFolder = vm::toggleFolderFilter,
+                                onReset = vm::resetFilter,
+                            )
+                        }
                     }
                 }
             }
@@ -253,7 +278,7 @@ fun CompressScreen(
     }
 
     if (releaseConfirm) {
-        val o = originals
+        val o = originals ?: OriginalsSummary()
         AppAlertDialog(
             onDismissRequest = vm::cancelReleaseOriginals,
             title = { Text(stringResource(R.string.compress_release_title)) },

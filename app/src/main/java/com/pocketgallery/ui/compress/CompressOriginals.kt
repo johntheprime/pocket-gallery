@@ -34,33 +34,34 @@ import com.pocketgallery.ui.common.TrailingChevron
 
 @Composable
 internal fun OriginalsCard(
-    originals: OriginalsSummary,
+    originals: OriginalsSummary?,
     onRelease: () -> Unit,
     onOpenOriginals: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val hasOriginals = originals != null && originals.count > 0
     SettingsCard {
         Column(Modifier.fillMaxWidth()) {
             SettingsRow(
                 icon = Icons.Default.Restore,
                 title = stringResource(R.string.compress_originals_title),
-                subtitle = if (originals.count > 0) {
-                    stringResource(
+                subtitle = when {
+                    originals == null -> null
+                    originals.count > 0 -> stringResource(
                         R.string.compress_originals_meta,
                         Format.count(originals.count),
                         Format.bytes(originals.bytes),
                     )
-                } else {
-                    stringResource(R.string.compress_originals_empty)
+                    else -> stringResource(R.string.compress_originals_empty)
                 },
-                trailing = if (originals.count > 0) {
+                trailing = if (hasOriginals) {
                     { TrailingChevron() }
                 } else {
                     null
                 },
-                onClick = if (originals.count > 0) onOpenOriginals else null,
+                onClick = if (hasOriginals) onOpenOriginals else null,
             )
-            if (originals.count > 0) {
+            if (hasOriginals && originals != null) {
                 Box(
                     Modifier
                         .fillMaxWidth()

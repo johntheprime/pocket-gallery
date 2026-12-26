@@ -263,7 +263,6 @@ fun GalleryScreen(
     var notificationsEnabled by remember {
         mutableStateOf(AppNotifications.areEnabled(context))
     }
-    LaunchedEffect(Unit) { vm.refreshObjectModel() }
     // Media-management settings have no result callback, so re-probe on return.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -278,7 +277,7 @@ fun GalleryScreen(
     }
 
     // Archive is gone: the grid always shows every library photo.
-    val visible = photos
+    val visible = photos.orEmpty()
     val sections = remember(visible) { MonthSections.forGallery(visible) }
     // Select-all targets for month and year header rows (in selection mode).
     val groupIds: Map<String, List<Long>> = remember(sections) {
@@ -528,7 +527,11 @@ fun GalleryScreen(
             bottom = padding.calculateBottomPadding() +
                 if (state.selectMode) 0.dp else DockMetrics.ContentClearance,
         )
-        if (visible.isEmpty()) {
+        if (photos == null) {
+            // First Room emission is still loading: leave the grid area blank
+            // instead of flashing the "no photos" hint.
+            Box(Modifier.fillMaxSize().padding(padding))
+        } else if (showGalleryEmptyHint(photos)) {
             Box(
                 Modifier.fillMaxSize().padding(padding),
                 contentAlignment = Alignment.Center,
@@ -616,7 +619,7 @@ fun GalleryScreen(
                                                 if (vm.state.value.selectMode) {
                                                     vm.toggleSelected(photoId)
                                                 } else {
-                                                    val list = vm.photos.value
+                                                    val list = vm.photos.value.orEmpty()
                                                     val idx = list.indexOfFirst { it.id == photoId }
                                                     if (idx >= 0) {
                                                         openViewerState.value(list, idx)

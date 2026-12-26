@@ -32,9 +32,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicInteger
@@ -383,11 +385,19 @@ class GalleryRepository(
     /** Requeue previously failed OCR rows so a user-started scan retries them. */
     suspend fun requeueFailedOcr(): Int = photoDao.requeueFailedOcr()
 
-    fun observePendingEmbeddingCount(): Flow<Int> =
-        embeddingDao.observePendingCount(
-            embeddingEngine?.modelVersion ?: OnnxEmbeddingEngine.MODEL_VERSION,
-            EmbeddingRetry.MAX_ATTEMPTS,
+    fun observePendingEmbeddingCount(): Flow<Int> = flow {
+        // Resolve the active model off the main thread when the flow starts,
+        // instead of doing asset/package file checks during ViewModel creation.
+        val version = withContext(Dispatchers.IO) {
+            embeddingEngine?.modelVersion ?: OnnxEmbeddingEngine.MODEL_VERSION
+        }
+        emitAll(
+            embeddingDao.observePendingCount(
+                version,
+                EmbeddingRetry.MAX_ATTEMPTS,
+            ),
         )
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observePendingObjectCount(detectorVersion: String): Flow<Int> =

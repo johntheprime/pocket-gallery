@@ -294,6 +294,9 @@
     <string name="selection_drag_hint">Drag left/right to select · drag up/down to scroll</string>
     <string name="settings_selection_drag_hint_title">Selection drag hints</string>
     <string name="settings_selection_drag_hint_caption">Show “drag left/right to select · drag up/down to scroll” under the selected count.</string>
+    <string name="settings_result_limit_title">Similar / search result limit</string>
+    <string name="settings_result_limit_caption">Maximum results for Find similar and each search section (text, related, objects). Higher limits or All use more memory.</string>
+    <string name="settings_result_limit_all">All</string>
     <string name="selection_hint">Tap photos or drag across them — drag a month header to scroll</string>
     <string name="viewer_ocr_selecting">Selected %1$s characters</string>
     <string name="viewer_info_swipe_hint">Swipe the photo to see info for the next one</string>

@@ -77,6 +77,7 @@ class SettingsStore(private val context: Context) {
         val SYNC_GENERATION = longPreferencesKey("sync_generation")
         val LONG_PRESS_SELECT = booleanPreferencesKey("long_press_select")
         val SELECTION_DRAG_HINT_ENABLED = booleanPreferencesKey("selection_drag_hint_enabled")
+        val RESULT_LIMIT = intPreferencesKey("result_limit")
     }
 
     val blocklist: Flow<Set<String>> =
@@ -326,6 +327,16 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setSelectionDragHintEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.SELECTION_DRAG_HINT_ENABLED] = enabled }
+    }
+
+    /** Cap for Find similar and each search result section (200/500/1000/All). */
+    val resultLimit: Flow<Int> =
+        context.dataStore.data.map { prefs ->
+            ResultLimit.sanitize(prefs[Keys.RESULT_LIMIT] ?: ResultLimit.DEFAULT)
+        }
+
+    suspend fun setResultLimit(limit: Int) {
+        context.dataStore.edit { it[Keys.RESULT_LIMIT] = ResultLimit.sanitize(limit) }
     }
 
     /** First-run photo viewer tips (pull down to close, OCR selection, zoom). */

@@ -30,7 +30,7 @@ looked like last time.
   matched (FTS, ordered by date like the original search) and photos that only
   the semantic half ranked (ordered by raw text→image cosine). There is no
   blended score any more, so `SEMANTIC_MIN_SCORE` is a plain cosine floor and
-  the candidates are capped at `SEMANTIC_TOP_K`.
+  candidates are capped by the user's `resultLimit` setting (default 200).
 
 Current constants (source of truth: `GalleryRepository.Companion`):
 
@@ -39,9 +39,8 @@ Current constants (source of truth: `GalleryRepository.Companion`):
 | `SIMILAR_MIN_SCORE` | 0.78 | absolute cosine floor for a similar photo |
 | `SIMILAR_RELATIVE_MIN` | 0.88 | keep results within 88% of the best score |
 | `SIMILAR_EXPLORE_FLOOR` | 0.50 | lowest score the grouped similar grid collects |
-| `SIMILAR_EXPLORE_LIMIT` | 200 | max results collected for the grouped grid |
 | `SEMANTIC_MIN_SCORE` | 0.16 | text→image cosine floor before fusion |
-| `SEMANTIC_TOP_K` | 60 | semantic candidates considered per query |
+| `ResultLimit.DEFAULT` | 200 | default cap for grouped similar results and each search section (Advanced: 200 / 500 / 1000 / All) |
 | default similar threshold | 78% | `SettingsStore.similarMinScorePercent`, 50–99 |
 
 ---
@@ -83,9 +82,10 @@ Interpretation:
   the user go lower (down to 50%) when they want recall.
 - The relative cut (`0.88`) matters for near-duplicate clusters: without it a
   burst of 50 near-identical screenshots floods the result list. The grouped
-  grid deliberately investigates a further tail (down to 0.50, 200 results) and
-  folds the bands below the user's threshold instead of hiding them, so the
-  user can inspect the tail without changing settings.
+  grid deliberately investigates a further tail (down to 0.50, 200 results by
+  default) and folds the bands below the user's threshold instead of hiding
+  them, so the user can inspect the tail without changing settings; Advanced
+  settings can raise the cap or choose All.
 
 Sanity examples (`--pairs`), all from the 2026-12 library:
 

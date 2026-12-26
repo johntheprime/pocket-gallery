@@ -1,3 +1,32 @@
+## F91 — Configurable similar/search result limit in Advanced settings (1.29.0 / 176)
+
+**Request.** Add an Advanced setting for the similarity/search result limit
+(default 200, with larger options or all results).
+
+**Change.**
+- Added pure policy `ResultLimit` (`data/settings/ResultLimit.kt`) with
+  presets 200 / 500 / 1000 / All (`ALL = 0`), sanitizing unknown values back to
+  200. `effective()` maps All to `Int.MAX_VALUE` for `VectorMath.topK` and SQL
+  `LIMIT` (since `topK` treats non-positive k as empty); `apply()` caps already
+  sorted result lists. `ResultLimitTest` covers presets, fallbacks, All and
+  truncation.
+- Persisted `result_limit` in `SettingsStore`; Settings → Advanced now has a
+  **Similar / search result limit** segmented row (200 / 500 / 1000 / All) and
+  “Restore defaults” resets it to 200.
+- “Find similar” (initial grid and threshold re-query) uses the configured cap
+  instead of fixed `SIMILAR_EXPLORE_LIMIT`. Search uses the same setting for
+  each section: exact FTS hits are capped, and semantic/object candidate
+  windows use the configured limit instead of fixed 60-item caps. Removed the
+  obsolete fixed constants; calibration/design docs updated.
+- Strings added in all four locales (`values/`, `values-en/`,
+  `values-zh-rCN/`, `values-zh-rTW/`); release notes `v1.29.0.md`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## F90 — Selection drag-direction hint with Advanced toggle (1.28.0 / 175)
 
 **Request.** While selecting photos, remind the user which drag direction

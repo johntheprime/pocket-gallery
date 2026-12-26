@@ -35,8 +35,9 @@ this list over the illustrative snippets:
   bands, low bands folded at the default threshold and expandable), and tapping
   a cell opens the pager with the score and an in-result threshold slider; the
   default threshold persists in Settings (percent, 50–99). Matches are
-  collected down to 50% (`SIMILAR_EXPLORE_FLOOR`, max 200) so the folded bands
-  have something to show.
+  collected down to 50% (`SIMILAR_EXPLORE_FLOOR`) up to the Advanced result
+  limit (default 200; 500, 1000 or All) so the folded bands have something to
+  show.
 - **Failure handling.** Photos that fail validation or decoding are recorded in
   `embedding_failures` (message, attempts, last attempt). They are retried while
   fewer than `EmbeddingRetry.MAX_ATTEMPTS` (3) consecutive attempts failed, or

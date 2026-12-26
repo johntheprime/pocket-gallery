@@ -11,6 +11,7 @@ import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.ocr.OcrEngineChoice
 import com.pocketgallery.data.ocr.OcrHighlight
+import com.pocketgallery.data.settings.ResultLimit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -373,9 +374,12 @@ class DetailViewModel(
         if (similar.value) return
         val current = photos.value.getOrNull(index.value) ?: return
         viewModelScope.launch {
+            val limit = ResultLimit.effective(
+                Container.repository.settings.resultLimit.first(),
+            )
             val results = Container.repository.similarPhotos(
                 current.id,
-                limit = GalleryRepository.SIMILAR_EXPLORE_LIMIT,
+                limit = limit,
                 minScore = GalleryRepository.SIMILAR_EXPLORE_FLOOR,
                 relativeMin = 0f,
             )
@@ -425,9 +429,12 @@ class DetailViewModel(
             // Same exploration window as the grouped grid: the slider is a pure
             // floor, so 50% really means 50% instead of being cut by the old
             // relative-to-best filter.
+            val limit = ResultLimit.effective(
+                Container.repository.settings.resultLimit.first(),
+            )
             val results = Container.repository.similarPhotos(
                 sourceId,
-                limit = GalleryRepository.SIMILAR_EXPLORE_LIMIT,
+                limit = limit,
                 minScore = clamped,
                 relativeMin = 0f,
             )

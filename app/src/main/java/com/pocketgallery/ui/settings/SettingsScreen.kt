@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.TextSnippet
@@ -115,6 +116,7 @@ import com.pocketgallery.data.ocr.OcrEngines
 import com.pocketgallery.data.ocr.PaddleModelInfo
 import com.pocketgallery.data.settings.AppLanguage
 import com.pocketgallery.data.settings.DockItemStyle
+import com.pocketgallery.data.settings.ResultLimit
 import com.pocketgallery.ui.common.Format
 import com.pocketgallery.ui.common.ManageMediaPolicy
 import com.pocketgallery.ui.common.SectionLabel
@@ -475,6 +477,10 @@ fun SettingsScreen(
                                 )
                             },
                             dividerAbove = true,
+                        )
+                        ResultLimitRow(
+                            selected = state.resultLimit,
+                            onSelect = vm::setResultLimit,
                         )
                         SettingsRow(
                             icon = Icons.Default.BatteryChargingFull,
@@ -1199,6 +1205,109 @@ private fun DockTransparencyRow(
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant,
                 )
+            }
+        }
+    }
+}
+
+/** Result cap selector under Advanced: 200, 500, 1000, or all results. */
+@Composable
+private fun ResultLimitRow(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 65.dp)
+                .height(1.dp)
+                .background(scheme.surfaceVariant),
+        )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .background(scheme.surfaceVariant, RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Default.Search,
+                        contentDescription = null,
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .padding(start = 13.dp, end = 10.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.settings_result_limit_title),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                    )
+                    Text(
+                        stringResource(R.string.settings_result_limit_caption),
+                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(scheme.surfaceVariant.copy(alpha = 0.65f))
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                ResultLimit.OPTIONS.forEach { limit ->
+                    val isSelected = ResultLimit.sanitize(selected) == limit
+                    val bg by animateColorAsState(
+                        if (isSelected) scheme.surface else Color.Transparent,
+                        label = "resultLimitBg",
+                    )
+                    val fg by animateColorAsState(
+                        if (isSelected) scheme.primary else scheme.onSurfaceVariant,
+                        label = "resultLimitFg",
+                    )
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(bg)
+                            .clickable { onSelect(limit) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (limit == ResultLimit.ALL) {
+                                stringResource(R.string.settings_result_limit_all)
+                            } else {
+                                limit.toString()
+                            },
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = if (isSelected) FontWeight.SemiBold
+                                else FontWeight.Medium,
+                            ),
+                            color = fg,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
         }
     }

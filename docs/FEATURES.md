@@ -27,7 +27,7 @@ refreshing sign in the lower half, with no blinking.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 (`CompressHubCalcTest` + `LocaleParityTest` green.)
 
-**Commit.** `PENDING`
+**Commit.** `aa637de`
 
 ---
 

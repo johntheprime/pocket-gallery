@@ -613,6 +613,7 @@ function pop() {
 function gotoRoot(tab) {
   S.screens = [{ type: 'tab', tab }];
   S.selected = new Set(); S.selectMode = false; S.dragPaint = null;
+  S.selectFromCompress = false;
   render();
 }
 function openSettings() {
@@ -1098,7 +1099,7 @@ function toggleFolderFilter(key) {
 function clearMonthFilter() { S.compress.months = []; render(); renderOverlay(); }
 function clearFolderFilter() { S.compress.folders = []; render(); renderOverlay(); }
 function resetCompressFilter() { S.compress.chars = 100; S.compress.months = []; S.compress.folders = []; render(); }
-function choosePhotos() { S.selectFromCompress = true; gotoRoot('photos'); S.selectMode = true; render(); }
+function choosePhotos() { gotoRoot('photos'); S.selectFromCompress = true; S.selectMode = true; render(); }
 function requestCompress(which) {
   let list = which === 'matched' ? compressMatches() : eligible();
   openDialog({
@@ -2073,8 +2074,8 @@ window.addEventListener('keydown', e => {
     if (e.key === 'Escape') viewerBack();
   } else if (e.key === 'Escape') {
     if (S.dialog) closeDialog(); else if (S.settings.sheet) closeSheet();
-    else if (S.screens.length > 1) pop();
     else if (S.selectMode) exitSelection();
+    else if (S.screens.length > 1) pop();
   }
 });
 </script>

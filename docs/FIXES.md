@@ -1,3 +1,37 @@
+## B68 — Hand-pick cancel still landed on Photos instead of Compress (1.33.3 / 189)
+
+**Symptom.** Following up on B61 (`96d1f1f`) and B64 (`2b7fe03`): after tapping
+**Hand-pick photos** on the Compress page, cancelling selection with X or system
+Back still returned to the gallery (Photos tab) instead of Compress.
+
+**Root cause.** `selectionFromCompress` was set to `true` before switching
+`tab` to `Tab.Photos`, but `onSelectionModeChanged(false)` in `MainActivity`
+cleared it. `GalleryScreen` composes on the Photos tab while `GalleryViewModel`
+still reports `selectMode = false` and its `LaunchedEffect(state.selectMode)`
+immediately calls `onSelectionModeChanged(false)` — before the separate
+`LaunchedEffect(enterSelectionTick)` enters selection mode. That initial false
+report wiped `selectionFromCompress`, so the later cancel callback saw `false`
+and stayed on Photos. (Disabling the route `BackHandler` in B64 never addressed
+this flag wipe.) The prototype also left `selectFromCompress` set when
+navigating via `gotoRoot` and popped pushed screens before handling selection on
+Escape.
+
+**Fix.** Replaced the ad-hoc boolean with a pure, unit-tested
+`HandPickReturnTracker` (`ui/gallery/HandPickReturnTracker.kt`): only the end of
+an already-active selection session (`selectionActive && !active`) clears the
+flag on non-cancel exits, while `onCancelled()` consumes the flag and returns
+`true` to switch `tab` to `Tab.Compress` (and `false` to stay for ordinary
+selections). Dock tab switches reset it. Prototype `gotoRoot` now resets
+`selectFromCompress` (with `choosePhotos` setting it after `gotoRoot`), and
+Escape handles active selection before popping routes. Added
+`HandPickReturnTrackerTest` regression tests.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug --offline` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B67 — Playbook lacked a rule for pending vs. empty UI and programmatic fills (no version bump)
 
 **Problem.** The playbook's UI/UX reference had no durable principle stopping

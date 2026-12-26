@@ -272,9 +272,9 @@ private fun MainTabs(app: android.app.Application, dockSettings: DockSettings) {
     var lastPhotosTapMs by remember { mutableLongStateOf(0L) }
     // Bumped when Compress → "Choose photos" jumps into selection mode.
     var enterSelectionTick by remember { mutableLongStateOf(0L) }
-    // True while the current selection was opened from Compress hand-pick, so
-    // cancelling returns to Compress instead of leaving the user in Photos.
-    var selectionFromCompress by remember { mutableStateOf(false) }
+    // Tracks Compress hand-pick sessions so cancelling returns to Compress.
+    // Kept outside selectMode=false resets that fire on initial gallery compose.
+    val handPickReturn = remember { com.pocketgallery.ui.gallery.HandPickReturnTracker() }
     var viewerSession by remember { mutableLongStateOf(0L) }
     val saveableState = rememberSaveableStateHolder()
 
@@ -333,11 +333,10 @@ private fun MainTabs(app: android.app.Application, dockSettings: DockSettings) {
                             onOpenSettings = { backStack.add(Route.Settings) },
                             onSelectionModeChanged = {
                                 selectionMode = it
-                                if (!it) selectionFromCompress = false
+                                handPickReturn.onSelectionModeChanged(it)
                             },
                             onSelectionCancelled = {
-                                if (selectionFromCompress) {
-                                    selectionFromCompress = false
+                                if (handPickReturn.onCancelled()) {
                                     tab = Tab.Compress
                                 }
                             },
@@ -350,7 +349,7 @@ private fun MainTabs(app: android.app.Application, dockSettings: DockSettings) {
                             app = app,
                             onScrollDirection = onScrollDirection,
                             onChoosePhotos = {
-                                selectionFromCompress = true
+                                handPickReturn.startHandPick()
                                 tab = Tab.Photos
                                 enterSelectionTick += 1
                             },
@@ -393,7 +392,7 @@ private fun MainTabs(app: android.app.Application, dockSettings: DockSettings) {
                     CompressScreen(
                         app = app,
                         onChoosePhotos = {
-                            selectionFromCompress = true
+                            handPickReturn.startHandPick()
                             tab = Tab.Photos
                             backStack.clear()
                             backStack.add(Route.Root)
@@ -447,6 +446,7 @@ private fun MainTabs(app: android.app.Application, dockSettings: DockSettings) {
                     }
                     tab = t
                     selectionMode = false
+                    handPickReturn.reset()
                     backStack.clear()
                     backStack.add(Route.Root)
                 },

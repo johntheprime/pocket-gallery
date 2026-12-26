@@ -26,7 +26,7 @@ scrolled one chip at a time, with no way to see or select many options at once.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 (`CompressPickerDataTest` + `LocaleParityTest` green.)
 
-**Commit.** `PENDING`
+**Commit.** `8d55150`
 
 ---
 

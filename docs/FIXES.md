@@ -28,7 +28,7 @@ Updated `docs/ux-prototype.html` and release notes `v1.30.1.md`.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug --offline` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `e794692`
 
 ---
 

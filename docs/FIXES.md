@@ -20,7 +20,7 @@ was 204 MB universal; armeabi-v7a 114 MB; x86/x86_64 126 MB);
 `ADB_SERIAL=<phone-ip>:5555 ./scripts/adb-wireless.sh install-release` —
 built and installed the arm64-v8a split on the phone.
 
-**Commit.** `PENDING`
+**Commit.** `a225284`
 
 ---
 
@@ -44,7 +44,7 @@ so only the loading indicator can appear before data arrives. Extracted
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `76bfa6c`
 
 ---
 
@@ -74,7 +74,7 @@ lazily initialize `OnnxEmbeddingEngine`'s ONNX environment. Added
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `045f0eb`
 
 ---
 

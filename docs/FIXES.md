@@ -17,7 +17,7 @@ in all four locales, `estimateBatch` tests, and prototype parity.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug --offline` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `b7f3b2b`
 
 ---
 
@@ -39,7 +39,7 @@ to `Tab.Compress`; other selection uses keep their existing behaviour.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug --offline` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `96d1f1f`
 
 ---
 
@@ -66,7 +66,7 @@ string in all four locales.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug --offline` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `e78cf83`
 
 ---
 

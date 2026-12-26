@@ -14,7 +14,7 @@ version bump, build, or device install required.
 **Verified.** Playbook files reviewed; `version` frontmatter and changelog
 entry match (0.5.0).
 
-**Commit.** `PENDING`
+**Commit.** `8dbc9a3`
 
 ---
 
@@ -46,7 +46,7 @@ in all four locales, rewrote `SearchResultsTest` and added `SearchPhaseTest`.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug --offline` — BUILD SUCCESSFUL
 (419 tests; `SearchResultsTest`, `SearchPhaseTest`, `LocaleParityTest` green).
 
-**Commit.** `PENDING`
+**Commit.** `27e4c2a`
 
 ---
 
@@ -69,7 +69,7 @@ fill.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug --offline` — BUILD SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `0f48142`
 
 ---
 

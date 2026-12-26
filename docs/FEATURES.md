@@ -18,7 +18,7 @@ further) and reappear when scrolling down (swiping back toward the top).
 **Verified.** `./gradlew testDebugUnitTest assembleDebug --offline` — BUILD SUCCESSFUL.
 (`ScrollDirectionTest` + `LocaleParityTest` green.)
 
-**Commit.** `PENDING`
+**Commit.** `880f34b`
 
 ---
 

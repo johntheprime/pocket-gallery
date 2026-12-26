@@ -348,6 +348,14 @@
     <string name="compress_way_skips_conditions">已略過下方匹配條件，處理所有可壓縮照片。</string>
     <string name="compress_hub_stale_hint">上次計算的結果 · 正在更新</string>
     <string name="compress_hub_refresh">重新整理</string>
+    <string name="compress_picker_month_title">選擇月份</string>
+    <string name="compress_picker_month_hint">可多選；點按「不限」恢復全部月份</string>
+    <string name="compress_picker_folder_title">選擇資料夾</string>
+    <string name="compress_picker_folder_hint">可多選，支援依名稱或路徑搜尋</string>
+    <string name="compress_picker_all">全選</string>
+    <string name="compress_picker_done">完成</string>
+    <string name="compress_picker_folder_search">搜尋資料夾名稱或路徑</string>
+    <string name="compress_picker_folder_empty">沒有符合的資料夾</string>
     <string name="compress_section_ways">壓縮方式</string>
     <string name="compress_section_action">壓縮</string>
     <string name="compress_section_originals">原圖</string>

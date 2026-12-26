@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -36,6 +36,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pocketgallery.R
 import com.pocketgallery.ui.common.Format
+import com.pocketgallery.ui.common.TrailingChevron
 import com.pocketgallery.ui.common.SettingsCard as SharedSettingsCard
 
 internal fun monthLabel(pattern: String, group: CompressGroup): String =
@@ -99,8 +103,9 @@ internal fun conditionSummary(state: CompressHubState, monthPattern: String): St
 }
 
 /**
- * One card that combines the three batch dimensions. Each block manages one
- * condition (text amount, months, folders); a photo must satisfy every active
+ * One card that combines the three batch dimensions. Text amount uses compact
+ * chips; months and folders open dedicated multi-select picker sheets so many
+ * options stay easy to scan and tap. A photo must satisfy every active
  * condition, and multiple months/folders inside a block are alternatives.
  */
 @Composable
@@ -108,11 +113,14 @@ internal fun ConditionsCard(
     state: CompressHubState,
     onPickChars: (Int?) -> Unit,
     onClearMonths: () -> Unit,
+    onSelectAllMonths: (Set<String>) -> Unit,
     onToggleMonth: (String) -> Unit,
     onClearFolders: () -> Unit,
+    onSelectFolders: (Set<String>) -> Unit,
     onToggleFolder: (String) -> Unit,
     onReset: () -> Unit,
 ) {
+    var picker by remember { mutableStateOf<CompressPicker?>(null) }
     val scheme = MaterialTheme.colorScheme
     val pattern = stringResource(R.string.month_pattern)
     val filter = state.filter
@@ -221,64 +229,22 @@ internal fun ConditionsCard(
             }
             InsetDivider()
 
-            ConditionBlock(
+            ConditionPickerRow(
                 icon = Icons.Default.CalendarMonth,
                 title = stringResource(R.string.compress_conditions_month_label),
                 value = monthValue,
-                valueActive = filter.months.isNotEmpty(),
-            ) {
-                ChipsRow {
-                    FilterChipButton(
-                        label = stringResource(R.string.compress_filter_any),
-                        selected = filter.months.isEmpty(),
-                        onClick = onClearMonths,
-                        multi = true,
-                    )
-                    state.months.forEach { group ->
-                        val label = stringResource(
-                            R.string.compress_group_chip,
-                            monthLabel(pattern, group),
-                            Format.count(group.photos.size),
-                        )
-                        FilterChipButton(
-                            label = label,
-                            selected = group.key in filter.months,
-                            onClick = { onToggleMonth(group.key) },
-                            multi = true,
-                        )
-                    }
-                }
-            }
+                active = filter.months.isNotEmpty(),
+                onClick = { picker = CompressPicker.Months },
+            )
             InsetDivider()
 
-            ConditionBlock(
+            ConditionPickerRow(
                 icon = Icons.Default.Folder,
                 title = stringResource(R.string.compress_conditions_folder_label),
                 value = folderValue,
-                valueActive = filter.folders.isNotEmpty(),
-            ) {
-                ChipsRow {
-                    FilterChipButton(
-                        label = stringResource(R.string.compress_filter_any),
-                        selected = filter.folders.isEmpty(),
-                        onClick = onClearFolders,
-                        multi = true,
-                    )
-                    state.folders.forEach { group ->
-                        val label = stringResource(
-                            R.string.compress_group_chip,
-                            labels[group.key] ?: group.folder,
-                            Format.count(group.photos.size),
-                        )
-                        FilterChipButton(
-                            label = label,
-                            selected = group.key in filter.folders,
-                            onClick = { onToggleFolder(group.key) },
-                            multi = true,
-                        )
-                    }
-                }
-            }
+                active = filter.folders.isNotEmpty(),
+                onClick = { picker = CompressPicker.Folders },
+            )
 
             val matched = state.matched.size
             val total = state.candidates.size
@@ -329,6 +295,67 @@ internal fun ConditionsCard(
                 }
             }
         }
+    }
+
+    picker?.let { active ->
+        CompressPickerSheet(
+            picker = active,
+            state = state,
+            onDismiss = { picker = null },
+            onClearMonths = onClearMonths,
+            onSelectAllMonths = onSelectAllMonths,
+            onToggleMonth = onToggleMonth,
+            onClearFolders = onClearFolders,
+            onSelectFolders = onSelectFolders,
+            onToggleFolder = onToggleFolder,
+        )
+    }
+}
+
+/** Full-width tappable row that opens a multi-select picker sheet. */
+@Composable
+private fun ConditionPickerRow(
+    icon: ImageVector,
+    title: String,
+    value: String,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = if (active) scheme.primary else scheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+            )
+            Text(
+                value,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (active) scheme.primary else scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 1.dp),
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        TrailingChevron()
     }
 }
 
@@ -393,7 +420,6 @@ private fun FilterChipButton(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
-    multi: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(14.dp)
@@ -416,26 +442,17 @@ private fun FilterChipButton(
         animationSpec = tween(160),
         label = "filterChipFg",
     )
-    val interaction = if (multi) {
-        Modifier.toggleable(
-            value = selected,
-            role = Role.Checkbox,
-            onValueChange = { onClick() },
-        )
-    } else {
-        Modifier.selectable(
-            selected = selected,
-            role = Role.RadioButton,
-            onClick = onClick,
-        )
-    }
     Row(
         modifier = Modifier
             .height(44.dp)
             .clip(shape)
             .background(background)
             .border(1.dp, border, shape)
-            .then(interaction)
+            .selectable(
+                selected = selected,
+                role = Role.RadioButton,
+                onClick = onClick,
+            )
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

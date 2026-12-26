@@ -33,12 +33,14 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -89,9 +91,14 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     private val needsWriteGrantState = MutableStateFlow(false)
     val needsWriteGrant: StateFlow<Boolean> = needsWriteGrantState
 
-    val photos: StateFlow<List<PhotoEntity>> =
+    /**
+     * Null until the first Room emission arrives. Keeping the loading state
+     * distinct from a genuinely empty library prevents the gallery-empty hint
+     * from flashing during app startup.
+     */
+    val photos: StateFlow<List<PhotoEntity>?> =
         repo.observeGallery()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Persisted grid density (3/4/8 columns). */
     val gridColumns: StateFlow<Int> = repo.settings.gridColumns
@@ -145,10 +152,17 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Detector version cached for the object-progress query; refreshed on resume/sync. */
-    private val objectModelVersion = MutableStateFlow(Container.objectPipeline.modelVersion)
+    private val objectModelVersion = MutableStateFlow<String?>(null)
 
     fun refreshObjectModel() {
-        objectModelVersion.value = Container.objectPipeline.modelVersion
+        viewModelScope.launch {
+            // Never touch model files before the first gallery snapshot is on screen.
+            if (photos.value == null) photos.filterNotNull().first()
+            val version = withContext(Dispatchers.IO) {
+                runCatching { Container.objectPipeline.modelVersion }.getOrNull()
+            }
+            objectModelVersion.value = version
+        }
     }
 
     /** Non-null while object detection is running (progress mirrors OCR/semantic). */
@@ -200,9 +214,15 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         observeAutoOcrSetting()
-        maybeStartAutoOcr()
-        maybeStartAutoEmbedIndex()
-        maybeStartAutoObjectIndex()
+        // Let the first Room gallery emission win the startup window; model
+        // file checks and indexing triggers run afterwards off the main thread.
+        viewModelScope.launch {
+            photos.filterNotNull().first()
+            refreshObjectModel()
+            maybeStartAutoOcr()
+            maybeStartAutoEmbedIndex()
+            maybeStartAutoObjectIndex()
+        }
     }
 
     /** Re-enabling Automatic OCR clears a prior status-strip cancel for this session. */
@@ -220,11 +240,13 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     private fun maybeStartAutoOcr() {
         if (autoOcrCancelled) return
         viewModelScope.launch {
-            val automation = repo.settings.automation.first()
-            if (automation.autoOcr && repo.pendingOcrCount() > 0) {
-                val battery = OcrBatteryGate.readSnapshot(getApplication())
-                if (!OcrBatteryGate.blocksAutoStart(battery, automation.ocrBatteryGateEnabled)) {
-                    OcrScanWorker.enqueue(getApplication(), auto = true)
+            withContext(Dispatchers.IO) {
+                val automation = repo.settings.automation.first()
+                if (automation.autoOcr && repo.pendingOcrCount() > 0) {
+                    val battery = OcrBatteryGate.readSnapshot(getApplication())
+                    if (!OcrBatteryGate.blocksAutoStart(battery, automation.ocrBatteryGateEnabled)) {
+                        OcrScanWorker.enqueue(getApplication(), auto = true)
+                    }
                 }
             }
         }
@@ -233,11 +255,13 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     private fun maybeStartAutoEmbedIndex() {
         if (autoEmbedCancelled) return
         viewModelScope.launch {
-            runCatching {
-                val automation = repo.settings.automation.first()
-                Container.embeddingPipeline.ensureIndexFingerprint()
-                if (automation.autoEmbedIndex && Container.embeddingPipeline.isAvailable() && Container.embeddingPipeline.pendingCount() > 0) {
-                    EmbeddingIndexWorker.enqueue(getApplication())
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val automation = repo.settings.automation.first()
+                    Container.embeddingPipeline.ensureIndexFingerprint()
+                    if (automation.autoEmbedIndex && Container.embeddingPipeline.isAvailable() && Container.embeddingPipeline.pendingCount() > 0) {
+                        EmbeddingIndexWorker.enqueue(getApplication())
+                    }
                 }
             }
         }
@@ -253,13 +277,16 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     private fun maybeStartAutoObjectIndex() {
         if (autoObjectCancelled) return
         viewModelScope.launch {
-            runCatching {
-                refreshObjectModel()
-                val pipeline = Container.objectPipeline
-                if (!pipeline.isAvailable()) return@runCatching
-                val eligibility = repo.objectEligibility()
-                if (eligibility.needsOcr == 0 && pipeline.pendingCount() > 0) {
-                    ObjectIndexWorker.enqueue(getApplication())
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val pipeline = Container.objectPipeline
+                    val version = pipeline.modelVersion
+                    objectModelVersion.value = version
+                    if (!pipeline.isAvailable()) return@runCatching
+                    val eligibility = repo.objectEligibility()
+                    if (eligibility.needsOcr == 0 && pipeline.pendingCount() > 0) {
+                        ObjectIndexWorker.enqueue(getApplication())
+                    }
                 }
             }
         }

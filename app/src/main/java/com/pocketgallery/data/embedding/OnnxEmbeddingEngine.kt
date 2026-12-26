@@ -46,10 +46,14 @@ class OnnxEmbeddingEngine(
             )
         }
 
-    private val env: OrtEnvironment? = try {
-        OrtEnvironment.getEnvironment()
-    } catch (_: Throwable) {
-        null
+    // Lazily create the ONNX Runtime environment: constructing the engine at
+    // app startup must not load native runtime libraries before it is needed.
+    private val env: OrtEnvironment? by lazy {
+        try {
+            OrtEnvironment.getEnvironment()
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     private val sessionLock = Any()

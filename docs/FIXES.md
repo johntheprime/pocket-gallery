@@ -1,3 +1,33 @@
+## B56 — App-open lag and empty-gallery hint flash (1.27.2 / 173)
+
+**Symptom.** Opening the app briefly flashed the “No photos yet” gallery hint
+before the existing photo grid appeared, and startup felt slow before the grid
+could paint.
+
+**Root cause.** `GalleryViewModel.photos` started with `emptyList()`, which is
+indistinguishable from a genuinely empty library before Room's first emission,
+so `GalleryScreen` rendered `grid_empty` during loading. Startup also ran
+object-model file checks synchronously on the main thread (`objectModelVersion`
+initialization and the gallery's `refreshObjectModel` effect), read the
+embedding model version synchronously for the pending-count flow, eagerly
+initialized ONNX Runtime's native environment, and started automatic OCR /
+embedding / object checks before the gallery query finished.
+
+**Fix.** `GalleryViewModel.photos` now starts as nullable `null` and only shows
+`grid_empty` after a real empty emission (`showGalleryEmptyHint`); background
+auto-index checks wait for the first non-null gallery snapshot, and model/file
+checks run on `Dispatchers.IO`. Removed the initial gallery `LaunchedEffect`
+object refresh (kept on resume with deferred IO refresh), made
+`observePendingEmbeddingCount` resolve the active model off the main thread, and
+lazily initialize `OnnxEmbeddingEngine`'s ONNX environment. Added
+`GalleryStartupTest`; release notes `v1.27.2.md`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B55 — OCR dropped content lines that contained clock times (1.27.1 / 172)
 
 **Symptom.** In an OCR result, content lines following "交易时段为北京…" (the

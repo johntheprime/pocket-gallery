@@ -12,6 +12,7 @@ import com.pocketgallery.R
 import com.pocketgallery.data.compress.CompressionMath
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.media.MediaManageAccess
+import com.pocketgallery.data.media.WriteRequests
 import com.pocketgallery.data.model.OcrStatus
 import com.pocketgallery.data.ocr.BatchLoop
 import com.pocketgallery.data.ocr.OcrBatteryGate
@@ -73,6 +74,8 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     private val pendingWrite = MutableStateFlow<PendingIntent?>(null)
     val writeRequest: StateFlow<PendingIntent?> = pendingWrite
     private var pendingCompressIds: List<Long> = emptyList()
+    /** Remaining id chunks; each PendingIntent is created only when its turn starts. */
+    private val pendingWriteChunks = ArrayDeque<List<Long>>()
 
     /** Non-null → show the compress estimate confirmation. */
     private val pendingCompress = MutableStateFlow<CompressEstimate?>(null)
@@ -594,17 +597,30 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    /** User accepted the estimate → ask the OS for write access. */
+    /** User accepted the estimate → get write consent chunk by chunk (max 1000 URIs each). */
     fun confirmCompressSelection() {
         pendingCompress.value = null
         needsWriteGrantState.value = false
         val ids = pendingCompressIds
         if (ids.isEmpty()) return
+        pendingWriteChunks.clear()
+        pendingWriteChunks.addAll(WriteRequests.chunks(ids))
+        launchNextWriteChunk()
+    }
+
+    /** Creates only the next chunk's PendingIntent — never pre-builds siblings. */
+    private fun launchNextWriteChunk() {
+        val chunk = pendingWriteChunks.removeFirstOrNull() ?: return
         viewModelScope.launch {
             try {
-                pendingWrite.value = repo.prepareWrite(ids)
+                pendingWrite.value = repo.prepareWrite(chunk)
+            } catch (e: CancellationException) {
+                pendingCompressIds = emptyList()
+                pendingWriteChunks.clear()
+                throw e
             } catch (e: Exception) {
                 pendingCompressIds = emptyList()
+                pendingWriteChunks.clear()
                 message.value = R.string.selection_write_failed to listOf(e.message ?: "?")
                 token.value += 1
             }
@@ -615,19 +631,29 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         pendingCompress.value = null
         needsWriteGrantState.value = false
         pendingCompressIds = emptyList()
+        pendingWriteChunks.clear()
     }
 
     /** Result of the system write-consent dialog (compress selection). */
     fun onWriteRequestResult(granted: Boolean) {
         pendingWrite.value = null
+        if (!granted) {
+            val hadPending = pendingCompressIds.isNotEmpty()
+            pendingCompressIds = emptyList()
+            pendingWriteChunks.clear()
+            if (hadPending) {
+                message.value = R.string.selection_write_denied to emptyList()
+                token.value += 1
+            }
+            return
+        }
+        if (pendingWriteChunks.isNotEmpty()) {
+            launchNextWriteChunk()
+            return
+        }
         val ids = pendingCompressIds
         pendingCompressIds = emptyList()
         if (ids.isEmpty()) return
-        if (!granted) {
-            message.value = R.string.selection_write_denied to emptyList()
-            token.value += 1
-            return
-        }
         startCompression(ids)
     }
 

@@ -464,14 +464,19 @@ class GalleryRepository(
     }
 
     /**
-     * One system consent for writing into these MediaStore items. The UI
-     * launches the returned intent sender; write access lasts for that batch.
-     * With MANAGE_MEDIA + ACCESS_MEDIA_LOCATION this is granted silently.
+     * One system write consent for [ids] (keep the list within
+     * [com.pocketgallery.data.media.WriteRequests.MAX_URIS_PER_REQUEST]).
+     * Never create several requests ahead of time: MediaProvider creates them
+     * with a fixed requestCode and FLAG_CANCEL_CURRENT, so a later request
+     * cancels any earlier unsent PendingIntent. Callers must request the next
+     * chunk only after the previous chunk's consent result returns.
      */
     suspend fun prepareWrite(ids: List<Long>): PendingIntent = withContext(Dispatchers.IO) {
-        val uris = mediaUris(ids)
-        MediaStore.createWriteRequest(context.contentResolver, uris)
+        MediaStore.createWriteRequest(context.contentResolver, mediaUris(ids))
     }
+
+    /** Single-item write consent. */
+    suspend fun prepareWrite(id: Long): PendingIntent = prepareWrite(listOf(id))
 
     /**
      * Request targets must be image/video collection URIs. `MediaStore.Files`

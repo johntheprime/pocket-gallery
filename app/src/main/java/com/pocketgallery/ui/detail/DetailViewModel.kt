@@ -507,7 +507,7 @@ class DetailViewModel(
         pendingRestore = null
         viewModelScope.launch {
             try {
-                pendingWrite.value = Container.repository.prepareWrite(listOf(current.id))
+                pendingWrite.value = Container.repository.prepareWrite(current.id)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -590,7 +590,7 @@ class DetailViewModel(
                 return@launch
             }
             try {
-                pendingWrite.value = Container.repository.prepareWrite(listOf(targetId))
+                pendingWrite.value = Container.repository.prepareWrite(targetId)
             } catch (e: CancellationException) {
                 pendingRestore = null
                 pendingWriteOp = PendingWriteOp.COMPRESS

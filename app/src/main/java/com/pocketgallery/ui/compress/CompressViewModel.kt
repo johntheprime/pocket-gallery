@@ -11,6 +11,7 @@ import com.pocketgallery.data.compress.CompressionMath
 import com.pocketgallery.data.compress.CompressHubSummary
 import com.pocketgallery.data.compress.OriginalsSummary
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.media.WriteRequests
 import com.pocketgallery.data.ocr.ParallelBatch
 import com.pocketgallery.ui.common.Format
 import com.pocketgallery.ui.gallery.CompressEstimate
@@ -255,6 +256,8 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
 
     private val pendingWrite = MutableStateFlow<PendingIntent?>(null)
     val writeRequest: StateFlow<PendingIntent?> = pendingWrite
+    /** Remaining id chunks; each PendingIntent is created only when its turn starts. */
+    private val pendingWriteChunks = ArrayDeque<List<Long>>()
     private var pendingIds: List<Long> = emptyList()
     /** The batch the estimate dialog refers to (any chosen slice). */
     private var confirmBatchIds: List<Long> = emptyList()
@@ -369,33 +372,60 @@ class CompressViewModel(app: Application) : AndroidViewModel(app) {
         cancelEstimate()
     }
 
-    /** User confirmed the estimate → ask for one system write consent. */
+    /** User confirmed the estimate → get write consent chunk by chunk (max 1000 URIs each). */
     fun confirmCompress() {
         val ids = confirmBatchIds.ifEmpty { state.value.candidates.map { it.id } }
         confirmState.value = null
         confirmBatchIds = emptyList()
         if (ids.isEmpty() || running) return
         pendingIds = ids
+        pendingWriteChunks.clear()
+        pendingWriteChunks.addAll(WriteRequests.chunks(ids))
+        launchNextWriteChunk()
+    }
+
+    /** Creates only the next chunk's PendingIntent — never pre-builds siblings. */
+    private fun launchNextWriteChunk() {
+        val chunk = pendingWriteChunks.removeFirstOrNull() ?: return
         viewModelScope.launch {
             try {
-                pendingWrite.value = repo.prepareWrite(ids)
+                pendingWrite.value = repo.prepareWrite(chunk)
+            } catch (e: CancellationException) {
+                clearPendingWrite()
+                throw e
             } catch (e: Exception) {
-                pendingIds = emptyList()
-                messageState.value = Message(R.string.selection_write_denied)
+                clearPendingWrite()
+                messageState.value = Message(
+                    R.string.selection_write_failed,
+                    listOf<Any>(e.message ?: "?"),
+                )
             }
         }
     }
 
     fun onWriteRequestResult(granted: Boolean) {
         pendingWrite.value = null
-        val ids = pendingIds
-        pendingIds = emptyList()
-        if (ids.isEmpty()) return
         if (!granted) {
-            messageState.value = Message(R.string.selection_write_denied)
+            val hadPending = pendingIds.isNotEmpty()
+            clearPendingWrite()
+            if (hadPending) {
+                messageState.value = Message(R.string.selection_write_denied)
+            }
             return
         }
-        start(ids)
+        if (pendingWriteChunks.isNotEmpty()) {
+            launchNextWriteChunk()
+            return
+        }
+        val ids = pendingIds
+        pendingIds = emptyList()
+        if (ids.isNotEmpty()) start(ids)
+    }
+
+    private fun clearPendingWrite() {
+        pendingIds = emptyList()
+        pendingWriteChunks.clear()
+        pendingWrite.value = null
     }
 
     fun requestRemoveOriginals() {

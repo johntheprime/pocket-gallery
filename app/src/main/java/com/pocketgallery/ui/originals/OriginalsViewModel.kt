@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.pocketgallery.Container
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.media.WriteRequests
 import com.pocketgallery.data.settings.GridDensity
 import com.pocketgallery.ui.common.Format
 import kotlinx.coroutines.CancellationException
@@ -48,6 +49,8 @@ class OriginalsViewModel(app: Application) : AndroidViewModel(app) {
     private val messageState = MutableStateFlow<Message?>(null)
     private val pendingWrite = MutableStateFlow<PendingIntent?>(null)
     val writeRequest: StateFlow<PendingIntent?> = pendingWrite
+    /** Remaining id chunks; each PendingIntent is created only when its turn starts. */
+    private val pendingWriteChunks = ArrayDeque<List<Long>>()
 
     val gridColumns: StateFlow<Int> = repo.settings.gridColumns
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GridDensity.LEVELS.first())
@@ -117,7 +120,7 @@ class OriginalsViewModel(app: Application) : AndroidViewModel(app) {
         selection.value = if (all.all { it in selection.value }) emptySet() else all.toSet()
     }
 
-    /** Plan + ask for one MediaStore write consent for the restorable subset. */
+    /** Plan + get MediaStore write consent in chunks of at most 1000 URIs. */
     fun requestRestore() {
         if (working.value != null) return
         val chosen = entries.value.filter { it.backupId in selection.value }
@@ -135,15 +138,24 @@ class OriginalsViewModel(app: Application) : AndroidViewModel(app) {
             todo = restorable.map { RestorePair(it.backupId, it.targetId!!) },
             skipped = skipped,
         )
-        val targets = restorable.map { it.targetId!! }
+        pendingWriteChunks.clear()
+        pendingWriteChunks.addAll(WriteRequests.chunks(restorable.map { it.targetId!! }))
+        launchNextWriteChunk()
+    }
+
+    /** Creates only the next chunk's PendingIntent — never pre-builds siblings. */
+    private fun launchNextWriteChunk() {
+        val chunk = pendingWriteChunks.removeFirstOrNull() ?: return
         viewModelScope.launch {
             try {
-                pendingWrite.value = repo.prepareWrite(targets)
+                pendingWrite.value = repo.prepareWrite(chunk)
             } catch (e: CancellationException) {
                 pendingRestore = null
+                pendingWriteChunks.clear()
                 throw e
             } catch (e: Exception) {
                 pendingRestore = null
+                pendingWriteChunks.clear()
                 messageState.value = Message(
                     R.string.selection_write_failed,
                     listOf<Any>(e.message ?: "?"),
@@ -154,12 +166,18 @@ class OriginalsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onWriteResult(granted: Boolean) {
         pendingWrite.value = null
-        val plan = pendingRestore ?: return
-        pendingRestore = null
         if (!granted) {
+            pendingRestore = null
+            pendingWriteChunks.clear()
             messageState.value = Message(R.string.originals_write_denied)
             return
         }
+        if (pendingWriteChunks.isNotEmpty()) {
+            launchNextWriteChunk()
+            return
+        }
+        val plan = pendingRestore ?: return
+        pendingRestore = null
         startRestore(plan)
     }
 

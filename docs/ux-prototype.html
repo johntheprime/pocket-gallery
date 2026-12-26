@@ -526,7 +526,7 @@ function freshState() {
     selectMode: false,
     dragPaint: null,
     compress: {
-      chars: 100, months: [], folders: [], folderQuery: '', way: 'matched', stale: true,
+      chars: 100, months: [], folders: [], folderQuery: '', way: 'matched', condOpen: false, stale: true,
       cached: (() => {
         const l = photos.filter(p => !p.compressed && p.sizeKb > 100 && (p.ocr || '').length >= 100);
         const current = l.reduce((a, p) => a + p.sizeKb * 1024, 0);
@@ -912,7 +912,8 @@ function compressScreen(pushed) {
   const stale = c.stale && c.cached;
   const shown = stale ? c.cached : { ...st, count: c.way === 'all' ? cand.length : matched.length };
   const primaryCount = c.way === 'all' ? cand.length : matched.length;
-  const altCount = c.way === 'all' ? matched.length : cand.length;
+  const conditionsActive = !isDefault;
+  const altCount = conditionsActive ? 0 : (c.way === 'all' ? matched.length : cand.length);
   const actionCard = () => {
     const title = !primaryCount ? (c.way === 'all' ? 'All caught up' : 'No photos match')
       : c.way === 'all' ? `Compress all ${fmtCount(primaryCount)} photos`
@@ -942,22 +943,25 @@ function compressScreen(pushed) {
     </div>`;
   };
   const waysCard = () => {
-    const opt = (key, title, sub, count) => `<div class="ways-opt ${c.way === key ? 'on' : ''}" role="radio" aria-checked="${c.way === key}" onclick="setCompressWay('${key}')">
+    const opt = (key, title, sub, count, extra) => `<div class="ways-opt ${c.way === key ? 'on' : ''}" role="radio" aria-checked="${c.way === key}" onclick="setCompressWay('${key}')">
       <span class="radio"></span>
-      <div class="wt"><b>${title}</b><span>${sub}</span></div>
+      <div class="wt"><b>${title}</b><span>${esc(sub)}</span></div>
       ${count != null ? `<span class="wc">${fmtCount(count)} photos</span>` : ''}
+      ${extra || ''}
     </div>`;
     return `<div class="card">
       <div class="cond-head"><span class="ctile">${ic('compress', 18)}</span>
         <div class="cmain"><div class="ct">Choose how to compress</div><div class="cn">Pick a way, then configure conditions or start right away</div></div>
       </div>
-      ${opt('matched', 'By conditions', 'Only photos matching the conditions below', matched.length)}
-      ${opt('all', 'All eligible photos', 'Skip conditions and process every eligible photo', cand.length)}
       <div class="row" onclick="choosePhotos()">
         <span class="tile">${ic('photos', 20)}</span>
         <div class="row-main"><div class="row-title">Hand-pick photos</div><div class="row-sub">Opens Photos in selection mode so you choose exactly what to compress</div></div>
         <span class="chev">${ic('chevR', 20)}</span>
       </div>
+      ${opt('all', 'All eligible photos', 'Skip conditions and process every eligible photo', cand.length)}
+      <div style="border-top:1px solid var(--surface-2)"></div>
+      ${opt('matched', 'By conditions', summary, matched.length, `<span class="chev" style="display:inline-flex;color:var(--on-surface-2);transform:rotate(${c.condOpen ? 180 : 0}deg)">${ic('chevR', 16)}</span>`)}
+      ${c.condOpen ? conditionsCardInner() : ''}
     </div>`;
   };
   const filterChip = (label, selected, action, multi) => `<button class="chip ${selected ? 'on' : ''}" role="${multi ? 'checkbox' : 'radio'}" aria-checked="${selected}" onclick="${action}">${selected ? `<span class="ck">${ic('check', 14)}</span>` : ''}${esc(label)}</button>`;
@@ -971,8 +975,7 @@ function compressScreen(pushed) {
         ? (() => { const g = folders.find(x => x.key === c.folders[0]); return g ? folderLabel(g) : c.folders[0]; })()
         : `${fmtCount(c.folders.length)} selected`;
     const textValue = c.chars == null ? 'Any text' : `≥ ${fmtCount(c.chars)} characters`;
-    return `<div class="card">
-      <div class="cond-head">
+    return `<div class="cond-head">
         <span class="ctile">${ic('tune', 18)}</span>
         <div class="cmain">
           <div class="ct">Combine conditions</div>
@@ -1011,9 +1014,9 @@ function compressScreen(pushed) {
       <div class="cond-foot ${matched.length ? '' : 'off'}">
         <span class="fi">${ic(matched.length ? 'check' : 'tune', 17)}</span>
         <span>${matched.length ? `Matches ${fmtCount(matched.length)} of ${fmtCount(cand.length)} eligible photos` : 'No photos match every condition'}</span>
-      </div>
-    </div>`;
+      </div>`;
   };
+  const conditionsCardInner = conditionsCard;
   const origCard = () => `<div class="card">
       <div class="row ${originalCount() ? '' : 'static'}" ${originalCount() ? 'onclick="openOriginals()"' : ''}>
         <span class="tile">${ic('restore', 20)}</span>
@@ -1045,7 +1048,6 @@ function compressScreen(pushed) {
   } else {
     // Task-first order: ways -> conditions -> action -> originals.
     body = section('How to compress', waysCard())
-      + section('Match conditions', conditionsCard())
       + section('Compress', actionCard())
       + (originalCount() ? section('Originals', origCard()) : '');
   }
@@ -1061,7 +1063,7 @@ function dockTab(active) {
   return tab('photos','Photos','photos') + tab('compress','Compress','compress') + tab('search','Search','search');
 }
 function setCharsFilter(n) { S.compress.chars = n; render(); }
-function setCompressWay(way) { S.compress.way = way; render(); }
+function setCompressWay(way) { S.compress.way = way; S.compress.condOpen = way === 'matched'; render(); }
 function refreshCompress() { S.compress.stale = false; S.compress.cached = null; render(); }
 function toggleMonthFilter(key) {
   const list = S.compress.months;

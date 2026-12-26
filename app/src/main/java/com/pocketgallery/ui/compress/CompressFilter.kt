@@ -16,6 +16,10 @@ data class CompressFilter(
 ) {
     val active: Boolean get() = minChars != null || months.isNotEmpty() || folders.isNotEmpty()
 
+    /** True when the user chose anything beyond the recommended default threshold. */
+    fun isCustom(defaultMinChars: Int): Boolean =
+        this != CompressFilter(minChars = defaultMinChars)
+
     fun toggleMonth(key: String): CompressFilter =
         copy(months = if (key in months) months - key else months + key)
 

@@ -90,11 +90,21 @@ internal data class CompressActionData(
     val estimate: CompressEstimate,
     val recommended: Boolean,
     val note: String,
+    /** True when the user picked text/months/folders beyond the recommended default. */
+    val conditionsActive: Boolean = false,
     val stale: Boolean = false,
     val actionsEnabled: Boolean = true,
 ) {
     val primaryCount: Int get() = if (way == CompressWay.ALL) candidateCount else matchedCount
-    val alternativeCount: Int get() = if (way == CompressWay.ALL) matchedCount else candidateCount
+    /**
+     * Never offer "Compress all" in the final action once the user has selected
+     * conditions: a nearby all-photos button is too easy to mis-tap.
+     */
+    val alternativeCount: Int get() = when {
+        conditionsActive -> 0
+        way == CompressWay.ALL -> matchedCount
+        else -> candidateCount
+    }
 }
 
 /**

@@ -305,7 +305,6 @@
 
     <!-- Compress hub layout sections -->
     <string name="compress_section_progress">进度</string>
-    <string name="compress_section_conditions">匹配条件</string>
     <string name="compress_refreshing">刷新中…</string>
     <string name="compress_hub_loading_title">正在计算可压缩照片…</string>
     <string name="compress_hub_loading_body">上次计算的结果会先显示，实时匹配数据会自动更新。</string>

@@ -1,3 +1,32 @@
+## B63 — Compress ways were still one selector and "Compress all" survived conditions (1.32.1 / 184)
+
+**Symptom.** B60 still presented Manual, All and By conditions as one card of
+radio options, and once a condition was selected the "Compress all eligible"
+option could still be reached (the primary button became "Compress all" when
+that way was active). The all-photos shortcut remained visible next to a
+narrowed batch and was easy to mis-tap.
+
+**Root cause.** `CompressWaysCard` kept a single `CompressWay` radio state that
+conflated "manual" (a navigation action), "all" (an unfiltered batch) and
+"conditions" (a configured batch); the All way row was always rendered and the
+action card derived its primary button from the selected way.
+
+**Fix.** Removed the `CompressWay` state entirely. The ways card now renders
+three independent rows: **Manual pick** (navigation), **Compress all eligible**
+(direct action with count + Compress pill, shown only via
+`showCompressAllWay(conditionsActive, candidateCount)`), and **By conditions**
+(expandable row with short condition summary). `CompressActionCard` has a
+single primary button for the current conditions batch and never renders a
+"Compress all" alternative. Conditions moved from a separate card into an
+inline `ConditionsPanel` under the third row. Prototype and all four locales
+updated; tests cover `showCompressAllWay`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug --offline` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B62 — Compress estimation could feel frozen before the popup (1.31.3 / 182)
 
 **Symptom.** Tapping the Compress action could briefly freeze the UI before the

@@ -84,53 +84,35 @@ internal fun CompressSurface(
  * the same layout paints instantly and updates in place without a flash.
  */
 internal data class CompressActionData(
-    val way: CompressWay,
-    val matchedCount: Int,
-    val candidateCount: Int,
+    val count: Int,
     val estimate: CompressEstimate,
     val recommended: Boolean,
     val note: String,
-    /** True when the user picked text/months/folders beyond the recommended default. */
-    val conditionsActive: Boolean = false,
     val stale: Boolean = false,
     val actionsEnabled: Boolean = true,
-) {
-    val primaryCount: Int get() = if (way == CompressWay.ALL) candidateCount else matchedCount
-    /**
-     * Never offer "Compress all" in the final action once the user has selected
-     * conditions: a nearby all-photos button is too easy to mis-tap.
-     */
-    val alternativeCount: Int get() = when {
-        conditionsActive -> 0
-        way == CompressWay.ALL -> matchedCount
-        else -> candidateCount
-    }
-}
+)
 
 /**
- * The compress action: one primary button for the chosen way, its optional
- * alternative, the before/after size estimate, and an honest safety note.
+ * The compress action for the current condition batch: one primary button,
+ * the before/after size estimate, and an honest safety note. It never offers
+ * "Compress all" — that is its own distinct way above and disappears whenever
+ * any condition is selected.
  */
 @Composable
 internal fun CompressActionCard(
     data: CompressActionData,
     onRefresh: () -> Unit,
-    onCompressPrimary: () -> Unit,
-    onCompressAlternative: () -> Unit,
+    onCompress: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val primaryCount = data.primaryCount
+    val count = data.count
     val title = when {
-        primaryCount == 0 && data.way == CompressWay.ALL ->
-            stringResource(R.string.compress_hub_all_done)
-        primaryCount == 0 -> stringResource(R.string.compress_hub_no_match_title)
-        data.way == CompressWay.MATCHED && data.recommended -> stringResource(
+        count == 0 -> stringResource(R.string.compress_hub_no_match_title)
+        data.recommended -> stringResource(
             R.string.compress_hub_recommended_title,
-            Format.count(primaryCount),
+            Format.count(count),
         )
-        data.way == CompressWay.ALL ->
-            stringResource(R.string.compress_hub_compress_all, Format.count(primaryCount))
-        else -> stringResource(R.string.compress_hub_match_title, Format.count(primaryCount))
+        else -> stringResource(R.string.compress_hub_match_title, Format.count(count))
     }
 
     CompressSurface {
@@ -193,12 +175,12 @@ internal fun CompressActionCard(
                 }
             }
 
-            if (primaryCount > 0) {
+            if (count > 0) {
                 Spacer(Modifier.height(14.dp))
                 StatsBox(data.estimate)
                 Spacer(Modifier.height(14.dp))
                 Button(
-                    onClick = onCompressPrimary,
+                    onClick = onCompress,
                     enabled = data.actionsEnabled,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -213,44 +195,9 @@ internal fun CompressActionCard(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        if (data.way == CompressWay.ALL) {
-                            stringResource(R.string.compress_hub_compress_all, Format.count(primaryCount))
-                        } else {
-                            stringResource(R.string.compress_estimate_lines, Format.count(primaryCount))
-                        },
+                        stringResource(R.string.compress_estimate_lines, Format.count(count)),
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = FontWeight.SemiBold,
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            if (data.alternativeCount > 0 && data.alternativeCount != primaryCount) {
-                Spacer(Modifier.height(if (primaryCount > 0) 8.dp else 14.dp))
-                OutlinedButton(
-                    onClick = onCompressAlternative,
-                    enabled = data.actionsEnabled,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(46.dp),
-                    shape = RoundedCornerShape(23.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                ) {
-                    Text(
-                        if (data.way == CompressWay.ALL) {
-                            stringResource(
-                                R.string.compress_way_compress_matched,
-                                Format.count(data.alternativeCount),
-                            )
-                        } else {
-                            stringResource(
-                                R.string.compress_hub_compress_all,
-                                Format.count(data.alternativeCount),
-                            )
-                        },
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.Medium,
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

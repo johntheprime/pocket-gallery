@@ -86,6 +86,14 @@ enum class CompressPhase {
 }
 
 /**
+ * The "Compress all eligible" way row is only offered while no condition is
+ * selected and there is something eligible to compress, so it can never be
+ * mis-tapped next to a narrowed batch.
+ */
+fun showCompressAllWay(conditionsActive: Boolean, candidateCount: Int?): Boolean =
+    !conditionsActive && (candidateCount == null || candidateCount > 0)
+
+/**
  * Pure screen-phase policy: never show the "all done" empty state before the
  * first dynamic result has loaded, and keep stale candidates on screen while
  * a refresh is running instead of flashing a different card.

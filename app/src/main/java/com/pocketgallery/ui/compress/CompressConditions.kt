@@ -44,16 +44,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pocketgallery.R
 import com.pocketgallery.ui.common.Format
 import com.pocketgallery.ui.common.TrailingChevron
-import com.pocketgallery.ui.common.SettingsCard as SharedSettingsCard
 
 internal fun monthLabel(pattern: String, group: CompressGroup): String =
     String.format(pattern, group.year, group.month)
@@ -78,38 +77,39 @@ internal fun conditionSummary(state: CompressHubState, monthPattern: String): St
     filter.minChars?.let {
         parts.add(stringResource(R.string.compress_chars_value, Format.count(it)))
     }
-    when {
-        filter.months.size == 1 -> {
-            val key = filter.months.first()
-            val group = state.months.firstOrNull { it.key == key }
-            if (group != null) parts.add(monthLabel(monthPattern, group))
-        }
-        filter.months.size > 1 -> parts.add(
+    if (filter.months.isEmpty()) {
+        parts.add(stringResource(R.string.compress_conditions_any_month))
+    } else if (filter.months.size == 1) {
+        val key = filter.months.first()
+        val group = state.months.firstOrNull { it.key == key }
+        if (group != null) parts.add(monthLabel(monthPattern, group))
+    } else {
+        parts.add(
             stringResource(R.string.compress_conditions_month_count, Format.count(filter.months.size)),
         )
     }
     val labels = folderLabels(state.folders)
-    when {
-        filter.folders.size == 1 -> {
-            val key = filter.folders.first()
-            val group = state.folders.firstOrNull { it.key == key }
-            if (group != null) parts.add(labels[key] ?: group.folder)
-        }
-        filter.folders.size > 1 -> parts.add(
+    if (filter.folders.isEmpty()) {
+        parts.add(stringResource(R.string.compress_conditions_any_folder))
+    } else if (filter.folders.size == 1) {
+        val key = filter.folders.first()
+        val group = state.folders.firstOrNull { it.key == key }
+        if (group != null) parts.add(labels[key] ?: group.folder)
+    } else {
+        parts.add(
             stringResource(R.string.compress_conditions_folder_count, Format.count(filter.folders.size)),
         )
     }
-    return parts.joinToString(" · ").ifEmpty { stringResource(R.string.compress_condition_all) }
+    return parts.joinToString(" · ")
 }
 
 /**
- * One card that combines the three batch dimensions. Text amount uses compact
- * chips; months and folders open dedicated multi-select picker sheets so many
- * options stay easy to scan and tap. A photo must satisfy every active
- * condition, and multiple months/folders inside a block are alternatives.
+ * Expandable condition configuration nested inside the "By conditions" way.
+ * Text amount uses compact chips; months and folders open dedicated
+ * multi-select picker sheets. A photo must satisfy every active condition.
  */
 @Composable
-internal fun ConditionsCard(
+internal fun ConditionsPanel(
     state: CompressHubState,
     onPickChars: (Int?) -> Unit,
     onClearMonths: () -> Unit,
@@ -124,7 +124,7 @@ internal fun ConditionsCard(
     val scheme = MaterialTheme.colorScheme
     val pattern = stringResource(R.string.month_pattern)
     val filter = state.filter
-    val isDefault = filter == CompressFilter(minChars = state.minChars)
+    val isCustom = filter.isCustom(state.minChars)
     val labels = folderLabels(state.folders)
     val monthValue = when {
         filter.months.isEmpty() -> stringResource(R.string.compress_conditions_any_month)
@@ -146,153 +146,121 @@ internal fun ConditionsCard(
         stringResource(R.string.compress_chars_value, Format.count(it))
     } ?: stringResource(R.string.compress_conditions_any_text)
 
-    SharedSettingsCard {
-        Column(Modifier.fillMaxWidth()) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier
-                        .size(32.dp)
-                        .background(scheme.primaryContainer.copy(alpha = 0.75f), RoundedCornerShape(10.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Default.Tune,
-                        contentDescription = null,
-                        tint = scheme.onPrimaryContainer,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .padding(start = 10.dp, end = 6.dp),
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.compress_conditions_note),
+                style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            if (isCustom) {
+                TextButton(
+                    onClick = onReset,
+                    modifier = Modifier.heightIn(min = 36.dp),
                 ) {
                     Text(
-                        stringResource(R.string.compress_conditions_title),
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
+                        stringResource(R.string.compress_conditions_reset),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     )
-                    Text(
-                        stringResource(R.string.compress_conditions_note),
-                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
-                        color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 1.dp),
-                    )
-                }
-                if (!isDefault) {
-                    TextButton(
-                        onClick = onReset,
-                        modifier = Modifier.heightIn(min = 36.dp),
-                    ) {
-                        Text(
-                            stringResource(R.string.compress_conditions_reset),
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        )
-                    }
                 }
             }
-            InsetDivider()
+        }
+        InsetDivider()
 
-            ConditionBlock(
-                icon = Icons.Default.TextFields,
-                title = stringResource(R.string.compress_conditions_text_label),
-                value = textValue,
-                valueActive = filter.minChars != null,
-            ) {
-                ChipsRow {
-                    FilterChipButton(
-                        label = stringResource(R.string.compress_filter_any),
-                        selected = filter.minChars == null,
-                        onClick = { onPickChars(null) },
-                    )
-                    CompressCandidates.CHAR_CHOICES.forEach { choice ->
-                        FilterChipButton(
-                            label = stringResource(R.string.compress_chars_choice, Format.count(choice)),
-                            selected = filter.minChars == choice,
-                            onClick = { onPickChars(choice) },
-                        )
-                    }
-                }
-                Text(
-                    stringResource(R.string.compress_conditions_chars_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
+        ConditionBlock(
+            icon = Icons.Default.TextFields,
+            title = stringResource(R.string.compress_conditions_text_label),
+            value = textValue,
+            valueActive = filter.minChars != null,
+        ) {
+            ChipsRow {
+                FilterChipButton(
+                    label = stringResource(R.string.compress_filter_any),
+                    selected = filter.minChars == null,
+                    onClick = { onPickChars(null) },
                 )
-            }
-            InsetDivider()
-
-            ConditionPickerRow(
-                icon = Icons.Default.CalendarMonth,
-                title = stringResource(R.string.compress_conditions_month_label),
-                value = monthValue,
-                active = filter.months.isNotEmpty(),
-                onClick = { picker = CompressPicker.Months },
-            )
-            InsetDivider()
-
-            ConditionPickerRow(
-                icon = Icons.Default.Folder,
-                title = stringResource(R.string.compress_conditions_folder_label),
-                value = folderValue,
-                active = filter.folders.isNotEmpty(),
-                onClick = { picker = CompressPicker.Folders },
-            )
-
-            val matched = state.matched.size
-            val total = state.candidates.size
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .background(scheme.surfaceVariant.copy(alpha = 0.45f))
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (!state.loaded) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = scheme.primary,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.compress_conditions_calculating),
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontWeight = FontWeight.Medium,
-                        ),
-                        color = scheme.onSurfaceVariant,
-                    )
-                } else {
-                    Icon(
-                        if (matched > 0) Icons.Default.CheckCircle else Icons.Default.Tune,
-                        contentDescription = null,
-                        tint = if (matched > 0) scheme.primary else scheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = if (matched > 0) {
-                            stringResource(
-                                R.string.compress_conditions_match,
-                                Format.count(matched),
-                                Format.count(total),
-                            )
-                        } else {
-                            stringResource(R.string.compress_conditions_no_match)
-                        },
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontWeight = FontWeight.Medium,
-                        ),
-                        color = if (matched > 0) scheme.onSurface else scheme.onSurfaceVariant,
+                CompressCandidates.CHAR_CHOICES.forEach { choice ->
+                    FilterChipButton(
+                        label = stringResource(R.string.compress_chars_choice, Format.count(choice)),
+                        selected = filter.minChars == choice,
+                        onClick = { onPickChars(choice) },
                     )
                 }
+            }
+            Text(
+                stringResource(R.string.compress_conditions_chars_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        InsetDivider()
+
+        ConditionPickerRow(
+            icon = Icons.Default.CalendarMonth,
+            title = stringResource(R.string.compress_conditions_month_label),
+            value = monthValue,
+            active = filter.months.isNotEmpty(),
+            onClick = { picker = CompressPicker.Months },
+        )
+        InsetDivider()
+
+        ConditionPickerRow(
+            icon = Icons.Default.Folder,
+            title = stringResource(R.string.compress_conditions_folder_label),
+            value = folderValue,
+            active = filter.folders.isNotEmpty(),
+            onClick = { picker = CompressPicker.Folders },
+        )
+
+        val matched = state.matched.size
+        val total = state.candidates.size
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(scheme.surfaceVariant.copy(alpha = 0.45f))
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (!state.loaded) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = scheme.primary,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.compress_conditions_calculating),
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                    color = scheme.onSurfaceVariant,
+                )
+            } else {
+                Icon(
+                    if (matched > 0) Icons.Default.CheckCircle else Icons.Default.Tune,
+                    contentDescription = null,
+                    tint = if (matched > 0) scheme.primary else scheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = if (matched > 0) {
+                        stringResource(
+                            R.string.compress_conditions_match,
+                            Format.count(matched),
+                            Format.count(total),
+                        )
+                    } else {
+                        stringResource(R.string.compress_conditions_no_match)
+                    },
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                    color = if (matched > 0) scheme.onSurface else scheme.onSurfaceVariant,
+                )
             }
         }
     }

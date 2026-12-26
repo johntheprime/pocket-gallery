@@ -259,7 +259,6 @@
     <!-- Compression defaults and originals manager -->
     <string name="compress_hub_recommended_title">%1$s text-heavy photos recommended</string>
     <string name="compress_hub_recommended_note">Photos with at least %1$s recognized characters are compressed first; you can still compress all eligible photos.</string>
-    <string name="compress_hub_compress_all">Compress all %1$s</string>
     <string name="compress_hub_no_text_note">No photos reach the %1$s-character threshold yet — you can compress all eligible photos first.</string>
     <string name="compress_originals_view">View originals</string>
     <string name="originals_summary_meta">%1$d originals · %2$s</string>
@@ -316,7 +315,6 @@
     <string name="compress_handpick_subtitle">Opens Photos in selection mode so you choose exactly what to compress</string>
 
     <!-- Compress combined conditions card -->
-    <string name="compress_conditions_title">Combine conditions</string>
     <string name="compress_conditions_note">Mix text amount, month and folder filters — a photo must match every active condition.</string>
     <string name="compress_conditions_reset">Reset</string>
     <string name="compress_conditions_text_label">Text amount</string>
@@ -340,12 +338,10 @@
     <string name="compress_ways_title">Choose how to compress</string>
     <string name="compress_ways_note">Pick a way, then configure conditions or start right away</string>
     <string name="compress_way_matched">By conditions</string>
-    <string name="compress_way_matched_sub">Only photos matching the conditions below</string>
     <string name="compress_way_all">All eligible photos</string>
+    <string name="compress_way_all_action">Compress</string>
     <string name="compress_way_all_sub">Skip conditions and process every eligible photo</string>
     <string name="compress_way_count">%1$s photos</string>
-    <string name="compress_way_compress_matched">Compress %1$s matching</string>
-    <string name="compress_way_skips_conditions">Conditions below are skipped; all eligible photos are included.</string>
     <string name="compress_hub_stale_hint">Last calculated figures · updating</string>
     <string name="compress_hub_refresh">Refresh</string>
     <string name="compress_picker_month_title">Choose months</string>

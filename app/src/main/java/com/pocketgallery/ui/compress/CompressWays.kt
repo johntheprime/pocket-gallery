@@ -1,7 +1,9 @@
 package com.pocketgallery.ui.compress
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,23 +14,22 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,22 +41,25 @@ import com.pocketgallery.ui.common.SettingsRow
 import com.pocketgallery.ui.common.TrailingChevron
 
 /**
- * First thing on the Compress page: three distinct ways to compress, in order
- * **Manual → All → Conditions**. Manual is a plain navigation row; All and
- * Conditions are the two batch methods. The condition configuration is folded
- * by default under the third row (with a short description) and expands in
- * place when tapped, so selecting a method never mixes with configuring it.
+ * Three distinct, independent ways to compress — never one radio group:
+ *
+ *  1. **Manual** — a plain navigation row to Photos selection mode.
+ *  2. **All eligible** — a direct action row that estimates and compresses
+ *     every eligible photo. Hidden as soon as any condition is selected so an
+ *     all-photos shortcut can never be mis-tapped next to a narrowed batch.
+ *  3. **By conditions** — folded by default with a short summary of the
+ *     active conditions; tapping expands the condition controls in place.
  */
 @Composable
 internal fun CompressWaysCard(
-    way: CompressWay,
+    conditionsActive: Boolean,
+    conditionsExpanded: Boolean,
     matchedCount: Int?,
     candidateCount: Int?,
-    conditionsExpanded: Boolean,
     conditionSummary: String,
-    onPickAll: () -> Unit,
+    onPickManual: () -> Unit,
+    onCompressAll: () -> Unit,
     onToggleConditions: () -> Unit,
-    onChoosePhotos: () -> Unit,
     conditions: @Composable () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -100,30 +104,35 @@ internal fun CompressWaysCard(
                 }
             }
             WaysDivider()
-            // 1. Manual pick — a navigation row, not a radio option.
+            // 1. Manual pick — navigation to Photos selection mode.
             SettingsRow(
                 icon = Icons.Default.PhotoLibrary,
                 title = stringResource(R.string.compress_handpick_title),
                 subtitle = stringResource(R.string.compress_handpick_subtitle),
                 trailing = { TrailingChevron() },
-                onClick = onChoosePhotos,
+                onClick = onPickManual,
             )
-            WaysDivider()
-            // 2. Compress all eligible.
-            WayOptionRow(
-                selected = way == CompressWay.ALL,
-                title = stringResource(R.string.compress_way_all),
-                subtitle = stringResource(R.string.compress_way_all_sub),
-                count = candidateCount,
-                onClick = onPickAll,
-            )
+            // 2. All eligible — direct action, only while no condition narrows the batch.
+            if (showCompressAllWay(conditionsActive, candidateCount)) {
+                WaysDivider()
+                ActionWayRow(
+                    icon = Icons.Default.Compress,
+                    title = stringResource(R.string.compress_way_all),
+                    subtitle = stringResource(R.string.compress_way_all_sub),
+                    count = candidateCount,
+                    actionLabel = stringResource(R.string.compress_way_all_action),
+                    onClick = onCompressAll,
+                )
+            }
             WaysDivider()
             // 3. By conditions — folded by default with a short description.
-            ConditionWayRow(
-                selected = way == CompressWay.MATCHED,
-                expanded = conditionsExpanded,
-                summary = conditionSummary,
+            ExpandableWayRow(
+                icon = Icons.Default.Tune,
+                highlighted = conditionsExpanded || conditionsActive,
+                title = stringResource(R.string.compress_way_matched),
+                subtitle = conditionSummary,
                 count = matchedCount,
+                expanded = conditionsExpanded,
                 onClick = onToggleConditions,
             )
             if (conditionsExpanded) {
@@ -134,33 +143,35 @@ internal fun CompressWaysCard(
     }
 }
 
+/** A row that performs an immediate action (compress all eligible photos). */
 @Composable
-private fun WayOptionRow(
-    selected: Boolean,
+private fun ActionWayRow(
+    icon: ImageVector,
     title: String,
     subtitle: String,
     count: Int?,
+    actionLabel: String,
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .clickable(onClick = onClick)
             .heightIn(min = 64.dp)
-            .padding(start = 10.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selected, onClick = null, modifier = Modifier.size(40.dp))
-        Spacer(Modifier.width(4.dp))
+        WayIcon(icon = icon, highlighted = true)
+        Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 title,
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontSize = 15.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    fontWeight = FontWeight.Medium,
                 ),
-                color = if (selected) scheme.primary else scheme.onSurface,
+                color = scheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -171,24 +182,42 @@ private fun WayOptionRow(
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
-        if (count != null) {
-            Spacer(Modifier.width(8.dp))
-            Text(
-                stringResource(R.string.compress_way_count, Format.count(count)),
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = if (selected) scheme.primary else scheme.onSurfaceVariant,
-                maxLines = 1,
-            )
+        Spacer(Modifier.width(8.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            if (count != null) {
+                Text(
+                    stringResource(R.string.compress_way_count, Format.count(count)),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.height(3.dp))
+            }
+            Box(
+                Modifier
+                    .background(scheme.primaryContainer, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 9.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    actionLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = scheme.onPrimaryContainer,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
 
+/** A row that expands/collapses the condition configuration in place. */
 @Composable
-private fun ConditionWayRow(
-    selected: Boolean,
-    expanded: Boolean,
-    summary: String,
+private fun ExpandableWayRow(
+    icon: ImageVector,
+    highlighted: Boolean,
+    title: String,
+    subtitle: String,
     count: Int?,
+    expanded: Boolean,
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -196,29 +225,33 @@ private fun ConditionWayRow(
         targetValue = if (expanded) 180f else 0f,
         label = "conditionChevron",
     )
+    val titleColor by animateColorAsState(
+        targetValue = if (highlighted) scheme.primary else scheme.onSurface,
+        label = "conditionWayTitle",
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .clickable(onClick = onClick)
             .heightIn(min = 64.dp)
-            .padding(start = 10.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 16.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selected, onClick = null, modifier = Modifier.size(40.dp))
-        Spacer(Modifier.width(4.dp))
+        WayIcon(icon = icon, highlighted = highlighted)
+        Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                stringResource(R.string.compress_way_matched),
+                title,
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontSize = 15.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    fontWeight = FontWeight.Medium,
                 ),
-                color = if (selected) scheme.primary else scheme.onSurface,
+                color = titleColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                summary,
+                subtitle,
                 style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
                 color = scheme.onSurfaceVariant,
                 maxLines = 1,
@@ -230,7 +263,7 @@ private fun ConditionWayRow(
             Text(
                 stringResource(R.string.compress_way_count, Format.count(count)),
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = if (selected) scheme.primary else scheme.onSurfaceVariant,
+                color = if (highlighted) scheme.primary else scheme.onSurfaceVariant,
                 maxLines = 1,
             )
             Spacer(Modifier.width(6.dp))
@@ -242,6 +275,27 @@ private fun ConditionWayRow(
             modifier = Modifier
                 .size(20.dp)
                 .rotate(chevronRotation),
+        )
+    }
+}
+
+@Composable
+private fun WayIcon(icon: ImageVector, highlighted: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .size(36.dp)
+            .background(
+                if (highlighted) scheme.primaryContainer.copy(alpha = 0.85f) else scheme.surfaceVariant,
+                RoundedCornerShape(12.dp),
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = if (highlighted) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+            modifier = Modifier.size(19.dp),
         )
     }
 }

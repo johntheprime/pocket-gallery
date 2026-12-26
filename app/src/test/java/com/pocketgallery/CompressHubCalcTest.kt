@@ -143,5 +143,25 @@ class CompressHubCalcTest {
         val all = base.copy(way = CompressWay.ALL)
         assertEquals(20, all.primaryCount)
         assertEquals(7, all.alternativeCount)
+        // Once any condition is selected, never offer "Compress all" as a
+        // neighbouring alternative that could be mis-tapped.
+        assertEquals(0, base.copy(conditionsActive = true).alternativeCount)
+        assertEquals(0, all.copy(conditionsActive = true).alternativeCount)
+    }
+
+    @Test
+    fun `custom conditions differ from the recommended default`() {
+        val recommended = CompressFilter(minChars = 100)
+        assertEquals(false, recommended.isCustom(100))
+        assertEquals(true, CompressFilter(minChars = 200).isCustom(100))
+        assertEquals(true, CompressFilter(minChars = null).isCustom(100))
+        assertEquals(
+            true,
+            recommended.copy(months = setOf("month-2026-12")).isCustom(100),
+        )
+        assertEquals(
+            true,
+            recommended.copy(folders = setOf("folder-Camera|DCIM/Camera")).isCustom(100),
+        )
     }
 }

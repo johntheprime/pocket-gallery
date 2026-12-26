@@ -1,3 +1,30 @@
+## B60 — Compress ways mixed method with conditions and offered a mis-tappable "Compress all" (1.31.1 / 180)
+
+**Symptom.** The first method choice put "By conditions" together with "All"
+and "Manual" as one radio group, with the condition controls always unfolded;
+once a user had selected conditions the final action still showed a nearby
+**Compress all** button that was easy to mis-tap.
+
+**Root cause.** `CompressWaysCard` grouped all three ways as radios and always
+rendered the separate `ConditionsCard` section; `CompressActionData.alternativeCount`
+offered the all-eligible batch regardless of active conditions.
+
+**Fix.** Reordered the ways to **Manual → All → By conditions**. Manual is a
+navigation row; All and By conditions are the two batch methods. Condition
+configuration now lives folded inside the third way with a short description
+(`conditionSummary`) and expands on tap. Added `CompressFilter.isCustom` and
+suppressed `alternativeCount` whenever the filter differs from the recommended
+default, so no "Compress all" alternative appears once any condition is
+selected. Updated `docs/ux-prototype.html`, added way/condition policy tests in
+`CompressHubCalcTest`, and removed the unused `compress_section_conditions`
+string in all four locales.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug --offline` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B59 — Compress page led with storage cleanup and recalculated on every open (1.30.1 / 178)
 
 **Symptom.** On the Compress page the user saw "Storage & originals" and

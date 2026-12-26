@@ -305,7 +305,6 @@
 
     <!-- Compress hub layout sections -->
     <string name="compress_section_progress">Progress</string>
-    <string name="compress_section_conditions">Match conditions</string>
     <string name="compress_refreshing">Refreshing…</string>
     <string name="compress_hub_loading_title">Calculating compressible photos…</string>
     <string name="compress_hub_loading_body">Last calculated figures appear first; live matches update automatically.</string>

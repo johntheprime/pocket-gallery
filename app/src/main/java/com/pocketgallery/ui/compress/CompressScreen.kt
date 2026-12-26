@@ -29,7 +29,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -50,11 +53,12 @@ import com.pocketgallery.ui.gallery.CompressEstimator
 /**
  * Compress hub ordered by the user's task:
  *
- *  1. Ways to compress (by conditions / all eligible / hand-pick) — static.
- *  2. Conditions that configure the batch — dynamic in place.
- *  3. Compress action, with the last calculated summary shown immediately on
- *     open and a "Refresh" hint while the live figures update in place.
- *  4. Separate, clearly secondary area for removing kept originals (only when
+ *  1. Ways to compress (Manual → All → Conditions), with the condition
+ *     configuration folded by default under its way and a short description.
+ *  2. Compress action, with the last calculated summary shown immediately on
+ *     open and a "Refresh" hint while the live figures update in place. No
+ *     "Compress all" alternative once any condition is selected.
+ *  3. Separate, clearly secondary area for removing kept originals (only when
  *     there are any, so the Compress page never leads with storage cleanup).
  *
  * While a batch runs only its progress card is shown; after it finishes the
@@ -115,6 +119,7 @@ fun CompressScreen(
     // As a tab the page must clear the floating dock; pushed from Settings
     // there is no dock and only a normal bottom margin is needed.
     val bottomClearance = if (onBack == null) DockMetrics.ContentClearance else 32.dp
+    var conditionsExpanded by rememberSaveable { mutableStateOf(false) }
     val refreshing = state.refreshing && state.loaded
     val pattern = stringResource(R.string.month_pattern)
     val conditionNote = conditionSummary(state, pattern)
@@ -158,40 +163,42 @@ fun CompressScreen(
                     }
                 }
                 else -> {
-                    // 1. Ways to compress — static, so this is useful on frame one.
+                    // 1. Ways to compress — Manual → All → Conditions (folded by default).
                     item { SectionLabel(stringResource(R.string.compress_section_ways)) }
                     item {
                         CompressWaysCard(
                             way = way,
                             matchedCount = if (state.loaded) state.matched.size else null,
                             candidateCount = if (state.loaded) state.candidates.size else null,
-                            onPickWay = vm::setWay,
+                            conditionsExpanded = conditionsExpanded,
+                            conditionSummary = conditionNote,
+                            onPickAll = {
+                                conditionsExpanded = false
+                                vm.setWay(CompressWay.ALL)
+                            },
+                            onToggleConditions = {
+                                conditionsExpanded = !conditionsExpanded
+                                vm.setWay(CompressWay.MATCHED)
+                            },
                             onChoosePhotos = onChoosePhotos,
+                            conditions = {
+                                if (phase == CompressPhase.Loading || phase == CompressPhase.Ready) {
+                                    ConditionsCard(
+                                        state = state,
+                                        onPickChars = vm::setCharsFilter,
+                                        onClearMonths = vm::clearMonthFilter,
+                                        onSelectAllMonths = vm::setMonthFilter,
+                                        onToggleMonth = vm::toggleMonthFilter,
+                                        onClearFolders = vm::clearFolderFilter,
+                                        onSelectFolders = vm::setFolderFilter,
+                                        onToggleFolder = vm::toggleFolderFilter,
+                                        onReset = vm::resetFilter,
+                                    )
+                                }
+                            },
                         )
                     }
-                    // 2. Conditions that configure the batch.
-                    if (phase == CompressPhase.Loading || phase == CompressPhase.Ready) {
-                        item {
-                            DynamicSectionLabel(
-                                text = stringResource(R.string.compress_section_conditions),
-                                refreshing = refreshing,
-                            )
-                        }
-                        item {
-                            ConditionsCard(
-                                state = state,
-                                onPickChars = vm::setCharsFilter,
-                                onClearMonths = vm::clearMonthFilter,
-                                onSelectAllMonths = vm::setMonthFilter,
-                                onToggleMonth = vm::toggleMonthFilter,
-                                onClearFolders = vm::clearFolderFilter,
-                                onSelectFolders = vm::setFolderFilter,
-                                onToggleFolder = vm::toggleFolderFilter,
-                                onReset = vm::resetFilter,
-                            )
-                        }
-                    }
-                    // 3. Compress action: last calculated figures first, then live updates.
+                    // 2. Compress action: last calculated figures first, then live updates.
                     item {
                         DynamicSectionLabel(
                             text = stringResource(R.string.compress_section_action),
@@ -266,6 +273,7 @@ fun CompressScreen(
                                         estimate = if (way == CompressWay.ALL) allEstimate else matchedEstimate,
                                         recommended = recommended,
                                         note = note,
+                                        conditionsActive = state.filter.isCustom(state.minChars),
                                     ),
                                     onRefresh = vm::refresh,
                                     onCompressPrimary = vm::requestCompressCurrent,
@@ -291,7 +299,7 @@ fun CompressScreen(
                         }
                         CompressPhase.Running -> Unit
                     }
-                    // 4. The other side: removing kept originals, kept out of the
+                    // 3. The other side: removing kept originals, kept out of the
                     // main compression flow and shown only once backups exist.
                     if ((originals?.count ?: 0) > 0) {
                         item { SectionLabel(stringResource(R.string.compress_section_originals)) }

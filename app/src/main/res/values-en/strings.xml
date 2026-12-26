@@ -309,6 +309,10 @@
     <string name="compress_section_conditions">Match conditions</string>
     <string name="compress_section_storage">Storage &amp; originals</string>
     <string name="compress_section_handpick">Hand-pick</string>
+    <string name="compress_refreshing">Refreshing…</string>
+    <string name="compress_hub_loading_title">Calculating compressible photos…</string>
+    <string name="compress_hub_loading_body">Kept originals and hand-pick are ready; matches will update automatically.</string>
+    <string name="compress_conditions_calculating">Calculating matches…</string>
     <string name="compress_hub_saves">Saves %1$s</string>
     <string name="compress_hub_background_note">You can switch tabs while it runs.</string>
     <string name="compress_handpick_title">Hand-pick photos</string>

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -288,28 +289,44 @@ internal fun ConditionsCard(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    if (matched > 0) Icons.Default.CheckCircle else Icons.Default.Tune,
-                    contentDescription = null,
-                    tint = if (matched > 0) scheme.primary else scheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = if (matched > 0) {
-                        stringResource(
-                            R.string.compress_conditions_match,
-                            Format.count(matched),
-                            Format.count(total),
-                        )
-                    } else {
-                        stringResource(R.string.compress_conditions_no_match)
-                    },
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    color = if (matched > 0) scheme.onSurface else scheme.onSurfaceVariant,
-                )
+                if (!state.loaded) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = scheme.primary,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.compress_conditions_calculating),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontWeight = FontWeight.Medium,
+                        ),
+                        color = scheme.onSurfaceVariant,
+                    )
+                } else {
+                    Icon(
+                        if (matched > 0) Icons.Default.CheckCircle else Icons.Default.Tune,
+                        contentDescription = null,
+                        tint = if (matched > 0) scheme.primary else scheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = if (matched > 0) {
+                            stringResource(
+                                R.string.compress_conditions_match,
+                                Format.count(matched),
+                                Format.count(total),
+                            )
+                        } else {
+                            stringResource(R.string.compress_conditions_no_match)
+                        },
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontWeight = FontWeight.Medium,
+                        ),
+                        color = if (matched > 0) scheme.onSurface else scheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }

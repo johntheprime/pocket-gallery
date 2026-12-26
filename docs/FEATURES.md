@@ -1,3 +1,36 @@
+## F92 — Compress hub static-first layout with in-place refreshing (1.30.0 / 177)
+
+**Request.** The Compress page summary and match conditions load too slowly
+because compressible photos are recalculated dynamically. Redesign the page so
+static data appears first while dynamic data keeps stale values with a
+refreshing sign in the lower half, with no blinking.
+
+**Change.**
+- Compress hub order is now static-first: Storage & originals → Hand-pick →
+  Overview → Match conditions. Fast static cards render immediately; the
+  dynamic candidate summary and conditions sit below them.
+- Extracted pure `CompressHubCalc` and `compressPhase` (`CompressHubCalc.kt`):
+  candidate/group/filter calculation runs off the main thread on
+  `Dispatchers.Default`, while the ViewModel keeps the previous result visible
+  with a `refreshing` flag via `transformLatest` + `runningFold`. Filter edits
+  and static settings update the visible state immediately.
+- Gallery photos start nullable until Room's first real emission, and the first
+  dynamic result shows a stable “Calculating compressible photos…” card plus a
+  “Calculating matches…” conditions footer instead of flashing “All done” or
+  “No photos match”. Slow recomputes show a delayed “Refreshing…” pill next to
+  the Overview and Match conditions section labels; the Originals card shows a
+  neutral row until its first summary arrives.
+- Strings added in all four locales (`values/`, `values-en/`,
+  `values-zh-rCN/`, `values-zh-rTW/`); prototype order updated; release notes
+  `v1.30.0.md`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+(`CompressHubCalcTest` + `LocaleParityTest` green.)
+
+**Commit.** `PENDING`
+
+---
+
 ## F91 — Configurable similar/search result limit in Advanced settings (1.29.0 / 176)
 
 **Request.** Add an Advanced setting for the similarity/search result limit

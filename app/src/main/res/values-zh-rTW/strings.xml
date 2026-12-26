@@ -309,6 +309,10 @@
     <string name="compress_section_conditions">匹配條件</string>
     <string name="compress_section_storage">儲存與原圖</string>
     <string name="compress_section_handpick">手動選取</string>
+    <string name="compress_refreshing">重新整理中…</string>
+    <string name="compress_hub_loading_title">正在計算可壓縮照片…</string>
+    <string name="compress_hub_loading_body">保留的原圖與手動選取已可使用，匹配結果會自動更新。</string>
+    <string name="compress_conditions_calculating">正在計算匹配…</string>
     <string name="compress_hub_saves">可省 %1$s</string>
     <string name="compress_hub_background_note">執行期間可以切換到其他分頁。</string>
     <string name="compress_handpick_title">手動挑選照片</string>

@@ -988,14 +988,18 @@ function compressScreen(pushed) {
   if (running) {
     body = section('Progress', progressCard());
   } else if (c.finished != null && !cand.length) {
-    body = section('Overview', doneCard());
+    body = section('Storage &amp; originals', origCard()) + section('Overview', doneCard());
   } else if (!cand.length) {
-    body = section('Overview', allDoneCard()) + section('Storage &amp; originals', origCard());
+    body = section('Storage &amp; originals', origCard())
+      + section('Hand-pick', handPickCard())
+      + section('Overview', allDoneCard());
   } else {
-    body = section('Overview', overviewCard())
-      + section('Match conditions', conditionsCard())
-      + section('Storage &amp; originals', origCard())
-      + section('Hand-pick', handPickCard());
+    // Static cards first so the page is useful immediately; dynamic candidate
+    // summary and match conditions sit below them.
+    body = section('Storage &amp; originals', origCard())
+      + section('Hand-pick', handPickCard())
+      + section('Overview', overviewCard())
+      + section('Match conditions', conditionsCard());
   }
   return `<div class="page">
     <div class="statusbar"><span>9:41</span><span class="sb-icons">${ic('search', 14)}${ic('photos', 14)}</span></div>

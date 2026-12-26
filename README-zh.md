@@ -27,7 +27,7 @@ PocketGallery 能读懂截图、小票和文档里的文字，找出视觉上相
 
 ## 发布
 
-签名 APK 由 [`.github/workflows/release.yml`](.github/workflows/release.yml) 发布。推送与 `versionName` 匹配的标签（例如 `v1.4.1`）或手动运行工作流；发行说明位于 `.github/release-notes/v<version>.md`。签名密钥说明见 [secrets/README.md](secrets/README.md)。
+按 CPU 架构拆分的签名 APK（`arm64-v8a`、`armeabi-v7a`、`x86_64`、`x86`）由 [`.github/workflows/release.yml`](.github/workflows/release.yml) 发布。推送与 `versionName` 匹配的标签（例如 `v1.29.0`）或手动运行工作流；请选择适配你手机的 APK（大多数现代手机为 `arm64-v8a`）。发行说明位于 `.github/release-notes/v<version>.md`。签名密钥说明见 [secrets/README.md](secrets/README.md)。
 
 ## 构建
 

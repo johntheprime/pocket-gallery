@@ -371,23 +371,26 @@ install_one() {
   fi
   [ -n "$serial" ] || fail "No connected device; run: $0 connect"
 
-  local task apk
+  local task
   case "$variant" in
-    debug)
-      task="assembleDebug"
-      apk="app/build/outputs/apk/debug/app-debug.apk"
-      ;;
-    release)
-      task="assembleRelease"
-      apk="app/build/outputs/apk/release/app-release.apk"
-      ;;
+    debug)   task="assembleDebug" ;;
+    release) task="assembleRelease" ;;
     *) fail "Unknown variant: $variant" ;;
   esac
 
-  echo "[..] ./gradlew $task $*   →  device $serial"
+  # Builds are split per ABI; install only the APK matching this device.
+  local abi
+  abi="$($ADB -s "$serial" shell getprop ro.product.cpu.abi 2>/dev/null | tr -d '\r' | head -1 || true)"
+  case "$abi" in
+    arm64-v8a|armeabi-v7a|x86_64|x86) ;;
+    *) fail "Unsupported or unknown device ABI: '${abi:-empty}'" ;;
+  esac
+  local apk="app/build/outputs/apk/$variant/app-${abi}-${variant}.apk"
+
+  echo "[..] ./gradlew $task $*   →  device $serial ($abi)"
   ./gradlew "$task" --stacktrace "$@"
   if [ ! -f "$apk" ]; then
-    if [ "$variant" = "release" ] && [ -f "app/build/outputs/apk/release/app-release-unsigned.apk" ]; then
+    if [ "$variant" = "release" ] && [ -f "app/build/outputs/apk/release/app-${abi}-release-unsigned.apk" ]; then
       fail "Release APK is UNSIGNED — check secrets/keystore.properties (see secrets/README.md)"
     fi
     fail "$apk missing after $task"

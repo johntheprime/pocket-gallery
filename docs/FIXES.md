@@ -1,3 +1,29 @@
+## B58 — Release APK bundled all four ABIs (no version bump)
+
+**Symptom.** The signed release APK was a 204 MB universal package containing
+ONNX Runtime and bundled ML Kit native libraries for `arm64-v8a`,
+`armeabi-v7a`, `x86` and `x86_64`, so every phone downloaded ~80 MB of unused
+native code.
+
+**Fix.** Enabled Android ABI splits in `app/build.gradle.kts` for all four
+supported ABIs with `isUniversalApk = false`. The GitHub Actions release
+workflow now verifies and publishes one signed asset per ABI
+(`pocket-gallery-<version>-<abi>.apk`). `scripts/build-release.sh` verifies and
+copies every per-ABI APK (or installs the device-matched one with `--adb`);
+`scripts/adb-wireless.sh install-debug|install-release` detects the connected
+device's `ro.product.cpu.abi` and installs the matching split APK. Release
+notes explain which asset to pick. Build/CI tooling only — no app version bump.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL;
+`./scripts/build-release.sh --no-copy` — signed release APKs (arm64-v8a 123 MB,
+was 204 MB universal; armeabi-v7a 114 MB; x86/x86_64 126 MB);
+`ADB_SERIAL=<phone-ip>:5555 ./scripts/adb-wireless.sh install-release` —
+built and installed the arm64-v8a split on the phone.
+
+**Commit.** `PENDING`
+
+---
+
 ## B57 — Opening a photo flashed “Couldn't load this photo” (1.27.3 / 174)
 
 **Symptom.** When a photo was opened from the gallery or search results, the

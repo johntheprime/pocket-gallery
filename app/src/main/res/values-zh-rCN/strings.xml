@@ -291,6 +291,9 @@
     <string name="similar_similarity_hint">低于 %1$d%% 的分组默认折叠；调高可只关注更相似的结果。</string>
     <string name="viewer_neighbors_chip">相邻照片</string>
     <string name="detail_recognize_text">识别文字</string>
+    <string name="selection_drag_hint">左右滑动选择 · 上下滑动滚动</string>
+    <string name="settings_selection_drag_hint_title">显示选择拖动提示</string>
+    <string name="settings_selection_drag_hint_caption">选中照片后，在已选数量下方显示“左右滑动选择 · 上下滑动滚动”的提示。</string>
     <string name="selection_hint">点按或滑动选择照片；在月份标题上拖动可滚动</string>
     <string name="viewer_ocr_selecting">已选 %1$s 个字符</string>
     <string name="viewer_info_swipe_hint">左右滑动照片，信息会跟着当前照片更新</string>

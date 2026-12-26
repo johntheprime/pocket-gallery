@@ -56,6 +56,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val compression: CompressionSettings = CompressionSettings(),
         val automation: AutomationSettings = AutomationSettings(),
         val longPressSelect: Boolean = true,
+        val selectionDragHintEnabled: Boolean = true,
         val totalPhotoCount: Int = 0,
         val dock: DockSettings = DockSettings(),
         val ocrEngine: OcrEngineChoice = OcrEngineChoice.MLKIT,
@@ -86,8 +87,12 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         combine(repo.settings.automation, repo.settings.themeStyle) { automation, style ->
             automation to style
         },
-        combine(repo.settings.longPressSelect, repo.observeTotalPhotoCount()) { longPress, count ->
-            longPress to count
+        combine(
+            repo.settings.longPressSelect,
+            repo.settings.selectionDragHintEnabled,
+            repo.observeTotalPhotoCount(),
+        ) { longPress, dragHint, count ->
+            Triple(longPress, dragHint, count)
         },
         repo.settings.dock,
         repo.settings.ocrEngine,
@@ -98,7 +103,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             automation = automationAndStyle.first,
             styleKey = automationAndStyle.second,
             longPressSelect = longPressAndCount.first,
-            totalPhotoCount = longPressAndCount.second,
+            selectionDragHintEnabled = longPressAndCount.second,
+            totalPhotoCount = longPressAndCount.third,
             dock = dock,
             ocrEngine = ocrEngine,
         )
@@ -114,6 +120,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             compression = compression,
             automation = toggles.automation,
             longPressSelect = toggles.longPressSelect,
+            selectionDragHintEnabled = toggles.selectionDragHintEnabled,
             totalPhotoCount = toggles.totalPhotoCount,
             dock = toggles.dock,
             ocrEngine = toggles.ocrEngine,
@@ -129,6 +136,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val automation: AutomationSettings,
         val styleKey: String,
         val longPressSelect: Boolean,
+        val selectionDragHintEnabled: Boolean,
         val totalPhotoCount: Int,
         val dock: DockSettings,
         val ocrEngine: OcrEngineChoice,
@@ -251,6 +259,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setLongPressSelect(enabled: Boolean) {
         viewModelScope.launch { repo.settings.setLongPressSelect(enabled) }
+    }
+
+    fun setSelectionDragHintEnabled(enabled: Boolean) {
+        viewModelScope.launch { repo.settings.setSelectionDragHintEnabled(enabled) }
     }
 
     fun setOcrEngine(choice: OcrEngineChoice) {
@@ -500,6 +512,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             ObjectIndexWorker.cancel(appContext)
             repo.settings.setOcrEngine(OcrEngineChoice.MLKIT)
             repo.settings.setLongPressSelect(true)
+            repo.settings.setSelectionDragHintEnabled(true)
             repo.settings.setOcrBatteryGateEnabled(true)
             repo.settings.setCompressionTargetKb(100)
             repo.settings.setDockTransparencyPercent(50)

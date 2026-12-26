@@ -291,6 +291,9 @@
     <string name="similar_similarity_hint">Bands below %1$d%% start folded. Raise it for closer matches.</string>
     <string name="viewer_neighbors_chip">Neighbors</string>
     <string name="detail_recognize_text">Recognize text</string>
+    <string name="selection_drag_hint">Drag left/right to select · drag up/down to scroll</string>
+    <string name="settings_selection_drag_hint_title">Selection drag hints</string>
+    <string name="settings_selection_drag_hint_caption">Show “drag left/right to select · drag up/down to scroll” under the selected count.</string>
     <string name="selection_hint">Tap photos or drag across them — drag a month header to scroll</string>
     <string name="viewer_ocr_selecting">Selected %1$s characters</string>
     <string name="viewer_info_swipe_hint">Swipe the photo to see info for the next one</string>

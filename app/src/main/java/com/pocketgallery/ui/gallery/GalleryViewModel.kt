@@ -108,6 +108,10 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     val longPressSelect: StateFlow<Boolean> = repo.settings.longPressSelect
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
+    /** Whether the selection bar shows the drag-direction hint. */
+    val selectionDragHintEnabled: StateFlow<Boolean> = repo.settings.selectionDragHintEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
     /** Persisted default engine; prefilled in the manual OCR chooser. */
     val defaultOcrEngine: StateFlow<OcrEngineChoice> = repo.settings.ocrEngine
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OcrEngineChoice.MLKIT)

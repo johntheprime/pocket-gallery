@@ -61,6 +61,8 @@ this build completed with **压缩完成：2 成功 · 0 失败**; logcat shows
 avoided structurally by lazy per-chunk creation and covered by
 `WriteRequestsTest`.
 
+**Commit.** `6febbb1`
+
 ---
 
 ## B68 — Hand-pick cancel still landed on Photos instead of Compress (1.33.3 / 189)

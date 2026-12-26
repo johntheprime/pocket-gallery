@@ -1,3 +1,68 @@
+## B69 — Batch compress failed with "edit permission not granted" despite settings / single photo working (1.33.4 / 190)
+
+**Symptom.** Compressing from Compress (or a large gallery selection / batch
+restore) failed immediately with `selection_write_denied` ("edit permission is
+not granted"), while Settings showed Manage media granted and compressing a
+single photo in the viewer worked.
+
+**Root cause.** Two compounding problems in the `createWriteRequest` batch flow:
+1. **Binder / ClipData overflow.** Without the silent path, batch confirm packed
+   every candidate URI into one `MediaStore.createWriteRequest` `PendingIntent`.
+   MediaProvider embeds all URIs in a single `ClipData` on the consent intent;
+   launching a PendingIntent for thousands of items exceeds the ~1 MB Binder
+   transaction budget, so `IntentSender.send` throws `SendIntentException` and
+   AndroidX `ActivityResultRegistry` surfaces `RESULT_CANCELED` — which the UI
+   mapped to "edit permission not granted" in milliseconds without any dialog.
+   Single-photo (`1` URI) and Settings never hit this size cliff.
+2. **Self-cancelling chunk PendingIntents.** Chunking and pre-creating all
+   `PendingIntent`s up front made every multi-chunk batch fail deterministically:
+   MediaProvider creates every write request with fixed `requestCode = 42`, the
+   same target component/action (`com.android.providers.media.module/
+   .PermissionActivity`), and `FLAG_CANCEL_CURRENT | FLAG_IMMUTABLE` (confirmed
+   via `dumpsys activity intents`). Each later `createWriteRequest` cancelled
+   the earlier chunks' unsent PendingIntents; launching chunk 1 then threw
+   `SendIntentException` (`IntentSender is dead`) within ~4 ms → `RESULT_CANCELED`.
+
+**Important on-device finding (MIUI Android 13).** An early revision tried
+skipping `createWriteRequest` when `MediaStore.canManageMedia` and
+`ACCESS_MEDIA_LOCATION` were both granted. On-device verification proved this
+**breaks non-owned photos**: `canManageMedia()` returned `true` and no
+`PermissionActivity` started, yet `openOutputStream(uri, "wt")` threw
+`RecoverableSecurityException` for non-owned screenshots (`0 成功 · 2 失败`).
+On this ROM, write access to non-owned items is granted through the
+`createWriteRequest` consent (`PermissionActivity`), which resolves silently /
+instantly when `MANAGE_MEDIA` is granted. Therefore the consent request itself
+is kept; it is only chunked and sequenced properly.
+
+**Fix.**
+- `WriteRequests` (`data/media/WriteRequests.kt`) caps each consent chunk at
+  `MAX_URIS_PER_REQUEST = 1000` URIs (keeps `ClipData` well below the ~1 MB
+  Binder budget and under Android 16's 2000-URI cap), unit-tested in
+  `WriteRequestsTest` (boundaries, empty input, 27k-URI batches).
+- Compress (`confirmCompress`), Gallery selection (`confirmCompressSelection`),
+  and Originals restore (`requestRestore`) now track remaining chunk **IDs**
+  (`ArrayDeque<List<Long>>`) and call `repo.prepareWrite(nextChunk)`
+  **lazily, only after the previous chunk's dialog returns `RESULT_OK`** —
+  never pre-building sibling `PendingIntent`s. A shared
+  `repo.prepareWrite(ids: List<Long>)` (plus `prepareWrite(id: Long)` overload
+  for single-item calls) builds `MediaStore.createWriteRequest` for one chunk.
+- Preparation or chunk-launch failures surface `selection_write_failed` with
+  the underlying exception message instead of being conflated with user denial
+  (`selection_write_denied`). Removed temporary diagnostic `Log` calls.
+- Version bumped to `1.33.4` (`versionCode` 190).
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+On-device (`<phone-ip>:5555`, MIUI Android 13, signed release `1.33.4`):
+two non-owned WeChat screenshots selected in Photos → Compress failed before
+the final fix (`RecoverableSecurityException` when bypassing consent) and with
+this build completed with **压缩完成：2 成功 · 0 失败**; logcat shows
+`PermissionActivity` (`create_write_request`) auto-granting and closing in
+~190 ms without user interaction. Multi-chunk PendingIntent cancellation is
+avoided structurally by lazy per-chunk creation and covered by
+`WriteRequestsTest`.
+
+---
+
 ## B68 — Hand-pick cancel still landed on Photos instead of Compress (1.33.3 / 189)
 
 **Symptom.** Following up on B61 (`96d1f1f`) and B64 (`2b7fe03`): after tapping

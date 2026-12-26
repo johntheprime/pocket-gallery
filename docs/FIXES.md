@@ -1,3 +1,35 @@
+## B66 — Search flashed "No photos match" before results arrived (1.33.2 / 188)
+
+**Symptom.** Typing a query (or picking a recent search) briefly showed the
+settled empty state "No photos match …" and then popped in results, which felt
+broken and made the search look like it had failed first.
+
+**Root cause.** The search screen rendered whichever `FusedSearchResults` was
+currently emitted. The results flow only emitted after the debounce and the
+database query finished, while its initial value was an empty result set, and
+the UI had no notion of "pending" versus "settled empty". Any input during the
+debounce/query window was therefore indistinguishable from a finished empty
+search.
+
+**Fix.** Replaced the results-only flow with
+`SearchResults.snapshots` (`SearchSnapshot(query, results, loading)`): a
+non-blank query emits a loading snapshot immediately before the debounce, a
+blank query settles to idle without hitting the index, and background index
+refreshes update results in place without a loading flip. Added pure
+`searchPhase(query, snapshot)` so the screen reaches `Empty` only when the
+settled snapshot belongs to the exact current query; stale/loading snapshots
+map to `Loading`. `SearchScreen` now renders an animated skeleton + spinner
+`SearchLoading` placeholder during `Loading` (never the empty state first),
+and the prototype simulates the same pending delay. Added `search_searching`
+in all four locales, rewrote `SearchResultsTest` and added `SearchPhaseTest`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug --offline` — BUILD SUCCESSFUL
+(419 tests; `SearchResultsTest`, `SearchPhaseTest`, `LocaleParityTest` green).
+
+**Commit.** `PENDING`
+
+---
+
 ## B65 — Tapping a recent search put the caret at the start of the field (1.33.1 / 187)
 
 **Symptom.** Tapping an entry in Recent searches filled the keywords into the

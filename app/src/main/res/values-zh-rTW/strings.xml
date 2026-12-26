@@ -34,6 +34,7 @@
     <string name="search_no_results">沒有匹配 “%1$s” 的照片</string>
     <string name="search_indexing_banner">正在建立索引，結果會自動更新</string>
     <string name="search_indexing_hint">仍在建立索引，匹配結果會自動出現…</string>
+    <string name="search_searching">正在搜尋…</string>
     <string name="search_section_exact">文字匹配（%1$d）</string>
     <string name="search_section_related">語意相關（%1$d）</string>
     <string name="search_section_related_hint">文字中沒有匹配，按語意相似度排序</string>

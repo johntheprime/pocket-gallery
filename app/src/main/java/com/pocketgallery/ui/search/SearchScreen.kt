@@ -1,6 +1,13 @@
 package com.pocketgallery.ui.search
 
 import android.app.Application
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -91,7 +99,8 @@ fun SearchScreen(
     vm: SearchViewModel = viewModel(factory = VMFactory.of { SearchViewModel(app) }),
 ) {
     val query by vm.queryText.collectAsState()
-    val results by vm.results.collectAsState()
+    val search by vm.search.collectAsState()
+    val phase = searchPhase(query, search) { it.isEmpty }
     val indexing by vm.indexing.collectAsState()
     val history by vm.history.collectAsState()
     val columns by vm.gridColumns.collectAsState()
@@ -160,8 +169,8 @@ fun SearchScreen(
                 .statusBarsPadding(),
         ) {
             Box(Modifier.fillMaxSize().weight(1f)) {
-            when {
-                query.isBlank() -> if (history.isEmpty()) {
+            when (phase) {
+                SearchPhase.Idle -> if (history.isEmpty()) {
                     Column(
                         modifier = Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -190,7 +199,11 @@ fun SearchScreen(
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
-                results.isEmpty -> {
+                SearchPhase.Loading -> SearchLoading(
+                    columns = columns,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                SearchPhase.Empty -> {
                     if (indexing.active) {
                         Column(Modifier.fillMaxSize()) {
                             IndexingNotice(Modifier.padding(top = 10.dp))
@@ -206,7 +219,8 @@ fun SearchScreen(
                         )
                     }
                 }
-                else -> {
+                SearchPhase.Results -> {
+                    val results = search.results
                     SearchResultsGrid(
                         results = results,
                         columns = columns,
@@ -517,6 +531,60 @@ private fun IdleHint(modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+/**
+ * Pending search placeholder: motion starts immediately while the debounced
+ * query runs, so the settled "no results" state is never flashed first.
+ */
+@Composable
+private fun SearchLoading(columns: Int, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "search-loading")
+    val pulse by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.85f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "search-loading-pulse",
+    )
+    Column(
+        modifier = modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 4.dp, bottom = 12.dp),
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = stringResource(R.string.search_searching),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        repeat(3) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                repeat(columns.coerceAtLeast(1)) {
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .aspectRatio(1f)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = pulse),
+                            ),
+                    )
+                }
+            }
         }
     }
 }

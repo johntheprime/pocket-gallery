@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -29,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.pocketgallery.R
 import com.pocketgallery.data.GalleryRepository.FusedSearchResults
+import com.pocketgallery.ui.common.ReportScrollDirection
 import com.pocketgallery.ui.gallery.PhotoCell
 import kotlin.math.roundToInt
 
@@ -44,6 +46,7 @@ internal fun SearchResultsGrid(
     indexingActive: Boolean,
     query: String,
     onOpen: (Int) -> Unit,
+    onScrollDirection: (Int) -> Unit = {},
 ) {
     val all = results.all
     val exactCount = results.exact.size
@@ -71,7 +74,10 @@ internal fun SearchResultsGrid(
     }
     val sectionCount = listOf(hasExact, hasRelated, hasObjects).count { it }
     val open: (Int) -> Unit = onOpen
+    val gridState = rememberLazyGridState()
+    ReportScrollDirection(gridState, onScrollDirection)
     LazyVerticalGrid(
+        state = gridState,
         columns = GridCells.Fixed(columns),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp),

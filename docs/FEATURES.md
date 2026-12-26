@@ -1,3 +1,27 @@
+## F94 — Floating dock auto-hides on scroll (1.32.0 / 183)
+
+**Request.** The dock should hide when scrolling up (swiping up to browse
+further) and reappear when scrolling down (swiping back toward the top).
+
+**Change.**
+- Moved the existing pure `ScrollDirection` helper from `ui.gallery` to shared
+  `ui/common/ScrollDirection.kt` and added `dockVisibleAfterScroll` plus
+  `ReportScrollDirection` composables for `LazyListState` and `LazyGridState`.
+- `MainActivity` owns `dockHiddenByScroll`: forward scroll hides the dock,
+  backward scroll shows it, and switching tabs or entering a pushed screen
+  restores it. Bottom clearance stays constant so scrolling never causes a
+  layout jump.
+- Wired scroll reporting into Photos, Compress, Search results and search
+  history lists; `docs/ux-prototype.html` and release notes `v1.32.0.md`
+  updated.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug --offline` — BUILD SUCCESSFUL.
+(`ScrollDirectionTest` + `LocaleParityTest` green.)
+
+**Commit.** `PENDING`
+
+---
+
 ## F93 — Multi-select month and folder pickers in Match conditions (1.31.0 / 179)
 
 **Request.** Choosing months or directories in the Compress page's matching

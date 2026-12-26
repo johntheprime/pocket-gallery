@@ -1,6 +1,7 @@
 package com.pocketgallery
 
-import com.pocketgallery.ui.gallery.ScrollDirection
+import com.pocketgallery.ui.common.ScrollDirection
+import com.pocketgallery.ui.common.dockVisibleAfterScroll
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -23,5 +24,15 @@ class ScrollDirectionTest {
     fun `threshold is configurable`() {
         assertEquals(ScrollDirection.NONE, ScrollDirection.of(0, 0, 0, 2))
         assertEquals(ScrollDirection.DOWN, ScrollDirection.of(0, 0, 0, 2, threshold = 1))
+    }
+
+    @Test
+    fun `dock hides on forward scroll and returns on backward scroll`() {
+        assertEquals(false, dockVisibleAfterScroll(true, ScrollDirection.DOWN))
+        assertEquals(false, dockVisibleAfterScroll(false, ScrollDirection.DOWN))
+        assertEquals(true, dockVisibleAfterScroll(false, ScrollDirection.UP))
+        assertEquals(true, dockVisibleAfterScroll(true, ScrollDirection.UP))
+        assertEquals(true, dockVisibleAfterScroll(true, ScrollDirection.NONE))
+        assertEquals(false, dockVisibleAfterScroll(false, ScrollDirection.NONE))
     }
 }

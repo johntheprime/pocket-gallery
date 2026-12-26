@@ -1,3 +1,23 @@
+## B67 — Playbook lacked a rule for pending vs. empty UI and programmatic fills (no version bump)
+
+**Problem.** The playbook's UI/UX reference had no durable principle stopping
+agents from rendering settled empty/"not found" states while async or debounced
+work for the current input was still pending (leading to empty-template-then-
+results flicker), nor for caret placement after programmatic field fills.
+
+**Fix.** Updated `.agents/skills/app-dev-playbook/references/ui-ux.md` with the
+**pending is not empty** rule (decoding table row, heuristic 12, anti-patterns)
+and heuristic 13 for programmatic input fills; bumped the playbook to **0.5.0**
+and recorded it in its `CHANGELOG.md`. Tooling/docs-only change — no app
+version bump, build, or device install required.
+
+**Verified.** Playbook files reviewed; `version` frontmatter and changelog
+entry match (0.5.0).
+
+**Commit.** `PENDING`
+
+---
+
 ## B66 — Search flashed "No photos match" before results arrived (1.33.2 / 188)
 
 **Symptom.** Typing a query (or picking a recent search) briefly showed the

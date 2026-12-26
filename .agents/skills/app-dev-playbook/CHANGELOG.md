@@ -9,6 +9,16 @@ Semantic versioning for this playbook:
 Every edit to `SKILL.md` or any file in `references/` must bump `version` in
 `SKILL.md` frontmatter and add an entry here.
 
+## 0.5.0 — 2026-12-26
+
+- Added the **pending is not empty** principle to `references/ui-ux.md`
+  (decoding row, heuristic 12, anti-patterns): async/debounced views must
+  model pending vs settled-empty explicitly, never render an empty or
+  not-found state while the current input is still being resolved, and must
+  not present data belonging to an earlier input.
+- Added heuristic 13: programmatic fills of editable fields keep the caret at
+  the end of the inserted text.
+
 ## 0.4.0 — 2026-12-24
 
 - Changed the commit rule from "one commit per request" to **one commit per

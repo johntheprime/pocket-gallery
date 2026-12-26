@@ -1,7 +1,7 @@
 ---
 name: App Development Playbook
 description: Canonical workflow for developing, fixing, refactoring, documenting, testing, versioning, committing, and shipping app changes in this project or a new app bootstrapped from this playbook. Load before any feature, fix, refactor, release, ledger/doc update, or UI/UX design request (one-word trigger: polish).
-version: 0.4.0
+version: 0.5.0
 ---
 
 # App Development Playbook

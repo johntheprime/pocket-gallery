@@ -29,6 +29,7 @@ import com.pocketgallery.data.settings.CompressionSettings
 import com.pocketgallery.data.settings.DockItemStyle
 import com.pocketgallery.data.settings.DockSettings
 import com.pocketgallery.data.settings.LanguageStore
+import com.pocketgallery.data.settings.ResultLimit
 import com.pocketgallery.detection.ObjectIndexWorker
 import com.pocketgallery.embedding.EmbeddingIndexWorker
 import com.pocketgallery.ocr.OcrScanWorker
@@ -57,6 +58,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val automation: AutomationSettings = AutomationSettings(),
         val longPressSelect: Boolean = true,
         val selectionDragHintEnabled: Boolean = true,
+        val resultLimit: Int = ResultLimit.DEFAULT,
         val totalPhotoCount: Int = 0,
         val dock: DockSettings = DockSettings(),
         val ocrEngine: OcrEngineChoice = OcrEngineChoice.MLKIT,
@@ -90,21 +92,23 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         combine(
             repo.settings.longPressSelect,
             repo.settings.selectionDragHintEnabled,
+            repo.settings.resultLimit,
             repo.observeTotalPhotoCount(),
-        ) { longPress, dragHint, count ->
-            Triple(longPress, dragHint, count)
+        ) { longPress, dragHint, resultLimit, count ->
+            SelectionToggles(longPress, dragHint, resultLimit, count)
         },
         repo.settings.dock,
         repo.settings.ocrEngine,
-    ) { grantedAndTag, automationAndStyle, longPressAndCount, dock, ocrEngine ->
+    ) { grantedAndTag, automationAndStyle, selectionToggles, dock, ocrEngine ->
         Toggles(
             manageMediaGranted = grantedAndTag.first,
             languageTag = grantedAndTag.second,
             automation = automationAndStyle.first,
             styleKey = automationAndStyle.second,
-            longPressSelect = longPressAndCount.first,
-            selectionDragHintEnabled = longPressAndCount.second,
-            totalPhotoCount = longPressAndCount.third,
+            longPressSelect = selectionToggles.longPressSelect,
+            selectionDragHintEnabled = selectionToggles.dragHintEnabled,
+            resultLimit = selectionToggles.resultLimit,
+            totalPhotoCount = selectionToggles.totalPhotoCount,
             dock = dock,
             ocrEngine = ocrEngine,
         )
@@ -121,6 +125,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             automation = toggles.automation,
             longPressSelect = toggles.longPressSelect,
             selectionDragHintEnabled = toggles.selectionDragHintEnabled,
+            resultLimit = toggles.resultLimit,
             totalPhotoCount = toggles.totalPhotoCount,
             dock = toggles.dock,
             ocrEngine = toggles.ocrEngine,
@@ -130,6 +135,13 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
+    private data class SelectionToggles(
+        val longPressSelect: Boolean,
+        val dragHintEnabled: Boolean,
+        val resultLimit: Int,
+        val totalPhotoCount: Int,
+    )
+
     private data class Toggles(
         val manageMediaGranted: Boolean,
         val languageTag: String,
@@ -137,6 +149,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val styleKey: String,
         val longPressSelect: Boolean,
         val selectionDragHintEnabled: Boolean,
+        val resultLimit: Int,
         val totalPhotoCount: Int,
         val dock: DockSettings,
         val ocrEngine: OcrEngineChoice,
@@ -263,6 +276,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setSelectionDragHintEnabled(enabled: Boolean) {
         viewModelScope.launch { repo.settings.setSelectionDragHintEnabled(enabled) }
+    }
+
+    fun setResultLimit(limit: Int) {
+        viewModelScope.launch { repo.settings.setResultLimit(limit) }
     }
 
     fun setOcrEngine(choice: OcrEngineChoice) {
@@ -513,6 +530,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             repo.settings.setOcrEngine(OcrEngineChoice.MLKIT)
             repo.settings.setLongPressSelect(true)
             repo.settings.setSelectionDragHintEnabled(true)
+            repo.settings.setResultLimit(ResultLimit.DEFAULT)
             repo.settings.setOcrBatteryGateEnabled(true)
             repo.settings.setCompressionTargetKb(100)
             repo.settings.setDockTransparencyPercent(50)

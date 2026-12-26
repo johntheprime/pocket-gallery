@@ -21,6 +21,7 @@ import com.pocketgallery.data.media.SyncResult
 import com.pocketgallery.data.search.SearchDocWriter
 import com.pocketgallery.data.search.SearchQuery
 import com.pocketgallery.data.search.SearchSections
+import com.pocketgallery.data.settings.ResultLimit
 import com.pocketgallery.data.settings.SettingsStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -131,13 +132,20 @@ class GalleryRepository(
 
     suspend fun photo(id: Long): PhotoEntity? = photoDao.byId(id)
 
-    /** Full-text search over OCR text, filenames and album names. */
-    suspend fun search(query: String): List<PhotoEntity> {
+    /**
+     * Full-text search over OCR text, filenames and album names. [limit] caps
+     * the returned rows per section after backup copies are filtered out.
+     */
+    suspend fun search(
+        query: String,
+        limit: Int = ResultLimit.DEFAULT,
+    ): List<PhotoEntity> {
         val match = SearchQuery.match(query) ?: return emptyList()
         val ids = searchDao.photoIdsMatching(match)
-        return photos(ids)
+        val matches = photos(ids)
             .filter { it.backupOfPhotoId == null }
             .sortedByDescending { it.dateTakenMs }
+        return ResultLimit.apply(matches, limit)
     }
 
     /**
@@ -151,13 +159,14 @@ class GalleryRepository(
      * section is empty, never that the other sections disappear.
      */
     suspend fun searchFused(query: String): FusedSearchResults {
-        val exact = search(query)
+        val limit = settings.resultLimit.first()
+        val exact = search(query, limit)
         val exactIds = exact.mapTo(HashSet(exact.size)) { it.id }
         val semanticText = SearchQuery.semanticText(query)
         var related: List<SimilarPhoto> = emptyList()
         val engine = embeddingEngine
         if (semanticText != null && engine != null && engine.isAvailable()) {
-            val semantic = semanticPhotoIds(semanticText, engine)
+            val semantic = semanticPhotoIds(semanticText, engine, limit)
             if (!semantic.isNullOrEmpty()) {
                 // Semantic hits are already score-descending; drop the photos
                 // the text search found and any duplicate ids.
@@ -175,7 +184,7 @@ class GalleryRepository(
             }
         }
         val takenIds = exactIds + related.mapTo(HashSet(related.size)) { it.photo.id }
-        val objects = objectMatches(query, semanticText, takenIds)
+        val objects = objectMatches(query, semanticText, takenIds, limit)
         return FusedSearchResults(exact = exact, related = related, objects = objects)
     }
 
@@ -184,6 +193,7 @@ class GalleryRepository(
         query: String,
         semanticText: String?,
         excludeIds: Set<Long>,
+        limit: Int,
     ): List<SimilarPhoto> = withContext(Dispatchers.IO) {
         val version = runCatching { YoloModelStore.activeInfo(context)?.version }.getOrNull()
             ?: return@withContext emptyList()
@@ -196,7 +206,7 @@ class GalleryRepository(
             }
         }.distinct()
         if (matchedLabels.isEmpty()) return@withContext emptyList()
-        val hits = objectDao.matchLabels(matchedLabels, version, OBJECT_TOP_K)
+        val hits = objectDao.matchLabels(matchedLabels, version, ResultLimit.effective(limit))
         // Ordered by score desc; keep each photo once at its best confidence.
         val scoreByPhoto = LinkedHashMap<Long, Float>()
         for (hit in hits) {
@@ -206,11 +216,14 @@ class GalleryRepository(
         if (scoreByPhoto.isEmpty()) return@withContext emptyList()
         val orderedIds = scoreByPhoto.keys.toList()
         val byId = photos(orderedIds).associateBy { it.id }
-        orderedIds.mapNotNull { id ->
-            val photo = byId[id]?.takeIf { it.backupOfPhotoId == null && !it.isVideo }
-                ?: return@mapNotNull null
-            SimilarPhoto(photo, scoreByPhoto[id] ?: 0f)
-        }
+        ResultLimit.apply(
+            orderedIds.mapNotNull { id ->
+                val photo = byId[id]?.takeIf { it.backupOfPhotoId == null && !it.isVideo }
+                    ?: return@mapNotNull null
+                SimilarPhoto(photo, scoreByPhoto[id] ?: 0f)
+            },
+            limit,
+        )
     }
 
     /**
@@ -229,7 +242,11 @@ class GalleryRepository(
             get() = exact.isEmpty() && related.isEmpty() && objects.isEmpty()
     }
 
-    private suspend fun semanticPhotoIds(query: String, engine: EmbeddingEngine): List<VectorMath.ScoredId>? =
+    private suspend fun semanticPhotoIds(
+        query: String,
+        engine: EmbeddingEngine,
+        limit: Int,
+    ): List<VectorMath.ScoredId>? =
         withContext(Dispatchers.IO) {
             val text = runCatching { engine.embedText(query) }.getOrNull() ?: return@withContext null
             val queryVec = VectorMath.normalize(text.vector)
@@ -254,7 +271,7 @@ class GalleryRepository(
                 query = queryVec,
                 ids = allIds.toLongArray(),
                 vectors = allVectors.toTypedArray(),
-                k = SEMANTIC_TOP_K,
+                k = ResultLimit.effective(limit),
                 minScore = SEMANTIC_MIN_SCORE,
             )
         }
@@ -439,15 +456,11 @@ class GalleryRepository(
 
     companion object {
         const val DB_CHUNK = 900
-        const val SEMANTIC_TOP_K = 60
         const val SEMANTIC_MIN_SCORE = 0.16f
-        const val OBJECT_TOP_K = 60
         const val SIMILAR_MIN_SCORE = 0.78f
         const val SIMILAR_RELATIVE_MIN = 0.88f
         /** Grouped "Find similar" grid: explore down to the viewer slider floor. */
         const val SIMILAR_EXPLORE_FLOOR = 0.50f
-        /** Cap per grouped result set; bands below the default can be expanded. */
-        const val SIMILAR_EXPLORE_LIMIT = 200
     }
 
     /**

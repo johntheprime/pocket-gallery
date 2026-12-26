@@ -526,6 +526,7 @@ function freshState() {
     photos,
     selected: new Set(),
     selectMode: false,
+    selectFromCompress: false,
     dragPaint: null,
     compress: {
       chars: 100, months: [], folders: [], folderQuery: '', way: 'matched', condOpen: false, stale: true,
@@ -754,7 +755,11 @@ function onPhotoScroll(el) {
 
 /* selection interactions */
 function enterSelection() { S.selectMode = true; S.selected = new Set(); render(); }
-function exitSelection() { S.selectMode = false; S.selected = new Set(); render(); }
+function exitSelection() {
+  S.selectMode = false; S.selected = new Set();
+  if (S.selectFromCompress) { S.selectFromCompress = false; gotoRoot('compress'); return; }
+  render();
+}
 function selectAll() {
   if (S.selected.size === S.photos.length && S.photos.length) S.selected = new Set();
   else S.selected = new Set(S.photos.map(p => p.id));
@@ -1084,7 +1089,7 @@ function toggleFolderFilter(key) {
 function clearMonthFilter() { S.compress.months = []; render(); renderOverlay(); }
 function clearFolderFilter() { S.compress.folders = []; render(); renderOverlay(); }
 function resetCompressFilter() { S.compress.chars = 100; S.compress.months = []; S.compress.folders = []; render(); }
-function choosePhotos() { gotoRoot('photos'); S.selectMode = true; render(); }
+function choosePhotos() { S.selectFromCompress = true; gotoRoot('photos'); S.selectMode = true; render(); }
 function requestCompress(which) {
   let list = which === 'matched' ? compressMatches() : eligible();
   openDialog({

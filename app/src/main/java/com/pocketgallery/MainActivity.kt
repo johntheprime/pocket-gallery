@@ -455,8 +455,9 @@ private fun MainTabs(app: android.app.Application, dockSettings: DockSettings) {
     }
 
     // Back: close pushed routes first; on a non-Photos root return to Photos;
-    // on the Photos root let the system exit.
-    BackHandler(enabled = backStack.size > 1 || tab != Tab.Photos) {
+    // on the Photos root let the system exit. Disabled while a photo selection
+    // owns Back (the selection BackHandler cancels it and can return to Compress).
+    BackHandler(enabled = !selectionMode && (backStack.size > 1 || tab != Tab.Photos)) {
         if (backStack.size > 1) {
             backStack.removeLastOrNull()
         } else {

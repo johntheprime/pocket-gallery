@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build a signed release APK and copy it somewhere installable.
+# Build signed per-ABI release APKs and copy them somewhere installable.
 #
 # Usage:
 #   ./scripts/build-release.sh [--no-copy] [--adb]
@@ -7,14 +7,16 @@
 # - Parses versionName/versionCode from app/build.gradle.kts (single-line
 #   literals; keep them that way).
 # - Signing material lives in secrets/keystore.properties (gitignored); the
-#   script refuses to ship an UNSIGNED apk silently — it fails if signing
+#   script refuses to ship UNSIGNED APKs silently — it fails if signing
 #   config is absent.
+# - Outputs one standalone APK per ABI (arm64-v8a, armeabi-v7a, x86_64, x86)
+#   so a phone only downloads the native libraries it needs.
 # - Copy destination: /storage/emulated/0/Download on Termux/Linux,
 #   ./dist/ on macOS (then install via ./scripts/adb-wireless.sh install-release
 #   or `adb install -r`).
-# - --adb installs the signed APK directly on the connected device (USB or an
-#   already-connected wireless ADB target) and skips the copy step. Use
-#   ADB_SERIAL to pick a device when more than one is attached.
+# - --adb installs the matching per-ABI signed APK directly on the connected
+#   device (USB or an already-connected wireless ADB target) and skips the copy
+#   step. Use ADB_SERIAL to pick a device when more than one is attached.
 #
 # bash 3.2 compatible: no mapfile, no ${var^}.
 
@@ -32,6 +34,9 @@ for a in "$@"; do
     *) GRADLE_ARGS="$GRADLE_ARGS $a" ;;
   esac
 done
+
+ABIS="arm64-v8a armeabi-v7a x86_64 x86"
+APK_DIR="app/build/outputs/apk/release"
 
 # JBR fallback (bare ./gradlew cannot find Java on macOS).
 if [ -z "${JAVA_HOME:-}" ]; then
@@ -67,8 +72,10 @@ fi
 # shellcheck disable=SC2086
 ./gradlew assembleRelease --stacktrace $GRADLE_ARGS
 
-OUT="app/build/outputs/apk/release/app-release.apk"
-[ -f "$OUT" ] || { echo "[FAIL] $OUT missing" >&2; exit 1; }
+for abi in $ABIS; do
+  OUT="$APK_DIR/app-${abi}-release.apk"
+  [ -f "$OUT" ] || { echo "[FAIL] $OUT missing" >&2; exit 1; }
+done
 
 # minSdk 31 → AGP signs with the v2/v3 APK Signature Schemes only (no v1 JAR
 # signature), so verify with apksigner, not jarsigner.
@@ -91,12 +98,15 @@ fi
 if [ -z "$APKSIGNER" ]; then
   APKSIGNER="$(command -v apksigner || true)"
 fi
-if [ -n "$APKSIGNER" ] && "$APKSIGNER" verify --print-certs "$OUT" >/dev/null 2>&1; then
-  echo "[OK] signed release: $OUT (v$VERSION_NAME / code $VERSION_CODE)"
-else
-  echo "[FAIL] APK is UNSIGNED — missing secrets/keystore.properties?" >&2
-  exit 1
-fi
+for abi in $ABIS; do
+  OUT="$APK_DIR/app-${abi}-release.apk"
+  if [ -n "$APKSIGNER" ] && "$APKSIGNER" verify --print-certs "$OUT" >/dev/null 2>&1; then
+    echo "[OK] signed release ($abi): $OUT (v$VERSION_NAME / code $VERSION_CODE)"
+  else
+    echo "[FAIL] APK is UNSIGNED — missing secrets/keystore.properties? ($OUT)" >&2
+    exit 1
+  fi
+done
 
 if [ "$INSTALL_ADB" = "1" ]; then
   ADB_BIN="${ADB:-}"
@@ -119,6 +129,13 @@ if [ "$INSTALL_ADB" = "1" ]; then
     exit 1
   }
 
+  DEVICE_ABI="$("$ADB_BIN" -s "$SERIAL" shell getprop ro.product.cpu.abi 2>/dev/null | tr -d '\r' | head -1 || true)"
+  case "$DEVICE_ABI" in
+    arm64-v8a|armeabi-v7a|x86_64|x86) ;;
+    *) echo "[FAIL] unsupported or unknown device ABI: '${DEVICE_ABI:-empty}'" >&2; exit 1 ;;
+  esac
+  OUT="$APK_DIR/app-${DEVICE_ABI}-release.apk"
+
   echo "[..] adb -s $SERIAL install -r $OUT"
   if ! "$ADB_BIN" -s "$SERIAL" install -r "$OUT"; then
     echo "[FAIL] adb install failed (debug/release key clash? ALLOW_UNINSTALL=1 is handled by adb-wireless.sh)" >&2
@@ -126,26 +143,39 @@ if [ "$INSTALL_ADB" = "1" ]; then
   fi
   "$ADB_BIN" -s "$SERIAL" shell am force-stop com.pocketgallery >/dev/null 2>&1 || true
   "$ADB_BIN" -s "$SERIAL" shell am start -n com.pocketgallery/.MainActivity >/dev/null 2>&1 || true
-  echo "[OK] installed release on $SERIAL (v$VERSION_NAME / code $VERSION_CODE)"
+  echo "[OK] installed release ($DEVICE_ABI) on $SERIAL (v$VERSION_NAME / code $VERSION_CODE)"
   exit 0
 fi
 
 if [ "$NO_COPY" = "1" ]; then
-  echo "[OK] signed release left at $OUT"
+  for abi in $ABIS; do
+    echo "[OK] signed release ($abi) left at $APK_DIR/app-${abi}-release.apk"
+  done
   exit 0
 fi
-
-NAME="pocket-gallery-$VERSION_NAME.apk"
 
 case "$(uname -s)" in
   Darwin)
     mkdir -p dist
-    cp "$OUT" "dist/$NAME"
-    echo "[OK] copied to dist/$NAME — install with: ./scripts/adb-wireless.sh install-release"
+    for abi in $ABIS; do
+      NAME="pocket-gallery-$VERSION_NAME-$abi.apk"
+      cp "$APK_DIR/app-${abi}-release.apk" "dist/$NAME"
+    done
+    echo "[OK] copied per-ABI APKs to dist/ — install with: ./scripts/adb-wireless.sh install-release"
     ;;
   *)
-    DEST="/storage/emulated/0/Download/$NAME"
-    cp "$OUT" "$DEST" 2>/dev/null && echo "[OK] copied to $DEST" \
-      || echo "[OK] APK: $OUT (copy to phone failed; use adb-wireless.sh)"
+    DEST="/storage/emulated/0/Download"
+    OK=0
+    for abi in $ABIS; do
+      NAME="pocket-gallery-$VERSION_NAME-$abi.apk"
+      if cp "$APK_DIR/app-${abi}-release.apk" "$DEST/$NAME" 2>/dev/null; then
+        OK=$((OK + 1))
+      else
+        echo "[OK] APK ($abi): $APK_DIR/app-${abi}-release.apk (copy to phone failed; use adb-wireless.sh)"
+      fi
+    done
+    if [ "$OK" -gt 0 ]; then
+      echo "[OK] copied $OK per-ABI APKs to $DEST"
+    fi
     ;;
 esac

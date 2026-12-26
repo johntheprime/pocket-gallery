@@ -34,6 +34,17 @@ android {
         }
     }
 
+    // Ship per-ABI APKs so a phone only downloads the native libraries it
+    // actually runs (ONNX Runtime + bundled ML Kit), instead of all four ABIs.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+            isUniversalApk = false
+        }
+    }
+
     signingConfigs {
         create("release") {
             // Same layout as earlier Android template: secrets/keystore.properties, storeFile

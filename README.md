@@ -54,10 +54,12 @@ build/commit trail and [docs/FIXES.md](docs/FIXES.md) for the fix log.
 
 ## Releases
 
-Signed APKs are published by [`.github/workflows/release.yml`](.github/workflows/release.yml).
-Push a tag matching `versionName` (for example `v1.4.1`) or run the workflow
-manually; release notes live in `.github/release-notes/v<version>.md`.
-Signing secrets are documented in [secrets/README.md](secrets/README.md).
+Signed per-ABI APKs (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) are published
+by [`.github/workflows/release.yml`](.github/workflows/release.yml). Push a tag
+matching `versionName` (for example `v1.29.0`) or run the workflow manually;
+pick the APK for your phone (most modern phones use `arm64-v8a`). Release notes
+live in `.github/release-notes/v<version>.md`. Signing secrets are documented
+in [secrets/README.md](secrets/README.md).
 
 ## Build
 

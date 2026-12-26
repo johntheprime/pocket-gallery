@@ -20,8 +20,8 @@ outside git.
 
 ## GitHub Actions release signing
 
-`.github/workflows/release.yml` builds the signed APK in CI from two repository
-secrets:
+`.github/workflows/release.yml` builds the signed per-ABI APKs in CI from two
+repository secrets:
 
 | Secret | Value |
 |---|---|

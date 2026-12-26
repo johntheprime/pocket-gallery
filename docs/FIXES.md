@@ -1,3 +1,26 @@
+## B65 — Tapping a recent search put the caret at the start of the field (1.33.1 / 187)
+
+**Symptom.** Tapping an entry in Recent searches filled the keywords into the
+search field but left the text cursor at the first character, so editing the
+query started from the wrong end.
+
+**Root cause.** `SearchField` bound a plain `String` to `BasicTextField` and
+history taps only replaced the ViewModel query text; the field state had no
+explicit caret position, so the programmatic fill reset the selection to 0.
+
+**Fix.** The field now owns a `TextFieldValue` with an explicit selection.
+History picks build a value whose selection is `TextRange(entry.length)` (end
+of the keywords), while user edits and external syncs preserve their own
+selection; external query changes (reset) also land at the end. Prototype
+`setQuery` focuses the input and sets the caret to the end after a history
+fill.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug --offline` — BUILD SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B64 — Back during hand-pick stayed on Photos instead of cancelling to Compress (1.32.2 / 185)
 
 **Symptom.** After **Hand-pick photos** from the Compress page, pressing the

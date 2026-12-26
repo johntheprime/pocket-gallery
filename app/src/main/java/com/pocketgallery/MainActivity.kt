@@ -271,6 +271,9 @@ private fun MainTabs(app: android.app.Application, dockSettings: DockSettings) {
     var lastPhotosTapMs by remember { mutableLongStateOf(0L) }
     // Bumped when Compress → "Choose photos" jumps into selection mode.
     var enterSelectionTick by remember { mutableLongStateOf(0L) }
+    // True while the current selection was opened from Compress hand-pick, so
+    // cancelling returns to Compress instead of leaving the user in Photos.
+    var selectionFromCompress by remember { mutableStateOf(false) }
     var viewerSession by remember { mutableLongStateOf(0L) }
     val saveableState = rememberSaveableStateHolder()
 
@@ -321,7 +324,16 @@ private fun MainTabs(app: android.app.Application, dockSettings: DockSettings) {
                                 )
                             },
                             onOpenSettings = { backStack.add(Route.Settings) },
-                            onSelectionModeChanged = { selectionMode = it },
+                            onSelectionModeChanged = {
+                                selectionMode = it
+                                if (!it) selectionFromCompress = false
+                            },
+                            onSelectionCancelled = {
+                                if (selectionFromCompress) {
+                                    selectionFromCompress = false
+                                    tab = Tab.Compress
+                                }
+                            },
                             jumpToLatestTick = jumpToLatestTick,
                             enterSelectionTick = enterSelectionTick,
                             modifier = Modifier.fillMaxSize(),
@@ -329,6 +341,7 @@ private fun MainTabs(app: android.app.Application, dockSettings: DockSettings) {
                         Tab.Compress -> CompressScreen(
                             app = app,
                             onChoosePhotos = {
+                                selectionFromCompress = true
                                 tab = Tab.Photos
                                 enterSelectionTick += 1
                             },
@@ -370,6 +383,7 @@ private fun MainTabs(app: android.app.Application, dockSettings: DockSettings) {
                     CompressScreen(
                         app = app,
                         onChoosePhotos = {
+                            selectionFromCompress = true
                             tab = Tab.Photos
                             backStack.clear()
                             backStack.add(Route.Root)

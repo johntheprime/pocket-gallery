@@ -148,6 +148,8 @@ fun GalleryScreen(
     jumpToLatestTick: Long = 0L,
     /** Incremented by Compress → Choose photos to enter selection mode. */
     enterSelectionTick: Long = 0L,
+    /** Called on cancel (X or Back); lets Compress hand-pick return to Compress. */
+    onSelectionCancelled: () -> Unit = {},
     modifier: Modifier = Modifier,
     vm: GalleryViewModel = viewModel(factory = VMFactory.of { GalleryViewModel(app) }),
 ) {
@@ -241,10 +243,15 @@ fun GalleryScreen(
         }
     }
 
-    // Selection mode owns the back gesture: the first back clears the
-    // selection instead of closing the app.
-    BackHandler(enabled = state.selectMode) {
+    // Cancel (X or Back) leaves selection mode; a hand-pick entered from
+    // Compress returns to Compress instead of stranding the user in Photos.
+    fun cancelSelection() {
+        onSelectionCancelled()
         vm.clearSelection()
+    }
+
+    BackHandler(enabled = state.selectMode) {
+        cancelSelection()
     }
 
     // Hide the app's bottom navigation while selection mode owns the bottom
@@ -366,7 +373,7 @@ fun GalleryScreen(
                                 .padding(horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            IconButton(onClick = vm::clearSelection) {
+                            IconButton(onClick = ::cancelSelection) {
                                 Icon(
                                     Icons.Default.Close,
                                     contentDescription = stringResource(R.string.action_cancel),

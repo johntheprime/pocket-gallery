@@ -49,12 +49,19 @@ class DetailViewModel(
         val guideVisible: Boolean = false,
     )
 
+    private val initialSeed = seedDetailPhotos(photoIds, initialPhotos)
     private val session = DetailSession(photoIds, startIndex)
-    private val photos = MutableStateFlow<List<PhotoEntity>>(emptyList())
-    private val index = MutableStateFlow(session.currentIndex)
+    private val photos = MutableStateFlow(initialSeed)
+    private val index = MutableStateFlow(
+        if (initialSeed.isEmpty()) {
+            session.currentIndex
+        } else {
+            session.startIndex.coerceIn(0, initialSeed.lastIndex)
+        },
+    )
     private val message = MutableStateFlow<Pair<Int, List<Any>>?>(null)
     private val token = MutableStateFlow(0)
-    private val loading = MutableStateFlow(false)
+    private val loading = MutableStateFlow(initialSeed.isEmpty())
     private val guide = MutableStateFlow(false)
 
     private val stateFlow: StateFlow<UiState> = combine(
@@ -71,7 +78,17 @@ class DetailViewModel(
             loading = flags.first,
             guideVisible = flags.second,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        // Publish the seeded photo synchronously so the first frame never
+        // renders the "Couldn't load this photo" failure state.
+        UiState(
+            photos = initialSeed,
+            index = index.value,
+            loading = loading.value,
+        ),
+    )
 
     val state: StateFlow<UiState> get() = stateFlow
 
@@ -251,23 +268,7 @@ class DetailViewModel(
     val compressing: StateFlow<Boolean> get() = compressState
 
     init {
-        // Seed from the list the caller already has on screen: opening a photo
-        // shows it immediately instead of waiting for a full-library DB query
-        // (the old empty-state was the reported black viewer with only back
-        // and more visible).
-        val seed = if (initialPhotos.isEmpty()) {
-            emptyList()
-        } else {
-            val byId = initialPhotos.associateBy { it.id }
-            photoIds.mapNotNull { byId[it] }
-        }
-        if (seed.isNotEmpty()) {
-            val start = session.startIndex.coerceIn(0, seed.lastIndex)
-            photos.value = seed
-            session.select(start)
-            index.value = start
-        }
-        loading.value = seed.isEmpty()
+        if (initialSeed.isNotEmpty()) session.select(index.value)
         viewModelScope.launch {
             try {
                 val loaded = Container.repository.photos(photoIds)

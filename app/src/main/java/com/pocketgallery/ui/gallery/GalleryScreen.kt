@@ -113,6 +113,7 @@ import coil.decode.VideoFrameDecoder
 import coil.request.ImageRequest
 import com.pocketgallery.R
 import com.pocketgallery.ui.common.DockMetrics
+import com.pocketgallery.ui.common.ReportScrollDirection
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.notifications.AppNotifications
@@ -150,6 +151,8 @@ fun GalleryScreen(
     enterSelectionTick: Long = 0L,
     /** Called on cancel (X or Back); lets Compress hand-pick return to Compress. */
     onSelectionCancelled: () -> Unit = {},
+    /** Forwarded scroll direction for the floating dock auto-hide policy. */
+    onScrollDirection: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
     vm: GalleryViewModel = viewModel(factory = VMFactory.of { GalleryViewModel(app) }),
 ) {
@@ -171,6 +174,7 @@ fun GalleryScreen(
     val needsWriteGrant by vm.needsWriteGrant.collectAsState()
     val pinch = remember { GridPinch() }
     val gridState = rememberLazyGridState()
+    ReportScrollDirection(gridState, onScrollDirection)
     val scope = rememberCoroutineScope()
     val pullState = rememberPullToSyncState()
     var fastScrollDragging by remember { mutableStateOf(false) }

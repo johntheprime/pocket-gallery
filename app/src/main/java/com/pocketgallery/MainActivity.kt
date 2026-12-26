@@ -91,6 +91,7 @@ import com.pocketgallery.data.settings.DockItemStyle
 import com.pocketgallery.data.settings.DockSettings
 import com.pocketgallery.notifications.AppNotifications
 import com.pocketgallery.ui.common.DockMetrics
+import com.pocketgallery.ui.common.dockVisibleAfterScroll
 import com.pocketgallery.ui.compress.CompressScreen
 import com.pocketgallery.ui.detail.DetailScreen
 import com.pocketgallery.ui.gallery.GalleryScreen
@@ -304,7 +305,13 @@ private fun MainTabs(app: android.app.Application, dockSettings: DockSettings) {
 
     val density = LocalDensity.current
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
-    val showDock = route is Route.Root && !selectionMode && !imeVisible
+    var dockHiddenByScroll by remember { mutableStateOf(false) }
+    // Switching tabs or entering a pushed screen always restores the dock.
+    LaunchedEffect(tab, route) { dockHiddenByScroll = false }
+    val onScrollDirection: (Int) -> Unit = { direction ->
+        dockHiddenByScroll = !dockVisibleAfterScroll(!dockHiddenByScroll, direction)
+    }
+    val showDock = route is Route.Root && !selectionMode && !imeVisible && !dockHiddenByScroll
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             when (route) {
@@ -336,10 +343,12 @@ private fun MainTabs(app: android.app.Application, dockSettings: DockSettings) {
                             },
                             jumpToLatestTick = jumpToLatestTick,
                             enterSelectionTick = enterSelectionTick,
+                            onScrollDirection = onScrollDirection,
                             modifier = Modifier.fillMaxSize(),
                         )
                         Tab.Compress -> CompressScreen(
                             app = app,
+                            onScrollDirection = onScrollDirection,
                             onChoosePhotos = {
                                 selectionFromCompress = true
                                 tab = Tab.Photos
@@ -365,7 +374,8 @@ private fun MainTabs(app: android.app.Application, dockSettings: DockSettings) {
                                     )
                                 },
                                 onBack = null,
-                                dockVisible = showDock,
+                                dockVisible = !imeVisible,
+                                onScrollDirection = onScrollDirection,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }

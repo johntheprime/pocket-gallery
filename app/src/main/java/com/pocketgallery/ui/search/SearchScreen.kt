@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -63,6 +64,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.ui.common.DockMetrics
+import com.pocketgallery.ui.common.ReportScrollDirection
 import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.gallery.PhotoCell
 import kotlin.math.roundToInt
@@ -80,6 +82,8 @@ fun SearchScreen(
     onOpenViewer: (photos: List<PhotoEntity>, startIndex: Int, query: String?) -> Unit,
     onBack: (() -> Unit)? = null,
     dockVisible: Boolean = true,
+    /** Forwarded scroll direction for the floating dock auto-hide policy. */
+    onScrollDirection: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
     vm: SearchViewModel = viewModel(factory = VMFactory.of { SearchViewModel(app) }),
 ) {
@@ -160,6 +164,7 @@ fun SearchScreen(
                         onRemove = vm::removeHistoryQuery,
                         onClearAll = vm::clearHistory,
                         indexing = indexing.active,
+                        onScrollDirection = onScrollDirection,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -185,6 +190,7 @@ fun SearchScreen(
                         columns = columns,
                         indexingActive = indexing.active,
                         query = query,
+                        onScrollDirection = onScrollDirection,
                         onOpen = { index ->
                             openingViewer = true
                             vm.recordQuery()
@@ -274,9 +280,12 @@ private fun SearchHistoryList(
     onRemove: (String) -> Unit,
     onClearAll: () -> Unit,
     indexing: Boolean,
+    onScrollDirection: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(modifier) {
+    val listState = rememberLazyListState()
+    ReportScrollDirection(listState, onScrollDirection)
+    LazyColumn(state = listState, modifier = modifier) {
         if (indexing) {
             item(key = "indexing") {
                 IndexingNotice(Modifier.padding(top = 10.dp))

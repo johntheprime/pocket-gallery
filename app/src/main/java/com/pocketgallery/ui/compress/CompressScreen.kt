@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
@@ -48,6 +49,7 @@ import com.pocketgallery.data.compress.OriginalsSummary
 import com.pocketgallery.ui.common.AppAlertDialog
 import com.pocketgallery.ui.common.DockMetrics
 import com.pocketgallery.ui.common.Format
+import com.pocketgallery.ui.common.ReportScrollDirection
 import com.pocketgallery.ui.common.SectionLabel
 import com.pocketgallery.ui.common.VMFactory
 import com.pocketgallery.ui.gallery.CompressEstimate
@@ -75,6 +77,8 @@ fun CompressScreen(
     onOpenPhotos: () -> Unit,
     onOpenOriginals: () -> Unit = {},
     onBack: (() -> Unit)? = null,
+    /** Forwarded scroll direction for the floating dock auto-hide policy. */
+    onScrollDirection: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
     vm: CompressViewModel = viewModel(factory = VMFactory.of { CompressViewModel(app) }),
 ) {
@@ -152,7 +156,10 @@ fun CompressScreen(
             )
         },
     ) { padding ->
+        val listState = rememberLazyListState()
+        ReportScrollDirection(listState, onScrollDirection)
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),

@@ -28,6 +28,14 @@
          can skip the per-photo confirmation. Requested with the media reads. -->
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
 
+    <!-- Optional one-time "All files access" special app access: MediaProvider
+         treats MANAGE_EXTERNAL_STORAGE holders as manager and allows direct
+         in-place overwrites of any media row with zero system UI (unlike
+         MANAGE_MEDIA, which only silences createWriteRequest's dialog and still
+         needs per-URI grants). Only offered when a batch probe finds direct
+         writes blocked; never required to use the app. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+
     <!-- Foreground service for long OCR / compress batches. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />

@@ -115,6 +115,7 @@ import com.pocketgallery.R
 import com.pocketgallery.ui.common.DockMetrics
 import com.pocketgallery.ui.common.ReportScrollDirection
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.media.AllFilesAccess
 import com.pocketgallery.data.media.MediaManageAccess
 import com.pocketgallery.notifications.AppNotifications
 import com.pocketgallery.ui.common.Format
@@ -164,6 +165,9 @@ fun GalleryScreen(
     val selectionDragHintEnabled by vm.selectionDragHintEnabled.collectAsState()
     val writeRequest by vm.writeRequest.collectAsState()
     val compressEstimate by vm.compressEstimate.collectAsState()
+    val allFilesConfirm by vm.allFilesConfirm.collectAsState()
+    val allFilesFallbackBatches by vm.allFilesFallbackBatches.collectAsState()
+    val allFilesSettingsRequest by vm.allFilesSettingsRequest.collectAsState()
     val compressProgress by vm.compressProgress.collectAsState()
     val ocrProgress by vm.ocrProgress.collectAsState()
     val embedProgress by vm.embedProgress.collectAsState()
@@ -279,6 +283,7 @@ fun GalleryScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                vm.onWriteAccessResume()
                 vm.refreshWriteGrantState()
                 vm.refreshObjectModel()
                 notificationsEnabled = AppNotifications.areEnabled(context)
@@ -853,6 +858,49 @@ fun GalleryScreen(
             onCancelEmbed = vm::cancelEmbedding,
             onCancelObject = vm::cancelObjectIndexing,
             onCancelCompress = vm::cancelCompression,
+        )
+    }
+
+    LaunchedEffect(allFilesSettingsRequest) {
+        if (!allFilesSettingsRequest) return@LaunchedEffect
+        vm.consumeAllFilesSettingsRequest()
+        AllFilesAccess.openSettings(context)
+    }
+
+    if (allFilesConfirm) {
+        AppAlertDialog(
+            onDismissRequest = { vm.onAllFilesDialogResult(false) },
+            title = { Text(stringResource(R.string.write_access_title)) },
+            text = {
+                if (allFilesFallbackBatches > 0) {
+                    Text(stringResource(R.string.write_access_fallback_message, allFilesFallbackBatches))
+                } else {
+                    Text(stringResource(R.string.write_access_all_files_message))
+                }
+            },
+            confirmButton = {
+                if (allFilesFallbackBatches > 0) {
+                    TextButton(onClick = vm::onAllFilesUseChunks) {
+                        Text(stringResource(R.string.write_access_use_chunks))
+                    }
+                } else {
+                    TextButton(onClick = { vm.onAllFilesDialogResult(true) }) {
+                        Text(stringResource(R.string.write_access_grant_all_files))
+                    }
+                }
+            },
+            dismissButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    if (allFilesFallbackBatches > 0) {
+                        TextButton(onClick = { vm.onAllFilesDialogResult(true) }) {
+                            Text(stringResource(R.string.write_access_grant_all_files))
+                        }
+                    }
+                    TextButton(onClick = { vm.onAllFilesDialogResult(false) }) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                }
+            },
         )
     }
 

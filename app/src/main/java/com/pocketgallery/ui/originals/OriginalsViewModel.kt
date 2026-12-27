@@ -10,6 +10,8 @@ import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.media.WriteRequests
 import com.pocketgallery.data.settings.GridDensity
 import com.pocketgallery.ui.common.Format
+import com.pocketgallery.ui.common.ManageMediaPolicy
+import com.pocketgallery.ui.common.WriteAccessPlan
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -51,6 +53,19 @@ class OriginalsViewModel(app: Application) : AndroidViewModel(app) {
     val writeRequest: StateFlow<PendingIntent?> = pendingWrite
     /** Remaining id chunks; each PendingIntent is created only when its turn starts. */
     private val pendingWriteChunks = ArrayDeque<List<Long>>()
+    /** True → ask the user to grant All-files-access once instead of chunk dialogs. */
+    private val allFilesConfirmState = MutableStateFlow(false)
+    val allFilesConfirm: StateFlow<Boolean> = allFilesConfirmState
+    /** > 0 → dialog offers per-batch consent for that many batches as an explicit choice. */
+    private val allFilesFallbackBatchesState = MutableStateFlow(0)
+    val allFilesFallbackBatches: StateFlow<Int> = allFilesFallbackBatchesState
+    /** One-shot: the screen opens All-files-access system settings. */
+    private val allFilesSettingsState = MutableStateFlow(false)
+    val allFilesSettingsRequest: StateFlow<Boolean> = allFilesSettingsState
+    /** True once this VM already offered the All-files-access settings trip. */
+    private var allFilesPrompted = false
+    /** True while the app is backgrounded at the All-files-access settings page. */
+    private var awaitingAllFilesReturn = false
 
     val gridColumns: StateFlow<Int> = repo.settings.gridColumns
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GridDensity.LEVELS.first())
@@ -120,7 +135,11 @@ class OriginalsViewModel(app: Application) : AndroidViewModel(app) {
         selection.value = if (all.all { it in selection.value }) emptySet() else all.toSet()
     }
 
-    /** Plan + get MediaStore write consent in chunks of at most 1000 URIs. */
+    /**
+     * Plan + route write access: write directly when a real `rw` probe passes;
+     * otherwise offer one All-files-access settings trip, then only an explicit
+     * per-batch consent choice if still not writable.
+     */
     fun requestRestore() {
         if (working.value != null) return
         val chosen = entries.value.filter { it.backupId in selection.value }
@@ -138,9 +157,71 @@ class OriginalsViewModel(app: Application) : AndroidViewModel(app) {
             todo = restorable.map { RestorePair(it.backupId, it.targetId!!) },
             skipped = skipped,
         )
+        routeWriteAccess()
+    }
+
+    /** Probes a small sample, then starts the restore the cheapest way possible. */
+    private fun routeWriteAccess() {
+        val plan = pendingRestore ?: return
+        if (working.value != null) return
+        viewModelScope.launch {
+            val targetIds = plan.todo.map { it.targetId }
+            val sample = repo.photos(targetIds).asSequence()
+                .filterNot { it.isVideo }
+                .take(WriteRequests.WRITE_PROBE_SAMPLE)
+                .toList()
+            val writable = sample.isNotEmpty() && sample.all { Container.compressor.canWrite(it) }
+            val current = pendingRestore ?: return@launch
+            when (ManageMediaPolicy.planWriteAccess(writable, allFilesPrompted)) {
+                WriteAccessPlan.DIRECT -> {
+                    pendingRestore = null
+                    startRestore(current)
+                }
+                WriteAccessPlan.GRANT_ALL_FILES -> {
+                    allFilesFallbackBatchesState.value = 0
+                    allFilesConfirmState.value = true
+                }
+                WriteAccessPlan.OFFER_CHUNKED_CONSENT -> {
+                    allFilesFallbackBatchesState.value =
+                        WriteRequests.chunks(current.todo.map { it.targetId }).size
+                    allFilesConfirmState.value = true
+                }
+            }
+        }
+    }
+
+    /** Result of the one-time All-files-access dialog. */
+    fun onAllFilesDialogResult(grant: Boolean) {
+        allFilesConfirmState.value = false
+        allFilesFallbackBatchesState.value = 0
+        if (!grant) {
+            pendingRestore = null
+            return
+        }
+        allFilesPrompted = true
+        awaitingAllFilesReturn = true
+        allFilesSettingsState.value = true
+    }
+
+    /** User explicitly picked per-batch system confirmation instead of All files access. */
+    fun onAllFilesUseChunks() {
+        allFilesConfirmState.value = false
+        allFilesFallbackBatchesState.value = 0
+        val plan = pendingRestore ?: return
         pendingWriteChunks.clear()
-        pendingWriteChunks.addAll(WriteRequests.chunks(restorable.map { it.targetId!! }))
+        pendingWriteChunks.addAll(WriteRequests.chunks(plan.todo.map { it.targetId }))
         launchNextWriteChunk()
+    }
+
+    fun consumeAllFilesSettingsRequest() {
+        allFilesSettingsState.value = false
+    }
+
+    /** Back from All-files settings: re-probe; writable → direct write, else offer choice. */
+    fun onWriteAccessResume() {
+        if (!awaitingAllFilesReturn) return
+        awaitingAllFilesReturn = false
+        routeWriteAccess()
     }
 
     /** Creates only the next chunk's PendingIntent — never pre-builds siblings. */

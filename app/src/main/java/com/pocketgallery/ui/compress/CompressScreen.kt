@@ -30,6 +30,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -40,12 +41,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketgallery.R
 import com.pocketgallery.data.compress.OriginalsSummary
+import com.pocketgallery.data.media.AllFilesAccess
 import com.pocketgallery.ui.common.AppAlertDialog
 import com.pocketgallery.ui.common.DockMetrics
 import com.pocketgallery.ui.common.Format
@@ -96,8 +101,12 @@ fun CompressScreen(
     val originals by vm.originals.collectAsState()
     val removeConfirm by vm.removeConfirm.collectAsState()
     val writeRequest by vm.writeRequest.collectAsState()
+    val allFilesConfirm by vm.allFilesConfirm.collectAsState()
+    val allFilesFallbackBatches by vm.allFilesFallbackBatches.collectAsState()
+    val allFilesSettingsRequest by vm.allFilesSettingsRequest.collectAsState()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     val writeLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
@@ -117,6 +126,58 @@ fun CompressScreen(
         val msg = message ?: return@LaunchedEffect
         snackbar.showSnackbar(context.resources.getString(msg.res, *msg.args.toTypedArray()))
         vm.consumeMessage()
+    }
+
+    // MANAGE_MEDIA settings have no result callback: re-probe on return.
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) vm.onWriteAccessResume()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(allFilesSettingsRequest) {
+        if (!allFilesSettingsRequest) return@LaunchedEffect
+        vm.consumeAllFilesSettingsRequest()
+        AllFilesAccess.openSettings(context)
+    }
+
+    if (allFilesConfirm) {
+        AppAlertDialog(
+            onDismissRequest = { vm.onAllFilesDialogResult(false) },
+            title = { Text(stringResource(R.string.write_access_title)) },
+            text = {
+                if (allFilesFallbackBatches > 0) {
+                    Text(stringResource(R.string.write_access_fallback_message, allFilesFallbackBatches))
+                } else {
+                    Text(stringResource(R.string.write_access_all_files_message))
+                }
+            },
+            confirmButton = {
+                if (allFilesFallbackBatches > 0) {
+                    TextButton(onClick = vm::onAllFilesUseChunks) {
+                        Text(stringResource(R.string.write_access_use_chunks))
+                    }
+                } else {
+                    TextButton(onClick = { vm.onAllFilesDialogResult(true) }) {
+                        Text(stringResource(R.string.write_access_grant_all_files))
+                    }
+                }
+            },
+            dismissButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    if (allFilesFallbackBatches > 0) {
+                        TextButton(onClick = { vm.onAllFilesDialogResult(true) }) {
+                            Text(stringResource(R.string.write_access_grant_all_files))
+                        }
+                    }
+                    TextButton(onClick = { vm.onAllFilesDialogResult(false) }) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                }
+            },
+        )
     }
 
     val candidates = state.candidates

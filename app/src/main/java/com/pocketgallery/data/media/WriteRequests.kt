@@ -21,6 +21,13 @@ package com.pocketgallery.data.media
 object WriteRequests {
     const val MAX_URIS_PER_REQUEST = 1000
 
+    /**
+     * Photos probed with a real `rw` open before a batch write decides between
+     * writing directly, offering the one-time MANAGE_MEDIA grant, or chunked
+     * system consent. 50 binder calls are fast even for a 27k-photo batch.
+     */
+    const val WRITE_PROBE_SAMPLE = 50
+
     fun <T> chunks(items: List<T>, size: Int = MAX_URIS_PER_REQUEST): List<List<T>> {
         require(size > 0) { "Chunk size must be positive" }
         return if (items.isEmpty()) emptyList() else items.chunked(size)

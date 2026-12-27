@@ -49,6 +49,11 @@
     <string name="selection_write_denied">Write access was not granted; compression cancelled</string>
     <string name="selection_write_failed">Could not request write access: %1$s</string>
     <string name="manage_media_grant">Grant</string>
+    <string name="write_access_title">Write access needed</string>
+    <string name="write_access_all_files_message">Writing a batch in place needs direct access to media files. Enable “All files access” for PocketGallery once in system settings to run whole batches with zero system confirmation popups; it continues automatically when you return. Cancel aborts this operation.</string>
+    <string name="write_access_grant_all_files">Open settings</string>
+    <string name="write_access_fallback_message">“All files access” is still not enabled. Continuing requires %1$d separate system confirmation batches (auto-approved if media management is granted). You can also open settings again to enable it.</string>
+    <string name="write_access_use_chunks">Confirm per batch</string>
     <string name="video_badge">Video</string>
 
     <!-- Viewer / detail -->

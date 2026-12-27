@@ -21,7 +21,7 @@ gesture clears them.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
 Gesture behavior requires on-device confirmation after release install.
 
-**Commit.** `PENDING`
+**Commit.** `5c3d422`
 
 ---
 

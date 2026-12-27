@@ -1214,6 +1214,12 @@ private fun ViewerPage(
         .pointerInput(photo.id) {
             detectTapGestures(
                 onTap = { onTap() },
+                // The selection pointerInput above owns long-press OCR
+                // selection. Giving detectTapGestures a no-op long-press
+                // handler consumes the release instead of reporting it as a
+                // tap, so selecting a word without dragging no longer clears
+                // the brand-new selection.
+                onLongPress = {},
                 onDoubleTap = {
                     scale = ViewerZoom.nextDoubleTap(scale)
                     if (scale <= ViewerZoom.MIN) offset = Offset.Zero

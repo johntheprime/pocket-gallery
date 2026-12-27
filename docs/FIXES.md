@@ -1,3 +1,30 @@
+## B71 — Small OCR selections were discarded right after selecting (1.33.6 / 192)
+
+**Symptom.** After long-pressing to select a small OCR text portion (often a
+single word with little or no dragging), lifting the finger could immediately
+clear the selection before the user chose Copy or adjusted the handles.
+
+**Root cause.** `ViewerPage` layers `detectTapGestures` (with only `onTap` /
+`onDoubleTap`) beside the OCR selection pointer handler. Without an
+`onLongPress` callback, Compose's tap detector has no long-press phase and
+treats the release as a tap whenever no consumed drag move arrives; the
+selection handler only consumed moves while dragging, so a stationary hold
+(common for small selections) released as an unconsumed up and fired `onTap`,
+which called `clearOcrSelection()`.
+
+**Fix.** Pass a no-op `onLongPress` to `detectTapGestures` in `ViewerPage` so
+long-press gestures consume their own release instead of producing a tap; the
+existing OCR selection pointer handler continues to own word picking and drag
+extension. Selections now remain until Copy, a later tap/Back, or another
+gesture clears them.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug` — BUILD SUCCESSFUL.
+Gesture behavior requires on-device confirmation after release install.
+
+**Commit.** `PENDING`
+
+---
+
 ## B70 — Large compress batches chained system consent windows into an endless loop (1.33.5 / 191)
 
 **Symptom.** After B69 (chunked `createWriteRequest`), confirming a compress

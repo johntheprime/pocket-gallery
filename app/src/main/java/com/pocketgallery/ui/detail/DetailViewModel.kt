@@ -506,17 +506,19 @@ class DetailViewModel(
         pendingWriteOp = PendingWriteOp.COMPRESS
         pendingRestore = null
         viewModelScope.launch {
+            // Probe first: owned photos and MANAGE_MEDIA devices write directly,
+            // with no system dialog at all.
+            if (Container.compressor.canWrite(current)) {
+                doCompress(current)
+                return@launch
+            }
             try {
                 pendingWrite.value = Container.repository.prepareWrite(current.id)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (Container.compressor.canWrite(current)) {
-                    doCompress(current)
-                } else {
-                    message.value = R.string.selection_write_failed to listOf(e.message ?: "?")
-                    token.value += 1
-                }
+                message.value = R.string.selection_write_failed to listOf(e.message ?: "?")
+                token.value += 1
             }
         }
     }
@@ -589,6 +591,10 @@ class DetailViewModel(
                 pendingWriteOp = PendingWriteOp.COMPRESS
                 return@launch
             }
+            if (Container.compressor.canWrite(target)) {
+                doRestore(backupId, targetId)
+                return@launch
+            }
             try {
                 pendingWrite.value = Container.repository.prepareWrite(targetId)
             } catch (e: CancellationException) {
@@ -598,12 +604,8 @@ class DetailViewModel(
             } catch (e: Exception) {
                 pendingRestore = null
                 pendingWriteOp = PendingWriteOp.COMPRESS
-                if (Container.compressor.canWrite(target)) {
-                    doRestore(backupId, targetId)
-                } else {
-                    message.value = R.string.selection_write_failed to listOf(e.message ?: "?")
-                    token.value += 1
-                }
+                message.value = R.string.selection_write_failed to listOf(e.message ?: "?")
+                token.value += 1
             }
         }
     }

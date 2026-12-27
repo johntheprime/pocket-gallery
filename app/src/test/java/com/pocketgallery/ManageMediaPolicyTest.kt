@@ -1,6 +1,7 @@
 package com.pocketgallery
 
 import com.pocketgallery.ui.common.ManageMediaPolicy
+import com.pocketgallery.ui.common.WriteAccessPlan
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -38,6 +39,31 @@ class ManageMediaPolicyTest {
                 locationGranted = true,
                 canWrite = true,
             ),
+        )
+    }
+
+    @Test
+    fun `batch write access prefers direct writes, then one all-files trip, then explicit chunk choice`() {
+        // A passing rw probe always wins — no system UI at all.
+        assertEquals(
+            WriteAccessPlan.DIRECT,
+            ManageMediaPolicy.planWriteAccess(sampleWritable = true, allFilesPrompted = false),
+        )
+        assertEquals(
+            WriteAccessPlan.DIRECT,
+            ManageMediaPolicy.planWriteAccess(sampleWritable = true, allFilesPrompted = true),
+        )
+        // First failure offers the one-time All-files-access settings trip instead
+        // of N sequential chunk dialogs.
+        assertEquals(
+            WriteAccessPlan.GRANT_ALL_FILES,
+            ManageMediaPolicy.planWriteAccess(sampleWritable = false, allFilesPrompted = false),
+        )
+        // After the trip still not writable → OFFER chunks explicitly (never
+        // auto-launch N chunk dialogs without the user's explicit choice).
+        assertEquals(
+            WriteAccessPlan.OFFER_CHUNKED_CONSENT,
+            ManageMediaPolicy.planWriteAccess(sampleWritable = false, allFilesPrompted = true),
         )
     }
 

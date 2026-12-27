@@ -25,6 +25,7 @@ import com.pocketgallery.embedding.isEmbeddingWorkRunning
 import com.pocketgallery.ocr.OcrScanWorker
 import com.pocketgallery.ui.common.Format
 import com.pocketgallery.ui.common.ManageMediaPolicy
+import com.pocketgallery.ui.common.WriteAccessPlan
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -76,6 +77,19 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     private var pendingCompressIds: List<Long> = emptyList()
     /** Remaining id chunks; each PendingIntent is created only when its turn starts. */
     private val pendingWriteChunks = ArrayDeque<List<Long>>()
+    /** True → ask the user to grant All-files-access once instead of chunk dialogs. */
+    private val allFilesConfirmState = MutableStateFlow(false)
+    val allFilesConfirm: StateFlow<Boolean> = allFilesConfirmState
+    /** > 0 → dialog offers per-batch consent for that many batches as an explicit choice. */
+    private val allFilesFallbackBatchesState = MutableStateFlow(0)
+    val allFilesFallbackBatches: StateFlow<Int> = allFilesFallbackBatchesState
+    /** One-shot: the screen opens All-files-access system settings. */
+    private val allFilesSettingsState = MutableStateFlow(false)
+    val allFilesSettingsRequest: StateFlow<Boolean> = allFilesSettingsState
+    /** True once this VM already offered the All-files-access settings trip. */
+    private var allFilesPrompted = false
+    /** True while the app is backgrounded at the All-files-access settings page. */
+    private var awaitingAllFilesReturn = false
 
     /** Non-null → show the compress estimate confirmation. */
     private val pendingCompress = MutableStateFlow<CompressEstimate?>(null)
@@ -589,7 +603,9 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun updateWriteGrantState(images: List<PhotoEntity>) {
         // Probe real write access too: some ROMs claim MANAGE_MEDIA is granted
         // and still show the per-photo "allow modify" dialog on every overwrite.
-        val writable = images.isNotEmpty() && images.all { Container.compressor.canWrite(it) }
+        // A sample is enough — probing 27k rows one by one would stall the estimate.
+        val sample = images.take(WriteRequests.WRITE_PROBE_SAMPLE)
+        val writable = sample.isNotEmpty() && sample.all { Container.compressor.canWrite(it) }
         needsWriteGrantState.value = ManageMediaPolicy.shouldOfferOneTimeGrant(
             manageMediaGranted = MediaManageAccess.isGranted(getApplication()),
             locationGranted = MediaManageAccess.hasLocationAccess(getApplication()),
@@ -597,15 +613,77 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    /** User accepted the estimate → get write consent chunk by chunk (max 1000 URIs each). */
+    /**
+     * User accepted the estimate → route write access: write directly when a
+     * real `rw` probe passes; otherwise offer one All-files-access settings trip,
+     * then only an explicit per-batch consent choice if still not writable.
+     */
     fun confirmCompressSelection() {
         pendingCompress.value = null
         needsWriteGrantState.value = false
+        if (pendingCompressIds.isEmpty()) return
+        routeCompressWriteAccess()
+    }
+
+    /** Probes a small sample, then starts the batch the cheapest way possible. */
+    private fun routeCompressWriteAccess() {
         val ids = pendingCompressIds
         if (ids.isEmpty()) return
+        viewModelScope.launch {
+            val sample = repo.photos(ids).asSequence()
+                .filterNot { it.isVideo }
+                .take(WriteRequests.WRITE_PROBE_SAMPLE)
+                .toList()
+            val writable = sample.isNotEmpty() && sample.all { Container.compressor.canWrite(it) }
+            when (ManageMediaPolicy.planWriteAccess(writable, allFilesPrompted)) {
+                WriteAccessPlan.DIRECT -> {
+                    pendingCompressIds = emptyList()
+                    startCompression(ids)
+                }
+                WriteAccessPlan.GRANT_ALL_FILES -> {
+                    allFilesFallbackBatchesState.value = 0
+                    allFilesConfirmState.value = true
+                }
+                WriteAccessPlan.OFFER_CHUNKED_CONSENT -> {
+                    allFilesFallbackBatchesState.value = WriteRequests.chunks(ids).size
+                    allFilesConfirmState.value = true
+                }
+            }
+        }
+    }
+
+    /** Result of the one-time All-files-access dialog. */
+    fun onAllFilesDialogResult(grant: Boolean) {
+        allFilesConfirmState.value = false
+        allFilesFallbackBatchesState.value = 0
+        if (!grant) {
+            pendingCompressIds = emptyList()
+            return
+        }
+        allFilesPrompted = true
+        awaitingAllFilesReturn = true
+        allFilesSettingsState.value = true
+    }
+
+    /** User explicitly picked per-batch system confirmation instead of All files access. */
+    fun onAllFilesUseChunks() {
+        allFilesConfirmState.value = false
+        allFilesFallbackBatchesState.value = 0
+        if (pendingCompressIds.isEmpty()) return
         pendingWriteChunks.clear()
-        pendingWriteChunks.addAll(WriteRequests.chunks(ids))
+        pendingWriteChunks.addAll(WriteRequests.chunks(pendingCompressIds))
         launchNextWriteChunk()
+    }
+
+    fun consumeAllFilesSettingsRequest() {
+        allFilesSettingsState.value = false
+    }
+
+    /** Back from All-files settings: re-probe; writable → direct write, else offer choice. */
+    fun onWriteAccessResume() {
+        if (!awaitingAllFilesReturn) return
+        awaitingAllFilesReturn = false
+        routeCompressWriteAccess()
     }
 
     /** Creates only the next chunk's PendingIntent — never pre-builds siblings. */
@@ -630,6 +708,8 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     fun cancelCompressSelection() {
         pendingCompress.value = null
         needsWriteGrantState.value = false
+        allFilesConfirmState.value = false
+        allFilesFallbackBatchesState.value = 0
         pendingCompressIds = emptyList()
         pendingWriteChunks.clear()
     }

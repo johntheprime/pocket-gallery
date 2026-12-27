@@ -1,3 +1,59 @@
+## B70 — Large compress batches chained system consent windows into an endless loop (1.33.5 / 191)
+
+**Symptom.** After B69 (chunked `createWriteRequest`), confirming a compress
+request for 10,000+ photos launched one `PermissionActivity` per 1,000-URI chunk
+back-to-back — causing endless window flicker/activity churn and MIUI background
+launch notifications. Trying to "fix" it by sending users to the MANAGE_MEDIA
+settings page and then writing directly also failed: even with `MANAGE_MEDIA`
+uid+package appops `allow` and `ACCESS_MEDIA_LOCATION` granted, direct overwrites
+of non-owned photos still threw `RecoverableSecurityException`.
+
+**Root cause (verified against AOSP `MediaProvider` `MIUI 14` and on
+device).** On Android 13 `MANAGE_MEDIA` is only checked by `PermissionActivity`
+to skip the consent dialog (`shouldShowActionDialog` also needs
+`ACCESS_MEDIA_LOCATION`) and then call `grantUriPermission` per URI. Direct
+`openFileDescriptor` / `openOutputStream` on a non-owned row does **not** check
+`MANAGE_MEDIA` — it only succeeds for the owner package, holders of
+`MANAGE_EXTERNAL_STORAGE` (`isCallingPackageManager`), `WRITE_MEDIA_IMAGES`
+app-op holders (not user-toggleable in settings), or URIs with an active grant.
+Therefore:
+- Chunked `createWriteRequest` necessarily needs `ceil(N / chunk)` separate
+  `PermissionActivity` launches and URI grants expire on reboot — wrong model
+  for 10k–27k photo batches.
+- Sending users to `ACTION_REQUEST_MANAGE_MEDIA` cannot make direct writes work.
+
+**Fix.**
+- Added `MANAGE_EXTERNAL_STORAGE` to `AndroidManifest.xml` and `AllFilesAccess`
+  (`data/media/AllFilesAccess.kt`): `isGranted` (`Environment.isExternalStorageManager()`)
+  and `openSettings` (`ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION` with
+  package URI, fallback global list / app details).
+- `ManageMediaPolicy.planWriteAccess(sampleWritable, allFilesPrompted)` (pure,
+  unit-tested in `ManageMediaPolicyTest`) maps to:
+  - `DIRECT` → probe passes: compress immediately with **zero** system UI;
+  - `GRANT_ALL_FILES` → first failure: one dialog offering to open All-files-access
+    settings (`去开启`) or cancel (`取消`, aborts cleanly);
+  - `OFFER_CHUNKED_CONSENT` → returned from settings and still not writable: dialog
+    shows exact batch count (`%1$d` batches of ≤1,000 URIs) with **three explicit
+    choices**: `逐批确认` (`onAllFilesUseChunks` — only path that starts chunks),
+    `去开启` (retry settings), `取消` (abort). Never auto-chains chunks.
+- Compress tab, Photos selection compress, and Originals restore probe up to
+  `WriteRequests.WRITE_PROBE_SAMPLE` (50) non-video photos with a real `rw` open
+  (`Compressor.canWrite`); `ON_RESUME` while `awaitingAllFilesReturn` re-runs the
+  router automatically.
+- Detail compress/restore also probes `canWrite` first and writes directly when
+  possible (skipping `createWriteRequest` for owned / writable items).
+- `GalleryViewModel.updateWriteGrantState` probes the 50-item sample instead of
+  every selected image so the estimate dialog doesn't stall on huge selections.
+- Strings synced in all four locales; version bumped to `1.33.5` (`versionCode` 191).
+- Device verification (Xiaomi MIUI Android 13): with `MANAGE_MEDIA` allowed but
+  `MANAGE_EXTERNAL_STORAGE` default, the dialog offered All-files settings; after
+  one UI toggle there and Back, all 6 test non-owned photos compressed directly
+  (~97–102 KB each, 0 `PermissionActivity` launches). A 20,024-photo hub batch
+  then went straight to `正在压缩 N / 20,024` in `MainActivity` with 0 system
+  activity launches and was cancelled cleanly with 0 leftover notifications.
+
+---
+
 ## B69 — Batch compress failed with "edit permission not granted" despite settings / single photo working (1.33.4 / 190)
 
 **Symptom.** Compressing from Compress (or a large gallery selection / batch

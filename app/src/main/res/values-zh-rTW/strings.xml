@@ -49,6 +49,11 @@
     <string name="selection_write_denied">未授予修改權限，已取消壓縮</string>
     <string name="selection_write_failed">無法請求修改權限：%1$s</string>
     <string name="manage_media_grant">去授予</string>
+    <string name="write_access_title">需要寫入權限</string>
+    <string name="write_access_all_files_message">整批原地寫入需要直接修改系統相簿檔案。在系統「所有檔案存取」設定中為 PocketGallery 開啟一次，即可整批處理不再彈出任何系統確認；返回後會自動繼續。取消則中止本次操作。</string>
+    <string name="write_access_grant_all_files">去開啟</string>
+    <string name="write_access_fallback_message">仍未開啟「所有檔案存取」。若繼續，系統將分 %1$d 批請求寫入確認（已授予媒體管理權限時會自動通過）；你也可以重新去開啟。</string>
+    <string name="write_access_use_chunks">逐批確認</string>
     <string name="video_badge">影片</string>
 
     <!-- Viewer / detail -->

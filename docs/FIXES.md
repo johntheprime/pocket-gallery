@@ -51,7 +51,7 @@ PP-OCRv6 tiny pipeline 0.17–0.25 s; full engine calls including image decode
 ~9–13× depending on screenshot density). XNNPACK/quantization measurements are
 recorded in the session notes above.
 
-**Commit.** `PENDING`
+**Commit.** `6c9c86a`
 
 ---
 

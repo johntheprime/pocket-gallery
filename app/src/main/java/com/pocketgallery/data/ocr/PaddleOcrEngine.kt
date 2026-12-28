@@ -38,6 +38,8 @@ class PaddleOcrEngine(context: Context) : OcrEngine {
         val det: OrtSession,
         val rec: OrtSession,
         val dictionary: List<String>,
+        /** Fixed first input dimension of the recognition model, or null when dynamic. */
+        val recBatchLimit: Int,
     )
 
     private val lock = Any()
@@ -126,44 +128,18 @@ class PaddleOcrEngine(context: Context) : OcrEngine {
         val displayScaleY = if (displayHeight > 0) displayHeight.toFloat() / bitmapHeight else 1f
         val displayW = if (displayWidth > 0) displayWidth else bitmapWidth
         val displayH = if (displayHeight > 0) displayHeight else bitmapHeight
-        val items = ArrayList<MiuiOcrItem>()
-        for (box in detBoxes) {
-            // Timeout/cancel must stop between recognition boxes instead of
-            // running hundreds of native calls after the worker gave up.
-            context.ensureActive()
-            val decodedText = try {
-                val left = (box.left * detToBitmapX).coerceIn(0f, (bitmapWidth - 1).toFloat())
-                val top = (box.top * detToBitmapY).coerceIn(0f, (bitmapHeight - 1).toFloat())
-                val right = (box.right * detToBitmapX).coerceIn(left + 1f, bitmapWidth.toFloat())
-                val bottom = (box.bottom * detToBitmapY).coerceIn(top + 1f, bitmapHeight.toFloat())
-                val cropLeft = floor(left).toInt().coerceIn(0, bitmapWidth - 1)
-                val cropTop = floor(top).toInt().coerceIn(0, bitmapHeight - 1)
-                val cropRight = ceil(right).toInt().coerceIn(cropLeft + 1, bitmapWidth)
-                val cropBottom = ceil(bottom).toInt().coerceIn(cropTop + 1, bitmapHeight)
-                if (cropRight - cropLeft < 2 || cropBottom - cropTop < 2) continue
 
-                val recInput = PaddlePreprocessor.recTensor(
-                    pixels,
-                    bitmapWidth,
-                    bitmapHeight,
-                    cropLeft,
-                    cropTop,
-                    cropRight,
-                    cropBottom,
-                )
-                runRecognition(active, env, recInput)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // One degenerate crop must never fail (and discard) the whole photo.
-                continue
-            }
-            val text = decodedText.text
-            if (text.isEmpty()) continue
+        val candidates = ArrayList<RecCandidate>()
+        for (box in detBoxes) {
             val left = (box.left * detToBitmapX).coerceIn(0f, (bitmapWidth - 1).toFloat())
             val top = (box.top * detToBitmapY).coerceIn(0f, (bitmapHeight - 1).toFloat())
             val right = (box.right * detToBitmapX).coerceIn(left + 1f, bitmapWidth.toFloat())
             val bottom = (box.bottom * detToBitmapY).coerceIn(top + 1f, bitmapHeight.toFloat())
+            val cropLeft = floor(left).toInt().coerceIn(0, bitmapWidth - 1)
+            val cropTop = floor(top).toInt().coerceIn(0, bitmapHeight - 1)
+            val cropRight = ceil(right).toInt().coerceIn(cropLeft + 1, bitmapWidth)
+            val cropBottom = ceil(bottom).toInt().coerceIn(cropTop + 1, bitmapHeight)
+            if (cropRight - cropLeft < 2 || cropBottom - cropTop < 2) continue
             val displayBox = OcrBox(
                 left = (left * displayScaleX).roundToInt().coerceIn(0, displayW),
                 top = (top * displayScaleY).roundToInt().coerceIn(0, displayH),
@@ -171,31 +147,155 @@ class PaddleOcrEngine(context: Context) : OcrEngine {
                 bottom = (bottom * displayScaleY).roundToInt().coerceIn(0, displayH),
             )
             if (displayBox.right <= displayBox.left || displayBox.bottom <= displayBox.top) continue
-            items.add(MiuiOcrItem(text, decodedText.confidence, displayBox))
+            val cropWidth = PaddlePreprocessor.recInputWidth(
+                cropRight - cropLeft,
+                cropBottom - cropTop,
+            )
+            candidates.add(
+                RecCandidate(
+                    PaddlePreprocessor.RecCrop(
+                        cropLeft,
+                        cropTop,
+                        cropRight,
+                        cropBottom,
+                        cropWidth,
+                    ),
+                    displayBox,
+                ),
+            )
+        }
+
+        val decoded = arrayOfNulls<PaddleOcrCtc.Result>(candidates.size)
+        // Group similar crop widths together so one batch needs little right-padding.
+        val order = candidates.indices.sortedBy { candidates[it].crop.width }
+        val scratch = RecScratch()
+        val batchLimit = REC_BATCH_SIZE.coerceAtMost(active.recBatchLimit)
+        var position = 0
+        while (position < order.size) {
+            // Timeout/cancel must stop between batches instead of running
+            // hundreds of native calls after the worker gave up.
+            context.ensureActive()
+            var end = minOf(order.size, position + batchLimit)
+            val classCount = active.dictionary.size + 2
+            while (end - position > 1) {
+                val widest = candidates[order[end - 1]].crop.width
+                val estimatedSteps = (widest + 15) / 8
+                val estimatedFloats = (end - position).toLong() * estimatedSteps * classCount
+                if (estimatedFloats <= MAX_REC_BATCH_FLOATS) break
+                end--
+            }
+            val batchIndices = order.subList(position, end)
+            position = end
+            val crops = batchIndices.map { candidates[it].crop }
+            val batch = PaddlePreprocessor.recBatchTensor(
+                pixels,
+                bitmapWidth,
+                bitmapHeight,
+                crops,
+            )
+            val batchResults = try {
+                runRecognitionBatch(active, env, batch, scratch)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // One degenerate crop must never fail (and discard) the whole photo:
+                // retry this small batch one crop at a time.
+                crops.map { crop ->
+                    try {
+                        val single = PaddlePreprocessor.recBatchTensor(
+                            pixels,
+                            bitmapWidth,
+                            bitmapHeight,
+                            listOf(crop),
+                        )
+                        runRecognitionBatch(active, env, single, scratch).first()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+            }
+            for (local in batchIndices.indices) {
+                decoded[batchIndices[local]] = batchResults.getOrNull(local)
+            }
+        }
+
+        val items = ArrayList<MiuiOcrItem>()
+        for (index in candidates.indices) {
+            val result = decoded[index] ?: continue
+            val text = result.text
+            if (text.isEmpty()) continue
+            items.add(MiuiOcrItem(text, result.confidence, candidates[index].displayBox))
         }
         return OcrResult(MiuiLineBuilder.build(items))
     }
 
-    private fun runRecognition(
+    private data class RecCandidate(
+        val crop: PaddlePreprocessor.RecCrop,
+        val displayBox: OcrBox,
+    )
+
+    private class RecScratch {
+        var values: FloatArray = FloatArray(0)
+
+        fun ensure(size: Int): FloatArray {
+            if (values.size < size) values = FloatArray(size)
+            return values
+        }
+    }
+
+    private fun runRecognitionBatch(
         active: Sessions,
         env: OrtEnvironment,
-        recInput: PaddlePreprocessor.RecInput,
-    ): PaddleOcrCtc.Result {
+        batch: PaddlePreprocessor.RecBatch,
+        scratch: RecScratch,
+    ): List<PaddleOcrCtc.Result?> {
+        val count = batch.data.size / (3 * PaddlePreprocessor.REC_HEIGHT * batch.width)
         OnnxTensor.createTensor(
             env,
-            FloatBuffer.wrap(recInput.data),
-            longArrayOf(1, 3, PaddlePreprocessor.REC_HEIGHT.toLong(), recInput.width.toLong()),
+            FloatBuffer.wrap(batch.data),
+            longArrayOf(
+                count.toLong(),
+                3,
+                PaddlePreprocessor.REC_HEIGHT.toLong(),
+                batch.width.toLong(),
+            ),
         ).use { input ->
             active.rec.run(mapOf(active.rec.inputNames.first() to input)).use { result ->
                 val output = result[0] as? OnnxTensor
                     ?: throw IOException("unexpected recognition output type")
                 val shape = output.info.shape
+                val batchSize = shape?.getOrNull(0)?.takeIf { it > 0 }?.toInt() ?: count
                 val classes = shape?.getOrNull(2)?.takeIf { it > 0 }?.toInt()
                     ?: (active.dictionary.size + 2)
                 val buffer = output.floatBuffer
                 val timeSteps = shape?.getOrNull(1)?.takeIf { it > 0 }?.toInt()
-                    ?: (buffer.limit() / classes)
-                return PaddleOcrCtc.decode(buffer, timeSteps, classes, active.dictionary)
+                    ?: (buffer.limit() / (batchSize * classes))
+                val needed = batchSize * timeSteps * classes
+                if (buffer.limit() < needed) {
+                    throw IOException("unexpected recognition output size")
+                }
+                val values = scratch.ensure(needed)
+                buffer.rewind()
+                buffer.get(values, 0, needed)
+                val results = ArrayList<PaddleOcrCtc.Result?>(batchSize)
+                for (b in 0 until batchSize) {
+                    results.add(
+                        try {
+                            PaddleOcrCtc.decode(
+                                values,
+                                b * timeSteps * classes,
+                                timeSteps,
+                                classes,
+                                active.dictionary,
+                            )
+                        } catch (_: Exception) {
+                            null
+                        },
+                    )
+                }
+                return results
             }
         }
     }
@@ -208,7 +308,11 @@ class PaddleOcrEngine(context: Context) : OcrEngine {
             val bundle = PaddleModelStore.loadBundle(appContext)
             val options = OrtSession.SessionOptions().apply {
                 try {
-                    setIntraOpNumThreads(2)
+                    // Half the cores (capped at four) keeps OCR on the fast cores
+                    // without spreading one photo across little cores. The
+                    // pipeline still runs two independent sessions in parallel.
+                    val cores = Runtime.getRuntime().availableProcessors()
+                    setIntraOpNumThreads((cores / 2).coerceIn(2, 4))
                     setInterOpNumThreads(1)
                 } catch (_: Throwable) {
                 }
@@ -217,7 +321,14 @@ class PaddleOcrEngine(context: Context) : OcrEngine {
             try {
                 det = env.createSession(bundle.det, options)
                 val rec = env.createSession(bundle.rec, options)
-                val created = Sessions(det, rec, bundle.dictionary)
+                val recInput = rec.inputInfo.values.firstOrNull()?.info as? TensorInfo
+                val fixedBatch = recInput?.shape?.getOrNull(0)?.takeIf { it > 0 }?.toInt()
+                val created = Sessions(
+                    det = det,
+                    rec = rec,
+                    dictionary = bundle.dictionary,
+                    recBatchLimit = fixedBatch ?: Int.MAX_VALUE,
+                )
                 sessions = created
                 return created
             } catch (e: Exception) {
@@ -243,5 +354,9 @@ class PaddleOcrEngine(context: Context) : OcrEngine {
     companion object {
         /** Keep screenshots full-resolution but cap huge camera photos in memory. */
         private const val MAX_DECODE_SIDE = 2400
+        /** Recognition crops per model call (PaddleOCR's default rec_batch_num is 6). */
+        private const val REC_BATCH_SIZE = 4
+        /** Upper bound for one recognition output scratch buffer (~48 MB). */
+        private const val MAX_REC_BATCH_FLOATS = 12_000_000L
     }
 }

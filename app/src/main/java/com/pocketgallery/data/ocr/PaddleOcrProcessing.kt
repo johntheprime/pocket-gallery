@@ -31,6 +31,18 @@ object PaddlePreprocessor {
 
     data class RecInput(val data: FloatArray, val width: Int)
 
+    /** One recognition crop, expressed in source-pixel coordinates. */
+    data class RecCrop(
+        val left: Int,
+        val top: Int,
+        val right: Int,
+        val bottom: Int,
+        val width: Int,
+    )
+
+    /** A recognition batch: [count, 3, 48, width], with unused width zero-padded per crop. */
+    data class RecBatch(val data: FloatArray, val width: Int)
+
     fun detTargetSize(srcWidth: Int, srcHeight: Int, maxSide: Int = DET_MAX_SIDE): Size {
         require(srcWidth > 0 && srcHeight > 0) { "Invalid image size ${srcWidth}x$srcHeight" }
         require(maxSide >= 32) { "maxSide too small: $maxSide" }
@@ -111,44 +123,84 @@ object PaddlePreprocessor {
         val t = top.coerceIn(0, srcHeight - 1)
         val r = right.coerceIn(l + 1, srcWidth)
         val b = bottom.coerceIn(t + 1, srcHeight)
-        val boxWidth = r - l
-        val boxHeight = b - t
-        val outWidth = recInputWidth(boxWidth, boxHeight)
-        val plane = REC_HEIGHT * outWidth
-        val out = FloatArray(3 * plane)
-        val scaleX = boxWidth.toFloat() / outWidth
-        val scaleY = boxHeight.toFloat() / REC_HEIGHT
-        var dst = 0
-        for (y in 0 until REC_HEIGHT) {
-            val sy = (t + (y + 0.5f) * scaleY - 0.5f)
-                .coerceIn(t.toFloat(), (b - 1).toFloat())
-            val y0 = floor(sy).toInt().coerceIn(t, b - 1)
-            val y1 = (y0 + 1).coerceAtMost(b - 1)
-            val fy = sy - y0
-            for (x in 0 until outWidth) {
-                val sx = (l + (x + 0.5f) * scaleX - 0.5f)
-                    .coerceIn(l.toFloat(), (r - 1).toFloat())
-                val x0 = floor(sx).toInt().coerceIn(l, r - 1)
-                val x1 = (x0 + 1).coerceAtMost(r - 1)
-                val fx = sx - x0
-                val p00 = pixels[y0 * srcWidth + x0]
-                val p10 = pixels[y0 * srcWidth + x1]
-                val p01 = pixels[y1 * srcWidth + x0]
-                val p11 = pixels[y1 * srcWidth + x1]
-                val w00 = (1f - fx) * (1f - fy)
-                val w10 = fx * (1f - fy)
-                val w01 = (1f - fx) * fy
-                val w11 = fx * fy
-                val rr = interpolate(p00, p10, p01, p11, 16, w00, w10, w01, w11)
-                val gg = interpolate(p00, p10, p01, p11, 8, w00, w10, w01, w11)
-                val bb = interpolate(p00, p10, p01, p11, 0, w00, w10, w01, w11)
-                out[dst] = (rr / 255f - 0.5f) / 0.5f
-                out[plane + dst] = (gg / 255f - 0.5f) / 0.5f
-                out[2 * plane + dst] = (bb / 255f - 0.5f) / 0.5f
-                dst++
+        val outWidth = recInputWidth(r - l, b - t)
+        val batch = recBatchTensor(
+            pixels,
+            srcWidth,
+            srcHeight,
+            listOf(RecCrop(l, t, r, b, outWidth)),
+        )
+        return RecInput(batch.data, outWidth)
+    }
+
+    /**
+     * RGB NCHW batch for recognition: every crop is resized to its own width
+     * and height 48, then right-padded with zeros to the widest crop so a whole
+     * group runs in one model call (the same padding PaddleOCR's batch
+     * recognizer uses).
+     */
+    fun recBatchTensor(
+        pixels: IntArray,
+        srcWidth: Int,
+        srcHeight: Int,
+        crops: List<RecCrop>,
+    ): RecBatch {
+        require(srcWidth > 0 && srcHeight > 0)
+        require(pixels.size >= srcWidth * srcHeight)
+        require(crops.isNotEmpty())
+        var batchWidth = 0
+        for (crop in crops) {
+            require(crop.width > 0) { "Invalid recognition crop width ${crop.width}" }
+            if (crop.width > batchWidth) batchWidth = crop.width
+        }
+        val plane = REC_HEIGHT * batchWidth
+        val sampleSize = 3 * plane
+        val out = FloatArray(crops.size * sampleSize)
+        for ((index, crop) in crops.withIndex()) {
+            val l = crop.left.coerceIn(0, srcWidth - 1)
+            val t = crop.top.coerceIn(0, srcHeight - 1)
+            val r = crop.right.coerceIn(l + 1, srcWidth)
+            val b = crop.bottom.coerceIn(t + 1, srcHeight)
+            val boxWidth = r - l
+            val boxHeight = b - t
+            val outWidth = crop.width
+            val scaleX = boxWidth.toFloat() / outWidth
+            val scaleY = boxHeight.toFloat() / REC_HEIGHT
+            val sampleBase = index * sampleSize
+            for (y in 0 until REC_HEIGHT) {
+                val sy = (t + (y + 0.5f) * scaleY - 0.5f)
+                    .coerceIn(t.toFloat(), (b - 1).toFloat())
+                val y0 = floor(sy).toInt().coerceIn(t, b - 1)
+                val y1 = (y0 + 1).coerceAtMost(b - 1)
+                val fy = sy - y0
+                val row0 = y0 * srcWidth
+                val row1 = y1 * srcWidth
+                val dstRow = sampleBase + y * batchWidth
+                for (x in 0 until outWidth) {
+                    val sx = (l + (x + 0.5f) * scaleX - 0.5f)
+                        .coerceIn(l.toFloat(), (r - 1).toFloat())
+                    val x0 = floor(sx).toInt().coerceIn(l, r - 1)
+                    val x1 = (x0 + 1).coerceAtMost(r - 1)
+                    val fx = sx - x0
+                    val p00 = pixels[row0 + x0]
+                    val p10 = pixels[row0 + x1]
+                    val p01 = pixels[row1 + x0]
+                    val p11 = pixels[row1 + x1]
+                    val w00 = (1f - fx) * (1f - fy)
+                    val w10 = fx * (1f - fy)
+                    val w01 = (1f - fx) * fy
+                    val w11 = fx * fy
+                    val rr = interpolate(p00, p10, p01, p11, 16, w00, w10, w01, w11)
+                    val gg = interpolate(p00, p10, p01, p11, 8, w00, w10, w01, w11)
+                    val bb = interpolate(p00, p10, p01, p11, 0, w00, w10, w01, w11)
+                    val dst = dstRow + x
+                    out[dst] = (rr / 255f - 0.5f) / 0.5f
+                    out[plane + dst] = (gg / 255f - 0.5f) / 0.5f
+                    out[2 * plane + dst] = (bb / 255f - 0.5f) / 0.5f
+                }
             }
         }
-        return RecInput(out, outWidth)
+        return RecBatch(out, batchWidth)
     }
 
     private fun interpolate(
@@ -276,16 +328,34 @@ object PaddleOcrCtc {
         require(probabilities.limit() >= timeSteps * classes) {
             "CTC buffer too small: ${probabilities.limit()} < ${timeSteps * classes}"
         }
+        val values = FloatArray(timeSteps * classes)
+        probabilities.rewind()
+        probabilities.get(values)
+        return decode(values, 0, timeSteps, classes, dictionary)
+    }
+
+    /** Array-backed decode used for batched outputs (one reusable heap scratch buffer). */
+    fun decode(
+        probabilities: FloatArray,
+        offset: Int,
+        timeSteps: Int,
+        classes: Int,
+        dictionary: List<String>,
+    ): Result {
+        require(timeSteps >= 0 && classes > 0)
+        require(offset >= 0 && probabilities.size - offset >= timeSteps * classes) {
+            "CTC buffer too small: ${probabilities.size - offset} < ${timeSteps * classes}"
+        }
         val text = StringBuilder()
         var confidenceSum = 0f
         var confidenceCount = 0
         var previous = -1
         for (t in 0 until timeSteps) {
-            val base = t * classes
+            val base = offset + t * classes
             var best = 0
-            var bestProb = probabilities.get(base)
+            var bestProb = probabilities[base]
             for (c in 1 until classes) {
-                val p = probabilities.get(base + c)
+                val p = probabilities[base + c]
                 if (p > bestProb) {
                     bestProb = p
                     best = c

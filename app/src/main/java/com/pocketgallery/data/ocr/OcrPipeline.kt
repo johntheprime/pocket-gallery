@@ -203,11 +203,11 @@ class OcrPipeline(
     }
 
     /**
-     * Two sessions are the ceiling: each model session already runs two
-     * intra-op threads, so four OCR workers (eight threads) saturated the CPU
-     * and heated the phone. The thermal governor drops to one worker and adds
-     * cooldowns once Android reports thermal pressure, while still using both
-     * sessions on cool devices.
+     * Two sessions are the ceiling: each model session already runs adaptive
+     * intra-op threads (half the cores, capped at four), so more OCR workers
+     * oversubscribed the CPU and heated the phone. The thermal governor drops
+     * to one worker and adds cooldowns once Android reports thermal pressure,
+     * while still using both sessions on cool devices.
      */
     private fun workerCount(): Int = MAX_OCR_WORKERS
 

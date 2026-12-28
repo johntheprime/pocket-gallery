@@ -101,6 +101,72 @@ class PaddleOcrProcessingTest {
     }
 
     @Test
+    fun `rec batch right pads shorter crops with zeros and matches single tensors`() {
+        val srcWidth = 40
+        val srcHeight = 24
+        val pixels = IntArray(srcWidth * srcHeight) { index ->
+            val r = (index * 37) and 0xFF
+            val g = (index * 73) and 0xFF
+            val b = (index * 113) and 0xFF
+            (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        }
+        val narrow = PaddlePreprocessor.RecCrop(2, 3, 12, 10, 0).let {
+            it.copy(width = PaddlePreprocessor.recInputWidth(it.right - it.left, it.bottom - it.top))
+        }
+        val wide = PaddlePreprocessor.RecCrop(4, 2, 36, 20, 0).let {
+            it.copy(width = PaddlePreprocessor.recInputWidth(it.right - it.left, it.bottom - it.top))
+        }
+        assertTrue(narrow.width < wide.width)
+        val singleNarrow = PaddlePreprocessor.recTensor(
+            pixels, srcWidth, srcHeight, narrow.left, narrow.top, narrow.right, narrow.bottom,
+        )
+        val singleWide = PaddlePreprocessor.recTensor(
+            pixels, srcWidth, srcHeight, wide.left, wide.top, wide.right, wide.bottom,
+        )
+        val batch = PaddlePreprocessor.recBatchTensor(
+            pixels, srcWidth, srcHeight, listOf(narrow, wide),
+        )
+        assertEquals(wide.width, batch.width)
+        assertEquals(2 * 3 * 48 * wide.width, batch.data.size)
+        val plane = 48 * wide.width
+        val sample = 3 * plane
+        for (b in 0 until 2) {
+            val single = if (b == 0) singleNarrow else singleWide
+            val valid = single.width
+            for (y in 0 until 48) {
+                for (x in 0 until wide.width) {
+                    for (c in 0 until 3) {
+                        val actual = batch.data[b * sample + c * plane + y * wide.width + x]
+                        val expected = if (x < valid) {
+                            single.data[c * 48 * valid + y * valid + x]
+                        } else {
+                            0f
+                        }
+                        assertEquals(expected, actual, 0f)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `ctc array decode honours offset for batched outputs`() {
+        val dictionary = listOf("a", "b")
+        val classes = 4
+        val rows = arrayOf(
+            floatArrayOf(0f, 1f, 0f, 0f),
+            floatArrayOf(0f, 0f, 1f, 0f),
+        )
+        val data = FloatArray(5 + rows.size * classes + 3)
+        rows.forEachIndexed { t, row ->
+            row.copyInto(data, 5 + t * classes)
+        }
+        val result = PaddleOcrCtc.decode(data, 5, rows.size, classes, dictionary)
+        assertEquals("ab", result.text)
+        assertEquals(1f, result.confidence, 1e-5f)
+    }
+
+    @Test
     fun `detector unclips valid boxes and drops weak components`() {
         val width = 12
         val height = 12

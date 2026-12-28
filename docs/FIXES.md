@@ -1,3 +1,36 @@
+## B75 — PaddleOCR recognition was slow on dense screenshots (1.33.8 / 194)
+
+**Symptom.** OCR of a dense 1080x2400 screenshot took about 5 seconds on the
+test phone, and scanning many screenshot-heavy photos felt very slow.
+
+**Root cause.** Device profiling showed recognition inference dominated the
+photo pipeline (>85% of total time): the detector took ~350 ms, while 61
+recognized text boxes (39 kept lines) took ~4.5 s. Each recognition crop ran
+one at a time with only two ONNX Runtime intra-op threads, paid per-call
+overhead, right-padded only to its own width, and decoded CTC output one
+float at a time through a direct `FloatBuffer`.
+
+**Fix.** One photo now collects candidate boxes, sorts them by recognition
+width, and runs groups of up to 4 in a single zero-padded `[N,3,48,W]` model
+call (falling back to single crops if a batch call fails), with batches
+mapped back to the original box order. Recognized widths no longer include
+extra right-padding, CTC output is bulk-copied into one reusable heap array
+and decoded from arrays, and each ONNX session uses adaptive intra-op threads
+(half the available cores, clamped to 2–4; the phone measured faster at 4
+threads than 2 or 8). Batch tensor memory is capped and cancellation still
+stops between batches.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL. Added tests for batch padding/single-crop equivalence and
+offset-aware CTC array decoding in `PaddleOcrProcessingTest`. Device profiling
+measured ~5.0 s baseline at 2 threads and ~2.54 s with the 4-thread session
+before the final batch changes; the phone was offline for a final on-device
+benchmark of batched recognition.
+
+**Commit.** `PENDING`
+
+---
+
 ## B74 — Viewer opening and "Link neighbor photos" lagged on large libraries (1.33.7 / 193)
 
 **Symptom.** Opening a photo from search results or photo details felt slow, and

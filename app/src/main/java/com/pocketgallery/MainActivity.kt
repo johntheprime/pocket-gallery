@@ -1,6 +1,7 @@
 package com.pocketgallery
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -188,6 +189,9 @@ class MainActivity : ComponentActivity() {
         return super.dispatchTouchEvent(ev)
     }
 
+    // ComponentActivity.dispatchKeyEvent is restricted to the AndroidX library
+    // group; observing key interaction in this subclass is intentional.
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (dimController.keepScreenOn) onOcrUserInteraction()
         return super.dispatchKeyEvent(event)

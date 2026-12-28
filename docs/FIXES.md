@@ -1,3 +1,30 @@
+## B72 — CI lint failed on RestrictedApi and string-format mismatch (no version bump)
+
+**Symptom.** The CI `build` job failed at `:app:lintDebug` with two
+`RestrictedApi` errors on `MainActivity.dispatchKeyEvent` and a
+`StringFormatMatches` error for `selection_object_ocr_first` (`%1$d` in
+`values-en` vs `%1$s` in the default locale).
+
+**Root cause.** The local verification gate in `AGENTS.md` ran
+`testDebugUnitTest assembleDebug` but CI also runs `lintDebug`, so lint errors
+in app code and locale format strings accumulated without blocking local
+commits and only surfaced in GitHub Actions.
+
+**Fix.** Marked the intentional `ComponentActivity.dispatchKeyEvent` override
+`@SuppressLint("RestrictedApi")` with a comment, aligned
+`selection_object_ocr_first` to `%1$d` in all four locale files (matching the
+`Int` argument), added `lintDebug` to the `AGENTS.md` and `docs/TODO.md`
+verification command, and added the **CI parity** rule to the playbook's
+`testing-and-verification.md` (bumped playbook to **0.6.0**). CI/tooling-format
+fix — no app version bump.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B71 — Small OCR selections were discarded right after selecting (1.33.6 / 192)
 
 **Symptom.** After long-pressing to select a small OCR text portion (often a

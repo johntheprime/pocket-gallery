@@ -24,7 +24,7 @@ keyed by photo id/size/video flag.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
 SUCCESSFUL. Unit tests added in `DetailPagesTest` and `DetailStartupTest`.
 
-**Commit.** `PENDING`
+**Commit.** `80d0752`
 
 ---
 

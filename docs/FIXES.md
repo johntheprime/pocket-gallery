@@ -20,7 +20,7 @@ change — no app version bump.
 
 **Verified.** `actionlint .github/workflows/release.yml` — no errors.
 
-**Commit.** `PENDING`
+**Commit.** `fd55658`
 
 ---
 
@@ -47,7 +47,7 @@ fix — no app version bump.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
 SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `de47d10`
 
 ---
 

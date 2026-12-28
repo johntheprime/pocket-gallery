@@ -18,7 +18,7 @@ import java.util.zip.ZipInputStream
 data class PaddleModelInfo(
     val custom: Boolean,
     val label: String,
-    /** Version token persisted on OCR rows, e.g. "paddleocr-v5-mobile". */
+    /** Version token persisted on OCR rows, e.g. "paddleocr-v6-tiny". */
     val version: String,
     val detBytes: Long,
     val recBytes: Long,
@@ -50,8 +50,8 @@ object PaddleModelStore {
     private const val LABEL_FILE = "label.txt"
     private const val VERSION_FILE = "version.txt"
 
-    const val BUNDLED_LABEL = "PP-OCRv5 mobile"
-    const val BUNDLED_VERSION = "paddleocr-v5-mobile"
+    const val BUNDLED_LABEL = "PP-OCRv6 tiny"
+    const val BUNDLED_VERSION = "paddleocr-v6-tiny"
 
     private const val MAX_ZIP_BYTES = 280L * 1024 * 1024
     private const val MAX_DET_BYTES = 128L * 1024 * 1024
@@ -83,7 +83,7 @@ object PaddleModelStore {
             )
         }
         val sizes = bundledSizes(appContext)
-        val dictLines = 18383
+        val dictLines = 6904
         return PaddleModelInfo(
             custom = false,
             label = BUNDLED_LABEL,
@@ -169,6 +169,7 @@ object PaddleModelStore {
                     throw IOException("cannot install custom model")
                 }
                 deleteRecursively(old)
+                PaddleOcrEngine.clearSessionPool()
             } finally {
                 deleteRecursively(staging)
             }
@@ -178,12 +179,13 @@ object PaddleModelStore {
         }
     }
 
-    /** Remove the custom model so the bundled PP-OCRv5 model is used again. */
+    /** Remove the custom model so the bundled PP-OCRv6 model is used again. */
     fun reset(context: Context) {
         val appContext = context.applicationContext
         deleteRecursively(customDir(appContext))
         deleteRecursively(File(appContext.filesDir, "$CUSTOM_DIR.tmp"))
         deleteRecursively(File(appContext.filesDir, "$CUSTOM_DIR.old"))
+        PaddleOcrEngine.clearSessionPool()
     }
 
     private fun customDir(context: Context): File =
@@ -314,17 +316,21 @@ object PaddleModelStore {
             }
             val recInputShape = (recSession.inputInfo.values.firstOrNull()?.info as? TensorInfo)?.shape
             val recHeight = recInputShape?.getOrNull(2) ?: -1L
-            if (recHeight > 0 && recHeight != PaddlePreprocessor.REC_HEIGHT.toLong()) {
-                throw IOException("recognition model input height is $recHeight; expected 48")
+            if (recHeight > 0 && (recHeight < 16 || recHeight > 128)) {
+                throw IOException("recognition model input height is $recHeight; expected 16..128")
             }
-            val recOutputShape =
-                (recSession.outputInfo.values.firstOrNull()?.info as? TensorInfo)?.shape
-            val classes = recOutputShape?.lastOrNull() ?: -1L
-            if (classes > 0 && classes != dictionary.size + 2L) {
-                throw IOException(
-                    "dictionary has ${dictionary.size} entries but recognition model expects " +
-                        "${classes - 2} (blank + space add 2 classes)",
-                )
+            val recOutputInfos =
+                recSession.outputInfo.values.mapNotNull { it.info as? TensorInfo }
+            val argmaxHead = recOutputInfos.size == 2 && recOutputInfos.all { it.shape?.size == 2 }
+            if (!argmaxHead) {
+                val recOutputShape = recOutputInfos.firstOrNull()?.shape
+                val classes = recOutputShape?.lastOrNull() ?: -1L
+                if (classes > 0 && classes != dictionary.size + 2L) {
+                    throw IOException(
+                        "dictionary has ${dictionary.size} entries but recognition model expects " +
+                            "${classes - 2} (blank + space add 2 classes)",
+                    )
+                }
             }
         } catch (e: IOException) {
             throw e

@@ -17,9 +17,9 @@ android {
         minSdk = 31
         targetSdk = 34
         // versionName: semantic versioning (MAJOR.MINOR.PATCH). Bump when you ship user-facing changes.
-        versionName = "1.33.8"
+        versionName = "1.33.9"
         // versionCode: must increase for every release APK that should upgrade in-place (same signing key).
-        versionCode = 194
+        versionCode = 195
         buildConfigField("boolean", "ENABLE_COMPRESS_PROFILING", "false")
 
         buildConfigField(
@@ -134,7 +134,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
 
     // ONNX Runtime for offline CLIP embedding (semantic/NL image search). No network.
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
     // EXIF orientation for OCR box normalization + compression (phases 3–4).
     implementation("androidx.exifinterface:exifinterface:1.3.7")
     // Manual OCR / compress batches: resumable WorkManager jobs (phases 3–4).

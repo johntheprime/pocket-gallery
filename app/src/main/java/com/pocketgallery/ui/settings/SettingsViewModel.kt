@@ -511,7 +511,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.settings.setPendingObjectScanTotal(0) }
     }
 
-    /** Remove the custom model and fall back to the bundled PP-OCRv5 mobile set. */
+    /** Remove the custom model and fall back to the bundled PP-OCRv6 tiny set. */
     fun resetPaddleModel() {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { PaddleModelStore.reset(appContext) }

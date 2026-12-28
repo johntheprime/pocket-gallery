@@ -45,7 +45,7 @@ runtime; the manifest declares no network permission at all.
           if the system already owns an "archived" album) so archived photos surface
           in the system gallery too; the Room `archived` flag still filters the grid
           and the move is reversible via unarchive |
-| OCR engines | `OcrEngine` interface. **Default = bundled PaddleOCR PP-OCRv5 mobile** on ONNX Runtime (`assets/paddleocr/`, ~21.5 MB APK increase). Optional alternatives: bundled **ML Kit Chinese** (`com.google.mlkit:text-recognition-chinese:16.0.1`, ~20–40 MB) and rooted **MIUI system OCR** via ContentExtension when available (hidden on non-MIUI devices). Custom PaddleOCR models can be imported as validated `.zip` bundles in Advanced settings. Tesseract deferred. |
+| OCR engines | `OcrEngine` interface. **Default = bundled PaddleOCR PP-OCRv6 tiny** on ONNX Runtime (`assets/paddleocr/`, ~6 MB models). Optional alternatives: bundled **ML Kit Chinese** (`com.google.mlkit:text-recognition-chinese:16.0.1`, ~20–40 MB) and rooted **MIUI system OCR** via ContentExtension when available (hidden on non-MIUI devices). Custom PaddleOCR models can be imported as validated `.zip` bundles in Advanced settings. Tesseract deferred. |
 | OCR trigger | **Manual only**: a scan button processes all photos lacking OCR results (resumable, progress screen); per-photo OCR from detail view. Never automatic background OCR |
 | OCR scope | OCR everything, filter after (no cheap pre-screening that could miss text) |
 | Watermark filter | **Aggressive**: drop date/time patterns, punctuation-only fragments, low-confidence lines, corner-band text unless enough other lines exist |
@@ -86,7 +86,7 @@ Summary:
 
 ## 4. What each reference project contributes
 
-- Bundle PaddleOCR PP-OCRv5 mobile in-app (F72) so mixed Chinese/English
+- Bundle PaddleOCR PP-OCRv6 tiny in-app (F72) so mixed Chinese/English
   screenshots work offline on every phone; MIUI ContentExtension remains an
   optional rooted accelerator on MIUI only, and custom model zips can replace
   the bundled set in Advanced settings.

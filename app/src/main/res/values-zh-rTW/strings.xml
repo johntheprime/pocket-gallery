@@ -397,7 +397,7 @@
     <string name="settings_ocr_engine_title">OCR 引擎</string>
     <string name="settings_ocr_engine_sheet_hint">自動 OCR、手動辨識與批次重新辨識的預設引擎。</string>
     <string name="ocr_engine_paddle_label">PaddleOCR（內建）</string>
-    <string name="ocr_engine_paddle_summary">內建 PP-OCRv5 mobile，所有手機離線可用；中英文混排辨識更準確，但速度較慢、耗時更長。</string>
+    <string name="ocr_engine_paddle_summary">內建 PP-OCRv6 tiny，所有手機離線可用；中英文混排辨識準確，速度更快。</string>
     <string name="ocr_engine_mlkit_label">ML Kit OCR 中文（內建）</string>
     <string name="ocr_engine_mlkit_summary">內建 Google ML Kit 模型；速度較快，文字涵蓋範圍較窄。</string>
     <string name="ocr_engine_miui_label">MIUI 系統 OCR（Root）</string>
@@ -407,14 +407,14 @@
     <string name="settings_paddle_model_summary_custom">自訂 · %1$s · %2$s 字元</string>
     <string name="settings_paddle_model_importing">正在匯入並驗證模型…</string>
     <string name="settings_paddle_model_sheet_title">PaddleOCR 模型</string>
-    <string name="settings_paddle_model_sheet_hint">使用包含 det.onnx、rec.onnx 與 dict.txt 的 .zip 取代內建 PP-OCRv5 模型。驗證失敗時，目前模型維持不變。</string>
+    <string name="settings_paddle_model_sheet_hint">使用包含 det.onnx、rec.onnx 與 dict.txt 的 .zip 取代內建 PP-OCRv6 tiny 模型。驗證失敗時，目前模型維持不變。</string>
     <string name="settings_paddle_model_import">匯入模型（.zip）</string>
     <string name="settings_paddle_model_reset">重設為內建模型</string>
     <string name="settings_paddle_model_import_done">已匯入 PaddleOCR 模型：%1$s</string>
     <string name="settings_paddle_model_import_failed">匯入失敗：%1$s</string>
     <string name="settings_paddle_model_reset_done">正在使用內建 PaddleOCR 模型</string>
     <string name="settings_paddle_model_reset_confirm_title">重設為內建 PaddleOCR 模型？</string>
-    <string name="settings_paddle_model_reset_confirm_body">已匯入的自訂模型將被移除，之後的 OCR 會使用內建 PP-OCRv5 mobile。</string>
+    <string name="settings_paddle_model_reset_confirm_body">已匯入的自訂模型將被移除，之後的 OCR 會使用內建 PP-OCRv6 tiny。</string>
     <string name="settings_paddle_model_reset_action">重設模型</string>
 
     <!-- OCR reliability, screen keeper and batch advice -->

@@ -1,3 +1,60 @@
+## B76 — PaddleOCR still too slow; switch to PP-OCRv6 tiny with 32px compact-head inference (1.33.9 / 195)
+
+**Symptom.** OCR of dense screenshots still took ~2–3 s on the test phone
+(a reference Android 13 phone) even after B75, and ~5 s on the earlier baseline. Users
+need at least a 10× speedup while staying on offline PaddleOCR.
+
+**Root cause.** B75 batched crops and widened the session threads, but the
+PP-OCRv5 mobile recognizer (4.1M parameters, 48-px input) still does ~4.4 GFLOP
+per 4-crop batch and outputs a full `[batch, timesteps, 18385]` probability
+tensor; copying and CTC-scanning that tensor in Kotlin added another
+40–110 ms per dense screenshot. Profiling PP-OCRv6 tiny on the device showed
+two more first-principles wins: ONNX Runtime 1.20 CPU/GELU kernels were slow,
+and the exported graph fixed the recognition input at 48 px even though PP-OCRv6
+was trained at multiple heights including 32 px.
+
+**Fix.**
+- Replaced bundled models with **PP-OCRv6 tiny** (`det.onnx` 1.8 MB,
+  `rec.onnx` 4.2 MB, `dict.txt` 6904 chars): 1.5M total parameters, about 6 MB
+  of assets instead of 21 MB. Detection thresholds follow the v6 config
+  (`pixel 0.2`, `box 0.4`, `unclip 1.4`).
+- Recognition runs at **32 px height** instead of 48 px (cleared stale
+  intermediate `value_info` from the Paddle export so the height is dynamic in
+  the graph; `PaddleOcrEngine` reads the fixed input height from each model, so
+  imported legacy 48-px custom models still work). This cuts recognition input
+  width and FLOPs by ~2.25× at unchanged training aspect ratio.
+- Pre-fused the recognition graph: GELU `erf` subgraphs replaced with the fast
+  QuickGELU approximation (`x·sigmoid(1.702x)`), and `ArgMax` + `ReduceMax`
+  are exported per timestep (`ctc_probs`/`ctc_indices` `[batch, T]`) instead of
+  returning the huge class-probability tensor; the engine decodes indices
+  directly, cutting copy+CTC from 30–75 ms to under 2 ms. Standard 3-D CTC
+  custom models remain supported.
+- Upgraded ONNX Runtime from **1.20.0 to 1.32.0**, which cut CPU kernel time for
+  the same tiny graph by ~15–25% on this phone. Preprocessing (`detTensor`,
+  `recBatchTensor`) now precomputes x/y interpolation maps (~2× faster).
+- Added a small process-wide session pool (max 2, version-keyed, invalidated on
+  model import/reset, poisoned sessions discarded) so manual OCR and Compare
+  OCR previews do not reload the ~6 MB models every time.
+- Explored **XNNPACK**, NNAPI, QNN, INT8 QDQ/QOperator, FP16 and PP-OCRv6
+  small. On this device XNNPACK was slower than ORT CPU (55 ms vs 48 ms for a
+  4×949 tiny batch; static shapes and quantized QDQ also slower), NNAPI had no
+  accelerator service, QNN required non-bundled proprietary HTP libs, INT8 had
+  no meaningful CPU speedup, and small rec was ~3× slower than tiny. CPU
+  4-thread EP is kept.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL. Unit tests cover 32-px preprocessing, batch padding equivalence,
+ArgMax/CTC decoding and v6 attribution. On-device harness (same ORT 1.32 on
+old/new models, 4 dense screenshots): old PP-OCRv5 pipeline 1.40–2.30 s vs new
+PP-OCRv6 tiny pipeline 0.17–0.25 s; full engine calls including image decode
+0.19–0.29 s warm vs ~2.0–3.3 s on the previous 1.33.8 build (~10×, range
+~9–13× depending on screenshot density). XNNPACK/quantization measurements are
+recorded in the session notes above.
+
+**Commit.** `PENDING`
+
+---
+
 ## B75 — PaddleOCR recognition was slow on dense screenshots (1.33.8 / 194)
 
 **Symptom.** OCR of a dense 1080x2400 screenshot took about 5 seconds on the

@@ -68,7 +68,7 @@ secrets/      密钥材料，被 git 忽略，README 除外
 PocketGallery 是单模块 Kotlin 应用：Jetpack Compose Material 3 界面 +
 Room + MediaStore，所有推理均在设备端完成。
 
-- **OCR。** 默认引擎为内置 **PaddleOCR PP-OCRv5 mobile**
+- **OCR。** 默认引擎为内置 **PaddleOCR PP-OCRv6 tiny**
   （`assets/paddleocr/`：`det.onnx`、`rec.onnx`、`dict.txt`），运行于 ONNX
   Runtime——完全离线，中英文混排最准确。备选：内置 **ML Kit 中文**
   文本识别，以及实验性 **MIUI 系统 Paddle OCR**（需 root，仅限带
@@ -92,7 +92,7 @@ Room + MediaStore，所有推理均在设备端完成。
 
 内置模型许可（完整声明见 [LICENSE](LICENSE)）：
 
-- **PaddleOCR PP-OCRv5 mobile**（`det.onnx`、`rec.onnx`、`dict.txt`）—
+- **PaddleOCR PP-OCRv6 tiny**（`det.onnx`、`rec.onnx`、`dict.txt`）—
   Apache License 2.0，Copyright (c) PaddlePaddle Authors
   （https://github.com/PaddlePaddle/PaddleOCR），按 Apache-2.0 条款内置分发。
 - **MobileCLIP-S0** 向量模型 — Apple ML Research Model License

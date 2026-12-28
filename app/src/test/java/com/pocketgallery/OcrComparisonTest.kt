@@ -19,6 +19,11 @@ class OcrComparisonTest {
         assertEquals("PP-OCRv5 mobile", paddle.modelDetail)
         assertFalse(paddle.customModel)
 
+        val paddleV6 = OcrEngineAttributionParser.fromVersion("paddleocr-v6-tiny/filter-1")
+        assertEquals(OcrEngineChoice.PADDLE, paddleV6.choice)
+        assertEquals("PP-OCRv6 tiny", paddleV6.modelDetail)
+        assertFalse(paddleV6.customModel)
+
         val custom = OcrEngineAttributionParser.fromVersion("paddleocr-custom-1a2b/filter-1")
         assertEquals(OcrEngineChoice.PADDLE, custom.choice)
         assertTrue(custom.customModel)

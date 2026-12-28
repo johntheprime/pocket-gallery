@@ -4,7 +4,7 @@ import android.content.Context
 
 /** User-selectable OCR engines. */
 enum class OcrEngineChoice(val key: String) {
-    /** Bundled PaddleOCR PP-OCRv5 mobile on ONNX Runtime; works on all phones, slower. */
+    /** Bundled PaddleOCR PP-OCRv6 tiny on ONNX Runtime; works on all phones. */
     PADDLE("paddle"),
 
     /** Bundled ML Kit Chinese model; the default engine (faster). */

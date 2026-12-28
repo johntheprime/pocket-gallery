@@ -1,13 +1,13 @@
 # Multi-OCR plan — implications beyond F72
 
-F72 makes bundled **PaddleOCR PP-OCRv5 mobile** the universal default, keeps
+F72 makes bundled **PaddleOCR PP-OCRv6 tiny** the universal default, keeps
 **ML Kit Chinese** and **MIUI system OCR** (MIUI-only, rooted) as alternatives,
 and lets users import custom PaddleOCR models. This document tracks the wider
 consequences that are intentionally out of scope for the first ship.
 
 ## 1. Data model and mixed-engine results
 
-- `ocr_lines.engine_version` already records the engine (`paddleocr-v5-mobile`,
+- `ocr_lines.engine_version` already records the engine (`paddleocr-v6-tiny` (legacy rows: `paddleocr-v5-mobile`),
   `mlkit-*`, `miui-paddle-1`, or `paddleocr-custom-*`) with the watermark filter
   version. Treat it as `engineId + modelVersion + filterVersion`; keep the
   format stable so per-line provenance can be queried without a migration.
@@ -57,9 +57,9 @@ consequences that are intentionally out of scope for the first ship.
 
 - Current contract: a `.zip` with `det.onnx`, `rec.onnx`, `dict.txt` (root or
   single folder), size caps, dictionary parsing, ORT session validation,
-  recognition input height 48 and fixed class count = dictionary + 2; atomic
+  recognition input height 32 (legacy custom models with 48 are accepted), and class count = dictionary + 2 for standard 3-D CTC heads (compact ArgMax heads are also accepted); atomic
   replacement under `filesDir/paddleocr_custom/`; failed imports keep the
-  previous model; reset returns to bundled PP-OCRv5 mobile.
+  previous model; reset returns to bundled PP-OCRv6 tiny.
 - Future hardening: support explicit model metadata (label/version/author),
   checksum manifest, clearer validation errors localized in the UI, progress
   reporting for large archives and a background import worker for very large

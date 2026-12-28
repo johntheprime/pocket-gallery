@@ -104,7 +104,7 @@ secrets/      keystore material, gitignored except README
 PocketGallery is a single-module Kotlin app: Jetpack Compose Material 3 UI over
 Room + MediaStore, all inference on-device.
 
-- **OCR.** The default engine is bundled **PaddleOCR PP-OCRv5 mobile**
+- **OCR.** The default engine is bundled **PaddleOCR PP-OCRv6 tiny**
   (`assets/paddleocr/`: `det.onnx`, `rec.onnx`, `dict.txt`) running on ONNX
   Runtime — fully offline, best for mixed Chinese/English. Alternatives:
   bundled **ML Kit Chinese** text recognition, and an experimental rooted
@@ -133,7 +133,7 @@ This project is licensed under the **MIT License** — see [LICENSE](LICENSE).
 
 Bundled model licences (see [LICENSE](LICENSE) for the full notices):
 
-- **PaddleOCR PP-OCRv5 mobile** (`det.onnx`, `rec.onnx`, `dict.txt`) —
+- **PaddleOCR PP-OCRv6 tiny** (`det.onnx`, `rec.onnx`, `dict.txt`) —
   Apache License 2.0, Copyright (c) PaddlePaddle Authors
   (https://github.com/PaddlePaddle/PaddleOCR). Bundled under the terms of the
   Apache-2.0 license.

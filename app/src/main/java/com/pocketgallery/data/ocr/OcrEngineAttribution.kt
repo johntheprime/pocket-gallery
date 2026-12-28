@@ -8,7 +8,7 @@ package com.pocketgallery.data.ocr
 data class OcrEngineAttribution(
     /** Null only for unrecognized/legacy tokens; UI then shows [rawToken]. */
     val choice: OcrEngineChoice?,
-    /** Model tag without engine prefix, e.g. "PP-OCRv5 mobile" or "16.0.1". */
+    /** Model tag without engine prefix, e.g. "PP-OCRv6 tiny" or "16.0.1". */
     val modelDetail: String?,
     val customModel: Boolean = false,
     /** Version token without the `/filter-*` suffix (for fallback display). */
@@ -25,6 +25,7 @@ sealed interface OcrAttributionSummary {
 
 object OcrEngineAttributionParser {
     private const val BUNDLED_PADDLE_VERSION = "paddleocr-v5-mobile"
+    private const val BUNDLED_PADDLE_V6_VERSION = "paddleocr-v6-tiny"
     private const val PADDLE_PREFIX = "paddleocr-"
     private const val MLKIT_PREFIX = "mlkit-zh-"
     private const val MLKIT_GENERIC_PREFIX = "mlkit-"
@@ -36,6 +37,12 @@ object OcrEngineAttributionParser {
             token == BUNDLED_PADDLE_VERSION -> OcrEngineAttribution(
                 choice = OcrEngineChoice.PADDLE,
                 modelDetail = "PP-OCRv5 mobile",
+                customModel = false,
+                rawToken = token,
+            )
+            token == BUNDLED_PADDLE_V6_VERSION -> OcrEngineAttribution(
+                choice = OcrEngineChoice.PADDLE,
+                modelDetail = "PP-OCRv6 tiny",
                 customModel = false,
                 rawToken = token,
             )

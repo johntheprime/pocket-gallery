@@ -45,7 +45,7 @@ class PaddleOcrProcessingTest {
     }
 
     @Test
-    fun `rec tensor resizes to height 48 and normalizes to minus one one`() {
+    fun `rec tensor resizes to model height and normalizes to minus one one`() {
         val white = PaddlePreprocessor.recTensor(
             pixels = intArrayOf(0xFFFFFFFF.toInt()),
             srcWidth = 1,
@@ -55,11 +55,12 @@ class PaddleOcrProcessingTest {
             right = 1,
             bottom = 1,
         )
-        assertEquals(48, white.width)
-        assertEquals(3 * 48 * 48, white.data.size)
+        val h = PaddlePreprocessor.REC_HEIGHT
+        assertEquals(PaddlePreprocessor.MIN_REC_WIDTH, white.width)
+        assertEquals(3 * h * white.width, white.data.size)
         assertEquals(1f, white.data[0], 1e-5f)
-        assertEquals(1f, white.data[48 * 48], 1e-5f)
-        assertEquals(1f, white.data[2 * 48 * 48], 1e-5f)
+        assertEquals(1f, white.data[h * h], 1e-5f)
+        assertEquals(1f, white.data[2 * h * h], 1e-5f)
 
         val black = PaddlePreprocessor.recTensor(
             pixels = intArrayOf(0xFF000000.toInt()),
@@ -71,7 +72,10 @@ class PaddleOcrProcessingTest {
             bottom = 1,
         )
         assertEquals(-1f, black.data[0], 1e-5f)
-        assertEquals(96, PaddlePreprocessor.recInputWidth(100, 50))
+        assertEquals(
+            2 * PaddlePreprocessor.REC_HEIGHT,
+            PaddlePreprocessor.recInputWidth(100, 50),
+        )
         assertEquals(PaddlePreprocessor.MAX_REC_WIDTH, PaddlePreprocessor.recInputWidth(10000, 1))
     }
 
@@ -97,7 +101,7 @@ class PaddleOcrProcessingTest {
             bottom = 200,
         )
         assertTrue(input.width >= PaddlePreprocessor.MIN_REC_WIDTH)
-        assertEquals(3 * 48 * input.width, input.data.size)
+        assertEquals(3 * PaddlePreprocessor.REC_HEIGHT * input.width, input.data.size)
     }
 
     @Test
@@ -126,19 +130,20 @@ class PaddleOcrProcessingTest {
         val batch = PaddlePreprocessor.recBatchTensor(
             pixels, srcWidth, srcHeight, listOf(narrow, wide),
         )
+        val h = PaddlePreprocessor.REC_HEIGHT
         assertEquals(wide.width, batch.width)
-        assertEquals(2 * 3 * 48 * wide.width, batch.data.size)
-        val plane = 48 * wide.width
+        assertEquals(2 * 3 * h * wide.width, batch.data.size)
+        val plane = h * wide.width
         val sample = 3 * plane
         for (b in 0 until 2) {
             val single = if (b == 0) singleNarrow else singleWide
             val valid = single.width
-            for (y in 0 until 48) {
+            for (y in 0 until h) {
                 for (x in 0 until wide.width) {
                     for (c in 0 until 3) {
                         val actual = batch.data[b * sample + c * plane + y * wide.width + x]
                         val expected = if (x < valid) {
-                            single.data[c * 48 * valid + y * valid + x]
+                            single.data[c * h * valid + y * valid + x]
                         } else {
                             0f
                         }
@@ -167,21 +172,55 @@ class PaddleOcrProcessingTest {
     }
 
     @Test
+    fun `ctc argmax decode matches probability decode`() {
+        val dictionary = listOf("a", "b")
+        val classes = 4
+        val rows = arrayOf(
+            floatArrayOf(1f, 0f, 0f, 0f), // blank
+            floatArrayOf(0f, 0.8f, 0.1f, 0.1f), // a
+            floatArrayOf(0f, 0.7f, 0.2f, 0.1f), // repeated a
+            floatArrayOf(1f, 0f, 0f, 0f), // blank
+            floatArrayOf(0f, 0f, 0.9f, 0.1f), // b
+        )
+        val data = FloatArray(rows.size * classes)
+        rows.forEachIndexed { t, row -> row.copyInto(data, t * classes) }
+        val expected = PaddleOcrCtc.decode(
+            probabilities = FloatBuffer.wrap(data),
+            timeSteps = rows.size,
+            classes = classes,
+            dictionary = dictionary,
+        )
+        val indices = LongArray(rows.size) { t ->
+            var best = 0
+            for (c in 1 until classes) {
+                if (data[t * classes + c] > data[t * classes + best]) best = c
+            }
+            best.toLong()
+        }
+        val probs = FloatArray(rows.size) { t ->
+            data[t * classes + indices[t].toInt()]
+        }
+        val actual = PaddleOcrCtc.decodeArgmax(indices, probs, 0, rows.size, dictionary)
+        assertEquals(expected.text, actual.text)
+        assertEquals(expected.confidence, actual.confidence, 1e-5f)
+    }
+
+    @Test
     fun `detector unclips valid boxes and drops weak components`() {
         val width = 12
         val height = 12
         val prob = FloatArray(width * height)
         for (y in 1..2) for (x in 1..2) prob[y * width + x] = 0.9f
         // Weak block: above pixel threshold but below box threshold.
-        for (y in 8..9) for (x in 8..9) prob[y * width + x] = 0.5f
+        for (y in 8..9) for (x in 8..9) prob[y * width + x] = 0.3f
 
         val boxes = PaddleOcrDetector.detect(prob, width, height)
         assertEquals(1, boxes.size)
         val box = boxes.first()
-        assertEquals(0.25f, box.left, 1e-4f)
-        assertEquals(0.25f, box.top, 1e-4f)
-        assertEquals(3.75f, box.right, 1e-4f)
-        assertEquals(3.75f, box.bottom, 1e-4f)
+        assertEquals(0.3f, box.left, 1e-4f)
+        assertEquals(0.3f, box.top, 1e-4f)
+        assertEquals(3.7f, box.right, 1e-4f)
+        assertEquals(3.7f, box.bottom, 1e-4f)
         assertEquals(0.9f, box.score, 1e-4f)
     }
 

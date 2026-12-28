@@ -188,7 +188,11 @@ class OcrPipeline(
      */
     private suspend fun retireSession(worker: Int, sessions: ArrayList<OcrEngine>) {
         val old = synchronized(sessions) { sessions[worker] }
-        val closer = Thread({ runCatching { old.close() } }, "ocr-retire-session")
+        val closer = Thread({
+            runCatching {
+                if (old is PaddleOcrEngine) old.discardSession() else old.close()
+            }
+        }, "ocr-retire-session")
         closer.isDaemon = true
         closer.start()
         closer.join(SESSION_CLOSE_WAIT_MS)

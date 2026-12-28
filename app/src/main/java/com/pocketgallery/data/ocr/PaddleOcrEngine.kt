@@ -21,7 +21,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * Universal offline OCR engine: PaddleOCR PP-OCRv5 mobile detection +
+ * Universal offline OCR engine: PaddleOCR PP-OCRv6 tiny detection +
  * recognition models running on the app's existing ONNX Runtime. Works on
  * every phone without root and without network access.
  *
@@ -35,11 +35,16 @@ class PaddleOcrEngine(context: Context) : OcrEngine {
     override val version: String = PaddleModelStore.activeInfo(appContext).version
 
     private class Sessions(
+        val modelVersion: String,
         val det: OrtSession,
         val rec: OrtSession,
         val dictionary: List<String>,
         /** Fixed first input dimension of the recognition model, or null when dynamic. */
         val recBatchLimit: Int,
+        /** Model input height (32 for the bundled v6 model, 48 for imported legacy models). */
+        val recHeight: Int,
+        /** Recognition graph exports per-timestep ArgMax + max probability directly. */
+        val recArgmax: Boolean,
     )
 
     private val lock = Any()
@@ -150,6 +155,7 @@ class PaddleOcrEngine(context: Context) : OcrEngine {
             val cropWidth = PaddlePreprocessor.recInputWidth(
                 cropRight - cropLeft,
                 cropBottom - cropTop,
+                active.recHeight,
             )
             candidates.add(
                 RecCandidate(
@@ -192,6 +198,7 @@ class PaddleOcrEngine(context: Context) : OcrEngine {
                 bitmapWidth,
                 bitmapHeight,
                 crops,
+                active.recHeight,
             )
             val batchResults = try {
                 runRecognitionBatch(active, env, batch, scratch)
@@ -207,6 +214,7 @@ class PaddleOcrEngine(context: Context) : OcrEngine {
                             bitmapWidth,
                             bitmapHeight,
                             listOf(crop),
+                            active.recHeight,
                         )
                         runRecognitionBatch(active, env, single, scratch).first()
                     } catch (e: CancellationException) {
@@ -251,18 +259,21 @@ class PaddleOcrEngine(context: Context) : OcrEngine {
         batch: PaddlePreprocessor.RecBatch,
         scratch: RecScratch,
     ): List<PaddleOcrCtc.Result?> {
-        val count = batch.data.size / (3 * PaddlePreprocessor.REC_HEIGHT * batch.width)
+        val count = batch.data.size / (3 * active.recHeight * batch.width)
         OnnxTensor.createTensor(
             env,
             FloatBuffer.wrap(batch.data),
             longArrayOf(
                 count.toLong(),
                 3,
-                PaddlePreprocessor.REC_HEIGHT.toLong(),
+                active.recHeight.toLong(),
                 batch.width.toLong(),
             ),
         ).use { input ->
             active.rec.run(mapOf(active.rec.inputNames.first() to input)).use { result ->
+                if (active.recArgmax) {
+                    return decodeArgmaxResult(active, result, count)
+                }
                 val output = result[0] as? OnnxTensor
                     ?: throw IOException("unexpected recognition output type")
                 val shape = output.info.shape
@@ -300,10 +311,76 @@ class PaddleOcrEngine(context: Context) : OcrEngine {
         }
     }
 
+    /** Reads the compact [batch, timesteps] probability + class-index outputs. */
+    private fun decodeArgmaxResult(
+        active: Sessions,
+        result: OrtSession.Result,
+        count: Int,
+    ): List<PaddleOcrCtc.Result?> {
+        val probTensor = result[0] as? OnnxTensor
+            ?: throw IOException("unexpected recognition probability output type")
+        val indexTensor = result[1] as? OnnxTensor
+            ?: throw IOException("unexpected recognition index output type")
+        val shape = probTensor.info.shape
+        val batchSize = shape?.getOrNull(0)?.takeIf { it > 0 }?.toInt() ?: count
+        val timeSteps = shape?.getOrNull(1)?.takeIf { it > 0 }?.toInt()
+            ?: throw IOException("unexpected recognition output shape")
+        val needed = batchSize * timeSteps
+        val probBuffer = probTensor.floatBuffer
+        if (probBuffer.limit() < needed) {
+            throw IOException("unexpected recognition probability output size")
+        }
+        val indexBuffer = indexTensor.longBuffer
+        if (indexBuffer.limit() < needed) {
+            throw IOException("unexpected recognition index output size")
+        }
+        val probs = FloatArray(needed)
+        probBuffer.rewind()
+        probBuffer.get(probs)
+        val indices = LongArray(needed)
+        indexBuffer.rewind()
+        indexBuffer.get(indices)
+        val results = ArrayList<PaddleOcrCtc.Result?>(batchSize)
+        for (b in 0 until batchSize) {
+            results.add(
+                try {
+                    PaddleOcrCtc.decodeArgmax(
+                        indices,
+                        probs,
+                        b * timeSteps,
+                        timeSteps,
+                        active.dictionary,
+                    )
+                } catch (_: Exception) {
+                    null
+                },
+            )
+        }
+        return results
+    }
+
     private fun ensureSessions(): Sessions {
         sessions?.let { return it }
         synchronized(lock) {
             sessions?.let { return it }
+            val version = PaddleModelStore.activeInfo(appContext).version
+            val borrowed = synchronized(poolLock) {
+                var found: Sessions? = null
+                val iterator = pooledSessions.iterator()
+                while (iterator.hasNext()) {
+                    val candidate = iterator.next()
+                    if (candidate.modelVersion == version) {
+                        iterator.remove()
+                        found = candidate
+                        break
+                    }
+                }
+                found
+            }
+            if (borrowed != null) {
+                sessions = borrowed
+                return borrowed
+            }
             val env = OrtEnvironment.getEnvironment()
             val bundle = PaddleModelStore.loadBundle(appContext)
             val options = OrtSession.SessionOptions().apply {
@@ -323,11 +400,17 @@ class PaddleOcrEngine(context: Context) : OcrEngine {
                 val rec = env.createSession(bundle.rec, options)
                 val recInput = rec.inputInfo.values.firstOrNull()?.info as? TensorInfo
                 val fixedBatch = recInput?.shape?.getOrNull(0)?.takeIf { it > 0 }?.toInt()
+                val fixedHeight = recInput?.shape?.getOrNull(2)?.takeIf { it > 0 }?.toInt()
+                val recOutputs = rec.outputInfo.values.mapNotNull { it.info as? TensorInfo }
+                val recArgmax = recOutputs.size == 2 && recOutputs.all { it.shape?.size == 2 }
                 val created = Sessions(
+                    modelVersion = version,
                     det = det,
                     rec = rec,
                     dictionary = bundle.dictionary,
                     recBatchLimit = fixedBatch ?: Int.MAX_VALUE,
+                    recHeight = fixedHeight ?: PaddlePreprocessor.REC_HEIGHT,
+                    recArgmax = recArgmax,
                 )
                 sessions = created
                 return created
@@ -340,15 +423,43 @@ class PaddleOcrEngine(context: Context) : OcrEngine {
         }
     }
 
+    /**
+     * Return this engine's native sessions to the small process-wide pool so a
+     * follow-up manual OCR / preview does not reload the models (~100 ms).
+     * [discardSession] is used instead for sessions retired after a timeout.
+     */
     override fun close() {
         synchronized(lock) {
             val current = sessions
             sessions = null
             if (current != null) {
-                runCatching { current.rec.close() }
-                runCatching { current.det.close() }
+                val pooled = synchronized(poolLock) {
+                    if (pooledSessions.size < MAX_POOLED_SESSIONS &&
+                        pooledSessions.none { it === current }
+                    ) {
+                        pooledSessions.add(current)
+                        true
+                    } else {
+                        false
+                    }
+                }
+                if (!pooled) closeNative(current)
             }
         }
+    }
+
+    /** Permanently close this engine's session (never return a poisoned one to the pool). */
+    fun discardSession() {
+        synchronized(lock) {
+            val current = sessions
+            sessions = null
+            if (current != null) closeNative(current)
+        }
+    }
+
+    private fun closeNative(current: Sessions) {
+        runCatching { current.rec.close() }
+        runCatching { current.det.close() }
     }
 
     companion object {
@@ -358,5 +469,22 @@ class PaddleOcrEngine(context: Context) : OcrEngine {
         private const val REC_BATCH_SIZE = 4
         /** Upper bound for one recognition output scratch buffer (~48 MB). */
         private const val MAX_REC_BATCH_FLOATS = 12_000_000L
+        /** Keep up to one primary + one batch-worker session warm between OCR runs. */
+        private const val MAX_POOLED_SESSIONS = 2
+        private val poolLock = Any()
+        private val pooledSessions = ArrayList<Sessions>()
+
+        /** Drop pooled native sessions after model import/reset. */
+        fun clearSessionPool() {
+            val old = synchronized(poolLock) {
+                val copy = ArrayList(pooledSessions)
+                pooledSessions.clear()
+                copy
+            }
+            old.forEach { session ->
+                runCatching { session.rec.close() }
+                runCatching { session.det.close() }
+            }
+        }
     }
 }

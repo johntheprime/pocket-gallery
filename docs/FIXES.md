@@ -27,7 +27,7 @@ measured ~5.0 s baseline at 2 threads and ~2.54 s with the 4-thread session
 before the final batch changes; the phone was offline for a final on-device
 benchmark of batched recognition.
 
-**Commit.** `PENDING`
+**Commit.** `b11c3d3`
 
 ---
 

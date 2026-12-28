@@ -199,7 +199,8 @@ fun DetailScreen(
         ocrHandle = null
     }
 
-    val photos = state.photos
+    val viewIds = state.photoIds
+    val photosById = state.loaded
 
     // Single-photo pager is immersive; grouped similar grid keeps the status bar.
     val immersive = !(similarMode && similarGrid)
@@ -224,13 +225,13 @@ fun DetailScreen(
 
     val pagerState = rememberPagerState(
         initialPage = 0,
-        pageCount = { photos.size.coerceAtLeast(0) },
+        pageCount = { viewIds.size.coerceAtLeast(0) },
     )
     var appliedJump by remember { mutableIntStateOf(-1) }
-    LaunchedEffect(jumpRequest, photos) {
+    LaunchedEffect(jumpRequest, viewIds) {
         val jump = jumpRequest
-        if (jump.seq == appliedJump || photos.isEmpty()) return@LaunchedEffect
-        pagerState.scrollToPage(jump.page.coerceIn(0, photos.lastIndex))
+        if (jump.seq == appliedJump || viewIds.isEmpty()) return@LaunchedEffect
+        pagerState.scrollToPage(jump.page.coerceIn(0, viewIds.lastIndex))
         appliedJump = jump.seq
     }
     LaunchedEffect(pagerState) {
@@ -293,7 +294,7 @@ fun DetailScreen(
     }
 
     val pageIndex = pagerState.currentPage
-    val shown = photos.getOrNull(pageIndex)
+    val shown = viewIds.getOrNull(pageIndex)?.let { photosById[it] }
     val rotation = lines.firstOrNull()?.displayRotation ?: 0
     val displayed = remember(lines, shown?.width, shown?.height) {
         BoxNormalizer.displayedSize(shown?.width ?: 0, shown?.height ?: 0, rotation)
@@ -361,7 +362,7 @@ fun DetailScreen(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
                 ViewerTopBar(
-                    photosCount = photos.size,
+                    photosCount = viewIds.size,
                     pageIndex = pageIndex,
                     similarMode = similarMode,
                     score = shown?.let { similarScores[it.id] },
@@ -418,7 +419,7 @@ fun DetailScreen(
                         )
                         detailsOpen -> InfoPanel(
                             photo = shown,
-                            canSwipe = photos.size > 1,
+                            canSwipe = viewIds.size > 1,
                             lines = lines,
                             onClose = { detailsOpen = false },
                         )
@@ -444,7 +445,7 @@ fun DetailScreen(
             snackbarHost = { SnackbarHost(snackbar) },
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
-                if (photos.isEmpty()) {
+                if (viewIds.isEmpty()) {
                     Column(
                         Modifier.fillMaxSize().padding(32.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -472,9 +473,11 @@ fun DetailScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(horizontal = 2.dp, vertical = 6.dp),
-                        key = { photos.getOrNull(it)?.id ?: it.toLong() },
+                        key = { viewIds.getOrNull(it) ?: it.toLong() },
                     ) { pageIdx ->
-                        val photo = photos.getOrNull(pageIdx) ?: return@HorizontalPager
+                        val photoId = viewIds.getOrNull(pageIdx) ?: return@HorizontalPager
+                        LaunchedEffect(photoId, pageIdx) { vm.ensurePage(pageIdx) }
+                        val photo = photosById[photoId] ?: return@HorizontalPager
                         val isCurrent = pageIdx == pagerState.currentPage
                         val showSearchHits = highlightQuery != null && matchedLines.isNotEmpty()
                         ViewerPage(
@@ -574,7 +577,7 @@ fun DetailScreen(
         )
     }
 
-    val comparePhoto = compareUi.photoId?.let { id -> photos.firstOrNull { it.id == id } }
+    val comparePhoto = compareUi.photoId?.let { id -> photosById[id] }
     if (compareUi.open && comparePhoto != null) {
         OcrCompareSheet(
             photo = comparePhoto,
@@ -1088,11 +1091,15 @@ private fun ViewerPage(
     val thresholdPx = with(LocalDensity.current) { ViewerDismiss.THRESHOLD_DP.dp.toPx() }
     val haptics = LocalHapticFeedback.current
 
-    val builder = ImageRequest.Builder(LocalContext.current)
-        .data(photoUri(photo))
-        .setParameter("v", photo.sizeBytes.toString())
-        .crossfade(true)
-    if (photo.isVideo) builder.decoderFactory(VideoFrameDecoder.Factory())
+    val context = LocalContext.current
+    val model = remember(photo.id, photo.sizeBytes, photo.isVideo) {
+        val builder = ImageRequest.Builder(context)
+            .data(photoUri(photo))
+            .setParameter("v", photo.sizeBytes.toString())
+            .crossfade(true)
+        if (photo.isVideo) builder.decoderFactory(VideoFrameDecoder.Factory())
+        builder.build()
+    }
 
     // Direct long-press text selection: inner-most pointer handler so it sees
     // events before pull/pager; consumes only while a selection drag is active,
@@ -1237,7 +1244,7 @@ private fun ViewerPage(
             alpha = 1f - ViewerDismiss.progress(pull, thresholdPx) * 0.35f
         }
         AsyncImage(
-            model = builder.build(),
+            model = model,
             contentDescription = photo.displayName,
             contentScale = ContentScale.Fit,
             modifier = Modifier

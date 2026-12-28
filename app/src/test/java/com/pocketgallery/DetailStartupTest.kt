@@ -1,8 +1,10 @@
 package com.pocketgallery
 
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.ui.detail.seedCoversRequest
 import com.pocketgallery.ui.detail.seedDetailPhotos
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -35,5 +37,17 @@ class DetailStartupTest {
     @Test
     fun `missing initial photos leave seeding empty`() {
         assertTrue(seedDetailPhotos(listOf(1L, 2L), emptyList()).isEmpty())
+    }
+
+    @Test
+    fun `seed covers request only when every id is already present in order`() {
+        val seed = seedDetailPhotos(
+            photoIds = listOf(3L, 1L),
+            initialPhotos = listOf(photo(1L), photo(3L)),
+        )
+        assertTrue(seedCoversRequest(listOf(3L, 1L), seed))
+        assertFalse(seedCoversRequest(listOf(3L, 1L, 2L), seed))
+        assertFalse(seedCoversRequest(listOf(1L, 3L), seed))
+        assertFalse(seedCoversRequest(emptyList(), emptyList()))
     }
 }

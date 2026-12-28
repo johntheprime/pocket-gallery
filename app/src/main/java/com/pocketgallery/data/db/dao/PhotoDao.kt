@@ -23,6 +23,16 @@ interface PhotoDao {
     )
     fun observeGalleryIds(): Flow<List<Long>>
 
+    /**
+     * One-shot gallery order (ids only): cheap lookup for linking neighbor
+     * photos, which then loads only the full rows around the current page.
+     */
+    @Query(
+        "SELECT id FROM photos WHERE backupOfPhotoId IS NULL AND NOT isVideo " +
+            "ORDER BY dateTakenMs DESC, id DESC",
+    )
+    suspend fun galleryIds(): List<Long>
+
     /** Original copies of compressed photos, for the dedicated album screen. */
     @Query("SELECT id FROM photos WHERE backupOfPhotoId IS NOT NULL ORDER BY dateTakenMs DESC")
     fun observeBackupIds(): Flow<List<Long>>

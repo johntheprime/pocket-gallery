@@ -382,6 +382,9 @@ class GalleryRepository(
             )
         }
 
+    /** Ordered non-backup gallery ids only, for cheap neighbor linking. */
+    suspend fun galleryIds(): List<Long> = photoDao.galleryIds()
+
     /** Original copies of compressed photos, shown only in the originals album. */
     fun observeOriginalBackups(): Flow<List<PhotoEntity>> =
         photoDao.observeBackupIds()

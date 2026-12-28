@@ -41,18 +41,25 @@ class DetailViewModel(
 ) : AndroidViewModel(app) {
 
     data class UiState(
-        val photos: List<PhotoEntity> = emptyList(),
+        val photoIds: List<Long> = emptyList(),
+        val loaded: Map<Long, PhotoEntity> = emptyMap(),
         val index: Int = 0,
         val message: Int? = null,
         val messageArgs: List<Any> = emptyList(),
         val token: Int = 0,
         val loading: Boolean = false,
         val guideVisible: Boolean = false,
-    )
+    ) {
+        val photosCount: Int get() = photoIds.size
+        val currentPhoto: PhotoEntity? get() = photoIds.getOrNull(index)?.let { loaded[it] }
+    }
 
     private val initialSeed = seedDetailPhotos(photoIds, initialPhotos)
     private val session = DetailSession(photoIds, startIndex)
-    private val photos = MutableStateFlow(initialSeed)
+    private val pages = DetailPages(
+        initialIds = if (initialSeed.isNotEmpty()) initialSeed.map { it.id } else emptyList(),
+        initialPhotos = initialSeed,
+    )
     private val index = MutableStateFlow(
         if (initialSeed.isEmpty()) {
             session.currentIndex
@@ -66,12 +73,15 @@ class DetailViewModel(
     private val guide = MutableStateFlow(false)
 
     private val stateFlow: StateFlow<UiState> = combine(
-        photos, index,
+        pages.ids,
+        pages.loaded,
+        index,
         combine(message, token) { m, t -> m to t },
         combine(loading, guide) { l, g -> l to g },
-    ) { list, idx, msg, flags ->
+    ) { ids, loaded, idx, msg, flags ->
         UiState(
-            photos = list,
+            photoIds = ids,
+            loaded = loaded,
             index = idx,
             message = msg.first?.first,
             messageArgs = msg.first?.second ?: emptyList(),
@@ -85,13 +95,18 @@ class DetailViewModel(
         // Publish the seeded photo synchronously so the first frame never
         // renders the "Couldn't load this photo" failure state.
         UiState(
-            photos = initialSeed,
+            photoIds = pages.ids.value,
+            loaded = pages.loaded.value,
             index = index.value,
             loading = loading.value,
         ),
     )
 
     val state: StateFlow<UiState> get() = stateFlow
+
+    private fun currentId(): Long? = pages.ids.value.getOrNull(index.value)
+
+    private fun currentPhoto(): PhotoEntity? = currentId()?.let { pages.get(it) }
 
     /** Persisted default engine; prefilled in the manual OCR chooser. */
     val defaultOcrEngine: StateFlow<OcrEngineChoice> =
@@ -111,8 +126,8 @@ class DetailViewModel(
 
     /** OCR lines of the currently viewed photo (direct text selection). */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val lines: StateFlow<List<OcrLineEntity>> = combine(photos, index) { list, idx ->
-        list.getOrNull(idx)?.id
+    val lines: StateFlow<List<OcrLineEntity>> = combine(pages.ids, index) { ids, idx ->
+        ids.getOrNull(idx)
     }.flatMapLatest { photoId ->
         if (photoId == null) {
             flowOf(emptyList())
@@ -148,9 +163,7 @@ class DetailViewModel(
         }
         if (status != com.pocketgallery.data.model.OcrStatus.FAILED) {
             Container.repository.photo(photo.id)?.let { refreshed ->
-                photos.value = photos.value.map {
-                    if (it.id == refreshed.id) refreshed else it
-                }
+                pages.put(refreshed)
             }
             message.value = R.string.ocr_compare_applied to emptyList()
             token.value += 1
@@ -203,7 +216,7 @@ class DetailViewModel(
 
     /** A complete viewer frame; pushing one before a list swap makes back lossless. */
     private data class Snapshot(
-        val photos: List<PhotoEntity>,
+        val photoIds: List<Long>,
         val index: Int,
         val neighbors: Boolean,
         val similar: Boolean,
@@ -215,7 +228,7 @@ class DetailViewModel(
     private val trail = ViewerTrail<Snapshot>()
 
     private fun snapshot(): Snapshot = Snapshot(
-        photos = photos.value,
+        photoIds = pages.ids.value,
         index = index.value,
         neighbors = neighbors.value,
         similar = similar.value,
@@ -229,17 +242,18 @@ class DetailViewModel(
     }
 
     private fun restore(frame: Snapshot) {
-        photos.value = frame.photos
+        pages.setIds(frame.photoIds)
         neighbors.value = frame.neighbors
         similar.value = frame.similar
         similarGridState.value = frame.similarGrid
         similarRowsState.value = frame.similarRows
         similarScoresState.value = frame.similarScores
-        val safe = frame.index.coerceIn(0, (frame.photos.size - 1).coerceAtLeast(0))
+        val safe = frame.index.coerceIn(0, (frame.photoIds.size - 1).coerceAtLeast(0))
         session.select(safe)
         index.value = safe
         jumpSeq += 1
         jump.value = PagerJump(jumpSeq, safe)
+        ensurePage(safe)
     }
 
     /**
@@ -272,27 +286,33 @@ class DetailViewModel(
         if (initialSeed.isNotEmpty()) session.select(index.value)
         viewModelScope.launch {
             try {
-                val loaded = Container.repository.photos(photoIds)
-                if (loaded.isNotEmpty()) {
-                    val currentId = photos.value.getOrNull(index.value)?.id
-                    photos.value = loaded
-                    val keep = if (currentId != null) {
-                        loaded.indexOfFirst { it.id == currentId }
-                    } else {
-                        -1
+                // The gallery and search callers already hand over full rows;
+                // only query Room when the seed is missing or partial.
+                if (!seedCoversRequest(photoIds, initialSeed)) {
+                    val loaded = withContext(Dispatchers.IO) {
+                        Container.repository.photos(photoIds)
                     }
-                    val target = if (keep >= 0) keep
-                    else session.startIndex.coerceIn(0, loaded.lastIndex)
-                    session.select(target)
-                    index.value = target
-                } else if (photos.value.isEmpty()) {
-                    message.value = R.string.detail_load_failed to emptyList()
-                    token.value += 1
+                    if (loaded.isNotEmpty()) {
+                        val anchorId = currentId()
+                        val keep = if (anchorId != null) {
+                            loaded.indexOfFirst { it.id == anchorId }
+                        } else {
+                            -1
+                        }
+                        val target = if (keep >= 0) keep
+                        else session.startIndex.coerceIn(0, loaded.lastIndex)
+                        pages.setIds(loaded.map { it.id }, loaded)
+                        session.select(target)
+                        index.value = target
+                    } else if (pages.ids.value.isEmpty()) {
+                        message.value = R.string.detail_load_failed to emptyList()
+                        token.value += 1
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (photos.value.isEmpty()) {
+                if (pages.ids.value.isEmpty()) {
                     message.value = R.string.detail_load_failed to listOf<Any>(e.message ?: "?")
                     token.value += 1
                 }
@@ -319,35 +339,74 @@ class DetailViewModel(
         }
     }
 
+    private val loadingIds = mutableSetOf<Long>()
+
     fun setIndex(i: Int) {
         session.select(i)
         index.value = i
+        ensurePage(i)
+    }
+
+    /** Fetch the small window of full photo rows around [pageIndex] if missing. */
+    fun ensurePage(pageIndex: Int) {
+        val missing = DetailPageMath.missingIds(
+            ids = pages.ids.value,
+            center = pageIndex,
+            radius = PAGE_PREFETCH_RADIUS,
+            loaded = pages.loaded.value.keys + loadingIds,
+        )
+        if (missing.isEmpty()) return
+        loadingIds.addAll(missing)
+        viewModelScope.launch {
+            try {
+                val rows = withContext(Dispatchers.IO) {
+                    Container.repository.photos(missing)
+                }
+                pages.putAll(rows)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Keep the placeholder; a later page change retries.
+            } finally {
+                loadingIds.removeAll(missing.toSet())
+            }
+        }
     }
 
     /**
      * Link neighbor photos: swap the pager to the full library around the
      * current photo, keeping the same photo. The previous list is pushed so
      * back returns to it (and linking from similar results / neighbors can
-     * repeat without limit).
+     * repeat without limit). Loading ids only and fetching full rows around
+     * the current page keeps this instant on 20k+ libraries.
      */
     fun enterNeighbors() {
         if (neighbors.value) return
         viewModelScope.launch {
-            // Read the current photo inside the coroutine: swiping while the
-            // gallery list loads must link from where the user actually is.
-            val current = photos.value.getOrNull(index.value) ?: return@launch
-            val all = Container.repository.observeGallery().first()
-            val target = all.indexOfFirst { it.id == current.id }
-            if (target < 0) return@launch
-            pushCurrent()
-            similar.value = false
-            similarGridState.value = false
-            neighbors.value = true
-            photos.value = all
-            session.select(target)
-            index.value = target
-            jumpSeq += 1
-            jump.value = PagerJump(jumpSeq, target)
+            try {
+                val ids = withContext(Dispatchers.IO) {
+                    Container.repository.galleryIds()
+                }
+                // Read the current id after the await: swiping while the id
+                // list loads must link from where the user actually is.
+                val anchorId = currentId() ?: return@launch
+                val target = ids.indexOf(anchorId)
+                if (target < 0) return@launch
+                pushCurrent()
+                similar.value = false
+                similarGridState.value = false
+                neighbors.value = true
+                pages.setIds(ids)
+                session.select(target)
+                index.value = target
+                jumpSeq += 1
+                jump.value = PagerJump(jumpSeq, target)
+                ensurePage(target)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                fail(e)
+            }
         }
     }
 
@@ -372,13 +431,13 @@ class DetailViewModel(
      */
     fun findSimilar() {
         if (similar.value) return
-        val current = photos.value.getOrNull(index.value) ?: return
+        val sourceId = currentId() ?: return
         viewModelScope.launch {
             val limit = ResultLimit.effective(
                 Container.repository.settings.resultLimit.first(),
             )
             val results = Container.repository.similarPhotos(
-                current.id,
+                sourceId,
                 limit = limit,
                 minScore = GalleryRepository.SIMILAR_EXPLORE_FLOOR,
                 relativeMin = 0f,
@@ -389,7 +448,7 @@ class DetailViewModel(
                 return@launch
             }
             pushCurrent()
-            similarSourceId = current.id
+            similarSourceId = sourceId
             neighbors.value = false
             similar.value = true
             similarGridState.value = true
@@ -409,7 +468,8 @@ class DetailViewModel(
         val target = rows.indexOfFirst { it.photo.id == photoId }
         if (target < 0) return
         similarGridState.value = false
-        photos.value = rows.map { it.photo }
+        val photos = rows.map { it.photo }
+        pages.setIds(photos.map { it.id }, photos)
         session.select(target)
         index.value = target
         jumpSeq += 1
@@ -440,7 +500,7 @@ class DetailViewModel(
             )
             if (results.isEmpty()) {
                 similarScoresState.value = emptyMap()
-                photos.value = emptyList()
+                pages.setIds(emptyList())
                 index.value = 0
                 message.value = R.string.detail_no_similar to emptyList()
                 token.value += 1
@@ -448,7 +508,8 @@ class DetailViewModel(
             }
             similarScoresState.value = results.associate { it.photo.id to it.score }
             similarRowsState.value = results
-            photos.value = results.map { it.photo }
+            val photos = results.map { it.photo }
+            pages.setIds(photos.map { it.id }, photos)
             val safe = index.value.coerceIn(0, results.lastIndex)
             session.select(safe)
             index.value = safe
@@ -463,7 +524,7 @@ class DetailViewModel(
      * compression path.
      */
     fun ocrCurrent(engine: OcrEngineChoice? = null) {
-        val current = photos.value.getOrNull(index.value) ?: return
+        val current = currentPhoto() ?: return
         if (current.isVideo || ocrRunningState.value) return
         ocrRunningState.value = true
         viewModelScope.launch {
@@ -478,9 +539,7 @@ class DetailViewModel(
                     }
                 }
                 Container.repository.photo(current.id)?.let { refreshed ->
-                    photos.value = photos.value.map {
-                        if (it.id == refreshed.id) refreshed else it
-                    }
+                    pages.put(refreshed)
                 }
                 message.value = if (status == com.pocketgallery.data.model.OcrStatus.FAILED) {
                     R.string.selection_ocr_done to listOf<Any>(0, 1)
@@ -501,7 +560,7 @@ class DetailViewModel(
 
     /** Compress the current photo in place (viewer bottom action). */
     fun compressCurrent() {
-        val current = photos.value.getOrNull(index.value) ?: return
+        val current = currentPhoto() ?: return
         if (current.isVideo || compressState.value) return
         pendingWriteOp = PendingWriteOp.COMPRESS
         pendingRestore = null
@@ -541,7 +600,7 @@ class DetailViewModel(
             doRestore(restore.first, restore.second)
             return
         }
-        val current = photos.value.getOrNull(index.value) ?: return
+        val current = currentPhoto() ?: return
         doCompress(current)
     }
 
@@ -558,9 +617,7 @@ class DetailViewModel(
                 // Refresh the row so the info panel and grid reflect the new
                 // size/compressed flag without leaving the viewer.
                 Container.repository.photo(photo.id)?.let { refreshed ->
-                    photos.value = photos.value.map {
-                        if (it.id == refreshed.id) refreshed else it
-                    }
+                    pages.put(refreshed)
                 }
                 message.value = R.string.detail_compress_done to emptyList()
             } catch (e: CancellationException) {
@@ -615,7 +672,8 @@ class DetailViewModel(
         compressState.value = true
         viewModelScope.launch {
             try {
-                val viewedBackup = photos.value.any { it.id == backupId }
+                val idsBefore = pages.ids.value
+                val viewedBackup = backupId in idsBefore
                 val ok = withContext(Dispatchers.IO) {
                     Container.originals.restore(backupId, targetId)
                 }
@@ -625,15 +683,11 @@ class DetailViewModel(
                     return@launch
                 }
                 val refreshed = Container.repository.photo(targetId)
-                photos.value = photos.value.mapNotNull { photo ->
-                    when {
-                        photo.id == targetId -> refreshed ?: photo
-                        photo.id == backupId -> null
-                        else -> photo
-                    }
-                }
+                if (refreshed != null) pages.put(refreshed)
+                val newIds = idsBefore.filterNot { it == backupId }
+                if (newIds.size != idsBefore.size) pages.setIds(newIds)
                 if (viewedBackup && refreshed != null) {
-                    val targetIndex = photos.value.indexOfFirst { it.id == targetId }
+                    val targetIndex = newIds.indexOf(targetId)
                     if (targetIndex >= 0) {
                         session.select(targetIndex)
                         index.value = targetIndex
@@ -641,7 +695,7 @@ class DetailViewModel(
                         jump.value = PagerJump(jumpSeq, targetIndex)
                     }
                 }
-                val safeIndex = index.value.coerceIn(0, (photos.value.size - 1).coerceAtLeast(0))
+                val safeIndex = index.value.coerceIn(0, (newIds.size - 1).coerceAtLeast(0))
                 if (safeIndex != index.value) {
                     session.select(safeIndex)
                     index.value = safeIndex

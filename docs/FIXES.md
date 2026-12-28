@@ -1,3 +1,33 @@
+## B74 — Viewer opening and "Link neighbor photos" lagged on large libraries (1.33.7 / 193)
+
+**Symptom.** Opening a photo from search results or photo details felt slow, and
+using the viewer's **Link neighbor photos** action stalled for seconds on
+libraries with 20k+ photos.
+
+**Root cause.** `DetailViewModel.enterNeighbors()` called
+`Container.repository.observeGallery().first()`, which read and mapped every
+gallery `PhotoEntity` full row only to locate the current photo's position.
+Separately, `DetailViewModel` always re-queried every requested full photo row
+from Room on open even when the caller (gallery/search) had already passed the
+rows in `initialPhotos`, adding latency and state churn. `ViewerPage` also
+rebuilt its `ImageRequest` on every recomposition.
+
+**Fix.** Neighbor linking now loads only the ordered gallery ids
+(`PhotoDao.galleryIds()` → `GalleryRepository.galleryIds()`) and fetches full
+rows lazily for a ±2-page window around the current page as the pager moves
+(`DetailPages` / `DetailPageMath`). Viewer trail snapshots store photo ids
+instead of full photo lists, sharing the loaded-row cache across swaps. Opening
+from a caller seed that already covers the requested ids skips the redundant
+Room reload (`seedCoversRequest`). `ViewerPage` remembers its `ImageRequest`
+keyed by photo id/size/video flag.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL. Unit tests added in `DetailPagesTest` and `DetailStartupTest`.
+
+**Commit.** `PENDING`
+
+---
+
 ## B73 — Release workflow failed on re-pushed tags whose releases already existed (no version bump)
 
 **Symptom.** The Release workflow failed for `v1.29.0`, `v1.5.0` and `v1.4.1`

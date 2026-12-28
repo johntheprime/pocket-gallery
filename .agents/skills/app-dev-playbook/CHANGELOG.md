@@ -9,6 +9,13 @@ Semantic versioning for this playbook:
 Every edit to `SKILL.md` or any file in `references/` must bump `version` in
 `SKILL.md` frontmatter and add an entry here.
 
+## 0.6.1 — 2026-12-28
+
+- Added the release-tag/idempotency guardrail to
+  `references/testing-and-verification.md`: never move or re-push existing
+  release tags (they retrigger tag-driven release workflows), and make those
+  workflows skip already-published tags with success instead of failing.
+
 ## 0.6.0 — 2026-12-28
 
 - Strengthened the **CI parity** rule in

@@ -1,3 +1,29 @@
+## B73 — Release workflow failed on re-pushed tags whose releases already existed (no version bump)
+
+**Symptom.** The Release workflow failed for `v1.29.0`, `v1.5.0` and `v1.4.1`
+with `Release v1.29.0 already exists` (and equivalents) during `Publish GitHub
+release` whenever those old tags were pushed again.
+
+**Root cause.** After a history rewrite the existing release tags were
+re-pushed, which retriggered the tag-driven Release workflow for versions whose
+GitHub releases already existed. The workflow built and verified every APK and
+then treated an existing release as a hard error (`gh release create` guard).
+
+**Fix.** `.github/workflows/release.yml` now checks `gh release view "$TAG"`
+right after resolving the tag and skips the version check, signing, build,
+verification, asset and publish steps with success when the release already
+exists; the publish step also treats a race-time existing release as a
+successful no-op. Added the rule to never move/re-push existing release tags
+and to keep release publishing idempotent in `AGENTS.md` and the playbook's
+`testing-and-verification.md` (bumped playbook to **0.6.1**). CI/tooling-only
+change — no app version bump.
+
+**Verified.** `actionlint .github/workflows/release.yml` — no errors.
+
+**Commit.** `PENDING`
+
+---
+
 ## B72 — CI lint failed on RestrictedApi and string-format mismatch (no version bump)
 
 **Symptom.** The CI `build` job failed at `:app:lintDebug` with two

@@ -51,4 +51,5 @@ check as well when touching release/signing, build scripts, dependencies, or CI.
 
 - Do not push or tag unless the user asks.
 - If the project uses tag-driven releases, tags match `versionName` (`v<versionName>`) or use manual dispatch; pushing `main` runs CI only. Check `AGENTS.md` for the project's release workflow.
+- Never move, force-push, or re-push an existing release tag (for example after a history rewrite): tag pushes retrigger tag-driven release workflows. Make the release workflow idempotent — check for an existing GitHub release for the tag and skip the build/publish with success instead of failing with "already exists".
 - Never commit signing secrets or local properties; verify `.gitignore` protects them before adding build/signing changes.

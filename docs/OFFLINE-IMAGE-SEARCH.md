@@ -112,7 +112,7 @@ photo and a different dog photo are far apart under dHash).
 
 **Decision (scope):** CLIP embeddings only for this feature. dHash
 near-duplicate detection remains deferred (see `PLAN.md` §"Deferred": *"dHash
-dedup (technique proven in a local desktop screenshot pipeline)"*), not in scope here.
+dedup (technique proven in a local desktop pipeline)"*), not in scope here.
 
 - **CLIP image embeddings** → semantic similarity and natural-language search,
   one shared index, one bundled full dual-encoder model (image + text).
@@ -125,7 +125,7 @@ dedup (technique proven in a local desktop screenshot pipeline)"*), not in scope
 | --- | --- |
 | No `INTERNET`, manifest declares none | Model + tokenizer + vocab bundled in `assets/`; no "thin"/"latest" variants that download at runtime |
 | Offline/bundled deps only | ONNX Runtime / TFLite from Maven is fine (it never phones home); any model conversion happens on the dev Mac, not on-device |
-| `minSdk 31` (Android 12+), phone = rooted Android phone (China ROM, Android 13) | NNAPI available; CPU fallback mandatory (GPU delegate is unreliable on this ROM) |
+| `minSdk 31` (Android 12+), rooted Android phone on a China ROM (Android 13) | NNAPI available; CPU fallback mandatory (GPU delegate is unreliable on this ROM) |
 | Single `:app` module, Kotlin + Compose M3 + Room, manual service locator (`Container`) | New code follows the `OcrEngine`/`OcrPipeline`/`OcrScanWorker` patterns verbatim |
 | One commit per topic; `./gradlew testDebugUnitTest assembleDebug` before each | Ship in small phases (see §10); pure logic must stay framework-free and unit-testable (like `ParallelBatch`, `CompressionMath`, `WatermarkFilter`) |
 | Feature → minor version bump; `versionCode` always +1 | This is a feature: `0.18.0/62 → 0.19.0/63` (and +1 per shipped phase) |

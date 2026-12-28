@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * Manual service locator (no DI framework, mirroring earlier Android template).
+ * Manual service locator (no DI framework).
  * Initialized once from [PocketGalleryApp]; tests can swap `reset` + init.
  */
 object Container {

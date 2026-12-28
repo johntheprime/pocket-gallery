@@ -6,7 +6,7 @@ full rationale); no open questions remain.
 
 ## Phase 0 — scaffold (this commit range)
 - [x] Git repo, docs (README / PLAN / CONTEXT), .gitignore
-- [x] Gradle project mirroring earlier Android template (AGP 8.3.0, Kotlin 1.9.20, Gradle 8.5,
+- [x] Gradle project mirroring an earlier Android template (AGP 8.3.0, Kotlin 1.9.20, Gradle 8.5,
       compileSdk/targetSdk 34, minSdk 31)
 - [x] Minimal Compose app that builds + unit-test stub
 - [x] scripts/adb-wireless.sh (from rooted-phone), scripts/build-release.sh
@@ -46,12 +46,12 @@ full rationale); no open questions remain.
 
 ## Phase 5 — root extras + search
 - Root toggles (each opt-in): silent-ops `su` fallback (batched through ONE root
-  shell; mind earlier Android template's su-compat lessons) and the experimental MIUI-Paddle
+  shell; mind an earlier template's su-compat lessons) and the experimental MIUI-Paddle
   engine: dlopen `libpaddle_light_api_shared.so` via an NDK JNI wrapper of
   Paddle Lite's C++ API + converted PP-OCR models. **Attempt, cut guilt-free if
   stuck** — ML Kit is the real default.
 - FTS5 search screen across OCR text + album + filename with hit highlighting.
 
 ## Deferred (not scheduled)
-- Tesseract bundled engine, dHash dedup (technique proven in a local desktop screenshot pipeline),
+- Tesseract bundled engine, dHash dedup (technique proven in a local desktop pipeline),
   video processing beyond read-only.

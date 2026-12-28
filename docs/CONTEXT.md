@@ -1,17 +1,17 @@
 # CONTEXT.md — everything behind PocketGallery
 
 Written up-front so future sessions never need to re-ask anything. Companion to
-`README.md` (what it is) and `PLAN.md` (build order). Companion repo notes live in
-`companion device-experiment notes` (device experiments) and
-`a local desktop screenshot pipeline` (the pipeline this app reimplements on-device).
+`README.md` (what it is) and `PLAN.md` (build order). Companion notes cover
+device experiments and the desktop pipeline this app reimplements on-device.
 
 ## 1. Why this app exists
 
 The target device is a rooted Android phone running a China ROM (Android 13,
 with a root manager). The use case is a screenshot-heavy photo collection
-(Chinese technical content) previously organized with a local desktop pipeline (macOS Vision OCR → normalize → rule
-classify → dHash dedupe → static gallery + FTS-ish search). That pipeline proved
-the concept; this app is the same idea running entirely on the phone:
+(Chinese technical content) previously organized with a local desktop pipeline
+(Vision OCR → normalize → rule classify → dHash dedupe → static gallery +
+FTS-ish search). That pipeline proved the concept; this app is the same idea
+running entirely on the phone:
 
 1. **Manage photos** like a gallery app: archive, albums.
 2. **OCR photos** — detect whether meaningful text exists (a date watermark does
@@ -30,13 +30,13 @@ runtime; the manifest declares no network permission at all.
 | Topic | Decision |
 |---|---|
 | Repo / id | New repo `<project-root>`; `applicationId = com.pocketgallery`; launcher name "PocketGallery" |
-| Project shape | Single `:app` module, Kotlin + Jetpack Compose Material 3 + Room, mirroring `an earlier Android template project` |
+| Project shape | Single `:app` module, Kotlin + Jetpack Compose Material 3 + Room, mirroring an earlier Android template |
 | Toolchain | Gradle 8.5, AGP 8.3.0, Kotlin 1.9.20, compileSdk/targetSdk 34, **minSdk 31** (phone is Android 13; simplifies MANAGE_MEDIA + photo picker) |
 | Theme | Material You dynamic color + dark theme |
 | Strings | Bilingual, Chinese default (`values/`), English in `values-en/`; every user-visible string in both |
 | Versioning | Start `0.1.0` / versionCode 1; bump versionCode per shippable change |
 | Git flow | Direct to main, one commit per topic, `./gradlew test assembleDebug` before every commit; lightweight docs only (README/PLAN/CONTEXT, no FEATURE/FIX ledgers) |
-| Signing | Fresh keystore generated into `secrets/` (gitignored, earlier Android template's layout: `secrets/keystore.properties` + relative storeFile) + `scripts/build-release.sh` |
+| Signing | Fresh keystore generated into `secrets/` (gitignored, `secrets/keystore.properties` + relative storeFile) + `scripts/build-release.sh` |
 | Videos | Read-only in the grid (badge, viewer, album) — never OCR'd or compressed |
 | Scan scope | Index everything in MediaStore images + folder blocklist in Settings; skip `.nomedia` dirs even though root could see them |
 | Albums | User-defined custom albums removed in 0.33.0 (F45); system buckets are still indexed for search docs and rules |
@@ -63,8 +63,8 @@ runtime; the manifest declares no network permission at all.
 
 ## 3. OCR engine research (from the device, 2026-11-13)
 
-Full write-up: `companion device-experiment notes`
-(committed in that repo). Summary:
+Full write-up: companion device-experiment notes (kept in a separate local repo).
+Summary:
 
 - The phone's system OCR engines are **not reusable** from a normal app:
   - `libmiocr*.so` inside MIUI Gallery — no public API, no JNI contract.
@@ -74,11 +74,13 @@ Full write-up: `companion device-experiment notes`
     wrapper. This is the experimental engine #3: genuinely "the phone's own
     framework", but zero upstream guarantee.
   - `libtess.so`/`liblept.so` in `/system_ext/priv-app/Settings` — system-internal.
-  - ML Kit OCR libs are bundled inside preinstalled system apps on China ROMs — **proves ML Kit works offline on China ROMs
-    without Play Services**. That's why bundled ML Kit is engine #1.
+  - ML Kit OCR libs are bundled inside preinstalled system apps on China ROMs —
+    **proves ML Kit works offline on China ROMs without Play Services**. That's
+    why bundled ML Kit is engine #1.
 - Termux could run Tesseract but that's a separate sandbox, not an in-app engine.
-- Root manager on the test phone: a `ksud`-style root manager. earlier Android template hit su-compat
-  issues (a banking app forced `su_compat` off because `/system/bin/su` leaked) — batch
+- Root manager on the test phone: a `ksud`-style root manager. An earlier
+  template hit su-compat issues (a banking app forced `su_compat` off because
+  `/system/bin/su` leaked) — batch
   root ops through ONE persistent root shell, never `su -c` per file, and never
   touch `/system/bin/su` state from this app.
 
@@ -88,24 +90,24 @@ Full write-up: `companion device-experiment notes`
   screenshots work offline on every phone; MIUI ContentExtension remains an
   optional rooted accelerator on MIUI only, and custom model zips can replace
   the bundled set in Advanced settings.
-- **`an earlier Android template project`** — the Android template: Gradle setup,
+- **Earlier Android template project** — Gradle setup,
   JBR fallback on macOS (`export JAVA_HOME="/Applications/Android Studio.app/…"`;
   bare `./gradlew` fails to find Java there), bash-3.2-compatible scripts,
   signing layout, Compose/Room/Repository patterns, and the whole
   `scripts/adb-wireless.sh` Wi-Fi ADB workflow (copied verbatim; it also auto-falls
   back to Android Studio's JBR for gradle installs).
-- **`a local desktop screenshot pipeline`** — the pipeline this app reimplements: OCR
+- **Local desktop screenshot pipeline** — the pipeline this app reimplements: OCR
   everything → normalize → **rule-based classification** (`tools/taxonomy.yml`
   keyword scoring — the design ancestor of this app's rule engine) → dHash
   dedupe (deferred) → gallery/search. Reuse its ideas: incremental OCR with a
   done-marker keyed on (size, mtime), resumable batches, dHash clustering,
   compressed WebP gallery copies (~1/10 size).
-- **`companion device-experiment notes`** — device facts and experiments:
+- **Companion device-experiment notes** — device facts and experiments:
   OCR engine map (§3), FLAG_SECURE work, adb-wireless.sh.
 
 ## 5. Architecture sketch
 
-- `MainActivity` + manual navigation (Compose `when`-based like earlier Android template;
+- `MainActivity` + manual navigation (Compose `when`-based like the earlier template;
   no NavHost).
 - `GalleryRepository` wraps Room DAOs + MediaStore; screen ViewModels expose
   `StateFlow`.
@@ -159,7 +161,7 @@ Full write-up: `companion device-experiment notes`
 
 ```bash
 # one-time
-cp earlier Android template-style local.properties:  sdk.dir=<android-sdk>
+# create local.properties with:  sdk.dir=<android-sdk>
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 
 ./gradlew test assembleDebug       # required verification before each commit

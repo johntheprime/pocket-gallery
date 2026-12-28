@@ -1,7 +1,7 @@
 # Semantic search — calibration & evaluation
 
-**Status:** living procedure. Baselines measured 2026-12-11 on the reference
-device (Android 13) with `mobileclip-s0-256-v6`.
+**Status:** living procedure. Baselines measured 2026-12-11 on a reference
+Android 13 device with `mobileclip-s0-256-v6`.
 
 This document is the companion to [OFFLINE-IMAGE-SEARCH.md](OFFLINE-IMAGE-SEARCH.md)
 (the design of record). The other supplements are

@@ -47,7 +47,7 @@ android {
 
     signingConfigs {
         create("release") {
-            // Same layout as earlier Android template: secrets/keystore.properties, storeFile
+            // Layout: secrets/keystore.properties, storeFile
             // resolved relative to the properties file's directory.
             val candidate = rootProject.file("secrets/keystore.properties")
             if (!candidate.exists()) return@create

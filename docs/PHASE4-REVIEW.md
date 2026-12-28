@@ -321,7 +321,7 @@ unit.
     and print the exact remedy; `ALLOW_UNINSTALL=1` uninstalls the app once and
     retries (loudly warns that index/OCR/rules are wiped);
   - give a clear error when the release APK is unsigned;
-  - fix the cache directory name (`pocketgallery-adb`, was `earlier-template-adb`),
+  - fix the cache directory name (`pocketgallery-adb`, was the earlier template's cache),
     the repo-root assumption in the legacy subnet probe (`$0` → `$SELF`), and
     the hardcoded usage line range;
   - launch the app after a successful install.

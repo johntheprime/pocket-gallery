@@ -72,4 +72,5 @@ Semantic versioning for apps: `versionName = MAJOR.MINOR.PATCH`; `versionCode` i
 
 - Never `git push`, create tags, or publish releases unless the user explicitly asks.
 - When asked to release, use the project's release workflow (see `AGENTS.md`). If it is tag-driven, tag `v<versionName>` (must match `versionName` exactly, e.g. `v1.2.0` for `1.2.0`); manual dispatch is the alternative where configured.
+- Release notes cover every user-visible change since the last **published release** (check the forge's release list before tagging), not merely the previous version: if intermediate versions were never published, roll them up so the new release is a complete delta from the last published one.
 - Run the release build locally before handing off release/signing/build/CI changes.

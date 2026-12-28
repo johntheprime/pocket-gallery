@@ -1,7 +1,7 @@
 ---
 name: App Development Playbook
 description: Canonical workflow for developing, fixing, refactoring, documenting, testing, versioning, committing, and shipping app changes in this project or a new app bootstrapped from this playbook. Load before any feature, fix, refactor, release, ledger/doc update, or UI/UX design request (one-word trigger: polish).
-version: 0.6.1
+version: 0.7.0
 ---
 
 # App Development Playbook
@@ -24,4 +24,4 @@ Default loop: **Plan → Implement → Verify → Record → Commit** (plus devi
 
 ## Playbook version
 
-Current version: **0.6.1** (`version` in `SKILL.md` frontmatter), tracked in [`CHANGELOG.md`](CHANGELOG.md). This skill follows semantic versioning: **PATCH** for fixes/clarifications, **MINOR** for new or changed workflow guidance, **MAJOR** for incompatible process changes. Any edit to `SKILL.md` or `references/` must bump this version and add a changelog entry.
+Current version: **0.7.0** (`version` in `SKILL.md` frontmatter), tracked in [`CHANGELOG.md`](CHANGELOG.md). This skill follows semantic versioning: **PATCH** for fixes/clarifications, **MINOR** for new or changed workflow guidance, **MAJOR** for incompatible process changes. Any edit to `SKILL.md` or `references/` must bump this version and add a changelog entry.

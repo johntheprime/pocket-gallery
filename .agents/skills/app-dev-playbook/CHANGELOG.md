@@ -9,6 +9,14 @@ Semantic versioning for this playbook:
 Every edit to `SKILL.md` or any file in `references/` must bump `version` in
 `SKILL.md` frontmatter and add an entry here.
 
+## 0.7.0 — 2026-12-28
+
+- Added the **release-notes roll-up** rule to
+  `references/commits-and-versioning.md`: release notes cover every
+  user-visible change since the last *published release* (check the forge's
+  release list before tagging), not merely the previous version; roll up any
+  intermediate versions that were never published.
+
 ## 0.6.1 — 2026-12-28
 
 - Added the release-tag/idempotency guardrail to

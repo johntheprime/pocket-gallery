@@ -5,7 +5,7 @@ UX refactor plan (three core jobs: OCR search, compression, find similar):
 0.33.0; later phases wait for review.
 
 Workflow (see AGENTS.md): one item per commit — implement → unit test where the  
-logic is testable → `./gradlew testDebugUnitTest assembleDebug` → release build
+logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → release build
 
 - install → user verifies → check the box.
 

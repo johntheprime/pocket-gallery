@@ -34,7 +34,7 @@ project's full pre-commit gate before every feature/fix/refactor commit (often
 check as well when touching release/signing, build scripts, dependencies, or CI.
 
 - Build caching: Gradle tasks can report `UP-TO-DATE` immediately after edits; if the compile result looks stale, rerun the task with `--rerun-tasks`.
-- CI: use the same gate as `AGENTS.md`; a green local full gate is required even if CI runs a different subset.
+- CI parity: the local full gate must run every task CI runs (tests, assemble, lint, and any other configured check). A task that exists only in CI is a gate gap — add it to the project's `AGENTS.md` verification command instead of relying on CI to catch lint/format issues. Keep the CI workflow steps and the `AGENTS.md` gate in sync; a green local full gate is required even if CI runs a different subset.
 - For workflow-file changes run `actionlint` (when available) plus the build if release behavior changed.
 - Fix failures before committing. Report the exact command and outcome; do not claim a pass without observed output.
 - Release/signing notes belong in the project's ledger/doc location named by `AGENTS.md` (keystore secrets, local release script, CI signing).

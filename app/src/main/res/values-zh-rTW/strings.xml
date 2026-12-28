@@ -510,7 +510,7 @@
     <string name="selection_object_busy">物體偵測已在進行中</string>
     <string name="selection_object_no_model">尚未安裝物體模型，請在設定中匯入</string>
     <string name="selection_object_nothing">所選內容中沒有可偵測的照片</string>
-    <string name="selection_object_ocr_first">所選 %1$s 張照片尚未完成 OCR，請先執行 OCR，再偵測物體</string>
+    <string name="selection_object_ocr_first">所選 %1$d 張照片尚未完成 OCR，請先執行 OCR，再偵測物體</string>
     <string name="selection_object_done_skipped">物體偵測完成：已掃描 %1$d 張 · %2$d 個物體 · 失敗 %3$d · 已略過 %4$d 張未完成 OCR 的照片（請先執行 OCR）</string>
     <string name="settings_yolo_auto_hint">物體偵測需要先完成 OCR：自動偵測只處理已完成 OCR 且文字很少或沒有文字的照片；手動選取可強制偵測文字較多的照片，但仍會略過未完成 OCR 的照片。</string>
     <string name="settings_yolo_ocr_needed">還有 %1$s 張照片尚未完成 OCR，請先執行 OCR，以便自動偵測判斷這些照片。</string>

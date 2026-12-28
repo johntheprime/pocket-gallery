@@ -9,6 +9,13 @@ Semantic versioning for this playbook:
 Every edit to `SKILL.md` or any file in `references/` must bump `version` in
 `SKILL.md` frontmatter and add an entry here.
 
+## 0.6.0 — 2026-12-28
+
+- Strengthened the **CI parity** rule in
+  `references/testing-and-verification.md`: the local full verification gate
+  must include every task CI runs (notably lint); a CI-only task is a gate gap
+  to add to `AGENTS.md`, not something to leave for CI to catch.
+
 ## 0.5.0 — 2026-12-26
 
 - Added the **pending is not empty** principle to `references/ui-ux.md`

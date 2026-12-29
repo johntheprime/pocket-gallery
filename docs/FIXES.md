@@ -1,3 +1,30 @@
+## B78 — task ETA uses recent photos instead of the whole task (1.33.11 / 197)
+
+**Symptom.** The background-task dialog's OCR, semantic-index and object
+detection ETA stayed wildly overestimated for a long time when the first photo
+of a task took unusually long, because the average included that outlier for
+the rest of the run.
+
+**Root cause.** `rememberTaskEtaMs` divided total elapsed time since the task
+started by all completions since then (`estimateRemainingMs(elapsed / done)`),
+so a single slow initial photo kept inflating per-photo time no matter how
+fast later photos were.
+
+**Fix.** Added `TaskEta.kt` with a rolling window of the last 10 photo
+completions: each progress update records `(done, timestamp)` and trims older
+samples beyond the window, so the ETA is based on the recent completion rate.
+The old whole-run sample and its 5-second minimum were removed; an estimate
+appears once two recent completions span a positive interval. Pure state
+updates and estimation are unit-tested (`TaskProgressTest`).
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL (447 tests, incl. expanded `TaskProgressTest` cases for the
+recent-photo window and ETA reset). Device install pending.
+
+**Commit.** `PENDING`
+
+---
+
 ## B77 — semantic indexing speedup (1.33.10 / 196)
 
 **Symptom.** Semantic (CLIP) indexing ran at ~5 photos/s with the app in the

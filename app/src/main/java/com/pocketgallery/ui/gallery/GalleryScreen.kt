@@ -1351,53 +1351,6 @@ private fun BackgroundTaskRow(item: BackgroundTaskItem) {
     }
 }
 
-/** Tracks one run's elapsed time and reports a stable remaining-time estimate. */
-@Composable
-private fun rememberTaskEtaMs(progress: GalleryViewModel.TaskProgress?): Long? {
-    var sample by remember { mutableStateOf<TaskSample?>(null) }
-    LaunchedEffect(progress?.total, progress?.done == 0) {
-        val current = progress
-        if (current == null) {
-            sample = null
-        } else {
-            val existing = sample
-            if (existing == null || existing.total != current.total || current.done < existing.startDone) {
-                sample = TaskSample(
-                    startMs = SystemClock.elapsedRealtime(),
-                    startDone = current.done,
-                    total = current.total,
-                )
-            }
-        }
-    }
-    val current = progress ?: return null
-    val existing = sample ?: return null
-    if (existing.total != current.total || current.done < existing.startDone) return null
-    return estimateRemainingMs(
-        done = current.done - existing.startDone,
-        remaining = current.total - current.done,
-        elapsedMs = SystemClock.elapsedRealtime() - existing.startMs,
-    )
-}
-
-private data class TaskSample(val startMs: Long, val startDone: Int, val total: Int)
-
-internal fun formatEta(ms: Long): String {
-    val totalMinutes = (ms / 60_000L).coerceAtLeast(1)
-    val hours = totalMinutes / 60
-    val minutes = totalMinutes % 60
-    return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
-}
-
-/**
- * Remaining-time estimate once we have seen at least two photos and five
- * seconds of work; null keeps the UI from flashing a wild early guess.
- */
-internal fun estimateRemainingMs(done: Int, remaining: Int, elapsedMs: Long): Long? {
-    if (done < 2 || remaining <= 0 || elapsedMs < 5_000L) return null
-    return (elapsedMs.toDouble() / done.toDouble() * remaining.toDouble()).toLong()
-}
-
 /** 0..100 progress for a compact task chip; safe for an unknown total. */
 internal fun taskProgressPercent(done: Int, total: Int): Int =
     if (total <= 0) {

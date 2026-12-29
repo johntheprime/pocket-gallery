@@ -31,7 +31,7 @@ degenerate-embedding errors. Cosine agreement of the INT8 136 model against the
 fp32 source at 136x136 is 0.92–0.97 on synthetic inputs; similar-photo
 threshold calibration should be re-run on real photo pairs.
 
-**Commit.** `PENDING`
+**Commit.** `c371230`
 
 ---
 

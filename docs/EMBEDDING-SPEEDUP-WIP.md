@@ -1,7 +1,9 @@
 # Embedding indexing speedup — working notes (WIP, 1.35.1)
 
-**Status:** 136x136 static INT8 vision model shipped in 1.35.1 (B80); ~9.3x
-foreground baseline (46.4 photos/s), 10x (50 photos/s) **still to cross**.
+**Status:** 10x target reached in 1.35.2 (B81): 50.9 photos/s foreground
+(19.6 ms/photo) vs the 5.0 photos/s baseline; 15x the 3.4 photos/s screen-off
+baseline. Remaining work: sustained thermal/screen-off verification, optional
+further gains, and similarity-threshold confirmation on real photo pairs.
 
 ## Latest measurement (1.35.1, 136x136 INT8 QDQ, 13.68 MB)
 - 60 s foreground warm: 2785 photos -> 46.4 photos/s (21.5 ms/photo),
@@ -58,14 +60,21 @@ foreground baseline (46.4 photos/s), 10x (50 photos/s) **still to cross**.
    benchmark data (device is rootable; bench harness under `/data/local/tmp/bench`
    was removed after this session).
 
-## Next ideas to cross 10x
-1. Profile the remaining 21.5 ms/photo inside the app (decode vs inference vs
-   Room write) with temporary stage timers; the inference-only ceiling at
-   136x136 INT8 should be well below 20 ms/photo, so decode/IO is likely now
-   the bottleneck.
-2. Replace `BitmapFactory` double-pass bounds + decode with `ImageDecoder`
-   (`ALLOCATE_METADATA` then `decodeToBitmap`) or a direct subsampled decode
-   targeting 136x136; avoid full-resolution JPEG decode for 12 MP photos.
-3. Overlap decode on a dedicated stage with inference workers, and/or batch
-   DB writes (one transaction per photo today).
-4. Verify sustained screen-off + thermal behaviour over several minutes.
+## Quality check (1.35.1 / 1.35.2)
+- INT8 quantization at 136x136 is nearly lossless: cosine 0.979–0.987 vs fp32
+  at 136x136 on the latest 3 real screenshots.
+- The 256->136 resolution drop accounts for the embedding shift: cosine
+  0.61–0.79 between the old 256 fp32 and new 136 embeddings on dense UI
+  screenshots (fine text/detail); pairwise top1/top2 separation on the
+  library is unchanged (top1-top2 p50 0.0116 vs 0.0114) and the share of
+  photos with top1 >= 0.78 is 63.7% vs 64.9% baseline, so the shipped
+  thresholds still fit. Re-run `scripts/calibrate-similar.py` on labelled
+  positive/negative pairs before treating 0.78 as final.
+
+## Next ideas (beyond 10x)
+1. Verify sustained screen-off + thermal behaviour over several minutes and
+   confirm no regressions on low-RAM devices.
+2. Optional: overlap decode on a dedicated stage with inference workers and/or
+   batch DB writes (one transaction per photo today).
+3. If more headroom is needed, trimmed/structured INT8 or a smaller vision
+   tower would change embeddings again and require recalibration.

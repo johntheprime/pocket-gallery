@@ -1,3 +1,30 @@
+## B81 — single-fd, single-pass image decode crosses 10x semantic indexing speedup (1.35.2 / 201)
+
+**Symptom.** B80's 136x136 INT8 vision model reached 46.4 photos/s (21.5 ms/photo),
+just short of the 10x foreground target (50 photos/s / 20 ms/photo from the
+5.0 photos/s baseline). Stage timing showed decode accounting for ~60% of
+per-photo CPU work, with two MediaStore `openInputStream` calls and a full
+aspect-ratio `Bitmap.createScaledBitmap` before the center crop.
+
+**Fix.** `OnnxEmbeddingEngine.decodeAndPreprocess` now opens one seekable
+`ParcelFileDescriptor` (`openFileDescriptor`), decodes JPEG bounds and the
+subsampled bitmap from that single fd (with a `readBytes()` fallback for
+stream-only URIs), then maps the center-crop rectangle into subsampled bitmap
+coordinates and crop+scales straight to `inputSize x inputSize` in a single
+Skia `Matrix` pass before `normalizeArgb`. No model or preprocessing-contract
+change, so `MODEL_VERSION` stays `mobileclip-s0-136-v7`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug assembleProfiling`
+— BUILD SUCCESSFUL. On-device 60 s foreground measurement: 3056 photos in
+60 s = **50.9 photos/s (19.6 ms/photo), 10.2x the 5.0 photos/s baseline**,
+thermal status 0, no decode/embedding failures. Threshold calibration on
+11k v7 rows remains close to the v6 baseline (median top1 0.8215 vs 0.8327,
+share >= 0.78: 63.7% vs 64.9%).
+
+**Commit.** `PENDING`
+
+---
+
 ## B80 — 136x136 static INT8 vision model cuts semantic indexing to ~22 ms/photo (1.35.1 / 200)
 
 **Symptom.** B77's shared-session concurrent workers reached ~13 photos/s

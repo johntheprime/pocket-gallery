@@ -3,6 +3,7 @@ package com.pocketgallery.data.embedding
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.net.Uri
 import android.util.Log
 import ai.onnxruntime.OnnxTensor
@@ -256,42 +257,88 @@ class OnnxEmbeddingEngine(
     }
 
     private fun decodeAndPreprocess(context: Context, uri: Uri, inputSize: Int): FloatArray {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, bounds)
+        // MediaStore/file URIs expose a seekable fd: decode bounds and the
+        // subsampled bitmap from the same descriptor without opening the
+        // content provider twice or copying multi-MB JPEGs into heap.
+        val pfd = runCatching { context.contentResolver.openFileDescriptor(uri, "r") }.getOrNull()
+        return if (pfd != null) {
+            pfd.use { decodeFromFd(it.fileDescriptor, inputSize) }
+        } else {
+            val stream = context.contentResolver.openInputStream(uri)
+                ?: error("Cannot decode image: $uri")
+            stream.use { decodeFromStream(it, inputSize) }
         }
+    }
+
+    private fun decodeFromFd(fd: java.io.FileDescriptor, inputSize: Int): FloatArray {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFileDescriptor(fd, null, bounds)
         val srcW = bounds.outWidth
         val srcH = bounds.outHeight
-        require(srcW > 0 && srcH > 0) { "Cannot decode image: $uri" }
-
+        require(srcW > 0 && srcH > 0) { "Cannot decode image" }
         val plan = ImagePreprocessor.plan(srcW, srcH, inputSize)
         val sample = sampleSizeFor(srcW, srcH, plan.scaledWidth, plan.scaledHeight)
         val opts = BitmapFactory.Options().apply {
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
-        val decoded = context.contentResolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, opts)
-        } ?: error("Cannot decode image: $uri")
+        val decoded = BitmapFactory.decodeFileDescriptor(fd, null, opts)
+            ?: error("Cannot decode image")
+        return cropAndNormalize(decoded, plan, inputSize)
+    }
+
+    private fun decodeFromStream(stream: java.io.InputStream, inputSize: Int): FloatArray {
+        val bytes = stream.readBytes()
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val srcW = bounds.outWidth
+        val srcH = bounds.outHeight
+        require(srcW > 0 && srcH > 0) { "Cannot decode image" }
+        val plan = ImagePreprocessor.plan(srcW, srcH, inputSize)
+        val sample = sampleSizeFor(srcW, srcH, plan.scaledWidth, plan.scaledHeight)
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+            ?: error("Cannot decode image")
+        return cropAndNormalize(decoded, plan, inputSize)
+    }
+
+    /**
+     * Center-crop the subsampled bitmap and scale straight to [inputSize] in a
+     * single Skia pass instead of scaling the entire aspect-ratio bitmap first
+     * and cropping afterwards.
+     */
+    private fun cropAndNormalize(
+        decoded: Bitmap,
+        plan: ImagePreprocessor.ResizePlan,
+        inputSize: Int,
+    ): FloatArray {
         try {
-            val scaled = if (decoded.width != plan.scaledWidth || decoded.height != plan.scaledHeight) {
-                Bitmap.createScaledBitmap(decoded, plan.scaledWidth, plan.scaledHeight, true)
-            } else {
-                decoded
+            val sx = decoded.width.toFloat() / plan.scaledWidth
+            val sy = decoded.height.toFloat() / plan.scaledHeight
+            val cx = (plan.cropX * sx).toInt().coerceIn(0, decoded.width - 1)
+            val cy = (plan.cropY * sy).toInt().coerceIn(0, decoded.height - 1)
+            val cw = (plan.cropSize * sx).toInt().coerceIn(1, decoded.width - cx)
+            val ch = (plan.cropSize * sy).toInt().coerceIn(1, decoded.height - cy)
+            val matrix = Matrix().apply {
+                setScale(inputSize.toFloat() / cw, inputSize.toFloat() / ch)
             }
+            val squared = Bitmap.createBitmap(decoded, cx, cy, cw, ch, matrix, true)
             try {
-                val pixels = IntArray(scaled.width * scaled.height)
-                scaled.getPixels(pixels, 0, scaled.width, 0, 0, scaled.width, scaled.height)
+                val pixels = IntArray(inputSize * inputSize)
+                squared.getPixels(pixels, 0, inputSize, 0, 0, inputSize, inputSize)
                 return ImagePreprocessor.normalizeArgb(
                     pixels = pixels,
-                    width = scaled.width,
-                    height = scaled.height,
-                    cropX = plan.cropX,
-                    cropY = plan.cropY,
-                    cropSize = plan.cropSize,
+                    width = inputSize,
+                    height = inputSize,
+                    cropX = 0,
+                    cropY = 0,
+                    cropSize = inputSize,
                 )
             } finally {
-                if (scaled !== decoded) scaled.recycle()
+                if (squared !== decoded) squared.recycle()
             }
         } finally {
             decoded.recycle()

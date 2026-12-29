@@ -1,3 +1,46 @@
+## B88 — inline similar comparison and clear exit labels (1.39.2 / 212)
+
+**Symptom.** Follow-up to B86 and F101 (neither had reached the test phone,
+which was still on 1.38.0 with the "Exit viewer" button and similarity score
+chip). F101's comparison was a separate static screen: to compare the next
+similar result you had to leave it, swipe to the next result and tap Compare
+again. Its "Compare" chip duplicated actions in the top bar, and the exit-all
+button's action did not match its label: "Exit search" merely popped the
+viewer back to the still-active search results, and on the similar-results
+grid the exit button disappeared when the trail depth reached 0.
+
+**Fix.**
+- Similar-photo detail top bar is now only Back, position counter and the OCR
+  overflow menu: no exit chip, no similarity percentage chip, and no Link icon
+  (`ViewerControls.showNeighborsLink` is false in `similarMode`).
+- Bottom bar's first action on a similar photo is now **Compare** / **对比**
+  (`viewer_compare_label`) instead of the active "Find similar" button that
+  duplicated Back-to-grid. It toggles inline `SimilarCompareContent` in place
+  (replacing the separate `OriginalCompareScreen`): the source photo stays
+  pinned while the result pane uses the viewer's own `HorizontalPager`, so
+  swiping, chevron buttons or keyboard/next controls flip through similar
+  results side by side with the original. Layout is stacked in portrait and
+  side by side in landscape (`compareSideBySide`); panes support pinch zoom
+  and double-tap reset. Back or system Back exits comparison first, then
+  returns to the similar grid on the next Back.
+- All four locales drop the `viewer_exit_viewer` key in favor of
+  `viewer_back_to_gallery` ("Back to gallery" / "返回相册" / "返回相簿") and
+  remove the dead F101 strings; the label rule is `ViewerControls.exitAction`
+  (`EXIT_SEARCH` or `BACK_TO_GALLERY`, never "Exit viewer").
+- `SimilarResultsScreen` always shows its top-right exit button with that
+  label. Its action now matches the label: `MainActivity.onExitToGallery`
+  clears the back stack to the Photos root tab; for "Exit search" it also
+  bumps `searchResetTick` so `SearchScreen` resets the retained query session
+  on next visit.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL (`ViewerControlsTest`, `LocaleParityTest` updated/green). Device
+manual gesture check pending.
+
+**Commit.** `PENDING`
+
+---
+
 ## B87 — sync repairs stale MediaStore rows and scans unscanned files (1.39.1 / 211)
 
 **Symptom.** After a batch of glasses photos in a folder was replaced/renamed

@@ -299,9 +299,10 @@
     <string name="similar_similarity_hint">Bands below %1$d%% start folded. Raise it for closer matches.</string>
     <string name="viewer_neighbors_chip">Neighbors</string>
     <string name="viewer_exit_search">Exit search</string>
-    <string name="viewer_exit_viewer">Back to gallery</string>
-    <string name="viewer_original_chip">Compare</string>
-    <string name="compare_original_title">Original vs similar</string>
+    <string name="viewer_back_to_gallery">Back to gallery</string>
+    <string name="viewer_compare_label">Compare</string>
+    <string name="viewer_previous_result">Previous result</string>
+    <string name="viewer_next_result">Next result</string>
     <string name="compare_original_label">Original</string>
     <string name="compare_result_label">Similar</string>
     <string name="similar_original_title">Original photo</string>

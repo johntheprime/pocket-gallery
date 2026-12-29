@@ -1,6 +1,8 @@
 package com.pocketgallery
 
+import com.pocketgallery.ui.detail.ExitAction
 import com.pocketgallery.ui.detail.ViewerControls
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,13 +21,14 @@ class ViewerControlsTest {
     }
 
     @Test
-    fun `neighbors or similar mode keep link button to return or roam`() {
+    fun `neighbors mode keeps link button to return but similar detail hides it`() {
         assertTrue(ViewerControls.showNeighborsLink(null, true, false))
-        assertTrue(ViewerControls.showNeighborsLink(null, false, true))
+        assertFalse(ViewerControls.showNeighborsLink(null, false, true))
+        assertFalse(ViewerControls.showNeighborsLink("glasses", false, true))
     }
 
     @Test
-    fun `exit-all shortcut appears only when the trail is nested`() {
+    fun `exit-all shortcut appears only when the non-similar trail is nested`() {
         assertFalse(ViewerControls.showExitAll(0, similarMode = false, similarGrid = false))
         assertTrue(ViewerControls.showExitAll(1, similarMode = false, similarGrid = false))
         assertTrue(ViewerControls.showExitAll(6, similarMode = false, similarGrid = false))
@@ -38,17 +41,23 @@ class ViewerControlsTest {
     }
 
     @Test
-    fun `exit-all shortcut stays on the similar results grid`() {
+    fun `exit shortcut stays available on the similar results grid when nested`() {
         assertTrue(ViewerControls.showExitAll(1, similarMode = true, similarGrid = true))
         assertFalse(ViewerControls.showExitAll(0, similarMode = true, similarGrid = true))
     }
 
     @Test
-    fun `original shortcut shows only on an opened similar photo with a known source`() {
-        assertTrue(ViewerControls.showOriginalShortcut(similarMode = true, similarGrid = false, hasSource = true))
-        assertFalse(ViewerControls.showOriginalShortcut(similarMode = true, similarGrid = true, hasSource = true))
-        assertFalse(ViewerControls.showOriginalShortcut(similarMode = true, similarGrid = false, hasSource = false))
-        assertFalse(ViewerControls.showOriginalShortcut(similarMode = false, similarGrid = false, hasSource = true))
+    fun `exit label is exit search from search and back to gallery from gallery`() {
+        assertEquals(ExitAction.EXIT_SEARCH, ViewerControls.exitAction(fromSearch = true))
+        assertEquals(ExitAction.BACK_TO_GALLERY, ViewerControls.exitAction(fromSearch = false))
+    }
+
+    @Test
+    fun `compare action shows only on an opened similar photo with a known source`() {
+        assertTrue(ViewerControls.showCompareAction(similarMode = true, similarGrid = false, hasSource = true))
+        assertFalse(ViewerControls.showCompareAction(similarMode = true, similarGrid = true, hasSource = true))
+        assertFalse(ViewerControls.showCompareAction(similarMode = true, similarGrid = false, hasSource = false))
+        assertFalse(ViewerControls.showCompareAction(similarMode = false, similarGrid = false, hasSource = true))
     }
 
     @Test

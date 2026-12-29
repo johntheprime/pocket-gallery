@@ -93,6 +93,8 @@ fun SearchScreen(
     app: Application,
     onOpenViewer: (photos: List<PhotoEntity>, startIndex: Int, query: String?) -> Unit,
     onBack: (() -> Unit)? = null,
+    /** Bumped by "Exit search" outside SearchScreen to clear the kept session. */
+    searchResetTick: Long = 0L,
     dockVisible: Boolean = true,
     /** Forwarded scroll direction for the floating dock auto-hide policy. */
     onScrollDirection: (Int) -> Unit = {},
@@ -122,6 +124,10 @@ fun SearchScreen(
     // restores the same query and results. Any other leave (tab switch) starts
     // the next visit blank.
     var openingViewer by remember { mutableStateOf(false) }
+
+    LaunchedEffect(searchResetTick) {
+        if (searchResetTick > 0L) vm.reset()
+    }
 
     DisposableEffect(Unit) {
         onDispose {

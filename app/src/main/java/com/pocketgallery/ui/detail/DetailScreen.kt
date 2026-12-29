@@ -156,6 +156,7 @@ fun DetailScreen(
     initialPhotos: List<PhotoEntity> = emptyList(),
     highlightQuery: String? = null,
     onBack: () -> Unit,
+    onExitToGallery: (clearSearch: Boolean) -> Unit,
     vm: DetailViewModel = viewModel(
         key = "detail-${photoIds.hashCode()}-$startIndex-${initialPhotos.size}",
         factory = VMFactory.of {
@@ -184,7 +185,7 @@ fun DetailScreen(
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var detailsOpen by remember { mutableStateOf(false) }
-    var compareOriginal by remember { mutableStateOf(false) }
+    var compareActive by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var ocrChooser by remember { mutableStateOf(false) }
     var restoreTarget by remember { mutableStateOf<Pair<Long, Long>?>(null) }
@@ -245,34 +246,35 @@ fun DetailScreen(
     }
 
     val leaveViewer: () -> Unit = {
-        if (similarMode && !similarGrid) {
-            vm.showSimilarGrid()
-        } else if (!vm.exitNeighbors()) {
-            onBack()
+        when {
+            compareActive -> compareActive = false
+            similarMode && !similarGrid -> vm.showSimilarGrid()
+            !vm.exitNeighbors() -> onBack()
         }
     }
     // Deep roaming (search -> link -> similar -> link ...) pushes one trail
-    // frame per hop. Back still pops one frame; this exits the whole nest.
+    // frame per hop. Back still pops one frame; the exit chip leaves at once.
     val canExitAll = ViewerControls.showExitAll(trailDepth, similarMode, similarGrid)
+    val exitAction = ViewerControls.exitAction(fromSearch = !highlightQuery.isNullOrBlank())
     val exitLabel = stringResource(
-        if (highlightQuery.isNullOrBlank()) R.string.viewer_exit_viewer
-        else R.string.viewer_exit_search,
+        if (exitAction == ExitAction.EXIT_SEARCH) R.string.viewer_exit_search
+        else R.string.viewer_back_to_gallery,
     )
-    val exitAll: () -> Unit = {
+    val exitToGallery: () -> Unit = {
         vm.exitAll()
-        onBack()
+        onExitToGallery(exitAction == ExitAction.EXIT_SEARCH)
     }
     BackHandler {
         when {
-            compareOriginal -> compareOriginal = false
             state.guideVisible -> vm.dismissViewerGuide()
             ocrWord != null -> clearOcrSelection()
             detailsOpen -> detailsOpen = false
+            compareActive -> compareActive = false
             else -> leaveViewer()
         }
     }
     LaunchedEffect(similarMode, similarGrid) {
-        if (!similarMode || similarGrid) compareOriginal = false
+        if (!similarMode || similarGrid) compareActive = false
     }
 
     if (similarMode && similarGrid) {
@@ -284,9 +286,10 @@ fun DetailScreen(
             onOpen = vm::openSimilarResult,
             onBack = { if (!vm.exitNeighbors()) onBack() },
             onThresholdChange = { percent -> vm.updateSimilarThreshold(percent / 100f) },
-            canExitAll = canExitAll,
+            // The grid always offers a one-tap exit with an explicit label.
+            canExitAll = true,
             exitLabel = exitLabel,
-            onExitAll = exitAll,
+            onExitAll = exitToGallery,
             sourcePhoto = similarSource,
             onOpenOriginal = vm::openOriginal,
         )
@@ -319,13 +322,9 @@ fun DetailScreen(
     val pageIndex = pagerState.currentPage
     val shown = viewIds.getOrNull(pageIndex)?.let { photosById[it] }
     val originalSource = similarSource
-    if (compareOriginal && similarMode && !similarGrid && originalSource != null && shown != null) {
-        OriginalCompareScreen(
-            original = originalSource,
-            result = shown,
-            onBack = { compareOriginal = false },
-        )
-        return
+    val compareOriginalPhoto = originalSource.takeIf {
+        compareActive &&
+            ViewerControls.showCompareAction(similarMode, similarGrid, it != null)
     }
     val rotation = lines.firstOrNull()?.displayRotation ?: 0
     val displayed = remember(lines, shown?.width, shown?.height) {
@@ -410,13 +409,7 @@ fun DetailScreen(
                     onBack = leaveViewer,
                     canExitAll = canExitAll,
                     exitLabel = exitLabel,
-                    onExitAll = exitAll,
-                    showOriginalShortcut = ViewerControls.showOriginalShortcut(
-                        similarMode = similarMode,
-                        similarGrid = similarGrid,
-                        hasSource = similarSource != null,
-                    ),
-                    onOpenOriginal = { compareOriginal = true },
+                    onExitAll = exitToGallery,
                     onCompareOcr = {
                         menuOpen = false
                         shown?.let(vm.compareOcr::open)
@@ -466,9 +459,18 @@ fun DetailScreen(
                             shown = shown,
                             similarMode = similarMode,
                             compressing = compressing,
-                            onFindSimilar = {
-                                if (similarMode) vm.showSimilarGrid() else vm.findSimilar()
+                            compareAvailable = ViewerControls.showCompareAction(
+                                similarMode = similarMode,
+                                similarGrid = similarGrid,
+                                hasSource = originalSource != null,
+                            ),
+                            compareActive = compareActive,
+                            onCompareToggle = {
+                                detailsOpen = false
+                                clearOcrSelection()
+                                compareActive = !compareActive
                             },
+                            onFindSimilar = { vm.findSimilar() },
                             onInfo = {
                                 clearOcrSelection()
                                 detailsOpen = true
@@ -506,6 +508,15 @@ fun DetailScreen(
                             )
                         }
                     }
+                } else if (compareOriginalPhoto != null) {
+                    SimilarCompareContent(
+                        original = compareOriginalPhoto,
+                        pagerState = pagerState,
+                        photoIds = viewIds,
+                        photosById = photosById,
+                        onEnsurePage = vm::ensurePage,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 } else {
                     HorizontalPager(
                         state = pagerState,
@@ -577,7 +588,8 @@ fun DetailScreen(
                 // photo (Advanced setting, off by default; same size/color).
                 if (searchFileNameDisplay.enabled &&
                     !highlightQuery.isNullOrBlank() &&
-                    shown != null
+                    shown != null &&
+                    compareOriginalPhoto == null
                 ) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -669,8 +681,6 @@ private fun ViewerTopBar(
     canExitAll: Boolean,
     exitLabel: String,
     onExitAll: () -> Unit,
-    showOriginalShortcut: Boolean,
-    onOpenOriginal: () -> Unit,
     onMenuOpen: () -> Unit,
     onMenuDismiss: () -> Unit,
     onBack: () -> Unit,
@@ -744,15 +754,6 @@ private fun ViewerTopBar(
                 ViewerChip(stringResource(R.string.viewer_neighbors_chip))
             }
             Spacer(Modifier.weight(1f))
-            if (showOriginalShortcut) {
-                ViewerChip(
-                    text = stringResource(R.string.viewer_original_chip),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .clickable(onClick = onOpenOriginal),
-                )
-                Spacer(Modifier.width(6.dp))
-            }
             if (showNeighborsLink) {
                 ViewerOrb(onClick = onToggleNeighbors) {
                     Icon(
@@ -833,7 +834,7 @@ internal fun ViewerOrb(onClick: () -> Unit, content: @Composable () -> Unit) {
     }
 }
 
-/** Bottom actions in order: Find similar, Compress/Restore, Photo info last. */
+/** Bottom actions in order: Compare (similar detail) or Find similar, Compress/Restore, Photo info. */
 @Composable
 private fun ViewerActionBar(
     shown: PhotoEntity,
@@ -843,6 +844,9 @@ private fun ViewerActionBar(
     onInfo: () -> Unit,
     onCompress: () -> Unit,
     onRestore: (backupId: Long, targetId: Long) -> Unit,
+    compareAvailable: Boolean = false,
+    compareActive: Boolean = false,
+    onCompareToggle: () -> Unit = {},
 ) {
     val backupId = shown.backupOfPhotoId ?: shown.originalBackupId
     val targetId = shown.backupOfPhotoId ?: shown.id
@@ -854,13 +858,23 @@ private fun ViewerActionBar(
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ViewerActionButton(
-                icon = Icons.Default.ImageSearch,
-                label = stringResource(R.string.detail_find_similar),
-                active = similarMode,
-                onClick = onFindSimilar,
-                modifier = Modifier.weight(1f),
-            )
+            if (compareAvailable) {
+                ViewerActionButton(
+                    icon = Icons.Default.CompareArrows,
+                    label = stringResource(R.string.viewer_compare_label),
+                    active = compareActive,
+                    onClick = onCompareToggle,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                ViewerActionButton(
+                    icon = Icons.Default.ImageSearch,
+                    label = stringResource(R.string.detail_find_similar),
+                    active = similarMode,
+                    onClick = onFindSimilar,
+                    modifier = Modifier.weight(1f),
+                )
+            }
             if (!shown.isVideo) {
                 if (compressing) {
                     Column(

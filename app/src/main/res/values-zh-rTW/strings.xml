@@ -299,9 +299,10 @@
     <string name="similar_similarity_hint">低於 %1$d%% 的分組預設摺疊；調高可只關注更相似的結果。</string>
     <string name="viewer_neighbors_chip">相鄰照片</string>
     <string name="viewer_exit_search">退出搜尋</string>
-    <string name="viewer_exit_viewer">返回相簿</string>
-    <string name="viewer_original_chip">對比原圖</string>
-    <string name="compare_original_title">原圖與相似圖</string>
+    <string name="viewer_back_to_gallery">返回相簿</string>
+    <string name="viewer_compare_label">對比</string>
+    <string name="viewer_previous_result">上一個相似結果</string>
+    <string name="viewer_next_result">下一個相似結果</string>
     <string name="compare_original_label">原圖</string>
     <string name="compare_result_label">相似圖</string>
     <string name="similar_original_title">原圖</string>

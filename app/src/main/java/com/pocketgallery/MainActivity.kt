@@ -280,6 +280,9 @@ private fun MainTabs(app: android.app.Application, dockSettings: DockSettings) {
     // Kept outside selectMode=false resets that fire on initial gallery compose.
     val handPickReturn = remember { com.pocketgallery.ui.gallery.HandPickReturnTracker() }
     var viewerSession by remember { mutableLongStateOf(0L) }
+    // Bumped by "Exit search" so the next Search visit starts blank even
+    // though SearchScreen disposed itself when the viewer opened.
+    var searchResetTick by remember { mutableLongStateOf(0L) }
     val saveableState = rememberSaveableStateHolder()
 
     // The viewer is immersive — it renders alone, without the bottom bar, with
@@ -302,6 +305,14 @@ private fun MainTabs(app: android.app.Application, dockSettings: DockSettings) {
                 initialPhotos = route.initialPhotos,
                 highlightQuery = route.query,
                 onBack = { backStack.removeLastOrNull() },
+                onExitToGallery = { clearSearch ->
+                    if (clearSearch) searchResetTick += 1
+                    tab = Tab.Photos
+                    selectionMode = false
+                    handPickReturn.reset()
+                    backStack.clear()
+                    backStack.add(Route.Root)
+                },
             )
         }
         return
@@ -377,6 +388,7 @@ private fun MainTabs(app: android.app.Application, dockSettings: DockSettings) {
                                     )
                                 },
                                 onBack = null,
+                                searchResetTick = searchResetTick,
                                 dockVisible = !imeVisible,
                                 onScrollDirection = onScrollDirection,
                                 modifier = Modifier.fillMaxSize(),

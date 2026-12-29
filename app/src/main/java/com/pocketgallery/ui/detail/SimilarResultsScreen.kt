@@ -88,7 +88,7 @@ fun SimilarResultsScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             Icons.Default.ArrowBack,
-                            stringResource(R.string.action_cancel),
+                            stringResource(R.string.action_back),
                         )
                     }
                 },

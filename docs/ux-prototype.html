@@ -280,6 +280,14 @@ html[data-theme="dark"] .dock{border-color:rgba(255,255,255,.14);box-shadow:0 16
 .v-counter{font-size:16px;font-weight:500;padding-left:6px;white-space:nowrap}
 .v-chip{font-size:11.5px;font-weight:600;color:#9BE3C6;background:rgba(155,227,198,.22);padding:4px 9px;border-radius:999px;white-space:nowrap}
 .v-content{position:relative;z-index:3;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px;overflow:hidden;touch-action:none}
+.cmp-wrap{position:relative;width:100%;height:100%;display:flex;flex-direction:column;gap:8px;padding:4px 6px}
+.cmp-wrap.landscape{flex-direction:row}
+.cmp-pane{position:relative;flex:1;min-height:0;border-radius:14px;overflow:hidden;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center}
+.cmp-scene{width:100%;height:100%;background:radial-gradient(circle at 30% 26%,hsla(0,0%,100%,.5),transparent 42%),linear-gradient(150deg,hsl(var(--h) 55% 58%),hsl(calc(var(--h) + 40) 45% 28%))}
+.cmp-scene.light{background:linear-gradient(140deg,#e9ede9,#cdd8d1)}
+.cmp-label{position:absolute;top:10px;left:10px;padding:3px 10px;border-radius:999px;background:rgba(0,0,0,.62);font-size:11px;font-weight:600}
+.cmp-step{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.phone.landscape{width:min(780px,92vw);height:390px}
 .v-photo{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;transition:transform .18s ease-out}
 .v-photo .photo-scene{width:88%;aspect-ratio:3/4;max-height:100%;border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.45);position:relative;background:linear-gradient(150deg,hsl(var(--h) 55% 62%),hsl(calc(var(--h) + 40) 45% 32%));user-select:none;-webkit-user-select:none}
 .photo-scene::before{content:"";position:absolute;left:10%;top:12%;width:44%;height:44%;border-radius:50%;background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.85),rgba(255,255,255,.04) 70%)}
@@ -1418,6 +1426,7 @@ function viewPhoto(v) {
 }
 function viewerBack() {
   const v = currentViewer(); if (!v) return;
+  if (v.compareOpen) { v.compareOpen = false; render(); return; }
   if (v.ocrWord != null) { v.ocrWord = null; v.ocrFocus = null; render(); return; }
   if (v.infoOpen) { v.infoOpen = false; render(); return; }
   if (v.trail.length) {
@@ -1463,7 +1472,7 @@ function findSimilar() {
   if (v.mode === 'similar') { pop(); return; }
   const rows = makeSimilarRows(p);
   if (!rows.length) { toast('No similar photos found'); return; }
-  push({ type: 'similar', rows, threshold: 78, overrides: {}, sourcePhoto: p.id });
+  push({ type: 'similar', rows, threshold: 78, overrides: {}, sourcePhoto: p.id, query: v.query || null });
 }
 function viewerScreen(v) {
   const p = viewPhoto(v);
@@ -1518,7 +1527,9 @@ function viewerScreen(v) {
     else if (backup) mid = `<button class="v-act" onclick="askRestore()">${ic('restore',22)}<span>Restore original</span></button>`;
     else mid = `<button class="v-act" ${p.compressed ? 'disabled' : ''} onclick="compressCurrent()">${ic('compress',22)}<span>${p.compressed ? 'Compressed' : 'Compress'}</span></button>`;
     bottom = `<div class="v-bottom"><div class="v-actions">
-      <button class="v-act ${v.mode==='similar'?'on':''}" onclick="findSimilar()">${ic('similar',22)}<span>Find similar</span></button>
+      ${v.mode === 'similar'
+        ? `<button class="v-act ${v.compareOpen?'on':''}" onclick="toggleCompare()">${ic('compare',22)}<span>Compare</span></button>`
+        : `<button class="v-act" onclick="findSimilar()">${ic('similar',22)}<span>Find similar</span></button>`}
       ${mid}
       <button class="v-act" onclick="openInfo()">${ic('info',22)}<span>Photo info</span></button>
     </div></div>`;
@@ -1527,22 +1538,36 @@ function viewerScreen(v) {
     <button onclick="v.menuOpen=false;toast('Choose an engine to re-recognize this photo');render()">${ic('text',18)} Recognize text</button>
     <button onclick="openOcrCompare()">${ic('compare',18)} Compare OCR engines</button>
   </div>` : '';
+  const sourceP = S.photos.find(x => x.id === v.sourceId) || (v.trail.length ? S.photos[0] : null);
+  const cmpPane = (photo, label, labelColor) => `<div class="cmp-pane">
+    <div class="cmp-scene ${photo.kind !== 'photo' ? 'light' : ''}" style="--h:${photo.hue}"></div>
+    <span class="cmp-label" style="color:${labelColor}">${label}</span>
+  </div>`;
+  const content = v.compareOpen && sourceP
+    ? `<div class="cmp-wrap ${v.landscape?'landscape':''}" id="viewerContent">
+        ${cmpPane(sourceP, 'Original', '#9BE3C6')}
+        <div style="position:relative;flex:1;min-height:0;display:flex">
+          ${cmpPane(p, 'Similar', '#fff')}
+          ${v.index > 0 ? `<button class="cmp-step" style="left:8px" onclick="event.stopPropagation();viewerNext(-1)" aria-label="Previous result"><span style="display:inline-flex;transform:rotate(180deg)">${ic('chevR',22)}</span></button>` : ''}
+          ${v.index < count - 1 ? `<button class="cmp-step" style="right:8px" onclick="event.stopPropagation();viewerNext(1)" aria-label="Next result">${ic('chevR',22)}</button>` : ''}
+        </div>
+      </div>`
+    : `<div class="v-photo" id="viewerPhoto" data-photo="${p.id}">${scene}</div>`;
   return `<div class="viewer">
     <div class="v-backdrop" style="background:${p.kind==='photo' ? `linear-gradient(150deg,hsl(${p.hue} 55% 55%),hsl(${p.hue+40} 45% 24%))` : '#c8d3cd'}"></div>
     <div class="v-scrim"></div>
     <div class="v-top">
       <button class="orb light" onclick="viewerBack()" aria-label="Back">${ic('back',21)}</button>
       <span class="v-counter">${v.index + 1} / ${count}</span>
-      ${score != null ? `<span class="v-chip">${score}% similar</span>` : ''}
       ${v.mode === 'neighbors' ? `<span class="v-chip">Neighbors</span>` : ''}
       <span style="flex:1"></span>
-      ${v.mode !== 'gallery' ? `<button class="orb light ${v.mode==='neighbors'?'accent':''}" style="${v.mode==='neighbors'?'color:#9BE3C6':''}" onclick="linkNeighbors()" aria-label="${v.mode==='neighbors'?'Back to previous list':'Link neighbor photos'}" title="${v.mode==='neighbors'?'Back to previous list':'Link neighbor photos'}">${ic('link',20)}</button>
-      <span style="width:6px"></span>` : ''}
+      ${v.compareOpen ? `<button class="orb light" onclick="v.landscape=!v.landscape;render()" aria-label="${v.landscape?'Stack portrait':'Side by side landscape'}" title="${v.landscape?'Stack portrait':'Side by side landscape'}">${ic('rotate',20) || ic('compare',20)}</button>` : ''}
+      ${v.mode !== 'gallery' && v.mode !== 'similar' ? `<button class="orb light ${v.mode==='neighbors'?'accent':''}" style="${v.mode==='neighbors'?'color:#9BE3C6':''}" onclick="linkNeighbors()" aria-label="${v.mode==='neighbors'?'Back to previous list':'Link neighbor photos'}" title="${v.mode==='neighbors'?'Back to previous list':'Link neighbor photos'}">${ic('link',20)}</button>` : ''}
       <button class="orb light" onclick="v.menuOpen=!v.menuOpen;render()" aria-label="More actions">${ic('more',21)}</button>
     </div>
     ${menu}
-    <div class="v-content" id="viewerContent">
-      <div class="v-photo" id="viewerPhoto" data-photo="${p.id}">${scene}</div>
+    <div class="v-content" ${v.compareOpen && sourceP ? 'style="padding:0"' : 'id="viewerContent"'}>
+      ${content}
     </div>
     ${bottom}
     ${!S.guideSeen ? viewerGuideHtml() : ''}
@@ -1585,6 +1610,11 @@ function askRestore() {
     S.compress.originals = S.compress.originals.filter(o => o.photoId !== p.id);
     render(); toast('Original restored');
   }});
+}
+function toggleCompare() {
+  const v = currentViewer(); if (!v) return;
+  v.compareOpen = !v.compareOpen; v.infoOpen = false; v.ocrWord = null; v.ocrFocus = null; v.menuOpen = false;
+  render();
 }
 function viewerNext(delta) {
   const v = currentViewer(); if (!v) return;
@@ -1712,6 +1742,8 @@ function similarScreen(sim) {
     <div class="topbar" style="padding-left:4px;gap:2px;background:var(--bg)">
       <button class="orb ghost" onclick="pop()" aria-label="Back">${ic('back', 22)}</button>
       <div class="title" style="font-size:20px;font-weight:620">Similar photos</div>
+      <span style="flex:1"></span>
+      <button style="border:0;background:none;color:var(--primary);font-weight:600;font-size:13px;padding:10px 12px;cursor:pointer" onclick="exitSimilarFlow(${sim.query ? 'true' : 'false'})">${sim.query ? 'Exit search' : 'Back to gallery'}</button>
     </div>
     <div class="scroll"><div class="similar-wrap">
       <div class="sim-count"><div class="a">${sim.rows.length} photos grouped by confidence</div><div class="b">Bands below ${sim.threshold}% are folded — tap a header to expand</div></div>
@@ -1723,13 +1755,17 @@ function similarScreen(sim) {
     </div></div>
   </div>`;
 }
+function exitSimilarFlow(fromSearch) {
+  if (fromSearch) S.search.query = '';
+  gotoRoot('photos');
+}
 function toggleSimPanel() { const t = curScreen(); if (t.type === 'similar') { t.open = !t.open; render(); } }
 function setSimilarity(v) { const t = curScreen(); if (t.type === 'similar') { t.threshold = +v; t.overrides = {}; render(); } }
 function toggleBand(start) { const t = curScreen(); if (t.type !== 'similar') return; const cur = t.overrides[start] != null ? t.overrides[start] : (start + 10 > t.threshold); t.overrides[start] = !cur; render(); }
 function openSimilarResult(idx) {
   const t = curScreen(); if (t.type !== 'similar') return;
   const rows = t.rows;
-  push({ type: 'viewer', ids: [], index: idx, mode: 'similar', query: null, trail: [], scores: {}, similarRows: rows, infoOpen: false, menuOpen: false, ocrWord: null, ocrFocus: null, compressing: false });
+  push({ type: 'viewer', ids: [], index: idx, mode: 'similar', query: t.query || null, sourceId: t.sourcePhoto, trail: [], scores: {}, similarRows: rows, infoOpen: false, menuOpen: false, ocrWord: null, ocrFocus: null, compressing: false });
 }
 
 /* ============================================================
@@ -2028,6 +2064,7 @@ function render() {
     if (t.type === 'similar') return similarScreen(t);
     return '';
   })();
+  const phoneEl = el.closest('.phone'); if (phoneEl) phoneEl.classList.toggle('landscape', !!(t.type === 'viewer' && t.compareOpen && t.landscape));
   el.innerHTML = screenHtml + `<div class="toast" id="toast"></div>`;
   renderOverlay();
   if (t.type === 'tab' && t.tab === 'photos') { bindPhotoGridEvents(); if (prevScroll != null) $('#photoScroll').scrollTop = prevScroll; }

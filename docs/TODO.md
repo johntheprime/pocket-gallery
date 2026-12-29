@@ -564,6 +564,17 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
   are indexed and appear, and opening the 2nd through newest glasses photos
   shows full-size images instead of failing to load.
 
+## 1.39.2 — B88 (supersedes B86 / F101 checks)
+
+- [ ] B88 Verify on-device: opening an individual similar photo shows only
+  Back, position and overflow in the top bar (no Exit viewer/search chip, no
+  similarity % chip, no Link icon); bottom Compare toggles comparison in
+  place (stacked in portrait, side by side in landscape) and swiping or the
+  chevrons steps through results with the original pinned; Back exits
+  comparison first. On the similar-results grid the top-right button reads
+  "Exit search" from a search (and exits to the gallery with the search
+  cleared) or "Back to gallery" from the gallery.
+
 ## 1.39.0 — F101
 
 - [ ] F101 Verify on-device: opening an individual similar photo shows the

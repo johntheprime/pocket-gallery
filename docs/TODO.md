@@ -512,9 +512,13 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
   dialog shows per-task progress, done/total, ETA and cancel for OCR, semantic
   indexing and compression; semantic indexing now reports total progress and
   OCR shares the same ETA treatment.
-- [ ] F70 Verify-on-device: after sync both OCR and semantic indexing appear in
+- [x] F70 Verify-on-device: after sync both OCR and semantic indexing appear in
   the strip and dialog with counts, progress bars and ETAs; cancelling either
-  task removes its row and stops it; tapping the strip is consistent.
+  task removes its row and stops it; tapping the strip is consistent. Verified
+  on 1.35.3 / 202: strip showed `OCR 8/27,669 · 语义索引 428/26,059`; dialog
+  showed both rows with progress bars, counts and throttled ETAs; cancelling
+  OCR then semantic indexing removed each row and reached "后台任务已全部完成";
+  the strip disappeared again when idle.
 
 ## 1.9.0 — F71
 

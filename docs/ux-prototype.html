@@ -1468,17 +1468,6 @@ function viewerFrame(v) {
 function viewerLink() {
   const v = currentViewer(); if (!v || v.compareOpen) return;
   if (v.mode === 'neighbors') { viewerBack(); return; }
-  if (v.mode === 'similar' && v.sourceId != null) {
-    const src = S.photos.find(x => x.id === v.sourceId); if (!src) return;
-    v.trail.push(viewerFrame(v));
-    v.compareOpen = false;
-    v.ids = S.photos.map(x => x.id);
-    v.index = v.ids.indexOf(src.id);
-    v.mode = 'neighbors';
-    v.scores = {}; v.similarRows = null;
-    v.infoOpen = false; v.ocrWord = null; v.ocrFocus = null;
-    render(); return;
-  }
   linkNeighbors();
 }
 function linkNeighbors() {
@@ -1568,7 +1557,7 @@ function viewerScreen(v) {
     else if (backup) mid = `<button class="v-act" onclick="askRestore()">${ic('restore',22)}<span>Restore original</span></button>`;
     else mid = `<button class="v-act" ${p.compressed ? 'disabled' : ''} onclick="compressCurrent()">${ic('compress',22)}<span>${p.compressed ? 'Compressed' : 'Compress'}</span></button>`;
     const searchLike = v.mode === 'similar' || v.mode === 'neighbors' || !!v.query;
-    if (searchLike) mid = `<button class="v-act ${v.mode==='neighbors'?'on':''}" ${v.compareOpen?'disabled':''} onclick="viewerLink()" aria-label="${v.mode==='neighbors'?'Back to previous list':v.mode==='similar'?'Open original photo':'Link neighbor photos'}">${ic('link',22)}<span>Link</span></button>`;
+    if (searchLike) mid = `<button class="v-act ${v.mode==='neighbors'?'on':''}" ${v.compareOpen?'disabled':''} onclick="viewerLink()" aria-label="${v.mode==='neighbors'?'Back to previous list':'Link neighbor photos'}">${ic('link',22)}<span>Link</span></button>`;
     bottom = `<div class="v-bottom"><div class="v-actions">
       ${v.mode === 'similar'
         ? `<button class="v-act ${v.compareOpen?'on':''}" onclick="toggleCompare()">${ic('compare',22)}<span>Compare</span></button>`

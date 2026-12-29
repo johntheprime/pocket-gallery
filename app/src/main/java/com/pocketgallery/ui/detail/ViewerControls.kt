@@ -4,7 +4,7 @@ package com.pocketgallery.ui.detail
 enum class ExitAction { EXIT_SEARCH, BACK_TO_GALLERY }
 
 /** What the bottom Link button does in a search or similar result viewer. */
-enum class LinkAction { OPEN_ORIGINAL, ENTER_NEIGHBORS, EXIT_NEIGHBORS }
+enum class LinkAction { ENTER_NEIGHBORS, EXIT_NEIGHBORS }
 
 
 /** Pan/zoom transform of one image pane in comparison view. */
@@ -61,26 +61,17 @@ object ViewerControls {
     ): Boolean = fromSearch || similarMode || neighborsMode
 
     /**
-     * Hyperlink target of the bottom Link button: on a similar result it jumps
-     * to the original source photo; on a text-search hit it links gallery
-     * neighbor photos around that hit; when already browsing that linked
-     * neighborhood/original view it returns to the previous result list.
+     * Hyperlink target of the bottom Link button: on a result photo (search hit
+     * or similar match) it links that same current photo into its position in
+     * the whole gallery; when already browsing that linked neighborhood view
+     * it returns to the previous result list. To open the similarity source
+     * original itself, use the source card on the Similar photos grid.
      */
-    fun linkAction(neighborsMode: Boolean, similarMode: Boolean): LinkAction = when {
-        neighborsMode -> LinkAction.EXIT_NEIGHBORS
-        similarMode -> LinkAction.OPEN_ORIGINAL
-        else -> LinkAction.ENTER_NEIGHBORS
-    }
+    fun linkAction(neighborsMode: Boolean): LinkAction =
+        if (neighborsMode) LinkAction.EXIT_NEIGHBORS else LinkAction.ENTER_NEIGHBORS
 
-    /**
-     * Link is only available when comparison is not active, and link-to-original
-     * needs a known source photo.
-     */
-    fun linkEnabled(
-        compareActive: Boolean,
-        action: LinkAction,
-        hasSource: Boolean,
-    ): Boolean = !compareActive && (action != LinkAction.OPEN_ORIGINAL || hasSource)
+    /** Link is only available when comparison is not active. */
+    fun linkEnabled(compareActive: Boolean): Boolean = !compareActive
 
     /**
      * Optional filename badge on an opened search/similarity result photo.

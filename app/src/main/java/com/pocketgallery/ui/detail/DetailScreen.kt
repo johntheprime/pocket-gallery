@@ -445,7 +445,7 @@ fun DetailScreen(
                             onClose = { detailsOpen = false },
                         )
                         else -> {
-                            val linkAction = ViewerControls.linkAction(neighborsMode, similarMode)
+                            val linkAction = ViewerControls.linkAction(neighborsMode)
                             ViewerActionBar(
                             shown = shown,
                             similarMode = similarMode,
@@ -467,16 +467,11 @@ fun DetailScreen(
                                 neighborsMode = neighborsMode,
                             ),
                             linkAction = linkAction,
-                            linkEnabled = ViewerControls.linkEnabled(
-                                compareActive = compareActive,
-                                action = linkAction,
-                                hasSource = originalSource != null,
-                            ),
+                            linkEnabled = ViewerControls.linkEnabled(compareActive),
                             onLink = {
                                 detailsOpen = false
                                 clearOcrSelection()
                                 when (linkAction) {
-                                    LinkAction.OPEN_ORIGINAL -> vm.openOriginal()
                                     LinkAction.ENTER_NEIGHBORS -> vm.enterNeighbors()
                                     LinkAction.EXIT_NEIGHBORS -> if (!vm.exitNeighbors()) onBack()
                                 }
@@ -889,7 +884,6 @@ private fun ViewerActionBar(
                     label = stringResource(R.string.viewer_link_label),
                     iconDescription = stringResource(
                         when (linkAction) {
-                            LinkAction.OPEN_ORIGINAL -> R.string.viewer_open_original_action
                             LinkAction.ENTER_NEIGHBORS -> R.string.action_view_adjacent
                             LinkAction.EXIT_NEIGHBORS -> R.string.action_back_to_result
                         },

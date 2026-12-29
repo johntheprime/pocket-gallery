@@ -49,20 +49,15 @@ class ViewerControlsTest {
     }
 
     @Test
-    fun `link action targets original from similar, neighbors from search, and back from neighbors`() {
-        assertEquals(LinkAction.OPEN_ORIGINAL, ViewerControls.linkAction(neighborsMode = false, similarMode = true))
-        assertEquals(LinkAction.ENTER_NEIGHBORS, ViewerControls.linkAction(neighborsMode = false, similarMode = false))
-        assertEquals(LinkAction.EXIT_NEIGHBORS, ViewerControls.linkAction(neighborsMode = true, similarMode = false))
-        assertEquals(LinkAction.EXIT_NEIGHBORS, ViewerControls.linkAction(neighborsMode = true, similarMode = true))
+    fun `link anchors current result photo from both search and similar, and back from neighbors`() {
+        assertEquals(LinkAction.ENTER_NEIGHBORS, ViewerControls.linkAction(neighborsMode = false))
+        assertEquals(LinkAction.EXIT_NEIGHBORS, ViewerControls.linkAction(neighborsMode = true))
     }
 
     @Test
-    fun `link is only available without compare activated and with known original source`() {
-        assertTrue(ViewerControls.linkEnabled(compareActive = false, action = LinkAction.OPEN_ORIGINAL, hasSource = true))
-        assertFalse(ViewerControls.linkEnabled(compareActive = true, action = LinkAction.OPEN_ORIGINAL, hasSource = true))
-        assertFalse(ViewerControls.linkEnabled(compareActive = true, action = LinkAction.ENTER_NEIGHBORS, hasSource = false))
-        assertFalse(ViewerControls.linkEnabled(compareActive = false, action = LinkAction.OPEN_ORIGINAL, hasSource = false))
-        assertTrue(ViewerControls.linkEnabled(compareActive = false, action = LinkAction.ENTER_NEIGHBORS, hasSource = false))
+    fun `link is only available without compare activated`() {
+        assertTrue(ViewerControls.linkEnabled(compareActive = false))
+        assertFalse(ViewerControls.linkEnabled(compareActive = true))
     }
 
     @Test

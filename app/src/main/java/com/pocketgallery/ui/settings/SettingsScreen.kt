@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -419,23 +420,51 @@ fun SettingsScreen(
 
             item {
                 Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                    SettingsCard {
-                        SettingsRow(
-                            icon = Icons.Default.Tune,
-                            title = stringResource(R.string.settings_section_advanced),
-                            trailing = {
-                                Icon(
-                                    if (advancedExpanded) Icons.Default.ExpandLess
-                                    else Icons.Default.ExpandMore,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    val scheme = MaterialTheme.colorScheme
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = scheme.surfaceVariant.copy(alpha = 0.6f),
+                        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    ) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Box(
+                                Modifier.clip(
+                                    RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                                ),
+                            ) {
+                                SettingsRow(
+                                    icon = Icons.Default.Tune,
+                                    title = stringResource(R.string.settings_section_advanced),
+                                    subtitle = stringResource(R.string.settings_advanced_summary),
+                                    iconTint = scheme.primary,
+                                    iconBackground = scheme.primaryContainer.copy(alpha = 0.7f),
+                                    modifier = Modifier.background(
+                                        if (advancedExpanded) {
+                                            scheme.primaryContainer.copy(alpha = 0.38f)
+                                        } else {
+                                            Color.Transparent
+                                        },
+                                    ),
+                                    trailing = {
+                                        Icon(
+                                            if (advancedExpanded) Icons.Default.ExpandLess
+                                            else Icons.Default.ExpandMore,
+                                            contentDescription = null,
+                                            tint = scheme.primary,
+                                        )
+                                    },
+                                    onClick = { advancedExpanded = !advancedExpanded },
                                 )
-                            },
-                            onClick = { advancedExpanded = !advancedExpanded },
-                        )
-                    }
-                    if (advancedExpanded) {
-                        SectionLabel(stringResource(R.string.settings_advanced_group_search))
+                            }
+                            if (advancedExpanded) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(1.dp)
+                                        .background(scheme.outlineVariant.copy(alpha = 0.7f)),
+                                )
+                        AdvancedGroupLabel(stringResource(R.string.settings_advanced_group_search))
                         SettingsCard {
                             ResultLimitRow(
                                 selected = state.resultLimit,
@@ -450,7 +479,7 @@ fun SettingsScreen(
                             )
                         }
 
-                        SectionLabel(stringResource(R.string.settings_advanced_group_interface))
+                        AdvancedGroupLabel(stringResource(R.string.settings_advanced_group_interface))
                         SettingsCard {
                             DockTransparencyRow(
                                 percent = dockTransparency,
@@ -493,7 +522,7 @@ fun SettingsScreen(
                             )
                         }
 
-                        SectionLabel(stringResource(R.string.settings_advanced_group_processing))
+                        AdvancedGroupLabel(stringResource(R.string.settings_advanced_group_processing))
                         SettingsCard {
                             CompressionTargetRow(
                                 targetKb = targetKb,
@@ -572,8 +601,8 @@ fun SettingsScreen(
                             )
                         }
 
-                        SectionLabel(stringResource(R.string.settings_advanced_group_maintenance))
-                        SettingsCard(Modifier.padding(bottom = 4.dp)) {
+                        AdvancedGroupLabel(stringResource(R.string.settings_advanced_group_maintenance))
+                        SettingsCard(Modifier.padding(bottom = 6.dp)) {
                             SemanticModelRow(
                                 vm = vm,
                                 sheetContext = sheetContext,
@@ -615,6 +644,8 @@ fun SettingsScreen(
                                 onClick = { restoreDefaultsConfirm = true },
                                 dividerAbove = true,
                             )
+                        }
+                            }
                         }
                     }
                 }
@@ -1794,4 +1825,16 @@ private fun ThemeStyle.labelRes(): Int = when (this) {
     ThemeStyle.OCEAN -> R.string.style_ocean
     ThemeStyle.SUNSET -> R.string.style_sunset
     ThemeStyle.INK -> R.string.style_ink
+}
+
+
+/** Group heading inside the Advanced container; primary color marks it as a child of Advanced. */
+@Composable
+private fun AdvancedGroupLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 28.dp, end = 24.dp, top = 14.dp, bottom = 6.dp),
+    )
 }

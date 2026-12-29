@@ -1,3 +1,31 @@
+## B90 — Expanded Advanced settings visibly belong to the Advanced row (1.40.1 / 215)
+
+**Problem.** After B89 grouped Advanced into four labelled cards, the collapsed
+"Advanced" header stayed in its own standalone white `SettingsCard` and the
+four expanded groups rendered below it as independent top-level sections with
+the exact same grey uppercase `SectionLabel` style used by `Indexing`,
+`Compression` and `Permissions` elsewhere on Settings. Once expanded, nothing
+visually tied the four groups to the Advanced row above them.
+
+**Fix.** The Advanced row and its expanded content now live in one shared
+tinted container (`Surface` with `surfaceVariant` fill, 1 dp `outlineVariant`
+border and 24 dp corners). The header row sits inside that container with a
+subtitle summarizing its scope, a primary-tinted icon tile and chevron, and a
+soft `primaryContainer` highlight + bottom divider while expanded. Inside the
+well, each group heading uses a primary-color bold label (`AdvancedGroupLabel`)
+instead of the top-level grey `SectionLabel`, and each group renders as an
+opaque white `SettingsCard` nested inside the tinted well. Collapsing Advanced
+leaves the same compact single-row card as before. Added
+`settings_advanced_summary` in all four locales and updated
+`docs/ux-prototype.html` to match.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B89 — Advanced settings grouped into cards; filename style panel (1.39.3 / 213)
 
 **Problem.** Settings → Advanced put ~18 unrelated rows inside one single flat

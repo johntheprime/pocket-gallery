@@ -316,6 +316,7 @@
     <string name="settings_result_limit_title">Similar / search result limit</string>
     <string name="settings_result_limit_caption">Maximum results for Find similar and each search section (text, related, objects). Higher limits or All use more memory.</string>
     <string name="settings_result_limit_all">All</string>
+    <string name="settings_advanced_summary">Search, dock, OCR, compression and maintenance</string>
     <string name="settings_advanced_group_search">Search &amp; results</string>
     <string name="settings_advanced_group_interface">Dock &amp; gestures</string>
     <string name="settings_advanced_group_processing">Compression &amp; OCR</string>

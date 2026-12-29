@@ -564,6 +564,13 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
   are indexed and appear, and opening the 2nd through newest glasses photos
   shows full-size images instead of failing to load.
 
+## 1.40.1 — B90
+
+- [ ] B90 Verify on-device: expanding Settings → Advanced shows the Advanced
+  header highlighted inside one bordered tinted container that wraps all four
+  groups (white nested cards with primary-colored group headings), and
+  collapsing it returns to the single compact Advanced row.
+
 ## 1.40.0 — F102
 
 - [ ] F102 Verify on-device: in a text-search result photo detail the bottom bar

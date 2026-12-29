@@ -316,6 +316,7 @@
     <string name="settings_result_limit_title">相似/搜索结果数量上限</string>
     <string name="settings_result_limit_caption">限制“相似照片”和搜索结果各分组（文字、语义相关、物体匹配）最多显示的数量；调高或选择“全部”会占用更多内存。</string>
     <string name="settings_result_limit_all">全部</string>
+    <string name="settings_advanced_summary">搜索、底栏、压缩识别与索引维护</string>
     <string name="settings_advanced_group_search">搜索与结果</string>
     <string name="settings_advanced_group_interface">底栏与手势</string>
     <string name="settings_advanced_group_processing">压缩与识别</string>

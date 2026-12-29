@@ -557,6 +557,15 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
   re-run-all execution (root revoked for the app; re-run-all resets all photo
   statuses), and non-MIUI device visibility check.
 
+## 1.37.0 — F99
+
+- [ ] F99 Verify on-device: Settings → Advanced shows "Show filenames in
+  search results" off by default; enabling it reveals size slider (8–24 sp)
+  and color swatches; search result thumbnails show the filename at the top
+  with the chosen size/color; opening a search result shows the same badge on
+  the photo; changing size/color updates both places; turning it off hides
+  them everywhere.
+
 ## 1.36.0 — F98
 
 - [ ] F98 Verify on-device: from a photo open Find similar → the original card

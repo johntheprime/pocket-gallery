@@ -175,6 +175,7 @@ fun DetailScreen(
     val similarResults by vm.similarResults.collectAsState()
     val similarSource by vm.similarSource.collectAsState()
     val gridColumns by vm.gridColumns.collectAsState()
+    val searchFileNameDisplay by vm.searchFileNameDisplay.collectAsState()
     val trailDepth by vm.trailDepth.collectAsState()
     val jumpRequest by vm.jumpRequest.collectAsState()
     val writeRequest by vm.writeRequest.collectAsState()
@@ -558,6 +559,31 @@ fun DetailScreen(
                             showSearchHits = isCurrent && ocrWord == null && showSearchHits,
                             overlayLines = lines,
                             overlayMatches = matchedLines,
+                        )
+                    }
+                }
+                // Individual search result: optional filename badge above the
+                // photo (Advanced setting, off by default; same size/color).
+                if (searchFileNameDisplay.enabled &&
+                    !highlightQuery.isNullOrBlank() &&
+                    shown != null
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color.Black.copy(alpha = 0.55f),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 6.dp, start = 16.dp, end = 16.dp),
+                    ) {
+                        Text(
+                            text = shown.displayName,
+                            color = Color(searchFileNameDisplay.colorArgb),
+                            fontSize = searchFileNameDisplay.sizeSp.sp,
+                            lineHeight = (searchFileNameDisplay.sizeSp + 2).sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
                 }

@@ -81,6 +81,9 @@ class SettingsStore(private val context: Context) {
         val LONG_PRESS_SELECT = booleanPreferencesKey("long_press_select")
         val SELECTION_DRAG_HINT_ENABLED = booleanPreferencesKey("selection_drag_hint_enabled")
         val RESULT_LIMIT = intPreferencesKey("result_limit")
+        val SEARCH_FILENAME_ENABLED = booleanPreferencesKey("search_filename_enabled")
+        val SEARCH_FILENAME_SIZE_SP = intPreferencesKey("search_filename_size_sp")
+        val SEARCH_FILENAME_COLOR = longPreferencesKey("search_filename_color")
     }
 
     val blocklist: Flow<Set<String>> =
@@ -358,6 +361,36 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setResultLimit(limit: Int) {
         context.dataStore.edit { it[Keys.RESULT_LIMIT] = ResultLimit.sanitize(limit) }
+    }
+
+    /** Optional filename overlay in search results (Advanced; default off). */
+    val searchFileNameDisplay: Flow<SearchFileNameDisplay> =
+        context.dataStore.data.map { prefs ->
+            SearchFileNameDisplay(
+                enabled = prefs[Keys.SEARCH_FILENAME_ENABLED] ?: false,
+                sizeSp = SearchFileNameDisplay.sanitizeSize(
+                    prefs[Keys.SEARCH_FILENAME_SIZE_SP] ?: SearchFileNameDisplay.DEFAULT_SIZE_SP,
+                ),
+                colorArgb = SearchFileNameDisplay.sanitizeColor(
+                    prefs[Keys.SEARCH_FILENAME_COLOR] ?: SearchFileNameDisplay.DEFAULT_COLOR_ARGB,
+                ),
+            )
+        }
+
+    suspend fun setSearchFileNameEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SEARCH_FILENAME_ENABLED] = enabled }
+    }
+
+    suspend fun setSearchFileNameSizeSp(sizeSp: Int) {
+        context.dataStore.edit {
+            it[Keys.SEARCH_FILENAME_SIZE_SP] = SearchFileNameDisplay.sanitizeSize(sizeSp)
+        }
+    }
+
+    suspend fun setSearchFileNameColorArgb(argb: Long) {
+        context.dataStore.edit {
+            it[Keys.SEARCH_FILENAME_COLOR] = SearchFileNameDisplay.sanitizeColor(argb)
+        }
     }
 
     /** First-run photo viewer tips (pull down to close, OCR selection, zoom). */

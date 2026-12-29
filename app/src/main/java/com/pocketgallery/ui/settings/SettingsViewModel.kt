@@ -30,6 +30,7 @@ import com.pocketgallery.data.settings.DockItemStyle
 import com.pocketgallery.data.settings.DockSettings
 import com.pocketgallery.data.settings.LanguageStore
 import com.pocketgallery.data.settings.ResultLimit
+import com.pocketgallery.data.settings.SearchFileNameDisplay
 import com.pocketgallery.detection.ObjectIndexWorker
 import com.pocketgallery.embedding.EmbeddingIndexWorker
 import com.pocketgallery.ocr.OcrScanWorker
@@ -59,6 +60,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val longPressSelect: Boolean = true,
         val selectionDragHintEnabled: Boolean = true,
         val resultLimit: Int = ResultLimit.DEFAULT,
+        val fileNameDisplay: SearchFileNameDisplay = SearchFileNameDisplay(),
         val totalPhotoCount: Int = 0,
         val dock: DockSettings = DockSettings(),
         val ocrEngine: OcrEngineChoice = OcrEngineChoice.DEFAULT,
@@ -98,8 +100,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             SelectionToggles(longPress, dragHint, resultLimit, count)
         },
         repo.settings.dock,
-        repo.settings.ocrEngine,
-    ) { grantedAndTag, automationAndStyle, selectionToggles, dock, ocrEngine ->
+        combine(repo.settings.ocrEngine, repo.settings.searchFileNameDisplay) { ocrEngine, fileName ->
+            ocrEngine to fileName
+        },
+    ) { grantedAndTag, automationAndStyle, selectionToggles, dock, engineAndFileName ->
         Toggles(
             manageMediaGranted = grantedAndTag.first,
             languageTag = grantedAndTag.second,
@@ -108,9 +112,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             longPressSelect = selectionToggles.longPressSelect,
             selectionDragHintEnabled = selectionToggles.dragHintEnabled,
             resultLimit = selectionToggles.resultLimit,
+            fileNameDisplay = engineAndFileName.second,
             totalPhotoCount = selectionToggles.totalPhotoCount,
             dock = dock,
-            ocrEngine = ocrEngine,
+            ocrEngine = engineAndFileName.first,
         )
     }
 
@@ -126,6 +131,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             longPressSelect = toggles.longPressSelect,
             selectionDragHintEnabled = toggles.selectionDragHintEnabled,
             resultLimit = toggles.resultLimit,
+            fileNameDisplay = toggles.fileNameDisplay,
             totalPhotoCount = toggles.totalPhotoCount,
             dock = toggles.dock,
             ocrEngine = toggles.ocrEngine,
@@ -150,6 +156,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val longPressSelect: Boolean,
         val selectionDragHintEnabled: Boolean,
         val resultLimit: Int,
+        val fileNameDisplay: SearchFileNameDisplay,
         val totalPhotoCount: Int,
         val dock: DockSettings,
         val ocrEngine: OcrEngineChoice,
@@ -280,6 +287,18 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setResultLimit(limit: Int) {
         viewModelScope.launch { repo.settings.setResultLimit(limit) }
+    }
+
+    fun setSearchFileNameEnabled(enabled: Boolean) {
+        viewModelScope.launch { repo.settings.setSearchFileNameEnabled(enabled) }
+    }
+
+    fun setSearchFileNameSizeSp(sizeSp: Int) {
+        viewModelScope.launch { repo.settings.setSearchFileNameSizeSp(sizeSp) }
+    }
+
+    fun setSearchFileNameColorArgb(argb: Long) {
+        viewModelScope.launch { repo.settings.setSearchFileNameColorArgb(argb) }
     }
 
     fun setOcrEngine(choice: OcrEngineChoice) {
@@ -531,6 +550,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             repo.settings.setLongPressSelect(true)
             repo.settings.setSelectionDragHintEnabled(true)
             repo.settings.setResultLimit(ResultLimit.DEFAULT)
+            repo.settings.setSearchFileNameEnabled(false)
+            repo.settings.setSearchFileNameSizeSp(SearchFileNameDisplay.DEFAULT_SIZE_SP)
+            repo.settings.setSearchFileNameColorArgb(SearchFileNameDisplay.DEFAULT_COLOR_ARGB)
             repo.settings.setOcrBatteryGateEnabled(true)
             repo.settings.setCompressionTargetKb(100)
             repo.settings.setDockTransparencyPercent(50)

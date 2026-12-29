@@ -27,10 +27,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.pocketgallery.R
 import com.pocketgallery.data.GalleryRepository.FusedSearchResults
+import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.settings.SearchFileNameDisplay
 import com.pocketgallery.ui.common.ReportScrollDirection
 import com.pocketgallery.ui.gallery.PhotoCell
 import kotlin.math.roundToInt
@@ -47,6 +50,7 @@ internal fun SearchResultsGrid(
     indexingActive: Boolean,
     query: String,
     conditions: List<String> = emptyList(),
+    fileNameDisplay: SearchFileNameDisplay = SearchFileNameDisplay(),
     onRefine: () -> Unit = {},
     onOpen: (Int) -> Unit,
     onScrollDirection: (Int) -> Unit = {},
@@ -77,6 +81,13 @@ internal fun SearchResultsGrid(
     }
     val sectionCount = listOf(hasExact, hasRelated, hasObjects).count { it }
     val open: (Int) -> Unit = onOpen
+    val nameLabel: (PhotoEntity) -> String? = if (fileNameDisplay.enabled) {
+        { it.displayName }
+    } else {
+        { null }
+    }
+    val nameSizeSp = fileNameDisplay.sizeSp.toFloat()
+    val nameColor = Color(fileNameDisplay.colorArgb)
     val gridState = rememberLazyGridState()
     ReportScrollDirection(gridState, onScrollDirection)
     LazyVerticalGrid(
@@ -159,6 +170,9 @@ internal fun SearchResultsGrid(
                         photo = entry.photo,
                         selected = false,
                         scorePercent = (entry.score * 100).roundToInt(),
+                        label = nameLabel(entry.photo),
+                        labelSizeSp = nameSizeSp,
+                        labelColor = nameColor,
                         onClick = { open(exactCount + index) },
                     )
                 }
@@ -181,6 +195,9 @@ internal fun SearchResultsGrid(
                         photo = entry.photo,
                         selected = false,
                         scorePercent = (entry.score * 100).roundToInt(),
+                        label = nameLabel(entry.photo),
+                        labelSizeSp = nameSizeSp,
+                        labelColor = nameColor,
                         onClick = { open(exactCount + relatedCount + index) },
                     )
                 }
@@ -201,6 +218,9 @@ internal fun SearchResultsGrid(
                     PhotoCell(
                         photo = photo,
                         selected = false,
+                        label = nameLabel(photo),
+                        labelSizeSp = nameSizeSp,
+                        labelColor = nameColor,
                         onClick = { open(index) },
                     )
                 }

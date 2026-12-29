@@ -9,6 +9,7 @@ import com.pocketgallery.R
 import com.pocketgallery.data.GalleryRepository
 import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.settings.SearchFileNameDisplay
 import com.pocketgallery.data.ocr.OcrEngineChoice
 import com.pocketgallery.data.ocr.OcrHighlight
 import com.pocketgallery.data.settings.ResultLimit
@@ -122,6 +123,14 @@ class DetailViewModel(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
             com.pocketgallery.data.settings.GridDensity.LEVELS.first(),
+        )
+
+    /** Advanced filename overlay (only shown for photos opened from search). */
+    val searchFileNameDisplay: StateFlow<SearchFileNameDisplay> =
+        Container.settings.searchFileNameDisplay.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            SearchFileNameDisplay(),
         )
 
     /** OCR lines of the currently viewed photo (direct text selection). */

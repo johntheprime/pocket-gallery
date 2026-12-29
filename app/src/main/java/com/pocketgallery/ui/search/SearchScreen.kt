@@ -105,6 +105,7 @@ fun SearchScreen(
     val indexing by vm.indexing.collectAsState()
     val history by vm.history.collectAsState()
     val columns by vm.gridColumns.collectAsState()
+    val fileNameDisplay by vm.fileNameDisplay.collectAsState()
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
     // The field owns a TextFieldValue so programmatic fills (history pick,
@@ -228,6 +229,7 @@ fun SearchScreen(
                         indexingActive = indexing.active,
                         query = query,
                         conditions = SearchQuery.conditions(query),
+                        fileNameDisplay = fileNameDisplay,
                         onRefine = {
                             val base = fieldValue.text.trimEnd()
                             val next = when {

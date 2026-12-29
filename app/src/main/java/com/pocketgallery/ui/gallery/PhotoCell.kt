@@ -8,6 +8,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -24,10 +25,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.decode.VideoFrameDecoder
 import coil.request.ImageRequest
@@ -57,6 +62,10 @@ fun PhotoCell(
     thumbSizePx: Int = 0,
     /** Semantic similarity (0..100) to show as a corner badge, or null. */
     scorePercent: Int? = null,
+    /** Optional filename label painted on top of the thumbnail (search results). */
+    label: String? = null,
+    labelSizeSp: Float = 12f,
+    labelColor: Color = Color.White,
 ) {
     val borderColor = MaterialTheme.colorScheme.primary
     Box(
@@ -102,6 +111,30 @@ fun PhotoCell(
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
+        if (!label.isNullOrEmpty()) {
+            Box(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .fillMaxWidth()
+                    .padding(4.dp),
+            ) {
+                Text(
+                    text = label,
+                    color = labelColor,
+                    fontSize = labelSizeSp.sp,
+                    lineHeight = (labelSizeSp + 2f).sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .background(
+                            MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f),
+                            RoundedCornerShape(4.dp),
+                        )
+                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                )
+            }
+        }
         if (photo.isVideo) {
             Box(
                 Modifier

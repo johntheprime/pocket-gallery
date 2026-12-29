@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FolderOff
+import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Memory
@@ -54,6 +55,7 @@ import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
@@ -117,6 +119,7 @@ import com.pocketgallery.data.ocr.PaddleModelInfo
 import com.pocketgallery.data.settings.AppLanguage
 import com.pocketgallery.data.settings.DockItemStyle
 import com.pocketgallery.data.settings.ResultLimit
+import com.pocketgallery.data.settings.SearchFileNameDisplay
 import com.pocketgallery.ui.common.Format
 import com.pocketgallery.ui.common.ManageMediaPolicy
 import com.pocketgallery.ui.common.SectionLabel
@@ -482,6 +485,28 @@ fun SettingsScreen(
                             selected = state.resultLimit,
                             onSelect = vm::setResultLimit,
                         )
+                        SettingsRow(
+                            icon = Icons.Default.TextFields,
+                            title = stringResource(R.string.settings_search_filename_title),
+                            subtitle = stringResource(R.string.settings_search_filename_caption),
+                            trailing = {
+                                Switch(
+                                    checked = state.fileNameDisplay.enabled,
+                                    onCheckedChange = vm::setSearchFileNameEnabled,
+                                )
+                            },
+                            dividerAbove = true,
+                        )
+                        if (state.fileNameDisplay.enabled) {
+                            SearchFileNameSizeRow(
+                                sizeSp = state.fileNameDisplay.sizeSp,
+                                onSizeChange = vm::setSearchFileNameSizeSp,
+                            )
+                            SearchFileNameColorRow(
+                                selected = state.fileNameDisplay.colorArgb,
+                                onSelect = vm::setSearchFileNameColorArgb,
+                            )
+                        }
                         SettingsRow(
                             icon = Icons.Default.BatteryChargingFull,
                             title = stringResource(R.string.settings_ocr_battery_gate_title),
@@ -1307,6 +1332,193 @@ private fun ResultLimitRow(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+/** Filename text size slider under Advanced (8–24 sp, 1 sp steps). */
+@Composable
+private fun SearchFileNameSizeRow(
+    sizeSp: Int,
+    onSizeChange: (Int) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    var draft by remember(sizeSp) { mutableFloatStateOf(sizeSp.toFloat()) }
+    Column(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 65.dp)
+                .height(1.dp)
+                .background(scheme.surfaceVariant),
+        )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .background(scheme.surfaceVariant, RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Default.FormatSize,
+                        contentDescription = null,
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .padding(start = 13.dp, end = 10.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.settings_search_filename_size_title),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                    )
+                    Text(
+                        stringResource(R.string.settings_search_filename_size_caption),
+                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                Text(
+                    stringResource(
+                        R.string.settings_search_filename_size_value,
+                        draft.roundToInt(),
+                    ),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = scheme.primary,
+                )
+            }
+            Slider(
+                value = draft,
+                onValueChange = { draft = it },
+                onValueChangeFinished = {
+                    val snapped = draft.roundToInt().coerceIn(
+                        SearchFileNameDisplay.MIN_SIZE_SP,
+                        SearchFileNameDisplay.MAX_SIZE_SP,
+                    )
+                    draft = snapped.toFloat()
+                    onSizeChange(snapped)
+                },
+                valueRange = SearchFileNameDisplay.MIN_SIZE_SP.toFloat()..
+                    SearchFileNameDisplay.MAX_SIZE_SP.toFloat(),
+                steps = SearchFileNameDisplay.MAX_SIZE_SP - SearchFileNameDisplay.MIN_SIZE_SP - 1,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    stringResource(
+                        R.string.settings_search_filename_size_value,
+                        SearchFileNameDisplay.MIN_SIZE_SP,
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
+                Text(
+                    stringResource(
+                        R.string.settings_search_filename_size_value,
+                        SearchFileNameDisplay.MAX_SIZE_SP,
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** Filename text color swatches under Advanced. */
+@Composable
+private fun SearchFileNameColorRow(
+    selected: Long,
+    onSelect: (Long) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val normalized = SearchFileNameDisplay.sanitizeColor(selected)
+    Column(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 65.dp)
+                .height(1.dp)
+                .background(scheme.surfaceVariant),
+        )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .background(scheme.surfaceVariant, RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Default.Palette,
+                        contentDescription = null,
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .padding(start = 13.dp, end = 10.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.settings_search_filename_color_title),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                    )
+                    Text(
+                        stringResource(R.string.settings_search_filename_color_caption),
+                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SearchFileNameDisplay.COLOR_PRESETS.forEach { argb ->
+                    val isSelected = normalized == argb
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(argb))
+                            .border(
+                                width = if (isSelected) 3.dp else 1.dp,
+                                color = if (isSelected) scheme.primary else scheme.outlineVariant,
+                                shape = RoundedCornerShape(10.dp),
+                            )
+                            .clickable { onSelect(argb) },
+                    )
                 }
             }
         }

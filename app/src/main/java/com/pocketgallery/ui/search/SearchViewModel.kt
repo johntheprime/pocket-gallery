@@ -8,6 +8,7 @@ import androidx.work.WorkManager
 import com.pocketgallery.Container
 import com.pocketgallery.data.GalleryRepository.FusedSearchResults
 import com.pocketgallery.data.settings.GridDensity
+import com.pocketgallery.data.settings.SearchFileNameDisplay
 import com.pocketgallery.detection.ObjectIndexWorker
 import com.pocketgallery.embedding.EmbeddingIndexWorker
 import com.pocketgallery.ocr.OcrScanWorker
@@ -73,6 +74,10 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
 
     val gridColumns: StateFlow<Int> = repo.settings.gridColumns
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GridDensity.LEVELS.first())
+
+    /** Advanced filename overlay for search result thumbnails and opened photos. */
+    val fileNameDisplay: StateFlow<SearchFileNameDisplay> = repo.settings.searchFileNameDisplay
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchFileNameDisplay())
 
     fun setQuery(text: String) {
         query.value = text

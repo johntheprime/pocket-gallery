@@ -1,3 +1,32 @@
+## F99 — Optional filename overlay in search results with size and color controls (1.37.0 / 206)
+
+**Request.** Show the file name on top of search result photos and on the
+individually opened search photo, behind an Advanced setting that defaults to
+off with adjustable text size and color.
+
+**Change.**
+- New `SearchFileNameDisplay` policy (`enabled = false`, 8–24 sp, opaque ARGB
+  with 8 preset swatches) persisted in `SettingsStore` (`search_filename_*`
+  keys) and wired through `SettingsViewModel` (including reset-to-defaults).
+- Settings → Advanced gains a **Show filenames in search results** switch;
+  when on, it reveals a filename text-size slider (1 sp steps) and a color
+  swatch row.
+- `PhotoCell` takes optional `label`, `labelSizeSp`, `labelColor` and paints
+  the filename with an ellipsized scrim pill at the top-left of the thumbnail;
+  `SearchResultsGrid` passes the photo's `displayName` for all three result
+  sections when enabled.
+- The viewer shows the same styled filename badge below the top bar when the
+  photo was opened from search results (`highlightQuery != null`) and the
+  setting is on. `SearchFileNameDisplayTest` covers defaults, clamping and
+  opaque colors; strings added in all four locales.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## F98 — Similar photos keep the original on top and reachable from any result (1.36.0 / 205)
 
 **Request.** When finding similar photos, show the original (source) photo on

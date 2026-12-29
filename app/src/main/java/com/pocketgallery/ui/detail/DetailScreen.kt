@@ -173,6 +173,7 @@ fun DetailScreen(
     val similarThreshold by vm.similarThreshold.collectAsState()
     val similarGrid by vm.similarGrid.collectAsState()
     val similarResults by vm.similarResults.collectAsState()
+    val similarSource by vm.similarSource.collectAsState()
     val gridColumns by vm.gridColumns.collectAsState()
     val trailDepth by vm.trailDepth.collectAsState()
     val jumpRequest by vm.jumpRequest.collectAsState()
@@ -281,6 +282,8 @@ fun DetailScreen(
             canExitAll = canExitAll,
             exitLabel = exitLabel,
             onExitAll = exitAll,
+            sourcePhoto = similarSource,
+            onOpenOriginal = vm::openOriginal,
         )
         return
     }
@@ -396,6 +399,12 @@ fun DetailScreen(
                     canExitAll = canExitAll,
                     exitLabel = exitLabel,
                     onExitAll = exitAll,
+                    showOriginalShortcut = ViewerControls.showOriginalShortcut(
+                        similarMode = similarMode,
+                        similarGrid = similarGrid,
+                        hasSource = similarSource != null,
+                    ),
+                    onOpenOriginal = vm::openOriginal,
                     onCompareOcr = {
                         menuOpen = false
                         shown?.let(vm.compareOcr::open)
@@ -625,6 +634,8 @@ private fun ViewerTopBar(
     canExitAll: Boolean,
     exitLabel: String,
     onExitAll: () -> Unit,
+    showOriginalShortcut: Boolean,
+    onOpenOriginal: () -> Unit,
     onMenuOpen: () -> Unit,
     onMenuDismiss: () -> Unit,
     onBack: () -> Unit,
@@ -702,6 +713,15 @@ private fun ViewerTopBar(
                 ViewerChip(stringResource(R.string.viewer_neighbors_chip))
             }
             Spacer(Modifier.weight(1f))
+            if (showOriginalShortcut) {
+                ViewerChip(
+                    text = stringResource(R.string.viewer_original_chip),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable(onClick = onOpenOriginal),
+                )
+                Spacer(Modifier.width(6.dp))
+            }
             if (showNeighborsLink) {
                 ViewerOrb(onClick = onToggleNeighbors) {
                     Icon(
@@ -752,10 +772,11 @@ private fun ViewerTopBar(
 }
 
 @Composable
-private fun ViewerChip(text: String) {
+private fun ViewerChip(text: String, modifier: Modifier = Modifier) {
     Surface(
         shape = RoundedCornerShape(50),
         color = ViewerAccent.copy(alpha = 0.22f),
+        modifier = modifier,
     ) {
         Text(
             text,

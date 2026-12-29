@@ -1,3 +1,31 @@
+## F98 — Similar photos keep the original on top and reachable from any result (1.36.0 / 205)
+
+**Request.** When finding similar photos, show the original (source) photo on
+top of the results, and while checking an individual similar photo offer a
+quick shortcut to view the original as well.
+
+**Change.**
+- `DetailViewModel` now keeps the source `PhotoEntity` (`similarSource`) when
+  `findSimilar()` runs, and adds `openOriginal()`: it pushes the current
+  similar frame onto the viewer trail, switches the pager to the full gallery
+  around the source photo (neighbors mode), or to a single-photo pager if the
+  source is missing from the gallery list. Back returns to the exact similar
+  grid / similar photo that was open.
+- `SimilarResultsScreen` pins an "原图 / Original photo" card above the count
+  and confidence bands; tapping it opens the original, and the similar-results
+  top bar keeps its one-tap exit action.
+- When viewing an individual similar photo, the viewer top bar shows an
+  "原图 / Original" chip that jumps to the source photo.
+- Pure visibility rule `ViewerControls.showOriginalShortcut` (covered by
+  `ViewerControlsTest`); new strings in all four locales.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## F97 — Multi-condition AND search with refine action (1.35.0 / 199)
 
 **Request.** Make multiple search conditions possible, like red, metallic

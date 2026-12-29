@@ -300,6 +300,9 @@
     <string name="viewer_neighbors_chip">Neighbors</string>
     <string name="viewer_exit_search">Exit search</string>
     <string name="viewer_exit_viewer">Exit viewer</string>
+    <string name="viewer_original_chip">Original</string>
+    <string name="similar_original_title">Original photo</string>
+    <string name="similar_original_hint">Tap to view the original</string>
     <string name="detail_recognize_text">Recognize text</string>
     <string name="selection_drag_hint">Drag left/right to select · drag up/down to scroll</string>
     <string name="settings_selection_drag_hint_title">Selection drag hints</string>

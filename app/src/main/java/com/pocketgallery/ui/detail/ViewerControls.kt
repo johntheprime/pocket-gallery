@@ -21,4 +21,12 @@ object ViewerControls {
      * can be left in one tap.
      */
     fun showExitAll(trailDepth: Int): Boolean = trailDepth > 0
+
+    /**
+     * The "Original" shortcut is for an opened similar photo (not the grouped
+     * grid, which already shows the source photo on top) while the source
+     * photo is known.
+     */
+    fun showOriginalShortcut(similarMode: Boolean, similarGrid: Boolean, hasSource: Boolean): Boolean =
+        similarMode && !similarGrid && hasSource
 }

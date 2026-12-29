@@ -557,6 +557,14 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
   re-run-all execution (root revoked for the app; re-run-all resets all photo
   statuses), and non-MIUI device visibility check.
 
+## 1.36.0 — F98
+
+- [ ] F98 Verify on-device: from a photo open Find similar → the original card
+  sits at the top of the similar grid; tapping it opens the source photo and
+  Back returns to the similar grid; opening an individual similar photo shows
+  the "原图" chip in the top bar and one tap jumps to the source photo, with
+  Back returning to the similar photo.
+
 ## 1.35.5 — B84
 
 - [x] B84 Verify on-device: rename/move an indexed photo in the phone gallery

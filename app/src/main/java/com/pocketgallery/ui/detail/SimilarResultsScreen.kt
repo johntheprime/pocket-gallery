@@ -2,6 +2,7 @@ package com.pocketgallery.ui.detail
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +17,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,10 +38,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.pocketgallery.R
 import com.pocketgallery.data.GalleryRepository.SimilarPhoto
+import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.embedding.SimilarityBands
 import com.pocketgallery.ui.gallery.PhotoCell
 import kotlin.math.roundToInt
@@ -61,6 +65,8 @@ fun SimilarResultsScreen(
     canExitAll: Boolean = false,
     exitLabel: String = "",
     onExitAll: () -> Unit = {},
+    sourcePhoto: PhotoEntity? = null,
+    onOpenOriginal: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val bands = remember(rows) {
@@ -103,6 +109,11 @@ fun SimilarResultsScreen(
             contentPadding = padding,
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
+            if (sourcePhoto != null) {
+                item(key = "original", span = { GridItemSpan(maxLineSpan) }) {
+                    SimilarOriginalCard(photo = sourcePhoto, onClick = onOpenOriginal)
+                }
+            }
             item(key = "count", span = { GridItemSpan(maxLineSpan) }) {
                 Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)) {
                     Text(
@@ -192,6 +203,49 @@ fun SimilarResultsScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Pinned source photo above the similar bands so the reference stays visible. */
+@Composable
+private fun SimilarOriginalCard(photo: PhotoEntity, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            Modifier.padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(64.dp)) {
+                PhotoCell(photo = photo, selected = false, onClick = {}, clickable = false)
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp, end = 8.dp),
+            ) {
+                Text(
+                    stringResource(R.string.similar_original_title),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    stringResource(R.string.similar_original_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

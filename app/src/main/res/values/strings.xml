@@ -300,6 +300,9 @@
     <string name="viewer_neighbors_chip">相邻照片</string>
     <string name="viewer_exit_search">退出搜索</string>
     <string name="viewer_exit_viewer">退出浏览</string>
+    <string name="viewer_original_chip">原图</string>
+    <string name="similar_original_title">原图</string>
+    <string name="similar_original_hint">点击查看原图</string>
     <string name="detail_recognize_text">识别文字</string>
     <string name="selection_drag_hint">左右滑动选择 · 上下滑动滚动</string>
     <string name="settings_selection_drag_hint_title">显示选择拖动提示</string>

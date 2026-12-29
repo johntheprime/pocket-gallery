@@ -30,4 +30,12 @@ class ViewerControlsTest {
         assertTrue(ViewerControls.showExitAll(1))
         assertTrue(ViewerControls.showExitAll(6))
     }
+
+    @Test
+    fun `original shortcut shows only on an opened similar photo with a known source`() {
+        assertTrue(ViewerControls.showOriginalShortcut(similarMode = true, similarGrid = false, hasSource = true))
+        assertFalse(ViewerControls.showOriginalShortcut(similarMode = true, similarGrid = true, hasSource = true))
+        assertFalse(ViewerControls.showOriginalShortcut(similarMode = true, similarGrid = false, hasSource = false))
+        assertFalse(ViewerControls.showOriginalShortcut(similarMode = false, similarGrid = false, hasSource = true))
+    }
 }

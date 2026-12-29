@@ -191,6 +191,9 @@ class DetailViewModel(
     private var similarJob: kotlinx.coroutines.Job? = null
     /** The photo whose similar set is currently open (threshold re-queries). */
     private var similarSourceId: Long? = null
+    /** The source photo itself, shown on top of similar results and as a shortcut. */
+    private val similarSourceState = MutableStateFlow<PhotoEntity?>(null)
+    val similarSource: StateFlow<PhotoEntity?> get() = similarSourceState
 
     /** Every match down to the exploration floor; the grid groups these. */
     private val similarRowsState = MutableStateFlow<List<GalleryRepository.SimilarPhoto>>(emptyList())
@@ -469,11 +472,49 @@ class DetailViewModel(
             }
             pushCurrent()
             similarSourceId = sourceId
+            similarSourceState.value = runCatching { Container.repository.photo(sourceId) }.getOrNull()
             neighbors.value = false
             similar.value = true
             similarGridState.value = true
             similarRowsState.value = results
             similarScoresState.value = results.associate { it.photo.id to it.score }
+        }
+    }
+
+    /**
+     * Jump from similar results (grid or an opened similar photo) to the
+     * source/original photo. The current similar frame is pushed first so Back
+     * returns to exactly where the user was checking.
+     */
+    fun openOriginal() {
+        val source = similarSourceState.value ?: return
+        viewModelScope.launch {
+            try {
+                val ids = withContext(Dispatchers.IO) { Container.repository.galleryIds() }
+                val target = ids.indexOf(source.id)
+                pushCurrent()
+                similar.value = false
+                similarGridState.value = false
+                neighbors.value = true
+                if (target >= 0) {
+                    pages.setIds(ids)
+                    session.select(target)
+                    index.value = target
+                    jumpSeq += 1
+                    jump.value = PagerJump(jumpSeq, target)
+                    ensurePage(target)
+                } else {
+                    pages.setIds(listOf(source.id), listOf(source))
+                    session.select(0)
+                    index.value = 0
+                    jumpSeq += 1
+                    jump.value = PagerJump(jumpSeq, 0)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                fail(e)
+            }
         }
     }
 

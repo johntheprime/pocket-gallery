@@ -1,3 +1,28 @@
+## F96 — PaddleOCR is the default OCR engine again (1.34.0 / 198)
+
+**Request.** Make PaddleOCR the default OCR engine.
+
+**Change.**
+- Added `OcrEngineChoice.DEFAULT = PADDLE` and `fromPreferences` so automatic
+  scans, manual OCR, initial ViewModel states and Restore defaults all resolve
+  to bundled PaddleOCR PP-OCRv6 tiny unless the user explicitly picked another
+  engine. Existing explicit ML Kit/MIUI choices are preserved; legacy
+  `use_system_ocr` still migrates to MIUI when available.
+- `OcrEngines.available` lists PaddleOCR first; `resolve` falls back to
+  PaddleOCR when no choice is supplied or MIUI is unavailable. Pure overloads
+  cover resolution/availability without Android.
+- Updated the high-volume automatic OCR reminder text in all four locales
+  (PaddleOCR default/most accurate, ML Kit faster) and related comments.
+- Added `OcrEngineDefaultsTest` for default resolution, explicit overrides,
+  legacy MIUI migration/fallback and chooser ordering.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL (`OcrEngineDefaultsTest` + `LocaleParityTest` green).
+
+**Commit.** `PENDING`
+
+---
+
 ## F95 — Year selection in month picker and count-sorted folder picker (1.33.0 / 186)
 
 **Request.** In the Compress conditions pickers, add a button to select a whole

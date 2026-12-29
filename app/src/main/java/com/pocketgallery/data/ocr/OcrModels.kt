@@ -3,9 +3,9 @@ package com.pocketgallery.data.ocr
 import android.net.Uri
 
 /**
- * Engine abstraction (locked decision, docs/CONTEXT.md §2): ML Kit Chinese
- * bundled is engine #1; Tesseract (deferred) and the experimental MIUI-Paddle
- * root engine (phase 5) slot in behind the same interface.
+ * Engine abstraction (locked decision, docs/CONTEXT.md §2): bundled PaddleOCR
+ * is the default; ML Kit Chinese, Tesseract (deferred) and the experimental
+ * MIUI-Paddle root engine (phase 5) slot in behind the same interface.
  */
 interface OcrEngine {
     /** Engine identity stored on every ocr_lines row, e.g. "mlkit-zh-16.0.1". */

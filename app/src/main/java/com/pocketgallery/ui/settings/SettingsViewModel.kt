@@ -61,7 +61,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val resultLimit: Int = ResultLimit.DEFAULT,
         val totalPhotoCount: Int = 0,
         val dock: DockSettings = DockSettings(),
-        val ocrEngine: OcrEngineChoice = OcrEngineChoice.MLKIT,
+        val ocrEngine: OcrEngineChoice = OcrEngineChoice.DEFAULT,
         val manageMediaGranted: Boolean = false,
         val languageTag: String = "",
         val styleKey: String = "meadow",
@@ -527,7 +527,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             EmbeddingIndexWorker.cancel(appContext)
             ObjectIndexWorker.cancel(appContext)
-            repo.settings.setOcrEngine(OcrEngineChoice.MLKIT)
+            repo.settings.setOcrEngine(OcrEngineChoice.DEFAULT)
             repo.settings.setLongPressSelect(true)
             repo.settings.setSelectionDragHintEnabled(true)
             repo.settings.setResultLimit(ResultLimit.DEFAULT)

@@ -421,7 +421,7 @@
     <string name="notif_scan_stalled">OCR paused to avoid a stall</string>
     <string name="notif_scan_stalled_body">Recognition stopped responding; progress was saved. Start OCR again to resume from the newest pending photos.</string>
     <string name="settings_auto_ocr_batch_title">Choose an OCR engine first</string>
-    <string name="settings_auto_ocr_batch_body">Your library has over 5,000 photos (%1$s). The default engine is faster but less accurate than PaddleOCR. A large batch uses a lot of power; we suggest running it when the battery is above 80%%.</string>
+    <string name="settings_auto_ocr_batch_body">Your library has over 5,000 photos (%1$s). PaddleOCR is the default and most accurate engine; ML Kit is faster with narrower coverage. A large batch uses a lot of power; we suggest running it when the battery is above 80%%.</string>
     <string name="settings_auto_ocr_batch_battery">Battery %1$d%% · recommended ≥ 80%% · %2$s</string>
     <string name="settings_auto_ocr_batch_charging">Charging</string>
     <string name="settings_auto_ocr_batch_not_charging">Not charging</string>

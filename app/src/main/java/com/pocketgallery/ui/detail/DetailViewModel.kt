@@ -113,7 +113,7 @@ class DetailViewModel(
         Container.settings.ocrEngine.stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
-            OcrEngineChoice.MLKIT,
+            OcrEngineChoice.DEFAULT,
         )
 
     /** Grid density for the grouped similar-results screen. */

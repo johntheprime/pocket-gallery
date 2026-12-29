@@ -27,8 +27,8 @@ import com.pocketgallery.ui.common.Format
 
 /**
  * Reminder shown before enabling automatic OCR on a huge library: choose the
- * engine (default fast ML Kit vs. more accurate PaddleOCR) and note the power
- * cost with a >80% battery recommendation.
+ * engine (default PaddleOCR vs. faster ML Kit) and note the power cost with a
+ * >80% battery recommendation.
  */
 @Composable
 fun AutoOcrBatchDialog(

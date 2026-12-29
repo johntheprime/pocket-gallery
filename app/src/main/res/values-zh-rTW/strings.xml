@@ -421,7 +421,7 @@
     <string name="notif_scan_stalled">OCR 已暫停，避免卡死</string>
     <string name="notif_scan_stalled_body">辨識長時間無回應，已自動停止並儲存進度；重新點擊辨識可從最新照片繼續。</string>
     <string name="settings_auto_ocr_batch_title">開啟自動辨識前，請選擇引擎</string>
-    <string name="settings_auto_ocr_batch_body">圖庫已有超過 5,000 張照片（%1$s）。預設引擎速度較快，但準確率不如 PaddleOCR；大量批次辨識耗電較多，建議在電量高於 80%% 時再進行。</string>
+    <string name="settings_auto_ocr_batch_body">圖庫已有超過 5,000 張照片（%1$s）。PaddleOCR 是預設且辨識最準確的引擎；ML Kit 速度更快但涵蓋範圍較窄。大量批次辨識耗電較多，建議在電量高於 80%% 時再進行。</string>
     <string name="settings_auto_ocr_batch_battery">目前電量 %1$d%% · 建議 ≥ 80%% · %2$s</string>
     <string name="settings_auto_ocr_batch_charging">正在充電</string>
     <string name="settings_auto_ocr_batch_not_charging">未充電</string>

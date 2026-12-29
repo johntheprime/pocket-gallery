@@ -559,27 +559,38 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
 
 ## 1.38.0 — F100
 
-- [ ] F100 Verify on-device: searching `glasses` / `glass` / `眼镜` lists the
+- [x] F100 Verify on-device: searching `glasses` / `glass` / `眼镜` lists the
   glasses folder photos in the text-match group (plural folding) and the
   semantic group ranks glasses photos first with the expanded prompts; other
-  searches (multi-condition, Chinese, filename) are unchanged.
+  searches (multi-condition, Chinese, filename) are unchanged. Verified on
+  1.38.0 / 208: `glasses` now shows `Text matches (200)` beginning with
+  `0481.jpg`, `0480.jpg`, `0482.jpg` (was 1 text match before) plus
+  `Related by meaning (114)`; `glass` gives 314 results unchanged.
 
 ## 1.37.0 — F99
 
-- [ ] F99 Verify on-device: Settings → Advanced shows "Show filenames in
+- [x] F99 Verify on-device: Settings → Advanced shows "Show filenames in
   search results" off by default; enabling it reveals size slider (8–24 sp)
   and color swatches; search result thumbnails show the filename at the top
   with the chosen size/color; opening a search result shows the same badge on
   the photo; changing size/color updates both places; turning it off hides
-  them everywhere.
+  them everywhere. Verified on 1.38.0 / 208: toggle revealed "Filename text
+  size" (changed 12 sp → 19 sp) and "Filename color"; search thumbnails showed
+  `0481.jpg`, `0480.jpg`, … and the opened search result showed the filename
+  badge on the photo.
 
 ## 1.36.0 — F98
 
-- [ ] F98 Verify on-device: from a photo open Find similar → the original card
+- [x] F98 Verify on-device: from a photo open Find similar → the original card
   sits at the top of the similar grid; tapping it opens the source photo and
   Back returns to the similar grid; opening an individual similar photo shows
   the "原图" chip in the top bar and one tap jumps to the source photo, with
-  Back returning to the similar photo.
+  Back returning to the similar photo. Verified on 1.38.0 / 208: the
+  "Original photo / Tap to view the original" card appeared above the bands
+  for 0481.jpg, tapping opened it (2 / 28555, Neighbors), Back restored the
+  grid; a similar photo (0468.jpg, 93%) showed the "Original" chip, which
+  jumped to 0481.jpg and Back returned to 0468.jpg; "Exit search" returned
+  directly to the 314 search results.
 
 ## 1.35.5 — B84
 

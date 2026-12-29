@@ -559,12 +559,14 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
 
 ## 1.35.4 — B83
 
-- [ ] B83 Verify on-device: open a search result, Link into adjacent photos,
+- [x] B83 Verify on-device: open a search result, Link into adjacent photos,
   run Find similar, open a similar result and Link again; the "退出搜索" chip
   appears in the viewer top bar and the similar-results top bar whenever the
   trail is nested, and one tap returns straight to the root screen. Normal
   Back still steps back one level, and no chip appears on a direct gallery
-  open or the first search photo.
+  open or the first search photo. Verified on 1.35.4 / 203: no chip on the
+  first search photo, "退出搜索" appeared after Link and in the similar grid,
+  and one tap from a multi-hop trail returned directly to search results.
 
 ## 1.19.0 — F81
 

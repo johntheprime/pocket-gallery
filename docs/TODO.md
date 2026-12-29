@@ -557,6 +557,14 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
   re-run-all execution (root revoked for the app; re-run-all resets all photo
   statuses), and non-MIUI device visibility check.
 
+## 1.38.1 — B86
+
+- [ ] B86 Verify on-device: opening an individual similar photo shows no
+  exit-all chip and no similarity percentage chip in the top bar; the
+  similar-results grid top-right button reads "Exit search" when opened from
+  search and "Back to gallery" when opened from the gallery; normal Back and
+  exit behavior are unchanged.
+
 ## 1.38.0 — F100
 
 - [x] F100 Verify on-device: searching `glasses` / `glass` / `眼镜` lists the

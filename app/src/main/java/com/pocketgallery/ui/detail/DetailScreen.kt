@@ -169,7 +169,6 @@ fun DetailScreen(
     val matchedLines by vm.matchedLines.collectAsState()
     val neighborsMode by vm.neighborsMode.collectAsState()
     val similarMode by vm.similarMode.collectAsState()
-    val similarScores by vm.similarScores.collectAsState()
     val similarThreshold by vm.similarThreshold.collectAsState()
     val similarGrid by vm.similarGrid.collectAsState()
     val similarResults by vm.similarResults.collectAsState()
@@ -253,7 +252,7 @@ fun DetailScreen(
     }
     // Deep roaming (search -> link -> similar -> link ...) pushes one trail
     // frame per hop. Back still pops one frame; this exits the whole nest.
-    val canExitAll = ViewerControls.showExitAll(trailDepth)
+    val canExitAll = ViewerControls.showExitAll(trailDepth, similarMode, similarGrid)
     val exitLabel = stringResource(
         if (highlightQuery.isNullOrBlank()) R.string.viewer_exit_viewer
         else R.string.viewer_exit_search,
@@ -383,8 +382,6 @@ fun DetailScreen(
                 ViewerTopBar(
                     photosCount = viewIds.size,
                     pageIndex = pageIndex,
-                    similarMode = similarMode,
-                    score = shown?.let { similarScores[it.id] },
                     neighborsMode = neighborsMode,
                     showNeighborsLink = ViewerControls.showNeighborsLink(
                         highlightQuery,
@@ -650,8 +647,6 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 private fun ViewerTopBar(
     photosCount: Int,
     pageIndex: Int,
-    similarMode: Boolean,
-    score: Float?,
     neighborsMode: Boolean,
     showNeighborsLink: Boolean,
     menuOpen: Boolean,
@@ -729,10 +724,6 @@ private fun ViewerTopBar(
                     maxLines = 1,
                     modifier = Modifier.padding(start = 8.dp),
                 )
-            }
-            if (similarMode && score != null) {
-                Spacer(Modifier.width(8.dp))
-                ViewerChip(stringResource(R.string.similar_chip, (score * 100).roundToInt()))
             }
             if (neighborsMode) {
                 Spacer(Modifier.width(6.dp))

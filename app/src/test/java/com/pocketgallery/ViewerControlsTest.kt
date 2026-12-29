@@ -26,9 +26,21 @@ class ViewerControlsTest {
 
     @Test
     fun `exit-all shortcut appears only when the trail is nested`() {
-        assertFalse(ViewerControls.showExitAll(0))
-        assertTrue(ViewerControls.showExitAll(1))
-        assertTrue(ViewerControls.showExitAll(6))
+        assertFalse(ViewerControls.showExitAll(0, similarMode = false, similarGrid = false))
+        assertTrue(ViewerControls.showExitAll(1, similarMode = false, similarGrid = false))
+        assertTrue(ViewerControls.showExitAll(6, similarMode = false, similarGrid = false))
+    }
+
+    @Test
+    fun `exit-all shortcut is hidden in the similar photo detail view`() {
+        assertFalse(ViewerControls.showExitAll(3, similarMode = true, similarGrid = false))
+        assertFalse(ViewerControls.showExitAll(1, similarMode = true, similarGrid = false))
+    }
+
+    @Test
+    fun `exit-all shortcut stays on the similar results grid`() {
+        assertTrue(ViewerControls.showExitAll(1, similarMode = true, similarGrid = true))
+        assertFalse(ViewerControls.showExitAll(0, similarMode = true, similarGrid = true))
     }
 
     @Test

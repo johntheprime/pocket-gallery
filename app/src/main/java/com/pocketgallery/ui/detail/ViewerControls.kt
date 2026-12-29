@@ -18,9 +18,12 @@ object ViewerControls {
     /**
      * The one-tap "exit all" shortcut appears only once the roaming trail has
      * at least one step, so a single back still pops one level and deep nests
-     * can be left in one tap.
+     * can be left in one tap. The similar-photo detail viewer omits it: its
+     * compact top bar keeps only Back to the similar grid, where the exit
+     * action lives.
      */
-    fun showExitAll(trailDepth: Int): Boolean = trailDepth > 0
+    fun showExitAll(trailDepth: Int, similarMode: Boolean, similarGrid: Boolean): Boolean =
+        trailDepth > 0 && !(similarMode && !similarGrid)
 
     /**
      * The "Original" shortcut is for an opened similar photo (not the grouped

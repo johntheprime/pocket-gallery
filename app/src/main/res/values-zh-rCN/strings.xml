@@ -299,7 +299,7 @@
     <string name="similar_similarity_hint">低于 %1$d%% 的分组默认折叠；调高可只关注更相似的结果。</string>
     <string name="viewer_neighbors_chip">相邻照片</string>
     <string name="viewer_exit_search">退出搜索</string>
-    <string name="viewer_exit_viewer">退出浏览</string>
+    <string name="viewer_exit_viewer">返回相册</string>
     <string name="viewer_original_chip">原图</string>
     <string name="similar_original_title">原图</string>
     <string name="similar_original_hint">点击查看原图</string>

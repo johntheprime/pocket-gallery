@@ -1,3 +1,24 @@
+## B86 — similar-result detail drops exit/similarity chrome; exit label renamed (1.38.1 / 209)
+
+**Problem.** In the individual similar-photo viewer, the top bar showed the
+exit-all chip ("Exit viewer" when opened from the gallery) and the similarity
+percentage chip, cluttering the compact detail view. Elsewhere the exit-all
+action still read "Exit viewer" instead of describing where it returns.
+
+**Fix.** `ViewerControls.showExitAll` now hides the shortcut while a similar
+photo detail is open (it stays on the similar-results grid, where its label is
+"Exit search" for search-origin flows and the renamed "Back to gallery" for
+gallery-origin flows). The similarity score chip was removed from the viewer
+top bar. `viewer_exit_viewer` was renamed to "Back to gallery" ("返回相册" /
+"返回相簿") in all four locales.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B85 — sync hint copy now describes full reconciliation (1.37.1 / 207)
 
 **Problem.** After B84 replaced the checkpoint-based incremental scan, the

@@ -27,7 +27,7 @@ and lacked context.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
 SUCCESSFUL (`LocaleParityTest` green).
 
-**Commit.** `PENDING`
+**Commit.** `9bbba7e`
 
 ---
 
@@ -70,7 +70,7 @@ grid the exit button disappeared when the trail depth reached 0.
 SUCCESSFUL (`ViewerControlsTest`, `LocaleParityTest` updated/green). Device
 manual gesture check pending.
 
-**Commit.** `PENDING`
+**Commit.** `9a7ade9`
 
 ---
 
@@ -106,7 +106,7 @@ partial replacement, stale-listing safety, case-only names, and image filtering.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
 SUCCESSFUL. Device verification of sync + opening photos pending below.
 
-**Commit.** `PENDING`
+**Commit.** `38821b7`
 
 ---
 
@@ -127,7 +127,7 @@ top bar. `viewer_exit_viewer` was renamed to "Back to gallery" ("返回相册" /
 **Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
 SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `8cb3591`
 
 ---
 

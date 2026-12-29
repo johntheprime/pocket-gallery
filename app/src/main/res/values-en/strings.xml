@@ -105,7 +105,7 @@
 
     <!-- Settings -->
     <string name="settings_sync_now">Sync now</string>
-    <string name="settings_sync_hint">Incremental: skips indexed photos that have not changed</string>
+    <string name="settings_sync_hint">Reconciles changes: detects new, renamed, moved and deleted photos</string>
     <string name="settings_full_rescan">Full rescan</string>
     <string name="settings_full_rescan_hint">Resets the index checkpoint and rescans every photo (slower)</string>
     <string name="settings_manage_media_title">Modify and delete media</string>

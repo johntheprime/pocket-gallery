@@ -1,3 +1,20 @@
+## B85 — sync hint copy now describes full reconciliation (1.37.1 / 207)
+
+**Problem.** After B84 replaced the checkpoint-based incremental scan, the
+Settings → Sync now row still said "增量扫描：跳过已索引且未变化的照片"
+("Incremental: skips indexed photos that have not changed"), which no longer
+matched how sync works.
+
+**Fix.** Updated `settings_sync_hint` in all four locales to state that sync
+compares all photos and picks up new, renamed, moved and deleted ones.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL (`LocaleParityTest` green).
+
+**Commit.** `PENDING`
+
+---
+
 ## B84 — full MediaStore reconciliation catches renames, moves and late inserts (1.35.5 / 204)
 
 **Symptom.** After the phone's gallery renamed/moved a large batch of photos

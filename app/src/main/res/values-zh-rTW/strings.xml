@@ -105,7 +105,7 @@
 
     <!-- Settings -->
     <string name="settings_sync_now">立即同步</string>
-    <string name="settings_sync_hint">增量掃描：跳過已索引且未變化的照片</string>
+    <string name="settings_sync_hint">比對全部照片並更新變化（新增、重新命名、移動、刪除）</string>
     <string name="settings_full_rescan">完整重新掃描</string>
     <string name="settings_full_rescan_hint">重置索引檢查點並重新掃描全部照片（較慢）</string>
     <string name="settings_manage_media_title">修改和刪除媒體</string>

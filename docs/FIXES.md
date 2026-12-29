@@ -19,7 +19,7 @@ shortcut visibility and clear semantics.
 SUCCESSFUL (all unit tests, including `ViewerControlsTest` and
 `ViewerTrailTest`, and `LocaleParityTest`).
 
-**Commit.** `PENDING`
+**Commit.** `e21003d`
 
 ---
 

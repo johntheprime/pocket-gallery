@@ -26,6 +26,28 @@ object MediaStoreRow {
         MediaStore.MediaColumns.DATE_TAKEN,
     )
 
+    /** Columns scanned for every image to detect renames, moves and edits. */
+    val LIGHT_PROJECTION = arrayOf(
+        MediaStore.MediaColumns._ID,
+        MediaStore.MediaColumns.RELATIVE_PATH,
+        MediaStore.MediaColumns.DISPLAY_NAME,
+        MediaStore.MediaColumns.DATE_MODIFIED,
+        MediaStore.MediaColumns.SIZE,
+    )
+
+    /** Cheap MediaStore row for the full reconciliation pass. */
+    fun lightFromCursor(c: Cursor): StoreMeta? {
+        val idIdx = c.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+        if (c.isNull(idIdx)) return null
+        return StoreMeta(
+            id = c.getLong(idIdx),
+            relativePath = c.getString(c.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)) ?: "",
+            displayName = c.getString(c.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)) ?: "",
+            dateModifiedMs = c.getLong(c.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)) * 1000L,
+            sizeBytes = c.getLong(c.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)),
+        )
+    }
+
     fun filesCollection(): Uri =
         MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
 

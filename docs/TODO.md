@@ -557,6 +557,13 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
   re-run-all execution (root revoked for the app; re-run-all resets all photo
   statuses), and non-MIUI device visibility check.
 
+## 1.35.5 — B84
+
+- [ ] B84 Verify on-device: rename/move an indexed photo in the phone gallery
+  (keeping the file's modified time), run Sync now, and confirm the app picks
+  up the new name/path without losing OCR; a batch of photos added with an
+  older modified time must appear after sync.
+
 ## 1.35.4 — B83
 
 - [x] B83 Verify on-device: open a search result, Link into adjacent photos,

@@ -44,11 +44,15 @@ interface PhotoDao {
     suspend fun byIds(ids: List<Long>): List<PhotoEntity>
 
     /**
-     * Lightweight projection for deletion detection. Even this projection is
-     * paged: 10k long paths can still exhaust one CursorWindow.
+     * Lightweight projection for full sync reconciliation (renames, moves,
+     * edits and deletions). Even this projection is paged: 10k long paths can
+     * still exhaust one CursorWindow.
      */
-    @Query("SELECT id, relativePath, isVideo FROM photos ORDER BY id LIMIT :limit OFFSET :offset")
-    suspend fun idAndPaths(limit: Int, offset: Int): List<PathRef>
+    @Query(
+        "SELECT id, relativePath, displayName, dateModifiedMs, sizeBytes, compressedAtMs, isVideo " +
+            "FROM photos ORDER BY id LIMIT :limit OFFSET :offset",
+    )
+    suspend fun lightRefs(limit: Int, offset: Int): List<LightRef>
 
     @Query("SELECT DISTINCT bucketId, bucketName FROM photos ORDER BY bucketName COLLATE NOCASE")
     suspend fun distinctBuckets(): List<BucketRef>
@@ -56,8 +60,16 @@ interface PhotoDao {
     /** Projection POJO for [distinctBuckets]. */
     data class BucketRef(val bucketId: String, val bucketName: String)
 
-    /** Projection POJO for [idAndPaths]. */
-    data class PathRef(val id: Long, val relativePath: String, val isVideo: Boolean = false)
+    /** Projection POJO for [lightRefs]. */
+    data class LightRef(
+        val id: Long,
+        val relativePath: String,
+        val displayName: String,
+        val dateModifiedMs: Long,
+        val sizeBytes: Long,
+        val compressedAtMs: Long? = null,
+        val isVideo: Boolean = false,
+    )
 
     /**
      * OCR scan queue ids. A 10k-photo `SELECT *` overflows CursorWindow, so all

@@ -95,14 +95,17 @@ internal fun mergeIndexedPhoto(old: PhotoEntity, fresh: PhotoEntity): PhotoEntit
 }
 
 /**
- * Incremental MediaStore → Room indexer (docs/PLAN.md phase 1).
+ * MediaStore → Room indexer (docs/PLAN.md phase 1).
  *
- * - Incremental pass keyed on `_ID` (new rows) + `DATE_MODIFIED` (edits),
- *   diffed against the DB so untouched rows are never rewritten.
- * - A full `_ID` projection runs every sync to detect deletions.
- * - Blocklisted folders and `.nomedia` directories are skipped.
- * - Only images are synced; videos are ignored and legacy video rows are
- *   removed during the deletion pass.
+ * Every sync reconciles light metadata for *all* images instead of trusting
+ * `_ID`/`DATE_MODIFIED` checkpoints: gallery renames and moves keep both
+ * unchanged, and MediaStore can insert rows whose `DATE_MODIFIED` predates
+ * the previous sync. Full rows are fetched only for new or drifted ids; OCR
+ * state and original capture dates survive metadata drift.
+ *
+ * - Blocklisted folders and `.nomedia` directories are skipped and removed
+ *   from the index if photos are moved into them.
+ * - Only images are synced; videos are ignored and legacy video rows removed.
  */
 class MediaStoreIndexer(
     private val context: Context,
@@ -117,40 +120,58 @@ class MediaStoreIndexer(
         val blocklist = settings.blocklistOnce()
         val originalsDir = OriginalsAlbum.directory(settings.originalsAlbumName.first())
         val state = settings.indexStateOnce()
-
         val store = MediaStoreRow.filesCollection()
-        val selection = "media_type=? AND (_id > ? OR date_modified >= ?)"
-        val args = arrayOf(
-            "1",
-            state.maxIdSeen.toString(),
-            state.maxModifiedSec.toString(),
-        )
-
-        // --- incremental pass: new + edited rows -------------------------
-        val incoming = ArrayList<MediaStoreRow.Row>(1024)
-        var blocked = 0
-        var maxId = state.maxIdSeen
-        var maxModified = state.maxModifiedSec
-        context.contentResolver.query(store, MediaStoreRow.PROJECTION, selection, args, null)?.use { c ->
-            while (c.moveToNext()) {
-                val row = MediaStoreRow.Row.fromCursor(c) ?: continue
-                // Advance the checkpoint for blocked rows too; otherwise a
-                // blocklisted row with the highest _ID would keep the window
-                // pinned and force a full re-scan on every sync.
-                maxId = maxOf(maxId, row.id)
-                maxModified = maxOf(maxModified, row.dateModifiedSec)
-                if (Blocklist.isHidden(row.relativePath) ||
-                    Blocklist.isBlocked(row.relativePath, blocklist)
-                ) {
-                    blocked++
-                    continue
-                }
-                incoming.add(row)
-            }
+        val (sel, selArgs) = MediaStoreRow.mediaSelection()
+        val hiddenPath = { path: String ->
+            Blocklist.isHidden(path) || Blocklist.isBlocked(path, blocklist)
         }
 
-        val existing = if (incoming.isNotEmpty()) {
-            incoming.map { it.id }.chunked(900)
+        // --- reconciliation pass: light scan of every image + indexed row --
+        val storeRows = ArrayList<StoreMeta>(2048)
+        var storeComplete = false
+        context.contentResolver.query(
+            store,
+            MediaStoreRow.LIGHT_PROJECTION,
+            sel,
+            selArgs,
+            null,
+        )?.use { c ->
+            storeComplete = true
+            while (c.moveToNext()) {
+                MediaStoreRow.lightFromCursor(c)?.let { storeRows.add(it) }
+            }
+        }
+        val indexed = buildList {
+            var offset = 0
+            while (true) {
+                val page = photoDao.lightRefs(PagedIds.PAGE_SIZE, offset)
+                addAll(
+                    page.map {
+                        IndexedMeta(
+                            id = it.id,
+                            relativePath = it.relativePath,
+                            displayName = it.displayName,
+                            dateModifiedMs = it.dateModifiedMs,
+                            sizeBytes = it.sizeBytes,
+                            compressed = it.compressedAtMs != null,
+                            isVideo = it.isVideo,
+                        )
+                    },
+                )
+                if (page.size < PagedIds.PAGE_SIZE) break
+                offset += page.size
+            }
+        }
+        val plan = planSync(
+            store = storeRows,
+            indexed = indexed,
+            storeComplete = storeComplete && storeRows.isNotEmpty(),
+            isHiddenPath = hiddenPath,
+        )
+
+        // --- fetch full rows only for new or drifted ids -------------------
+        val existing = if (plan.toFetch.isNotEmpty()) {
+            plan.toFetch.chunked(900)
                 .flatMap { photoDao.byIds(it) }
                 .associateBy { it.id }
         } else {
@@ -158,35 +179,56 @@ class MediaStoreIndexer(
         }
         val changed = ArrayList<PhotoEntity>()
         val staleIds = ArrayList<Long>() // file content changed → OCR state void
-
-        for (row in incoming) {
-            val old = existing[row.id]
-            if (old == null) {
-                val fresh = row.toEntity().let { entity ->
-                    // A sync can race the insert of a published original; link
-                    // it from its display name so it never enters the gallery.
-                    if (row.relativePath.equals(originalsDir, ignoreCase = true)) {
-                        entity.copy(backupOfPhotoId = OriginalsAlbum.linkedPhotoId(row.displayName))
-                    } else {
-                        entity
+        for (chunk in plan.toFetch.chunked(900)) {
+            val placeholders = chunk.joinToString(",") { "?" }
+            val args = arrayOf("1", *chunk.map { it.toString() }.toTypedArray())
+            context.contentResolver.query(
+                store,
+                MediaStoreRow.PROJECTION,
+                "media_type=? AND _id IN ($placeholders)",
+                args,
+                null,
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val row = MediaStoreRow.Row.fromCursor(c) ?: continue
+                    // The folder may have become hidden between the two scans.
+                    if (hiddenPath(row.relativePath)) continue
+                    val old = existing[row.id]
+                    if (old == null) {
+                        val fresh = row.toEntity().let { entity ->
+                            // A sync can race the insert of a published original;
+                            // link it from its display name so it never enters the gallery.
+                            if (row.relativePath.equals(originalsDir, ignoreCase = true)) {
+                                entity.copy(backupOfPhotoId = OriginalsAlbum.linkedPhotoId(row.displayName))
+                            } else {
+                                entity
+                            }
+                        }
+                        changed.add(fresh)
+                        // Original copies never carry OCR text to invalidate.
+                        if (fresh.backupOfPhotoId == null) staleIds.add(row.id)
+                        continue
                     }
+                    val fresh = normalizedFresh(old, row.toEntity())
+                    // mergeIndexedPhoto keeps OCR state and the original capture
+                    // date, and drops rows that merge back into exactly what we
+                    // already have.
+                    val merged = mergeIndexedPhoto(old, fresh) ?: continue
+                    changed.add(merged)
+                    // A real file change voids OCR text and style tag; a
+                    // metadata-only drift (rename/move) does not.
+                    if (old.fileChanged(fresh)) staleIds.add(row.id)
                 }
-                changed.add(fresh)
-                // Original copies never carry OCR text to invalidate.
-                if (fresh.backupOfPhotoId == null) staleIds.add(row.id)
-                continue
             }
-            val fresh = normalizedFresh(old, row.toEntity())
-            // mergeIndexedPhoto keeps OCR state and the original capture date,
-            // and drops re-queried boundary rows that merge back into exactly
-            // what we already have.
-            val merged = mergeIndexedPhoto(old, fresh) ?: continue
-            changed.add(merged)
-            // A real file change voids OCR text and style tag; a metadata-only
-            // drift does not.
-            if (old.fileChanged(fresh)) staleIds.add(row.id)
         }
 
+        if (plan.toDelete.isNotEmpty()) {
+            // Cascades ocr_lines / search_doc / embeddings via FKs. Chunked
+            // so a large rescan never hits SQLite's parameter limit.
+            for (chunk in plan.toDelete.chunked(900)) {
+                photoDao.deleteByIds(chunk)
+            }
+        }
         if (staleIds.isNotEmpty()) {
             // Drop the FTS docs AND the stale lines; otherwise old text is
             // still shown in the viewer's text tab after the file changed.
@@ -200,63 +242,19 @@ class MediaStoreIndexer(
             docWriter.reindexGalleryDocs(changed.filter { it.backupOfPhotoId == null })
         }
 
-        // --- deletion pass: cheap full _ID projection --------------------
-        val (sel, selArgs) = MediaStoreRow.mediaSelection()
-        val storeIds = HashSet<Long>(2048)
-        var projectionOk = false
-        context.contentResolver.query(
-            store,
-            arrayOf(android.provider.MediaStore.MediaColumns._ID),
-            sel,
-            selArgs,
-            null,
-        )?.use { c ->
-            projectionOk = true
-            while (c.moveToNext()) {
-                storeIds.add(c.getLong(c.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns._ID)))
-            }
-        }
-        // Guard: a failed/empty projection must never wipe the whole index.
-        // Keep the blocklist check here (as well as in the incremental pass):
-        // blocked rows still exist in MediaStore, so an id-only diff would
-        // leave them visible in the grid forever.
-        // Page the id/path projection too: a 10k-row cursor can overflow even
-        // for two columns when paths are long.
-        val indexed = buildList {
-            var offset = 0
-            while (true) {
-                val page = photoDao.idAndPaths(PagedIds.PAGE_SIZE, offset)
-                addAll(page)
-                if (page.size < PagedIds.PAGE_SIZE) break
-                offset += page.size
-            }
-        }
-        val deletedIds = indexed.filter { row ->
-            // Videos are no longer synced; drop legacy rows even if the
-            // image-only projection is empty or failed.
-            row.isVideo ||
-                (projectionOk && storeIds.isNotEmpty() && (
-                    row.id !in storeIds ||
-                        Blocklist.isBlocked(row.relativePath, blocklist) ||
-                        row.relativePath.contains(Blocklist.NOMEDIA_MARKER, ignoreCase = true)
-                ))
-        }.map { it.id }
-        if (deletedIds.isNotEmpty()) {
-            // Cascades ocr_lines / search_doc / embeddings via FKs. Chunked
-            // so a large rescan never hits SQLite's parameter limit.
-            for (chunk in deletedIds.chunked(900)) {
-                photoDao.deleteByIds(chunk)
-            }
-        }
-
+        // Checkpoints are kept for diagnostics/back-compat only; reconciliation
+        // no longer relies on them.
+        val maxId = maxOf(state.maxIdSeen, storeRows.maxOfOrNull { it.id } ?: 0L)
+        val maxModified = maxOf(
+            state.maxModifiedSec,
+            storeRows.maxOfOrNull { it.dateModifiedMs / 1000L } ?: 0L,
+        )
         settings.saveIndexState(IndexState(maxIdSeen = maxId, maxModifiedSec = maxModified))
         SyncResult(
             inserted = changed.count { existing[it.id] == null },
             updated = changed.count { existing[it.id] != null },
-            deleted = deletedIds.size,
-            blocked = blocked,
+            deleted = plan.toDelete.size,
+            blocked = plan.blocked,
         )
     }
-
-
 }

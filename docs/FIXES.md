@@ -1,3 +1,36 @@
+## B84 — full MediaStore reconciliation catches renames, moves and late inserts (1.35.5 / 204)
+
+**Symptom.** After the phone's gallery renamed/moved a large batch of photos
+(~483 glasses product shots in one folder), PocketGallery kept the old rows:
+`Sync now` and pull-to-sync reported nothing, and the renamed photos could
+not be found or browsed reliably. Photos inserted into MediaStore with a
+`DATE_MODIFIED` older than the last sync were skipped as well.
+
+**Root cause.** The incremental sync selected only rows with `_id > maxIdSeen
+OR date_modified >= maxModifiedSec`. A gallery rename/move keeps the same
+`_id` and file `DATE_MODIFIED`, and MediaStore can assign `_id`s below the
+checkpoint to rows whose `DATE_MODIFIED` predates it — both are invisible to
+that window, so neither renames/moves nor late inserts were ever re-read.
+
+**Fix.** `MediaStoreIndexer.sync()` now reconciles every sync: a light scan of
+all image rows (`_id`, `relative_path`, `_display_name`, `date_modified`,
+`size`) is diffed against paged light `photos` rows by the new pure
+`planSync`. New ids, path/name changes, size changes and real modified-date
+changes are fetched as full rows and merged (renames/moves keep OCR state and
+capture dates; only real content changes void them). Rows moved into a
+blocklisted/`.nomedia` folder are removed; missing rows are removed only when
+the store scan completed; videos keep being dropped. Checkpoint fields are
+still persisted for compatibility but no longer gate the scan. Compressed
+rows keep the 1 s date-skew tolerance. Added `SyncDiffTest` for renames,
+moves, late inserts, deletions, hidden folders, failed scans and tolerance.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B83 — one-tap exit from deeply nested search / viewer roaming (1.35.4 / 203)
 
 **Symptom.** Roaming from search results into adjacent photos, Find similar,

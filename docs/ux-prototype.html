@@ -557,7 +557,7 @@ function freshState() {
       originals: photos.filter(p => p.backup).map(p => ({ id: p.backupId, photoId: p.id }))
     },
     search: { query: '', history: ['receipt', 'sunset', 'meeting'], tab: 'exact', loading: false, timer: null },
-    settings: { language: 'English', style: document.documentElement.dataset.style || 'meadow', sheet: null, advanced: false, target: 100, folders:['Downloads'], releases: false },
+    settings: { language: 'English', style: document.documentElement.dataset.style || 'meadow', sheet: null, advanced: false, target: 100, folders:['Downloads'], releases: false, fileNameOn: false, fileNameSize: 12, fileNameColor: '#FFFFFF', resultLimit: 200 },
     dialog: null,
     tasks: null,
     visibleCount: 12
@@ -1350,7 +1350,30 @@ function settingsScreen() {
           <div class="row-main"><div class="row-title">Advanced</div></div>
           <span class="chev">${ic(st.advanced ? 'chevU' : 'chevD', 20)}</span>
         </div>
-        ${st.advanced ? `<div class="target-box">
+        ${st.advanced ? `
+        <div class="section-label">Search &amp; results</div>
+        <div class="card">
+          ${row('search','Result limit', 'Maximum results per search group', `<span class="trailing-val">${st.resultLimit === 0 ? 'All' : st.resultLimit}</span>`, `S.settings.resultLimit = ({200:500,500:1000,1000:0,0:200})[S.settings.resultLimit];render()`)}
+          <div class="row" style="cursor:pointer" onclick="S.settings.fileNameOn=!S.settings.fileNameOn;render()">
+            <span class="tile">${ic('text',20)}</span>
+            <div class="row-main"><div class="row-title">Show filenames in search results</div><div class="row-sub">Shown on search thumbnails and opened search photos</div></div>
+            <div class="switch ${st.fileNameOn ? 'on' : ''}"></div>
+          </div>
+          ${st.fileNameOn ? `<div style="margin:0 12px 14px;padding:12px;border-radius:14px;background:var(--surface-2)">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div style="width:108px;height:66px;border-radius:9px;background:linear-gradient(140deg,#6C8B98,#2F444E);display:flex;justify-content:center;padding-top:5px;flex:none"><span style="background:rgba(0,0,0,.55);border-radius:6px;padding:2px 6px;font-size:${st.fileNameSize}px;color:${st.fileNameColor};white-space:nowrap;max-width:100px;overflow:hidden;text-overflow:ellipsis">IMG_0481.jpg</span></div>
+              <div style="font-size:13px;font-weight:600">Preview<div style="font-size:11px;color:var(--on-surface-2);font-weight:400;margin-top:2px">Badge on search results</div></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:8px;font-weight:500"><span>Text size</span><span style="color:var(--primary)">${st.fileNameSize} sp</span></div>
+            <input type="range" min="8" max="24" step="1" value="${st.fileNameSize}" oninput="S.settings.fileNameSize=+this.value;render()">
+            <div style="font-size:12px;font-weight:500;margin:4px 0 8px">Color</div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
+              ${['#FFFFFF','#000000','#FFD54F','#69F0AE','#82B1FF','#FFB74D','#FF80AB','#E0E0E0'].map(c => `<button onclick="S.settings.fileNameColor='${c}';render()" style="height:32px;border-radius:16px;border:${st.fileNameColor===c?'2.5px solid var(--primary)':'1px solid rgba(0,0,0,.2)'};background:${c};cursor:pointer"></button>`).join('')}
+            </div>
+          </div>` : ''}
+        </div>
+        <div class="section-label">Compression &amp; OCR</div>
+        <div class="card"><div class="target-box" style="box-shadow:none">
           <div class="tb-head">
             <span class="tile">${ic('compress', 20)}</span>
             <div class="row-main"><div class="row-title">Compression target</div><div class="row-sub">Smaller targets free more space. Quality never drops below 40, so text stays readable.</div></div>
@@ -1358,7 +1381,9 @@ function settingsScreen() {
           </div>
           <input type="range" min="40" max="500" step="10" value="${targetKb()}" oninput="setTarget(this.value)">
           <div class="tb-scale"><span>40 KB</span><span>500 KB</span></div>
-        </div>` + row('refresh','Rebuild semantic index','Recompute all on-device semantic vectors','', 'confirmRebuild()') : ''}
+        </div></div>
+        <div class="section-label">Index &amp; maintenance</div>
+        <div class="card">${row('refresh','Rebuild semantic index','Recompute all on-device semantic vectors','', 'confirmRebuild()')}</div>` : ''}
       </div>
       <div class="section-label">About</div>
       <div class="card">

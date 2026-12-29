@@ -1,3 +1,36 @@
+## B89 — Advanced settings grouped into cards; filename style panel (1.39.3 / 213)
+
+**Problem.** Settings → Advanced put ~18 unrelated rows inside one single flat
+card. The filename overlay (added in F99) was three loose flat rows — a
+switch row followed by two iconless/indented rows repeating size and color
+captions plus eight cramped rectangular swatches — so the section looked messy
+and lacked context.
+
+**Fix.**
+- Expanded Advanced now renders four separate grouped cards under muted
+  `SectionLabel` headers instead of one long flat list: **Search & results**
+  (result limit + filename overlay), **Dock & gestures**, **Compression & OCR**
+  and **Index & maintenance** (models, rebuild index, restore defaults). First
+  rows in each card omit their top hairline via a `dividerAbove` flag on the
+  custom rows and `ModelRows` model rows.
+- The filename overlay controls moved out of `SettingsScreen` into
+  `SearchFileNameSettings.kt` as one `SearchFileNameSettingsSection`: a clean
+  switch row (with a shorter caption) and, when enabled, one inset rounded
+  panel containing a live preview tile showing the exact badge at the chosen
+  size/color, a compact size slider without redundant caption text, and a
+  2×4 grid of 44 dp-target circular color swatches with a ring + contrast-aware
+  checkmark on the selected color.
+- Removed dead size/color caption strings and added group header + preview
+  strings in all four locales; updated `docs/ux-prototype.html` Advanced
+  section to match the grouped cards and interactive filename preview.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL (`LocaleParityTest` green).
+
+**Commit.** `PENDING`
+
+---
+
 ## B88 — inline similar comparison and clear exit labels (1.39.2 / 212)
 
 **Symptom.** Follow-up to B86 and F101 (neither had reached the test phone,

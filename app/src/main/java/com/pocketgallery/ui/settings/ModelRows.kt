@@ -63,6 +63,7 @@ fun SemanticModelRow(
     vm: SettingsViewModel,
     sheetContext: Context,
     sheetConfig: Configuration,
+    dividerAbove: Boolean = true,
 ) {
     val info by vm.clipModelInfo.collectAsState()
     val importing by vm.clipImporting.collectAsState()
@@ -87,7 +88,7 @@ fun SemanticModelRow(
         },
         onClick = { sheet = true },
         enabled = !importing,
-        dividerAbove = true,
+        dividerAbove = dividerAbove,
     )
     if (sheet) {
         val currentInfo = info
@@ -137,6 +138,7 @@ fun ObjectModelRow(
     vm: SettingsViewModel,
     sheetContext: Context,
     sheetConfig: Configuration,
+    dividerAbove: Boolean = true,
 ) {
     val info by vm.yoloModelInfo.collectAsState()
     val importing by vm.yoloImporting.collectAsState()
@@ -166,7 +168,7 @@ fun ObjectModelRow(
         },
         onClick = { sheet = true },
         enabled = !importing,
-        dividerAbove = true,
+        dividerAbove = dividerAbove,
     )
     if (sheet) {
         val currentInfo = info

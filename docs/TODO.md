@@ -564,6 +564,15 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
   are indexed and appear, and opening the 2nd through newest glasses photos
   shows full-size images instead of failing to load.
 
+## 1.39.3 — B89
+
+- [ ] B89 Verify on-device: Settings → Advanced expands into four labelled
+  cards (Search & results, Dock & gestures, Compression & OCR, Index &
+  maintenance) instead of one flat list; the Search card groups result limit
+  and the filename switch, and turning the switch on reveals one inset panel
+  with a live preview, size slider and 2×4 circular color swatches that update
+  both search thumbnails and opened search photos.
+
 ## 1.39.2 — B88 (supersedes B86 / F101 checks)
 
 - [ ] B88 Verify on-device: opening an individual similar photo shows only

@@ -42,7 +42,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FolderOff
-import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Memory
@@ -419,199 +418,204 @@ fun SettingsScreen(
             }
 
             item {
-                SettingsCard(Modifier.padding(top = 12.dp)) {
-                    SettingsRow(
-                        icon = Icons.Default.Tune,
-                        title = stringResource(R.string.settings_section_advanced),
-                        trailing = {
-                            Icon(
-                                if (advancedExpanded) Icons.Default.ExpandLess
-                                else Icons.Default.ExpandMore,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        },
-                        onClick = { advancedExpanded = !advancedExpanded },
-                    )
+                Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                    SettingsCard {
+                        SettingsRow(
+                            icon = Icons.Default.Tune,
+                            title = stringResource(R.string.settings_section_advanced),
+                            trailing = {
+                                Icon(
+                                    if (advancedExpanded) Icons.Default.ExpandLess
+                                    else Icons.Default.ExpandMore,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            onClick = { advancedExpanded = !advancedExpanded },
+                        )
+                    }
                     if (advancedExpanded) {
-                        CompressionTargetRow(
-                            targetKb = targetKb,
-                            onTargetChange = { targetKb = it },
-                            onTargetChangeFinished = {
-                                val snapped = ((targetKb / 10f).roundToInt() * 10).coerceIn(40, 500)
-                                targetKb = snapped.toFloat()
-                                vm.setCompressionTargetKb(snapped)
-                            },
-                        )
-                        DockTransparencyRow(
-                            percent = dockTransparency,
-                            onPercentChange = { dockTransparency = it },
-                            onPercentChangeFinished = {
-                                val snapped = ((dockTransparency / 5f).roundToInt() * 5)
-                                    .coerceIn(0, 100)
-                                dockTransparency = snapped.toFloat()
-                                vm.setDockTransparencyPercent(snapped)
-                            },
-                        )
-                        DockDisplayRow(
-                            selected = state.dock.itemStyle,
-                            onSelect = vm::setDockItemStyle,
-                        )
-                        SettingsRow(
-                            icon = Icons.Default.TouchApp,
-                            title = stringResource(R.string.settings_long_press_select_title),
-                            subtitle = stringResource(R.string.settings_long_press_select_caption),
-                            trailing = {
-                                Switch(
-                                    checked = state.longPressSelect,
-                                    onCheckedChange = vm::setLongPressSelect,
-                                )
-                            },
-                            dividerAbove = true,
-                        )
-                        SettingsRow(
-                            icon = Icons.Default.Swipe,
-                            title = stringResource(R.string.settings_selection_drag_hint_title),
-                            subtitle = stringResource(R.string.settings_selection_drag_hint_caption),
-                            trailing = {
-                                Switch(
-                                    checked = state.selectionDragHintEnabled,
-                                    onCheckedChange = vm::setSelectionDragHintEnabled,
-                                )
-                            },
-                            dividerAbove = true,
-                        )
-                        ResultLimitRow(
-                            selected = state.resultLimit,
-                            onSelect = vm::setResultLimit,
-                        )
-                        SettingsRow(
-                            icon = Icons.Default.TextFields,
-                            title = stringResource(R.string.settings_search_filename_title),
-                            subtitle = stringResource(R.string.settings_search_filename_caption),
-                            trailing = {
-                                Switch(
-                                    checked = state.fileNameDisplay.enabled,
-                                    onCheckedChange = vm::setSearchFileNameEnabled,
-                                )
-                            },
-                            dividerAbove = true,
-                        )
-                        if (state.fileNameDisplay.enabled) {
-                            SearchFileNameSizeRow(
-                                sizeSp = state.fileNameDisplay.sizeSp,
-                                onSizeChange = vm::setSearchFileNameSizeSp,
+                        SectionLabel(stringResource(R.string.settings_advanced_group_search))
+                        SettingsCard {
+                            ResultLimitRow(
+                                selected = state.resultLimit,
+                                onSelect = vm::setResultLimit,
+                                dividerAbove = false,
                             )
-                            SearchFileNameColorRow(
-                                selected = state.fileNameDisplay.colorArgb,
-                                onSelect = vm::setSearchFileNameColorArgb,
+                            SearchFileNameSettingsSection(
+                                display = state.fileNameDisplay,
+                                onToggle = vm::setSearchFileNameEnabled,
+                                onSizeChange = vm::setSearchFileNameSizeSp,
+                                onColorSelect = vm::setSearchFileNameColorArgb,
                             )
                         }
-                        SettingsRow(
-                            icon = Icons.Default.BatteryChargingFull,
-                            title = stringResource(R.string.settings_ocr_battery_gate_title),
-                            subtitle = stringResource(
-                                R.string.settings_ocr_battery_gate_summary,
-                                OcrBatteryGate.WARN_PERCENT,
-                                OcrBatteryGate.STOP_PERCENT,
-                            ),
-                            trailing = {
-                                Switch(
-                                    checked = state.automation.ocrBatteryGateEnabled,
-                                    onCheckedChange = vm::setOcrBatteryGateEnabled,
-                                )
-                            },
-                            dividerAbove = true,
-                        )
-                        SettingsRow(
-                            icon = Icons.Default.TextSnippet,
-                            title = stringResource(R.string.settings_ocr_engine_title),
-                            subtitle = stringResource(state.ocrEngine.labelRes()) + " · " +
-                                stringResource(state.ocrEngine.summaryRes()),
-                            trailing = { TrailingChevron() },
-                            onClick = { engineSheet = true },
-                            dividerAbove = true,
-                        )
-                        SettingsRow(
-                            icon = Icons.Default.Memory,
-                            title = stringResource(R.string.settings_paddle_model_title),
-                            subtitle = paddleModelSubtitle(modelInfo, importingModel),
-                            trailing = {
-                                if (importingModel) {
-                                    CircularProgressIndicator(
-                                        Modifier.size(20.dp),
-                                        strokeWidth = 2.dp,
+
+                        SectionLabel(stringResource(R.string.settings_advanced_group_interface))
+                        SettingsCard {
+                            DockTransparencyRow(
+                                percent = dockTransparency,
+                                onPercentChange = { dockTransparency = it },
+                                onPercentChangeFinished = {
+                                    val snapped = ((dockTransparency / 5f).roundToInt() * 5)
+                                        .coerceIn(0, 100)
+                                    dockTransparency = snapped.toFloat()
+                                    vm.setDockTransparencyPercent(snapped)
+                                },
+                                dividerAbove = false,
+                            )
+                            DockDisplayRow(
+                                selected = state.dock.itemStyle,
+                                onSelect = vm::setDockItemStyle,
+                            )
+                            SettingsRow(
+                                icon = Icons.Default.TouchApp,
+                                title = stringResource(R.string.settings_long_press_select_title),
+                                subtitle = stringResource(R.string.settings_long_press_select_caption),
+                                trailing = {
+                                    Switch(
+                                        checked = state.longPressSelect,
+                                        onCheckedChange = vm::setLongPressSelect,
                                     )
-                                } else {
-                                    TrailingChevron()
-                                }
-                            },
-                            onClick = { paddleSheet = true },
-                            enabled = !importingModel,
-                            dividerAbove = true,
-                        )
-                        SemanticModelRow(
-                            vm = vm,
-                            sheetContext = sheetContext,
-                            sheetConfig = sheetConfig,
-                        )
-                        ObjectModelRow(
-                            vm = vm,
-                            sheetContext = sheetContext,
-                            sheetConfig = sheetConfig,
-                        )
-                        SettingsRow(
-                            icon = Icons.Default.Refresh,
-                            title = stringResource(R.string.settings_reocr_all_title),
-                            subtitle = if (ocrActive) {
-                                stringResource(R.string.settings_reocr_running)
-                            } else {
-                                stringResource(R.string.settings_reocr_summary)
-                            },
-                            trailing = {
-                                if (ocrActive) {
-                                    CircularProgressIndicator(
-                                        Modifier.size(20.dp),
-                                        strokeWidth = 2.dp,
+                                },
+                                dividerAbove = true,
+                            )
+                            SettingsRow(
+                                icon = Icons.Default.Swipe,
+                                title = stringResource(R.string.settings_selection_drag_hint_title),
+                                subtitle = stringResource(R.string.settings_selection_drag_hint_caption),
+                                trailing = {
+                                    Switch(
+                                        checked = state.selectionDragHintEnabled,
+                                        onCheckedChange = vm::setSelectionDragHintEnabled,
                                     )
-                                } else {
-                                    TrailingChevron()
-                                }
-                            },
-                            onClick = { reOcrChooser = true },
-                            enabled = !ocrActive,
-                            dividerAbove = true,
-                        )
-                        SettingsRow(
-                            icon = Icons.Default.Refresh,
-                            title = stringResource(R.string.settings_rebuild_embed_index),
-                            subtitle = if (rebuilding) {
-                                stringResource(R.string.settings_rebuild_running)
-                            } else {
-                                stringResource(R.string.settings_rebuild_summary)
-                            },
-                            trailing = {
-                                if (rebuilding) {
-                                    CircularProgressIndicator(
-                                        Modifier.size(20.dp),
-                                        strokeWidth = 2.dp,
+                                },
+                                dividerAbove = true,
+                            )
+                        }
+
+                        SectionLabel(stringResource(R.string.settings_advanced_group_processing))
+                        SettingsCard {
+                            CompressionTargetRow(
+                                targetKb = targetKb,
+                                onTargetChange = { targetKb = it },
+                                onTargetChangeFinished = {
+                                    val snapped = ((targetKb / 10f).roundToInt() * 10).coerceIn(40, 500)
+                                    targetKb = snapped.toFloat()
+                                    vm.setCompressionTargetKb(snapped)
+                                },
+                                dividerAbove = false,
+                            )
+                            SettingsRow(
+                                icon = Icons.Default.BatteryChargingFull,
+                                title = stringResource(R.string.settings_ocr_battery_gate_title),
+                                subtitle = stringResource(
+                                    R.string.settings_ocr_battery_gate_summary,
+                                    OcrBatteryGate.WARN_PERCENT,
+                                    OcrBatteryGate.STOP_PERCENT,
+                                ),
+                                trailing = {
+                                    Switch(
+                                        checked = state.automation.ocrBatteryGateEnabled,
+                                        onCheckedChange = vm::setOcrBatteryGateEnabled,
                                     )
+                                },
+                                dividerAbove = true,
+                            )
+                            SettingsRow(
+                                icon = Icons.Default.TextSnippet,
+                                title = stringResource(R.string.settings_ocr_engine_title),
+                                subtitle = stringResource(state.ocrEngine.labelRes()) + " · " +
+                                    stringResource(state.ocrEngine.summaryRes()),
+                                trailing = { TrailingChevron() },
+                                onClick = { engineSheet = true },
+                                dividerAbove = true,
+                            )
+                            SettingsRow(
+                                icon = Icons.Default.Memory,
+                                title = stringResource(R.string.settings_paddle_model_title),
+                                subtitle = paddleModelSubtitle(modelInfo, importingModel),
+                                trailing = {
+                                    if (importingModel) {
+                                        CircularProgressIndicator(
+                                            Modifier.size(20.dp),
+                                            strokeWidth = 2.dp,
+                                        )
+                                    } else {
+                                        TrailingChevron()
+                                    }
+                                },
+                                onClick = { paddleSheet = true },
+                                enabled = !importingModel,
+                                dividerAbove = true,
+                            )
+                            SettingsRow(
+                                icon = Icons.Default.Refresh,
+                                title = stringResource(R.string.settings_reocr_all_title),
+                                subtitle = if (ocrActive) {
+                                    stringResource(R.string.settings_reocr_running)
                                 } else {
-                                    TrailingChevron()
-                                }
-                            },
-                            onClick = { rebuildConfirm = true },
-                            enabled = !rebuilding,
-                            dividerAbove = true,
-                        )
-                        SettingsRow(
-                            icon = Icons.Default.Restore,
-                            title = stringResource(R.string.settings_restore_defaults_action),
-                            subtitle = stringResource(R.string.settings_restore_defaults_body),
-                            trailing = { TrailingChevron() },
-                            onClick = { restoreDefaultsConfirm = true },
-                            dividerAbove = true,
-                        )
+                                    stringResource(R.string.settings_reocr_summary)
+                                },
+                                trailing = {
+                                    if (ocrActive) {
+                                        CircularProgressIndicator(
+                                            Modifier.size(20.dp),
+                                            strokeWidth = 2.dp,
+                                        )
+                                    } else {
+                                        TrailingChevron()
+                                    }
+                                },
+                                onClick = { reOcrChooser = true },
+                                enabled = !ocrActive,
+                                dividerAbove = true,
+                            )
+                        }
+
+                        SectionLabel(stringResource(R.string.settings_advanced_group_maintenance))
+                        SettingsCard(Modifier.padding(bottom = 4.dp)) {
+                            SemanticModelRow(
+                                vm = vm,
+                                sheetContext = sheetContext,
+                                sheetConfig = sheetConfig,
+                                dividerAbove = false,
+                            )
+                            ObjectModelRow(
+                                vm = vm,
+                                sheetContext = sheetContext,
+                                sheetConfig = sheetConfig,
+                            )
+                            SettingsRow(
+                                icon = Icons.Default.Refresh,
+                                title = stringResource(R.string.settings_rebuild_embed_index),
+                                subtitle = if (rebuilding) {
+                                    stringResource(R.string.settings_rebuild_running)
+                                } else {
+                                    stringResource(R.string.settings_rebuild_summary)
+                                },
+                                trailing = {
+                                    if (rebuilding) {
+                                        CircularProgressIndicator(
+                                            Modifier.size(20.dp),
+                                            strokeWidth = 2.dp,
+                                        )
+                                    } else {
+                                        TrailingChevron()
+                                    }
+                                },
+                                onClick = { rebuildConfirm = true },
+                                enabled = !rebuilding,
+                                dividerAbove = true,
+                            )
+                            SettingsRow(
+                                icon = Icons.Default.Restore,
+                                title = stringResource(R.string.settings_restore_defaults_action),
+                                subtitle = stringResource(R.string.settings_restore_defaults_body),
+                                trailing = { TrailingChevron() },
+                                onClick = { restoreDefaultsConfirm = true },
+                                dividerAbove = true,
+                            )
+                        }
                     }
                 }
             }
@@ -1057,16 +1061,19 @@ private fun CompressionTargetRow(
     targetKb: Float,
     onTargetChange: (Float) -> Unit,
     onTargetChangeFinished: () -> Unit,
+    dividerAbove: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 65.dp)
-                .height(1.dp)
-                .background(scheme.surfaceVariant),
-        )
+        if (dividerAbove) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 65.dp)
+                    .height(1.dp)
+                    .background(scheme.surfaceVariant),
+            )
+        }
         Column(
             Modifier
                 .fillMaxWidth()
@@ -1149,16 +1156,19 @@ private fun DockTransparencyRow(
     percent: Float,
     onPercentChange: (Float) -> Unit,
     onPercentChangeFinished: () -> Unit,
+    dividerAbove: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 65.dp)
-                .height(1.dp)
-                .background(scheme.surfaceVariant),
-        )
+        if (dividerAbove) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 65.dp)
+                    .height(1.dp)
+                    .background(scheme.surfaceVariant),
+            )
+        }
         Column(
             Modifier
                 .fillMaxWidth()
@@ -1240,16 +1250,19 @@ private fun DockTransparencyRow(
 private fun ResultLimitRow(
     selected: Int,
     onSelect: (Int) -> Unit,
+    dividerAbove: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 65.dp)
-                .height(1.dp)
-                .background(scheme.surfaceVariant),
-        )
+        if (dividerAbove) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 65.dp)
+                    .height(1.dp)
+                    .background(scheme.surfaceVariant),
+            )
+        }
         Column(
             Modifier
                 .fillMaxWidth()
@@ -1338,208 +1351,24 @@ private fun ResultLimitRow(
     }
 }
 
-/** Filename text size slider under Advanced (8–24 sp, 1 sp steps). */
-@Composable
-private fun SearchFileNameSizeRow(
-    sizeSp: Int,
-    onSizeChange: (Int) -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    var draft by remember(sizeSp) { mutableFloatStateOf(sizeSp.toFloat()) }
-    Column(Modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 65.dp)
-                .height(1.dp)
-                .background(scheme.surfaceVariant),
-        )
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(36.dp)
-                        .background(scheme.surfaceVariant, RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Default.FormatSize,
-                        contentDescription = null,
-                        tint = scheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .padding(start = 13.dp, end = 10.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.settings_search_filename_size_title),
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                    )
-                    Text(
-                        stringResource(R.string.settings_search_filename_size_caption),
-                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
-                        color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-                Text(
-                    stringResource(
-                        R.string.settings_search_filename_size_value,
-                        draft.roundToInt(),
-                    ),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = scheme.primary,
-                )
-            }
-            Slider(
-                value = draft,
-                onValueChange = { draft = it },
-                onValueChangeFinished = {
-                    val snapped = draft.roundToInt().coerceIn(
-                        SearchFileNameDisplay.MIN_SIZE_SP,
-                        SearchFileNameDisplay.MAX_SIZE_SP,
-                    )
-                    draft = snapped.toFloat()
-                    onSizeChange(snapped)
-                },
-                valueRange = SearchFileNameDisplay.MIN_SIZE_SP.toFloat()..
-                    SearchFileNameDisplay.MAX_SIZE_SP.toFloat(),
-                steps = SearchFileNameDisplay.MAX_SIZE_SP - SearchFileNameDisplay.MIN_SIZE_SP - 1,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp),
-            )
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    stringResource(
-                        R.string.settings_search_filename_size_value,
-                        SearchFileNameDisplay.MIN_SIZE_SP,
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
-                )
-                Text(
-                    stringResource(
-                        R.string.settings_search_filename_size_value,
-                        SearchFileNameDisplay.MAX_SIZE_SP,
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-/** Filename text color swatches under Advanced. */
-@Composable
-private fun SearchFileNameColorRow(
-    selected: Long,
-    onSelect: (Long) -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val normalized = SearchFileNameDisplay.sanitizeColor(selected)
-    Column(Modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 65.dp)
-                .height(1.dp)
-                .background(scheme.surfaceVariant),
-        )
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(36.dp)
-                        .background(scheme.surfaceVariant, RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Default.Palette,
-                        contentDescription = null,
-                        tint = scheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .padding(start = 13.dp, end = 10.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.settings_search_filename_color_title),
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                    )
-                    Text(
-                        stringResource(R.string.settings_search_filename_color_caption),
-                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
-                        color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SearchFileNameDisplay.COLOR_PRESETS.forEach { argb ->
-                    val isSelected = normalized == argb
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .height(34.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(argb))
-                            .border(
-                                width = if (isSelected) 3.dp else 1.dp,
-                                color = if (isSelected) scheme.primary else scheme.outlineVariant,
-                                shape = RoundedCornerShape(10.dp),
-                            )
-                            .clickable { onSelect(argb) },
-                    )
-                }
-            }
-        }
-    }
-}
-
 /** Dock item display selector under Advanced: symbol + text, symbol, or text. */
 @Composable
 private fun DockDisplayRow(
     selected: DockItemStyle,
     onSelect: (DockItemStyle) -> Unit,
+    dividerAbove: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 65.dp)
-                .height(1.dp)
-                .background(scheme.surfaceVariant),
-        )
+        if (dividerAbove) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 65.dp)
+                    .height(1.dp)
+                    .background(scheme.surfaceVariant),
+            )
+        }
         Column(
             Modifier
                 .fillMaxWidth()

@@ -22,7 +22,7 @@ minimum span, and refresh throttling.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
 SUCCESSFUL (464 tests, 0 failures, incl. 3 new `TaskProgressTest` cases).
 
-**Commit.** `PENDING`
+**Commit.** `b4c274e`
 
 ---
 

@@ -125,7 +125,7 @@ class EmbeddingPipeline(
         val sessions: List<EmbeddingEngine> = when {
             workers == 1 -> listOf(first)
             // ONNX Runtime sessions accept concurrent Run calls and share one
-            // copy of the 45 MB weights; separate sessions duplicated the model
+            // copy of the model weights; separate sessions duplicated the model
             // and thrashed the caches.
             first.supportsConcurrentRuns && first !== engine -> List(workers) { first }
             else -> {

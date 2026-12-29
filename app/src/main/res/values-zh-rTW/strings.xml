@@ -466,7 +466,7 @@
     <string name="settings_clip_model_summary_custom">自訂 · %1$s · %2$d 維 · %3$s</string>
     <string name="settings_clip_model_importing">正在匯入並驗證模型…</string>
     <string name="settings_clip_model_sheet_title">語意模型（MobileCLIP）</string>
-    <string name="settings_clip_model_sheet_hint">使用包含 image.onnx、text.onnx 與 tokenizer.json 的 .zip 取代內建 MobileCLIP 模型。影像輸入必須為 256×256，雙塔維度必須一致；驗證失敗時目前模型維持不變。更換模型後語意索引會自動重建。</string>
+    <string name="settings_clip_model_sheet_hint">使用包含 image.onnx、text.onnx 與 tokenizer.json 的 .zip 取代內建 MobileCLIP 模型。影像輸入必須為 136×136，雙塔維度必須一致；驗證失敗時目前模型維持不變。更換模型後語意索引會自動重建。</string>
     <string name="settings_clip_model_import">匯入模型（.zip）</string>
     <string name="settings_clip_model_reset">重設為內建模型</string>
     <string name="settings_clip_model_import_done">已匯入語意模型：%1$s（正在重建索引）</string>

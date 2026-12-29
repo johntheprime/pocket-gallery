@@ -1,9 +1,19 @@
-# Embedding indexing speedup — working notes (WIP, 1.33.10)
+# Embedding indexing speedup — working notes (WIP, 1.35.1)
 
-**Status:** shipped in 1.33.10 (B77); 10× target **not reached** on the test
-phone. Continue here.
+**Status:** 136x136 static INT8 vision model shipped in 1.35.1 (B80); ~9.3x
+foreground baseline (46.4 photos/s), 10x (50 photos/s) **still to cross**.
 
-## What shipped
+## Latest measurement (1.35.1, 136x136 INT8 QDQ, 13.68 MB)
+- 60 s foreground warm: 2785 photos -> 46.4 photos/s (21.5 ms/photo),
+  thermal status 0, unit-norm vectors, no degenerate rows.
+- Baseline was 5.0 photos/s foreground (200 ms/photo) and 3.4 photos/s
+  screen-off (289 ms/photo), so 10x foreground = 50 photos/s (20 ms/photo),
+  ~3.6 ms/photo still to shave.
+- Cosine agreement of 136 INT8 vs fp32 source at 136x136: 0.92–0.97 on
+  synthetic inputs. Re-run `scripts/calibrate-similar.py` on real photo pairs
+  to confirm `SIMILAR_MIN_SCORE` 0.78 / `SIMILAR_RELATIVE_MIN` 0.88 still hold.
+
+## What shipped earlier (1.33.10, B77)
 - Shared 1-thread ONNX session, pool = `EmbeddingConcurrency.scanWorkers` (cores+1,
   capped by RAM/low-RAM: 8 on 7-core/12 GB test phone), `ALL_OPT` with NO_OPT
   fallback, `embedImage` on `Dispatchers.IO` (Default was capped at cores−1).
@@ -47,3 +57,15 @@ phone. Continue here.
 5. Leave the installed phone with remaining pending photos if you need more
    benchmark data (device is rootable; bench harness under `/data/local/tmp/bench`
    was removed after this session).
+
+## Next ideas to cross 10x
+1. Profile the remaining 21.5 ms/photo inside the app (decode vs inference vs
+   Room write) with temporary stage timers; the inference-only ceiling at
+   136x136 INT8 should be well below 20 ms/photo, so decode/IO is likely now
+   the bottleneck.
+2. Replace `BitmapFactory` double-pass bounds + decode with `ImageDecoder`
+   (`ALLOCATE_METADATA` then `decodeToBitmap`) or a direct subsampled decode
+   targeting 136x136; avoid full-resolution JPEG decode for 12 MP photos.
+3. Overlap decode on a dedicated stage with inference workers, and/or batch
+   DB writes (one transaction per photo today).
+4. Verify sustained screen-off + thermal behaviour over several minutes.

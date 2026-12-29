@@ -17,7 +17,7 @@ Usage:
     ./scripts/calibrate-similar.py /tmp/pocketgallery.db
     ./scripts/calibrate-similar.py /tmp/pocketgallery.db --sample 3000
     ./scripts/calibrate-similar.py /tmp/pocketgallery.db --pairs 1001682658:1001682659
-    ./scripts/calibrate-similar.py /tmp/pocketgallery.db --model-version mobileclip-s0-256-v6 --json
+    ./scripts/calibrate-similar.py /tmp/pocketgallery.db --model-version mobileclip-s0-136-v7 --json
 
 Requires: python3 + numpy.
 """
@@ -31,7 +31,7 @@ import sys
 
 import numpy as np
 
-DEFAULT_MODEL = "mobileclip-s0-256-v6"
+DEFAULT_MODEL = "mobileclip-s0-136-v7"
 DEFAULT_SAMPLE = 2000
 DEFAULT_MIN_SCORE = 0.78
 DEFAULT_RELATIVE_MIN = 0.88

@@ -1,6 +1,7 @@
 package com.pocketgallery
 
 import com.pocketgallery.data.embedding.EmbeddingFingerprint
+import com.pocketgallery.data.embedding.ImagePreprocessor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -36,11 +37,26 @@ class EmbeddingFingerprintTest {
     }
 
     @Test
+    fun `fingerprint input contract matches bundled preprocessing`() {
+        assertEquals(136, ImagePreprocessor.INPUT_SIZE)
+        assertEquals(ImagePreprocessor.INPUT_SIZE, EmbeddingFingerprint.INPUT_SIZE)
+    }
+
+    @Test
+    fun `custom model input size participates in fingerprint`() {
+        val bundled = EmbeddingFingerprint.compute(10, 20, 30)
+        val legacy = EmbeddingFingerprint.compute(10, 20, 30, inputSize = 256)
+        assertEquals(EmbeddingFingerprint.compute(10, 20, 30, inputSize = 136), bundled)
+        assertNotEquals(bundled, legacy)
+        assertEquals(legacy, EmbeddingFingerprint.compute(10, 20, 30, inputSize = 256))
+    }
+
+    @Test
     fun `index label keeps the model version readable`() {
-        assertEquals("mobileclip-s0-256-v6", EmbeddingFingerprint.indexLabel("mobileclip-s0-256-v6", ""))
+        assertEquals("mobileclip-s0-136-v7", EmbeddingFingerprint.indexLabel("mobileclip-s0-136-v7", ""))
         assertEquals(
-            "mobileclip-s0-256-v6+0123456789abcdef",
-            EmbeddingFingerprint.indexLabel("mobileclip-s0-256-v6", "0123456789abcdef"),
+            "mobileclip-s0-136-v7+0123456789abcdef",
+            EmbeddingFingerprint.indexLabel("mobileclip-s0-136-v7", "0123456789abcdef"),
         )
     }
 

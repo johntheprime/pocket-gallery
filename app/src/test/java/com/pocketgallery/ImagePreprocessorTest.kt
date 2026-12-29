@@ -8,31 +8,33 @@ import org.junit.Test
 class ImagePreprocessorTest {
 
     @Test
-    fun `plan scales short side to target and center crops`() {
-        val plan = ImagePreprocessor.plan(srcWidth = 400, srcHeight = 200, target = 256)
-        assertEquals(256, plan.scaledHeight)
-        assertEquals(512, plan.scaledWidth)
-        assertEquals(128, plan.cropX) // (512-256)/2
+    fun `plan scales short side to default target and center crops`() {
+        val plan = ImagePreprocessor.plan(srcWidth = 400, srcHeight = 200)
+        assertEquals(136, plan.scaledHeight)
+        assertEquals(272, plan.scaledWidth)
+        assertEquals(68, plan.cropX) // (272-136)/2
         assertEquals(0, plan.cropY)
-        assertEquals(256, plan.cropSize)
+        assertEquals(136, plan.cropSize)
     }
 
     @Test
-    fun `plan handles portrait`() {
-        val plan = ImagePreprocessor.plan(srcWidth = 100, srcHeight = 300, target = 256)
-        assertEquals(256, plan.scaledWidth)
-        assertTrue(plan.scaledHeight >= 256)
+    fun `plan handles portrait at default target`() {
+        val plan = ImagePreprocessor.plan(srcWidth = 100, srcHeight = 300)
+        assertEquals(136, plan.scaledWidth)
+        assertTrue(plan.scaledHeight >= 136)
         assertEquals(0, plan.cropX)
-        assertEquals((plan.scaledHeight - 256) / 2, plan.cropY)
+        assertEquals((plan.scaledHeight - 136) / 2, plan.cropY)
+        assertEquals(136, plan.cropSize)
     }
 
     @Test
-    fun `plan handles square`() {
-        val plan = ImagePreprocessor.plan(srcWidth = 512, srcHeight = 512, target = 256)
-        assertEquals(256, plan.scaledWidth)
-        assertEquals(256, plan.scaledHeight)
+    fun `plan handles square at default target`() {
+        val plan = ImagePreprocessor.plan(srcWidth = 512, srcHeight = 512)
+        assertEquals(136, plan.scaledWidth)
+        assertEquals(136, plan.scaledHeight)
         assertEquals(0, plan.cropX)
         assertEquals(0, plan.cropY)
+        assertEquals(136, plan.cropSize)
     }
 
     @Test

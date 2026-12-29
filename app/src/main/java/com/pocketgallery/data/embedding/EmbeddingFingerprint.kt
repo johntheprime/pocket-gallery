@@ -14,8 +14,8 @@ import java.security.MessageDigest
  */
 object EmbeddingFingerprint {
 
-    /** Side length of the square model input (pixels). */
-    const val INPUT_SIZE = 256
+    /** Side length of the square bundled model input (pixels). */
+    const val INPUT_SIZE = 136
 
     /** Output dimension of MobileCLIP-S0. */
     const val DIM = 512
@@ -29,7 +29,7 @@ object EmbeddingFingerprint {
     /**
      * 16 hex chars derived from the model asset sizes plus the explicit
      * contract versions. Asset sizes are a cheap, reliable proxy for "this is a
-     * different model file" and avoid hashing 45 MB on every start.
+     * different model file" and avoid hashing the model on every start.
      */
     fun compute(
         visionModelBytes: Long,
@@ -37,12 +37,14 @@ object EmbeddingFingerprint {
         tokenizerBytes: Long,
         /** Non-blank for imported models so same-size replacements still invalidate. */
         variant: String = "",
+        /** Input side length; imported bundles may keep a different size. */
+        inputSize: Int = INPUT_SIZE,
     ): String {
         val material = buildString {
             append("vision=").append(visionModelBytes)
             append(";text=").append(textModelBytes)
             append(";tokenizer=").append(tokenizerBytes)
-            append(";input=").append(INPUT_SIZE)
+            append(";input=").append(inputSize)
             append(";dim=").append(DIM)
             append(";recipe=").append(RECIPE_VERSION)
             append(";codec=").append(CODEC_VERSION)

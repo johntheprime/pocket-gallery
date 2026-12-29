@@ -34,9 +34,8 @@ class OnnxEmbeddingEngine(
     override val modelVersion: String get() = activeInfo()?.version ?: MODEL_VERSION
 
     /**
-     * Identity of the active model files + preprocessing/codec recipe. The
-     * bundled label is unchanged from the shipped build (no silent re-index);
-     * a custom bundle adds its content-hash version so any replacement
+     * Identity of the active model files + preprocessing/codec recipe. A
+     * custom bundle adds its content-hash version so any replacement
      * invalidates rows even when sizes match.
      */
     override val fingerprint: String
@@ -47,6 +46,7 @@ class OnnxEmbeddingEngine(
                 textModelBytes = info.textBytes,
                 tokenizerBytes = info.tokenizerBytes,
                 variant = if (info.custom) info.version else "",
+                inputSize = info.inputSize,
             )
         }
 
@@ -167,8 +167,11 @@ class OnnxEmbeddingEngine(
      */
     override suspend fun embedImage(context: Context, uri: Uri): EmbeddingResult =
         withContext(Dispatchers.IO) {
-            val pixels = decodeAndPreprocess(context, uri)
-            embedPreprocessed(pixels, ImagePreprocessor.INPUT_SIZE)
+            // Bundled model is 136x136; previously imported custom bundles keep
+            // the input side length recorded at import time.
+            val inputSize = activeInfo()?.inputSize ?: ImagePreprocessor.INPUT_SIZE
+            val pixels = decodeAndPreprocess(context, uri, inputSize)
+            embedPreprocessed(pixels, inputSize)
         }
 
     override suspend fun embedImagePreprocessed(rgbNchw: FloatArray, size: Int): EmbeddingResult =
@@ -252,7 +255,7 @@ class OnnxEmbeddingEngine(
         }
     }
 
-    private fun decodeAndPreprocess(context: Context, uri: Uri): FloatArray {
+    private fun decodeAndPreprocess(context: Context, uri: Uri, inputSize: Int): FloatArray {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, bounds)
@@ -261,7 +264,7 @@ class OnnxEmbeddingEngine(
         val srcH = bounds.outHeight
         require(srcW > 0 && srcH > 0) { "Cannot decode image: $uri" }
 
-        val plan = ImagePreprocessor.plan(srcW, srcH)
+        val plan = ImagePreprocessor.plan(srcW, srcH, inputSize)
         val sample = sampleSizeFor(srcW, srcH, plan.scaledWidth, plan.scaledHeight)
         val opts = BitmapFactory.Options().apply {
             inSampleSize = sample
@@ -325,9 +328,9 @@ class OnnxEmbeddingEngine(
 
     companion object {
         private const val TAG = "OnnxEmbeddingEngine"
-        // v6: rows written before the float16 encoder fix can hold one bogus
-        // component (tiny values were encoded 2^13 too large), so re-index.
-        const val MODEL_VERSION = "mobileclip-s0-256-v6"
+        // v7: bundled 136x136 static INT8 vision model replaces the 256x256
+        // fp32 model; rows must be recomputed for the new input/embedding.
+        const val MODEL_VERSION = "mobileclip-s0-136-v7"
 
         /** Threads for interactive calls (search query / single-photo embed). */
         const val DEFAULT_INTRA_OP_THREADS = 2

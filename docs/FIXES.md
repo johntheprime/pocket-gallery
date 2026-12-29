@@ -1,3 +1,40 @@
+## B80 — 136x136 static INT8 vision model cuts semantic indexing to ~22 ms/photo (1.35.1 / 200)
+
+**Symptom.** B77's shared-session concurrent workers reached ~13 photos/s
+(~75 ms/photo foreground) but the 10x speedup goal (50 photos/s) remained out
+of reach: the bundled 45 MB fp32 MobileCLIP-S0 vision tower at 256x256 was
+compute-bound at ~19 photos/s inference-only.
+
+**Root cause.** At 256x256 the vision encoder spends ~63 ms/photo in fp32
+inference alone; image resolution dominates Conv/MatMul FLOPs, and the fp32
+weights saturate all four big CPU cores.
+
+**Fix.**
+- Replaced the bundled vision model with a 136x136 static INT8 (QDQ) MobileCLIP
+  vision tower (13.68 MB vs 45.54 MB), keeping the 512-dim output and the same
+  text tower/tokenizer. `ImagePreprocessor.INPUT_SIZE` and
+  `EmbeddingFingerprint.INPUT_SIZE` are now 136; the fingerprint includes
+  `inputSize` so previously imported custom bundles keep their recorded input
+  size and are invalidated rather than run at the wrong resolution.
+- `MODEL_VERSION` bumped to `mobileclip-s0-136-v7` so rows written by the fp32
+  256 model are recomputed; `ClipModelStore` validates new imports against
+  `BUNDLED_INPUT` and persists the input size per custom bundle.
+- Updated custom-model hint strings in all four locales and
+  `scripts/calibrate-similar.py` default model version.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL (incl. new fingerprint input-contract tests and updated
+`ImagePreprocessorTest`). On-device 60 s foreground measurement: 2785 photos
+embedded in 60 s = **46.4 photos/s (21.5 ms/photo)**, ~9.3x the B77 baseline
+(5.0 photos/s), with thermal status 0 and healthy unit-norm vectors; no
+degenerate-embedding errors. Cosine agreement of the INT8 136 model against the
+fp32 source at 136x136 is 0.92–0.97 on synthetic inputs; similar-photo
+threshold calibration should be re-run on real photo pairs.
+
+**Commit.** `PENDING`
+
+---
+
 ## B79 — record private-info commit rule (no version bump)
 
 **Problem.** The project had no standing rule against committing private

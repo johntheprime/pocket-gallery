@@ -24,14 +24,16 @@ this list over the illustrative snippets:
 - **Shared-session concurrent workers.** One 1-thread ONNX session (ALL_OPT)
   serves a pool sized from cores/RAM (`EmbeddingConcurrency`, 8 workers on the
   7-core test phone) with `parkSurplus` thermal trimming; see
-  `docs/EMBEDDING-SPEEDUP-WIP.md` for measurements and the remaining 10× gap.
+  `docs/EMBEDDING-SPEEDUP-WIP.md` for measurements and the remaining 10× gap
+  with the 136x136 INT8 vision model.
   Pending photos are still processed newest-first (keyset paging).
-- **Vision contract.** The bundled graph takes raw `[0,1]` RGB, 256×256, NCHW
-  and has neither internal mean/std nor an output L2 normalization. Input is
-  normalized exactly once and the stored vector is normalized in Kotlin.
+- **Vision contract.** The bundled graph takes raw `[0,1]` RGB, 136×136, NCHW
+  (static INT8 QDQ, 512-dim output) and bakes in CLIP mean/std normalization;
+  the stored vector is L2-normalized in Kotlin. Custom bundles record their
+  input side length at import time.
 - **Storage & guards.** Vectors are stored as fp16 (1 KB/photo) and checked by
   `VectorMath.isSaneEmbedding` (finite, non-dominant, spread) plus a raw-norm
-  window of 0.1–10. `MODEL_VERSION` (`mobileclip-s0-256-v6`) is bumped whenever
+  window of 0.1–10. `MODEL_VERSION` (`mobileclip-s0-136-v7`) is bumped whenever
   the codec, preprocessing or guards change, so old rows recompute.
 - **Similar mode UI.** "Find similar" opens a confidence-grouped grid (10%
   bands, low bands folded at the default threshold and expandable), and tapping

@@ -466,7 +466,7 @@
     <string name="settings_clip_model_summary_custom">Custom · %1$s · %2$d dims · %3$s</string>
     <string name="settings_clip_model_importing">Importing and validating model…</string>
     <string name="settings_clip_model_sheet_title">Semantic model (MobileCLIP)</string>
-    <string name="settings_clip_model_sheet_hint">Replaces the bundled MobileCLIP model with a .zip containing image.onnx, text.onnx and tokenizer.json. The image input must be 256×256 and both towers must share one dimension; the active model stays unchanged if validation fails. The semantic index rebuilds automatically after switching.</string>
+    <string name="settings_clip_model_sheet_hint">Replaces the bundled MobileCLIP model with a .zip containing image.onnx, text.onnx and tokenizer.json. The image input must be 136×136 and both towers must share one dimension; the active model stays unchanged if validation fails. The semantic index rebuilds automatically after switching.</string>
     <string name="settings_clip_model_import">Import model (.zip)</string>
     <string name="settings_clip_model_reset">Reset to bundled model</string>
     <string name="settings_clip_model_import_done">Imported semantic model: %1$s (rebuilding index)</string>

@@ -37,10 +37,11 @@ class ClipModelBundle(
  * custom bundle under `filesDir/clip_model/`.
  *
  * A custom bundle is a `.zip` with `image.onnx`, `text.onnx` and
- * `tokenizer.json`. The image tower must take RGB float32 `1x3x256x256`
- * (the preprocessing contract in [ImagePreprocessor] is fixed), the text
- * tower int64 token ids, and both towers must emit the same static embedding
- * dimension. Only a complete, validated bundle swaps in; a failed import
+ * `tokenizer.json`. New imports must take RGB float32 `1x3x136x136` (matching
+ * the bundled preprocessing contract in [ImagePreprocessor]), the text tower
+ * int64 token ids, and both towers must emit the same static embedding
+ * dimension. Bundles imported by older builds keep the input size recorded at
+ * import time. Only a complete, validated bundle swaps in; a failed import
  * leaves the active model untouched.
  */
 object ClipModelStore {
@@ -250,13 +251,16 @@ object ClipModelStore {
             }
             val imageShape = imageInput.shape
             if (imageShape.size != 4 || imageShape[1] != 3L) {
-                throw IOException("image model input must be 1x3x256x256 NCHW")
+                throw IOException(
+                    "image model input must be 1x3x${BUNDLED_INPUT}x${BUNDLED_INPUT} NCHW",
+                )
             }
             if (imageShape[2] > 0 && imageShape[2] != BUNDLED_INPUT.toLong() ||
                 imageShape[3] > 0 && imageShape[3] != BUNDLED_INPUT.toLong()
             ) {
                 throw IOException(
-                    "image model input must be 256x256 (got ${imageShape[2]}x${imageShape[3]})",
+                    "image model input must be ${BUNDLED_INPUT}x${BUNDLED_INPUT} " +
+                        "(got ${imageShape[2]}x${imageShape[3]})",
                 )
             }
             val imageDim = staticOutputDim(imageSession, "image model")

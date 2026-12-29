@@ -3,7 +3,7 @@ package com.pocketgallery.data.embedding
 /**
  * Pure preprocessing math for MobileCLIP-S0 image input.
  *
- * Model input: 256x256 RGB, NCHW float32, raw 0..1 channel values. The bundled
+ * Model input: 136x136 RGB, NCHW float32, raw 0..1 channel values. The bundled
  * ONNX vision graph contains its own CLIP mean/std normalization + projection,
  * so applying mean/std here as well would double-normalize and destroy the
  * embedding (verified: double normalization collapses similarity to ~0.9 for
@@ -13,7 +13,7 @@ package com.pocketgallery.data.embedding
  */
 object ImagePreprocessor {
 
-    const val INPUT_SIZE = 256
+    const val INPUT_SIZE = 136
 
     // No extra normalization: the ONNX graph already bakes in CLIP mean/std.
     val MEAN = floatArrayOf(0f, 0f, 0f)

@@ -1,3 +1,21 @@
+## B79 — record private-info commit rule (no version bump)
+
+**Problem.** The project had no standing rule against committing private
+details, so device identifiers and local/private paths could slip into history
+before publishing the repository.
+
+**Fix.** Added the rule to `AGENTS.md` and `references/code-and-refactoring.md`
+(playbook bumped to **0.7.1**): never commit private info unless clearly
+requested; intentional public app identity such as the About author name and
+project URL remains allowed. Durable docs-only change — no app version bump,
+no APK build.
+
+**Verified.** Docs/rule text updated consistently; no code change.
+
+**Commit.** `PENDING`
+
+---
+
 ## B78 — task ETA uses recent photos instead of the whole task (1.33.11 / 197)
 
 **Symptom.** The background-task dialog's OCR, semantic-index and object

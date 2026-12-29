@@ -54,6 +54,7 @@
 ## Security and privacy
 
 - No secrets, keystores, passwords, local SDK paths, or generated build output in git; keep signing material in ignored locations and templates as `.example`.
+- No private information in commits or docs unless clearly requested: avoid personal contact details, real device identifiers/models, home IPs/hostnames, local filesystem paths/usernames, and private repository names. Intentionally public app identity (such as the author name and project URL shown in an About screen) is allowed when the project explicitly ships it.
 - Expose only the narrowest needed directory through file providers; use immutable PendingIntents and non-exported receivers; limit permissions to what the feature needs (add `maxSdkVersion` where relevant).
 - Don't log user content in release builds; gate debug logging to debug builds or an explicit diagnostics toggle.
 - Backups/exports: follow the project's stated data policy; keep cloud backup exclusion rules when private data should stay device-local, and ensure encrypted/derived keys fail closed when unavailable.

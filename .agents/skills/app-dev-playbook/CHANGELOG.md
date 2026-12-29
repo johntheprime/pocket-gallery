@@ -9,6 +9,14 @@ Semantic versioning for this playbook:
 Every edit to `SKILL.md` or any file in `references/` must bump `version` in
 `SKILL.md` frontmatter and add an entry here.
 
+## 0.7.1 — 2026-12-29
+
+- Added the **no private information** rule to
+  `references/code-and-refactoring.md` Security and privacy: do not commit
+  personal details, device identifiers/models, home IPs/hostnames, local
+  paths/usernames, or private repo names unless clearly requested; intentional
+  public app identity (e.g. About author/project URL) is allowed.
+
 ## 0.7.0 — 2026-12-28
 
 - Added the **release-notes roll-up** rule to

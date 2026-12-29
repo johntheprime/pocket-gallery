@@ -10,6 +10,7 @@
 - Dev flow when the phone is available: after each app fix/feature commit, install the signed release for user testing (`./scripts/adb-wireless.sh status`, then `install-release`). If no phone/device is connected, skip installation and report it.
 - Install with `./scripts/adb-wireless.sh install-debug` or `install-release`. Switching debug/release keys needs `ALLOW_UNINSTALL=1` (wipes app data).
 - Never add `INTERNET`; use offline/bundled dependencies only.
+- Never commit private info (personal details, real device model/serial, home IP/hostnames, local paths/usernames, private repo names, secrets/tokens) unless clearly requested; intentional public app identity (for example the author name and GitHub project URL shown in About) is allowed.
 - Room `IN (...)` queries do not preserve argument order — reorder results to the caller's list.
 - Compose: never nest a lazy scrollable inside `verticalScroll`; use one `LazyColumn` with `item`/`items`. Top/bottom bars need opaque backgrounds.
 - Ledgers: fixes → `docs/FIXES.md` (newest first), features → `docs/FEATURES.md`, roadmap/TODO → `docs/TODO.md`, engineering review → `docs/PHASE4-REVIEW.md`. Update docs when behaviour changes.

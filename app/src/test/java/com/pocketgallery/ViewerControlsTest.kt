@@ -1,6 +1,7 @@
 package com.pocketgallery
 
 import com.pocketgallery.ui.detail.ExitAction
+import com.pocketgallery.ui.detail.LinkAction
 import com.pocketgallery.ui.detail.ViewerControls
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -10,40 +11,11 @@ import org.junit.Test
 class ViewerControlsTest {
 
     @Test
-    fun `opened directly from gallery hides link button`() {
-        assertFalse(ViewerControls.showNeighborsLink(null, false, false))
-        assertFalse(ViewerControls.showNeighborsLink("", false, false))
-    }
-
-    @Test
-    fun `search results show link button`() {
-        assertTrue(ViewerControls.showNeighborsLink("invoice", false, false))
-    }
-
-    @Test
-    fun `neighbors mode keeps link button to return but similar detail hides it`() {
-        assertTrue(ViewerControls.showNeighborsLink(null, true, false))
-        assertFalse(ViewerControls.showNeighborsLink(null, false, true))
-        assertFalse(ViewerControls.showNeighborsLink("glasses", false, true))
-    }
-
-    @Test
-    fun `exit-all shortcut appears only when the non-similar trail is nested`() {
-        assertFalse(ViewerControls.showExitAll(0, similarMode = false, similarGrid = false))
-        assertTrue(ViewerControls.showExitAll(1, similarMode = false, similarGrid = false))
-        assertTrue(ViewerControls.showExitAll(6, similarMode = false, similarGrid = false))
-    }
-
-    @Test
-    fun `exit-all shortcut is hidden in the similar photo detail view`() {
-        assertFalse(ViewerControls.showExitAll(3, similarMode = true, similarGrid = false))
-        assertFalse(ViewerControls.showExitAll(1, similarMode = true, similarGrid = false))
-    }
-
-    @Test
-    fun `exit shortcut stays available on the similar results grid when nested`() {
-        assertTrue(ViewerControls.showExitAll(1, similarMode = true, similarGrid = true))
-        assertFalse(ViewerControls.showExitAll(0, similarMode = true, similarGrid = true))
+    fun `exit-all shortcut never appears in linked neighbors or similar detail`() {
+        assertFalse(ViewerControls.showExitAll(0, false, false, false))
+        assertFalse(ViewerControls.showExitAll(3, false, false, true))
+        assertFalse(ViewerControls.showExitAll(3, similarMode = true, similarGrid = false, neighborsMode = false))
+        assertFalse(ViewerControls.showExitAll(3, similarMode = true, similarGrid = true, neighborsMode = true))
     }
 
     @Test
@@ -65,5 +37,30 @@ class ViewerControlsTest {
         assertTrue(ViewerControls.compareSideBySide(maxWidthPx = 2400, maxHeightPx = 1080))
         assertFalse(ViewerControls.compareSideBySide(maxWidthPx = 1080, maxHeightPx = 2400))
         assertFalse(ViewerControls.compareSideBySide(maxWidthPx = 1200, maxHeightPx = 1200))
+    }
+
+    @Test
+    fun `link replaces compress in search and similar results but gallery keeps compress`() {
+        assertTrue(ViewerControls.useLinkSecondaryAction(fromSearch = true, similarMode = false, neighborsMode = false))
+        assertTrue(ViewerControls.useLinkSecondaryAction(fromSearch = false, similarMode = true, neighborsMode = false))
+        assertTrue(ViewerControls.useLinkSecondaryAction(fromSearch = false, similarMode = false, neighborsMode = true))
+        assertFalse(ViewerControls.useLinkSecondaryAction(fromSearch = false, similarMode = false, neighborsMode = false))
+    }
+
+    @Test
+    fun `link action targets original from similar, neighbors from search, and back from neighbors`() {
+        assertEquals(LinkAction.OPEN_ORIGINAL, ViewerControls.linkAction(neighborsMode = false, similarMode = true))
+        assertEquals(LinkAction.ENTER_NEIGHBORS, ViewerControls.linkAction(neighborsMode = false, similarMode = false))
+        assertEquals(LinkAction.EXIT_NEIGHBORS, ViewerControls.linkAction(neighborsMode = true, similarMode = false))
+        assertEquals(LinkAction.EXIT_NEIGHBORS, ViewerControls.linkAction(neighborsMode = true, similarMode = true))
+    }
+
+    @Test
+    fun `link is only available without compare activated and with known original source`() {
+        assertTrue(ViewerControls.linkEnabled(compareActive = false, action = LinkAction.OPEN_ORIGINAL, hasSource = true))
+        assertFalse(ViewerControls.linkEnabled(compareActive = true, action = LinkAction.OPEN_ORIGINAL, hasSource = true))
+        assertFalse(ViewerControls.linkEnabled(compareActive = true, action = LinkAction.ENTER_NEIGHBORS, hasSource = false))
+        assertFalse(ViewerControls.linkEnabled(compareActive = false, action = LinkAction.OPEN_ORIGINAL, hasSource = false))
+        assertTrue(ViewerControls.linkEnabled(compareActive = false, action = LinkAction.ENTER_NEIGHBORS, hasSource = false))
     }
 }

@@ -1,3 +1,46 @@
+## F102 — Bottom Link for hyperlink-like search browsing (1.40.0 / 214)
+
+**Request.** Keep the link-to-original capability in the search result viewer
+for hyperlink-like searches (it was removed when the F98 shortcut chip was
+dropped after F101 repurposed it for comparison). Compress is unnecessary on an
+individual search result photo: replace bottom Compress with Link, available
+only when comparison is not active. Also remove `Back to gallery` from the
+original photo view reached from a similarity result.
+
+**Change.**
+- Bottom bar in a search result or similar result detail (and the linked
+  neighbors/original view they jump to) now shows **Link** (`链接` / `連結`,
+  `viewer_link_label`) in the slot where Compress/Restore used to be; plain
+  gallery photo viewing keeps Compress/Restore. Link works for videos too.
+- What Link does (`ViewerControls.linkAction`):
+  - Opened similar result → **Link to original**: jumps to the source original
+    photo (`DetailViewModel.openOriginal()`), pushing the current similar frame
+    on the trail so Back returns to the exact similar photo and result list.
+  - Text/OCR search hit → **Link neighbor photos** (`enterNeighbors()`): jumps
+    from the search hit into full-library neighbors around it, pushing the
+    search frame on the trail. From there Find similar (or Link on a similar
+    photo) chains further searches like hyperlinks.
+  - Linked neighbors/original view → Link is highlighted as active and tapping
+    it returns to the previous result list (same as Back).
+- Link is disabled while inline **Compare** is active
+  (`ViewerControls.linkEnabled`), and the redundant top-bar Link orb is removed
+  so each action has one clear home.
+- On the original/neighbors photo view reached via Link, the top bar shows only
+  Back, position counter, Neighbors chip and overflow — the one-tap
+  `Back to gallery` / `Exit search` chip no longer appears there
+  (`ViewerControls.showExitAll` is false in `neighborsMode`). It remains on the
+  similar-results grid.
+- `Route.Viewer` gains `fromSearch` so viewer chrome knows it came from the
+  Search tab even when the text query is null; `ViewerControlsTest` covers the
+  Link action, enablement and exit-chip rules. Updated `docs/ux-prototype.html`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL. Device install + smoke check recorded below.
+
+**Commit.** `PENDING`
+
+---
+
 ## F101 — Compare original and similar photo together (1.39.0 / 210)
 
 **Request.** In the similar-search result detail view, the original button

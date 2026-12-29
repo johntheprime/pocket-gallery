@@ -564,6 +564,16 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
   are indexed and appear, and opening the 2nd through newest glasses photos
   shows full-size images instead of failing to load.
 
+## 1.40.0 — F102
+
+- [ ] F102 Verify on-device: in a text-search result photo detail the bottom bar
+  shows Find similar / Link / Photo info (no Compress); tapping Link opens
+  neighboring library photos and Link or Back returns to the same search hit.
+  In a similar result photo detail the middle button is Link (disabled while
+  Compare is active); tapping it opens the original photo with NO "Back to
+  gallery" chip in the top bar, and Back (or Link) returns to that exact similar
+  result.
+
 ## 1.39.3 — B89
 
 - [ ] B89 Verify on-device: Settings → Advanced expands into four labelled

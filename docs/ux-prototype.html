@@ -1465,6 +1465,22 @@ function viewerBack() {
 function viewerFrame(v) {
   return { ids: [...v.ids], index: v.index, mode: v.mode, scores: { ...v.scores }, similarRows: v.similarRows, query: v.query };
 }
+function viewerLink() {
+  const v = currentViewer(); if (!v || v.compareOpen) return;
+  if (v.mode === 'neighbors') { viewerBack(); return; }
+  if (v.mode === 'similar' && v.sourceId != null) {
+    const src = S.photos.find(x => x.id === v.sourceId); if (!src) return;
+    v.trail.push(viewerFrame(v));
+    v.compareOpen = false;
+    v.ids = S.photos.map(x => x.id);
+    v.index = v.ids.indexOf(src.id);
+    v.mode = 'neighbors';
+    v.scores = {}; v.similarRows = null;
+    v.infoOpen = false; v.ocrWord = null; v.ocrFocus = null;
+    render(); return;
+  }
+  linkNeighbors();
+}
 function linkNeighbors() {
   const v = currentViewer(); const p = viewPhoto(v); if (!p) return;
   if (v.mode === 'neighbors') {
@@ -1551,6 +1567,8 @@ function viewerScreen(v) {
     if (v.compressing) mid = `<div class="v-act" style="pointer-events:none"><span class="spinner" style="border-color:rgba(255,255,255,.35);border-top-color:#fff"></span><span>Compress</span></div>`;
     else if (backup) mid = `<button class="v-act" onclick="askRestore()">${ic('restore',22)}<span>Restore original</span></button>`;
     else mid = `<button class="v-act" ${p.compressed ? 'disabled' : ''} onclick="compressCurrent()">${ic('compress',22)}<span>${p.compressed ? 'Compressed' : 'Compress'}</span></button>`;
+    const searchLike = v.mode === 'similar' || v.mode === 'neighbors' || !!v.query;
+    if (searchLike) mid = `<button class="v-act ${v.mode==='neighbors'?'on':''}" ${v.compareOpen?'disabled':''} onclick="viewerLink()" aria-label="${v.mode==='neighbors'?'Back to previous list':v.mode==='similar'?'Open original photo':'Link neighbor photos'}">${ic('link',22)}<span>Link</span></button>`;
     bottom = `<div class="v-bottom"><div class="v-actions">
       ${v.mode === 'similar'
         ? `<button class="v-act ${v.compareOpen?'on':''}" onclick="toggleCompare()">${ic('compare',22)}<span>Compare</span></button>`
@@ -1587,8 +1605,6 @@ function viewerScreen(v) {
       ${v.mode === 'neighbors' ? `<span class="v-chip">Neighbors</span>` : ''}
       <span style="flex:1"></span>
       ${v.compareOpen ? `<button class="orb light" onclick="v.landscape=!v.landscape;render()" aria-label="${v.landscape?'Stack portrait':'Side by side landscape'}" title="${v.landscape?'Stack portrait':'Side by side landscape'}">${ic('rotate',20) || ic('compare',20)}</button>` : ''}
-      ${v.mode !== 'gallery' && v.mode !== 'similar' ? `<button class="orb light ${v.mode==='neighbors'?'accent':''}" style="${v.mode==='neighbors'?'color:#9BE3C6':''}" onclick="linkNeighbors()" aria-label="${v.mode==='neighbors'?'Back to previous list':'Link neighbor photos'}" title="${v.mode==='neighbors'?'Back to previous list':'Link neighbor photos'}">${ic('link',20)}</button>` : ''}
-      <button class="orb light" onclick="v.menuOpen=!v.menuOpen;render()" aria-label="More actions">${ic('more',21)}</button>
     </div>
     ${menu}
     <div class="v-content" ${v.compareOpen && sourceP ? 'style="padding:0"' : 'id="viewerContent"'}>

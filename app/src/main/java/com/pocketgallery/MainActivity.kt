@@ -253,6 +253,8 @@ private sealed interface Route {
         val startIndex: Int,
         /** Search query the viewer was opened from (line highlight); null elsewhere. */
         val query: String? = null,
+        /** True when opened from the Search tab (vs gallery), for Link/filename chrome. */
+        val fromSearch: Boolean = false,
         /** Photos the caller already had on screen; lets the viewer paint immediately. */
         val initialPhotos: List<PhotoEntity> = emptyList(),
         /** Unique per open: a fresh ViewModelStore is cleared when the viewer closes. */
@@ -304,6 +306,7 @@ private fun MainTabs(app: android.app.Application, dockSettings: DockSettings) {
                 startIndex = route.startIndex,
                 initialPhotos = route.initialPhotos,
                 highlightQuery = route.query,
+                fromSearch = route.fromSearch,
                 onBack = { backStack.removeLastOrNull() },
                 onExitToGallery = { clearSearch ->
                     if (clearSearch) searchResetTick += 1
@@ -382,6 +385,7 @@ private fun MainTabs(app: android.app.Application, dockSettings: DockSettings) {
                                             photoIds = photos.map { it.id },
                                             startIndex = index,
                                             query = query,
+                                            fromSearch = true,
                                             initialPhotos = photos,
                                             sessionId = viewerSession,
                                         ),

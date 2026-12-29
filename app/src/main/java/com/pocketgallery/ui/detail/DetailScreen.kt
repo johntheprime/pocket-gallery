@@ -155,6 +155,7 @@ fun DetailScreen(
     startIndex: Int,
     initialPhotos: List<PhotoEntity> = emptyList(),
     highlightQuery: String? = null,
+    fromSearch: Boolean = false,
     onBack: () -> Unit,
     onExitToGallery: (clearSearch: Boolean) -> Unit,
     vm: DetailViewModel = viewModel(
@@ -254,7 +255,7 @@ fun DetailScreen(
     }
     // Deep roaming (search -> link -> similar -> link ...) pushes one trail
     // frame per hop. Back still pops one frame; the exit chip leaves at once.
-    val canExitAll = ViewerControls.showExitAll(trailDepth, similarMode, similarGrid)
+    val canExitAll = ViewerControls.showExitAll(trailDepth, similarMode, similarGrid, neighborsMode)
     val exitAction = ViewerControls.exitAction(fromSearch = !highlightQuery.isNullOrBlank())
     val exitLabel = stringResource(
         if (exitAction == ExitAction.EXIT_SEARCH) R.string.viewer_exit_search
@@ -396,11 +397,6 @@ fun DetailScreen(
                     photosCount = viewIds.size,
                     pageIndex = pageIndex,
                     neighborsMode = neighborsMode,
-                    showNeighborsLink = ViewerControls.showNeighborsLink(
-                        highlightQuery,
-                        neighborsMode,
-                        similarMode,
-                    ),
                     menuOpen = menuOpen,
                     canRecognize = canRecognize,
                     ocrRunning = ocrRunning,
@@ -413,14 +409,6 @@ fun DetailScreen(
                     onCompareOcr = {
                         menuOpen = false
                         shown?.let(vm.compareOcr::open)
-                    },
-                    onToggleNeighbors = {
-                        menuOpen = false
-                        if (neighborsMode) {
-                            if (!vm.exitNeighbors()) onBack()
-                        } else {
-                            vm.enterNeighbors()
-                        }
                     },
                     onRecognize = {
                         menuOpen = false
@@ -455,7 +443,9 @@ fun DetailScreen(
                             lines = lines,
                             onClose = { detailsOpen = false },
                         )
-                        else -> ViewerActionBar(
+                        else -> {
+                            val linkAction = ViewerControls.linkAction(neighborsMode, similarMode)
+                            ViewerActionBar(
                             shown = shown,
                             similarMode = similarMode,
                             compressing = compressing,
@@ -470,6 +460,26 @@ fun DetailScreen(
                                 clearOcrSelection()
                                 compareActive = !compareActive
                             },
+                            useLinkAction = ViewerControls.useLinkSecondaryAction(
+                                fromSearch = fromSearch,
+                                similarMode = similarMode,
+                                neighborsMode = neighborsMode,
+                            ),
+                            linkAction = linkAction,
+                            linkEnabled = ViewerControls.linkEnabled(
+                                compareActive = compareActive,
+                                action = linkAction,
+                                hasSource = originalSource != null,
+                            ),
+                            onLink = {
+                                detailsOpen = false
+                                clearOcrSelection()
+                                when (linkAction) {
+                                    LinkAction.OPEN_ORIGINAL -> vm.openOriginal()
+                                    LinkAction.ENTER_NEIGHBORS -> vm.enterNeighbors()
+                                    LinkAction.EXIT_NEIGHBORS -> if (!vm.exitNeighbors()) onBack()
+                                }
+                            },
                             onFindSimilar = { vm.findSimilar() },
                             onInfo = {
                                 clearOcrSelection()
@@ -479,7 +489,8 @@ fun DetailScreen(
                             onRestore = { backupId, targetId ->
                                 restoreTarget = backupId to targetId
                             },
-                        )
+                            )
+                        }
                     }
                 }
             },
@@ -674,7 +685,6 @@ private fun ViewerTopBar(
     photosCount: Int,
     pageIndex: Int,
     neighborsMode: Boolean,
-    showNeighborsLink: Boolean,
     menuOpen: Boolean,
     canRecognize: Boolean,
     ocrRunning: Boolean,
@@ -684,7 +694,6 @@ private fun ViewerTopBar(
     onMenuOpen: () -> Unit,
     onMenuDismiss: () -> Unit,
     onBack: () -> Unit,
-    onToggleNeighbors: () -> Unit,
     onRecognize: () -> Unit,
     onCompareOcr: () -> Unit,
 ) {
@@ -754,20 +763,6 @@ private fun ViewerTopBar(
                 ViewerChip(stringResource(R.string.viewer_neighbors_chip))
             }
             Spacer(Modifier.weight(1f))
-            if (showNeighborsLink) {
-                ViewerOrb(onClick = onToggleNeighbors) {
-                    Icon(
-                        Icons.Default.Link,
-                        contentDescription = stringResource(
-                            if (neighborsMode) R.string.action_back_to_result
-                            else R.string.action_view_adjacent,
-                        ),
-                        tint = if (neighborsMode) ViewerAccent else Color.White,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                Spacer(Modifier.width(6.dp))
-            }
             Box {
                 ViewerOrb(onClick = onMenuOpen) {
                     Icon(
@@ -834,7 +829,11 @@ internal fun ViewerOrb(onClick: () -> Unit, content: @Composable () -> Unit) {
     }
 }
 
-/** Bottom actions in order: Compare (similar detail) or Find similar, Compress/Restore, Photo info. */
+/**
+ * Bottom actions: Compare (similar detail) or Find similar, then Link in
+ * search/similar result flows or Compress/Restore in plain gallery viewing,
+ * then Photo info.
+ */
 @Composable
 private fun ViewerActionBar(
     shown: PhotoEntity,
@@ -847,6 +846,10 @@ private fun ViewerActionBar(
     compareAvailable: Boolean = false,
     compareActive: Boolean = false,
     onCompareToggle: () -> Unit = {},
+    useLinkAction: Boolean = false,
+    linkAction: LinkAction = LinkAction.ENTER_NEIGHBORS,
+    linkEnabled: Boolean = true,
+    onLink: () -> Unit = {},
 ) {
     val backupId = shown.backupOfPhotoId ?: shown.originalBackupId
     val targetId = shown.backupOfPhotoId ?: shown.id
@@ -875,7 +878,23 @@ private fun ViewerActionBar(
                     modifier = Modifier.weight(1f),
                 )
             }
-            if (!shown.isVideo) {
+            if (useLinkAction) {
+                ViewerActionButton(
+                    icon = Icons.Default.Link,
+                    label = stringResource(R.string.viewer_link_label),
+                    iconDescription = stringResource(
+                        when (linkAction) {
+                            LinkAction.OPEN_ORIGINAL -> R.string.viewer_open_original_action
+                            LinkAction.ENTER_NEIGHBORS -> R.string.action_view_adjacent
+                            LinkAction.EXIT_NEIGHBORS -> R.string.action_back_to_result
+                        },
+                    ),
+                    active = linkAction == LinkAction.EXIT_NEIGHBORS,
+                    enabled = linkEnabled,
+                    onClick = onLink,
+                    modifier = Modifier.weight(1f),
+                )
+            } else if (!shown.isVideo) {
                 if (compressing) {
                     Column(
                         Modifier
@@ -935,6 +954,7 @@ private fun ViewerActionButton(
     modifier: Modifier = Modifier,
     active: Boolean = false,
     enabled: Boolean = true,
+    iconDescription: String = label,
 ) {
     val tint = when {
         !enabled -> Color.White.copy(alpha = 0.4f)
@@ -947,7 +967,7 @@ private fun ViewerActionButton(
             .padding(vertical = 8.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
+        Icon(icon, contentDescription = iconDescription, tint = tint, modifier = Modifier.size(22.dp))
         Spacer(Modifier.height(4.dp))
         Text(
             label,

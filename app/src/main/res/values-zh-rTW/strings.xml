@@ -300,6 +300,8 @@
     <string name="viewer_neighbors_chip">相鄰照片</string>
     <string name="viewer_exit_search">退出搜尋</string>
     <string name="viewer_back_to_gallery">返回相簿</string>
+    <string name="viewer_link_label">連結</string>
+    <string name="viewer_open_original_action">查看原圖</string>
     <string name="viewer_compare_label">對比</string>
     <string name="viewer_previous_result">上一個相似結果</string>
     <string name="viewer_next_result">下一個相似結果</string>

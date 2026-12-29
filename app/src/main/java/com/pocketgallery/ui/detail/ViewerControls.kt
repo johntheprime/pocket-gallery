@@ -3,26 +3,24 @@ package com.pocketgallery.ui.detail
 /** Destination label for a one-tap exit from nested viewer flows. */
 enum class ExitAction { EXIT_SEARCH, BACK_TO_GALLERY }
 
+/** What the bottom Link button does in a search or similar result viewer. */
+enum class LinkAction { OPEN_ORIGINAL, ENTER_NEIGHBORS, EXIT_NEIGHBORS }
+
 /** Pure visibility and label rules for viewer chrome buttons. */
 object ViewerControls {
 
     /**
-     * The Link button swaps a filtered/subset pager (search results) to adjacent
-     * full-gallery photos, or exits neighbors mode back to results. Hidden in
-     * the similar-photo detail view so the top bar stays minimal.
+     * One-tap exit chip in the viewer top bar. Never shown on an opened similar
+     * photo or on the linked original/neighbor photo view: Back (and the bottom
+     * Link button) pops one hop back along the hyperlink trail instead of
+     * throwing the user straight out to the gallery.
      */
-    fun showNeighborsLink(
-        highlightQuery: String?,
-        neighborsMode: Boolean,
+    fun showExitAll(
+        trailDepth: Int,
         similarMode: Boolean,
-    ): Boolean = neighborsMode || (!similarMode && !highlightQuery.isNullOrBlank())
-
-    /**
-     * The one-tap exit shortcut never appears inside the similar-photo detail
-     * viewer (Back returns to the similar grid, where the exit button lives).
-     */
-    fun showExitAll(trailDepth: Int, similarMode: Boolean, similarGrid: Boolean): Boolean =
-        trailDepth > 0 && !(similarMode && !similarGrid)
+        similarGrid: Boolean,
+        neighborsMode: Boolean,
+    ): Boolean = trailDepth > 0 && !neighborsMode && !(similarMode && !similarGrid)
 
     /**
      * One-tap exit labels never say "Exit viewer": search-origin flows exit the
@@ -41,4 +39,38 @@ object ViewerControls {
     /** Compare view puts original and result side by side in landscape. */
     fun compareSideBySide(maxWidthPx: Int, maxHeightPx: Int): Boolean =
         maxWidthPx > maxHeightPx
+
+    /**
+     * In search result and similar result viewers (plus the linked neighbors /
+     * original view they jump to), the bottom secondary slot is Link rather
+     * than Compress: compressing individual search hits mid-flow is not needed.
+     * Plain gallery photos keep Compress/Restore.
+     */
+    fun useLinkSecondaryAction(
+        fromSearch: Boolean,
+        similarMode: Boolean,
+        neighborsMode: Boolean,
+    ): Boolean = fromSearch || similarMode || neighborsMode
+
+    /**
+     * Hyperlink target of the bottom Link button: on a similar result it jumps
+     * to the original source photo; on a text-search hit it links gallery
+     * neighbor photos around that hit; when already browsing that linked
+     * neighborhood/original view it returns to the previous result list.
+     */
+    fun linkAction(neighborsMode: Boolean, similarMode: Boolean): LinkAction = when {
+        neighborsMode -> LinkAction.EXIT_NEIGHBORS
+        similarMode -> LinkAction.OPEN_ORIGINAL
+        else -> LinkAction.ENTER_NEIGHBORS
+    }
+
+    /**
+     * Link is only available when comparison is not active, and link-to-original
+     * needs a known source photo.
+     */
+    fun linkEnabled(
+        compareActive: Boolean,
+        action: LinkAction,
+        hasSource: Boolean,
+    ): Boolean = !compareActive && (action != LinkAction.OPEN_ORIGINAL || hasSource)
 }

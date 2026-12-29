@@ -21,7 +21,7 @@ thermal status 0, no decode/embedding failures. Threshold calibration on
 11k v7 rows remains close to the v6 baseline (median top1 0.8215 vs 0.8327,
 share >= 0.78: 63.7% vs 64.9%).
 
-**Commit.** `PENDING`
+**Commit.** `cf3764a`
 
 ---
 

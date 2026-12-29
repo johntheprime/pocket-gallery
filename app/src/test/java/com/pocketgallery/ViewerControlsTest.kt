@@ -2,6 +2,7 @@ package com.pocketgallery
 
 import com.pocketgallery.ui.detail.ExitAction
 import com.pocketgallery.ui.detail.LinkAction
+import com.pocketgallery.ui.detail.PaneTransform
 import com.pocketgallery.ui.detail.ViewerControls
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -102,5 +103,46 @@ class ViewerControlsTest {
                 fromSearch = true, similarMode = true, neighborsMode = true,
             ),
         )
+    }
+
+    @Test
+    fun `single finger drag at 1x is not consumed so pager swipe works`() {
+        val start = PaneTransform()
+        val (next, consume) = ViewerControls.paneTransform(
+            current = start, panX = -120f, panY = 4f, zoom = 1f, pointerCount = 1,
+        )
+        assertFalse(consume)
+        assertEquals(start, next)
+    }
+
+    @Test
+    fun `two finger pinch zooms and consumes and pan while zoomed consumes`() {
+        val (zoomed, pinchConsume) = ViewerControls.paneTransform(
+            current = PaneTransform(), panX = 0f, panY = 0f, zoom = 2f, pointerCount = 2,
+        )
+        assertTrue(pinchConsume)
+        assertEquals(2f, zoomed.scale, 0.001f)
+
+        val (panned, panConsume) = ViewerControls.paneTransform(
+            current = zoomed, panX = 30f, panY = -20f, zoom = 1f, pointerCount = 1,
+        )
+        assertTrue(panConsume)
+        assertEquals(2f, panned.scale, 0.001f)
+        assertEquals(30f, panned.offsetX, 0.001f)
+        assertEquals(-20f, panned.offsetY, 0.001f)
+    }
+
+    @Test
+    fun `zooming back to 1x resets offset and scale stays within bounds`() {
+        val (reset, consume) = ViewerControls.paneTransform(
+            current = PaneTransform(1.2f, 50f, 50f), panX = 0f, panY = 0f, zoom = 0.5f, pointerCount = 2,
+        )
+        assertTrue(consume)
+        assertEquals(PaneTransform(), reset)
+
+        val (maxed, _) = ViewerControls.paneTransform(
+            current = PaneTransform(5f, 0f, 0f), panX = 0f, panY = 0f, zoom = 4f, pointerCount = 2,
+        )
+        assertEquals(6f, maxed.scale, 0.001f)
     }
 }

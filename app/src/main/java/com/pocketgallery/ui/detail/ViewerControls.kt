@@ -6,6 +6,14 @@ enum class ExitAction { EXIT_SEARCH, BACK_TO_GALLERY }
 /** What the bottom Link button does in a search or similar result viewer. */
 enum class LinkAction { OPEN_ORIGINAL, ENTER_NEIGHBORS, EXIT_NEIGHBORS }
 
+
+/** Pan/zoom transform of one image pane in comparison view. */
+data class PaneTransform(
+    val scale: Float = 1f,
+    val offsetX: Float = 0f,
+    val offsetY: Float = 0f,
+)
+
 /** Pure visibility and label rules for viewer chrome buttons. */
 object ViewerControls {
 
@@ -88,4 +96,33 @@ object ViewerControls {
         neighborsMode: Boolean,
     ): Boolean = enabled && hasPhoto && !compareActive &&
         (fromSearch || similarMode || neighborsMode)
+
+    /**
+     * Transform for a pointer event inside a compare pane, and whether the pane
+     * should consume the pointer's position changes.
+     *
+     * At 1x zoom with a single finger we return consume=false so the enclosing
+     * HorizontalPager receives the horizontal swipe to page results. Two-finger
+     * pinches (>= 2 pointers) zoom, and once zoomed in single-finger drags pan
+     * the image instead of changing pages.
+     */
+    fun paneTransform(
+        current: PaneTransform,
+        panX: Float,
+        panY: Float,
+        zoom: Float,
+        pointerCount: Int,
+    ): Pair<PaneTransform, Boolean> {
+        val canInteract = pointerCount >= 2 || current.scale > 1.01f
+        if (!canInteract) return current to false
+        val nextScale = (current.scale * zoom).coerceIn(1f, 6f)
+        if (nextScale <= 1.01f) {
+            return PaneTransform(1f, 0f, 0f) to true
+        }
+        return PaneTransform(
+            scale = nextScale,
+            offsetX = current.offsetX + panX,
+            offsetY = current.offsetY + panY,
+        ) to true
+    }
 }

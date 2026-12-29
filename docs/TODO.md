@@ -564,6 +564,14 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
   are indexed and appear, and opening the 2nd through newest glasses photos
   shows full-size images instead of failing to load.
 
+## 1.41.0 — F103
+
+- [ ] F103 Verify on-device: in Compare mode on a similar result, swiping left
+  or right directly on the Similar photo pane changes to the next/previous
+  similar result while Original stays pinned and the counter updates; chevron
+  arrows still work, and pinch zoom / double-tap reset do not break swiping
+  once zoom is back at 1x.
+
 ## 1.40.3 — B91
 
 - [ ] B91 Verify on-device: with Advanced → "Show filenames in search results"

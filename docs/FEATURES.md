@@ -1,3 +1,34 @@
+## F103 — Swipe to page similar results in Compare view (1.41.0 / 218)
+
+**Request.** The new inline comparison view only changed the similar photo via
+the left/right chevron arrows; support natural swipe to switch to the next
+similar photo.
+
+**Root cause of missing swipe.** Each pane attached `detectTransformGestures`
+to support pinch zoom. That gesture detector consumes pointer position changes
+once touch slop is crossed even for a single-finger horizontal drag at 1x zoom,
+so the `HorizontalPager` wrapping the result pane never saw an unconsumed drag.
+
+**Change.** Replaced `detectTransformGestures` in `SimilarCompareContent`'s
+image pane with an explicit `awaitEachGesture` pointer loop driven by pure
+`ViewerControls.paneTransform`:
+- At 1x scale with a single finger, position changes are NOT consumed — the
+  result `HorizontalPager` receives horizontal swipes normally and pages to
+  previous/next similar results with the original pane pinned.
+- Two-finger pinches (>= 2 pointers) always zoom/consume; once zoomed in above
+  1x, single-finger drags pan the image and consume instead of changing pages.
+- Zooming back to 1x (or double-tapping) resets scale and offset cleanly, and
+  scale remains clamped to 1x–6x. The on-screen chevrons still work.
+- Added `ViewerControlsTest` cases for 1x single-finger non-consumption,
+  two-finger pinch consumption, zoomed pan and scale/offset clamping/reset.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL. Device swipe verification recorded below.
+
+**Commit.** `PENDING`
+
+---
+
 ## F102 — Bottom Link for hyperlink-like search browsing (1.40.0 / 214)
 
 **Request.** Keep the link-to-original capability in the search result viewer

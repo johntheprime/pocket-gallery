@@ -1,9 +1,11 @@
 # Embedding indexing speedup — working notes (WIP, 1.35.1)
 
 **Status:** 10x target reached in 1.35.2 (B81): 50.9 photos/s foreground
-(19.6 ms/photo) vs the 5.0 photos/s baseline; 15x the 3.4 photos/s screen-off
-baseline. Remaining work: sustained thermal/screen-off verification, optional
-further gains, and similarity-threshold confirmation on real photo pairs.
+(19.6 ms/photo) vs the 5.0 photos/s baseline (10.2x). Sustained 2-minute
+screen-off run: 5626 photos / 120 s = 46.9 photos/s (21.3 ms/photo, 13.8x the
+3.4 photos/s screen-off baseline), thermal status 0, temperature 340 (0.1 C).
+Signed release v1.35.2 installed on the reference phone. Remaining optional
+work: labelled-pair similarity calibration and further gains beyond 10x.
 
 ## Latest measurement (1.35.1, 136x136 INT8 QDQ, 13.68 MB)
 - 60 s foreground warm: 2785 photos -> 46.4 photos/s (21.5 ms/photo),

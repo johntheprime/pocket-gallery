@@ -1,3 +1,29 @@
+## F101 — Compare original and similar photo together (1.39.0 / 210)
+
+**Request.** In the similar-search result detail view, the original button
+should not navigate away; it should show the original and the current result
+at the same time, stacked in portrait and side by side in landscape.
+
+**Change.**
+- The similar-result detail top-bar chip is now "对比原图" / "Compare" and opens
+  a dedicated comparison screen (`OriginalCompareScreen`) instead of jumping
+  to the original photo.
+- The comparison screen shows the source photo (accent label "原图") and the
+  opened similar result ("相似图") with `ContentScale.Fit` panes; it lays them
+  out in a `Row` when the available area is wider than tall (landscape) and a
+  `Column` otherwise (portrait). System Back and the top-bar back orb return to
+  the same similar-result photo; the layout follows the available window size
+  (landscape → side by side).
+- `ViewerControls.compareSideBySide` decides the orientation; unit test added in
+  `ViewerControlsTest`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## F100 — Better glasses search: plural folding, semantic expansion, eyewear lexicon (1.38.0 / 208)
 
 **Request.** After adding 400+ glasses product photos, searching for glasses

@@ -557,6 +557,13 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
   re-run-all execution (root revoked for the app; re-run-all resets all photo
   statuses), and non-MIUI device visibility check.
 
+## 1.39.0 — F101
+
+- [ ] F101 Verify on-device: opening an individual similar photo shows the
+  "对比原图" / "Compare" chip; tapping it opens a comparison screen with the
+  original and the result shown together, stacked in portrait and side by side
+  in landscape; Back returns to the same similar result.
+
 ## 1.38.1 — B86
 
 - [ ] B86 Verify on-device: opening an individual similar photo shows no

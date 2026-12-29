@@ -32,4 +32,8 @@ object ViewerControls {
      */
     fun showOriginalShortcut(similarMode: Boolean, similarGrid: Boolean, hasSource: Boolean): Boolean =
         similarMode && !similarGrid && hasSource
+
+    /** Compare view puts original and result side by side in landscape. */
+    fun compareSideBySide(maxWidthPx: Int, maxHeightPx: Int): Boolean =
+        maxWidthPx > maxHeightPx
 }

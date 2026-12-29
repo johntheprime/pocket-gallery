@@ -134,10 +134,10 @@ import java.text.DateFormat
 import java.util.Date
 import kotlin.math.roundToInt
 
-private val ViewerBackdrop = Color(0xFF141A17)
+internal val ViewerBackdrop = Color(0xFF141A17)
 private val ViewerChrome = Color(0xFF161E1B).copy(alpha = 0.90f)
 private val ViewerScrim = Color(0xFF0D1210).copy(alpha = 0.50f)
-private val ViewerAccent = Color(0xFF9BE3C6)
+internal val ViewerAccent = Color(0xFF9BE3C6)
 
 /**
  * Full-screen viewer: blurred photo backdrop, photo fitted between the top and
@@ -184,6 +184,7 @@ fun DetailScreen(
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var detailsOpen by remember { mutableStateOf(false) }
+    var compareOriginal by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var ocrChooser by remember { mutableStateOf(false) }
     var restoreTarget by remember { mutableStateOf<Pair<Long, Long>?>(null) }
@@ -263,11 +264,15 @@ fun DetailScreen(
     }
     BackHandler {
         when {
+            compareOriginal -> compareOriginal = false
             state.guideVisible -> vm.dismissViewerGuide()
             ocrWord != null -> clearOcrSelection()
             detailsOpen -> detailsOpen = false
             else -> leaveViewer()
         }
+    }
+    LaunchedEffect(similarMode, similarGrid) {
+        if (!similarMode || similarGrid) compareOriginal = false
     }
 
     if (similarMode && similarGrid) {
@@ -313,6 +318,15 @@ fun DetailScreen(
 
     val pageIndex = pagerState.currentPage
     val shown = viewIds.getOrNull(pageIndex)?.let { photosById[it] }
+    val originalSource = similarSource
+    if (compareOriginal && similarMode && !similarGrid && originalSource != null && shown != null) {
+        OriginalCompareScreen(
+            original = originalSource,
+            result = shown,
+            onBack = { compareOriginal = false },
+        )
+        return
+    }
     val rotation = lines.firstOrNull()?.displayRotation ?: 0
     val displayed = remember(lines, shown?.width, shown?.height) {
         BoxNormalizer.displayedSize(shown?.width ?: 0, shown?.height ?: 0, rotation)
@@ -402,7 +416,7 @@ fun DetailScreen(
                         similarGrid = similarGrid,
                         hasSource = similarSource != null,
                     ),
-                    onOpenOriginal = vm::openOriginal,
+                    onOpenOriginal = { compareOriginal = true },
                     onCompareOcr = {
                         menuOpen = false
                         shown?.let(vm.compareOcr::open)
@@ -806,7 +820,7 @@ private fun ViewerChip(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ViewerOrb(onClick: () -> Unit, content: @Composable () -> Unit) {
+internal fun ViewerOrb(onClick: () -> Unit, content: @Composable () -> Unit) {
     Surface(
         shape = CircleShape,
         color = Color.Black.copy(alpha = 0.30f),

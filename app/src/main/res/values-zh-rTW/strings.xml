@@ -300,7 +300,10 @@
     <string name="viewer_neighbors_chip">相鄰照片</string>
     <string name="viewer_exit_search">退出搜尋</string>
     <string name="viewer_exit_viewer">返回相簿</string>
-    <string name="viewer_original_chip">原圖</string>
+    <string name="viewer_original_chip">對比原圖</string>
+    <string name="compare_original_title">原圖與相似圖</string>
+    <string name="compare_original_label">原圖</string>
+    <string name="compare_result_label">相似圖</string>
     <string name="similar_original_title">原圖</string>
     <string name="similar_original_hint">點擊查看原圖</string>
     <string name="detail_recognize_text">辨識文字</string>

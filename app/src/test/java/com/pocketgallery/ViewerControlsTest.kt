@@ -50,4 +50,11 @@ class ViewerControlsTest {
         assertFalse(ViewerControls.showOriginalShortcut(similarMode = true, similarGrid = false, hasSource = false))
         assertFalse(ViewerControls.showOriginalShortcut(similarMode = false, similarGrid = false, hasSource = true))
     }
+
+    @Test
+    fun `compare layout is side by side only in landscape`() {
+        assertTrue(ViewerControls.compareSideBySide(maxWidthPx = 2400, maxHeightPx = 1080))
+        assertFalse(ViewerControls.compareSideBySide(maxWidthPx = 1080, maxHeightPx = 2400))
+        assertFalse(ViewerControls.compareSideBySide(maxWidthPx = 1200, maxHeightPx = 1200))
+    }
 }

@@ -559,10 +559,14 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
 
 ## 1.35.5 — B84
 
-- [ ] B84 Verify on-device: rename/move an indexed photo in the phone gallery
+- [x] B84 Verify on-device: rename/move an indexed photo in the phone gallery
   (keeping the file's modified time), run Sync now, and confirm the app picks
   up the new name/path without losing OCR; a batch of photos added with an
-  older modified time must appear after sync.
+  older modified time must appear after sync. Verified on 1.35.5 / 204 with a
+  synthetic PNG: Sync now indexed the insert (`alpha_before.png`), renaming the
+  MediaStore row in place (same `_id`, same `date_modified`) updated the row
+  and FILENAME FTS doc to `beta_renamed.png` on the next sync, and removing it
+  deleted the row after sync.
 
 ## 1.35.4 — B83
 

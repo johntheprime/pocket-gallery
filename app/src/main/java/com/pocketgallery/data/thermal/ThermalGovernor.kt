@@ -47,6 +47,31 @@ object ThermalPolicy {
             else -> ThermalBudget(maxWorkers = requested, pauseBetweenMs = 0L)
         }
     }
+
+    /**
+     * Budget for wide throughput batches whose workers are single-threaded
+     * calls sharing one model session (semantic indexing). Dropping such a
+     * batch to one worker at LIGHT would be slower than the old sequential
+     * loop, so LIGHT halves the pool and MODERATE keeps two workers with a
+     * short cooldown; SEVERE and CRITICAL fall back to the single-worker
+     * cooldown / full pause of [budget].
+     */
+    fun batchBudget(status: Int, maxWorkers: Int): ThermalBudget {
+        val requested = maxWorkers.coerceAtLeast(1)
+        return when {
+            status >= ThermalLevel.CRITICAL -> ThermalBudget(maxWorkers = 0, pauseBetweenMs = 0L)
+            status >= ThermalLevel.SEVERE -> ThermalBudget(maxWorkers = 1, pauseBetweenMs = 1_500L)
+            status >= ThermalLevel.MODERATE -> ThermalBudget(
+                maxWorkers = (requested / 4).coerceIn(1, 2),
+                pauseBetweenMs = 250L,
+            )
+            status >= ThermalLevel.LIGHT -> ThermalBudget(
+                maxWorkers = (requested / 2).coerceIn(1, 4),
+                pauseBetweenMs = 0L,
+            )
+            else -> ThermalBudget(maxWorkers = requested, pauseBetweenMs = 0L)
+        }
+    }
 }
 
 /**
@@ -59,10 +84,15 @@ object ThermalPolicy {
 class ThermalGovernor(
     private val status: () -> Int,
     private val pollIntervalMs: Long = DEFAULT_POLL_MS,
+    private val policy: (status: Int, maxWorkers: Int) -> ThermalBudget = ThermalPolicy::budget,
 ) {
     fun currentStatus(): Int = status()
 
-    fun budget(maxWorkers: Int): ThermalBudget = ThermalPolicy.budget(status(), maxWorkers)
+    fun budget(maxWorkers: Int): ThermalBudget = policy(status(), maxWorkers)
+
+    /** Same status source and polling, with a different throttling policy. */
+    fun withPolicy(policy: (status: Int, maxWorkers: Int) -> ThermalBudget): ThermalGovernor =
+        ThermalGovernor(status, pollIntervalMs, policy)
 
     /**
      * Returns false when cancelled or when this worker should retire for the
@@ -79,6 +109,32 @@ class ThermalGovernor(
             if (isCancelled()) return false
             val budget = budget(maxWorkers)
             if (!budget.paused) return worker < budget.maxWorkers
+            onWait()
+            delay(pollIntervalMs)
+        }
+    }
+
+    /**
+     * Like [ready], but a surplus worker waits for thermal capacity to return
+     * instead of retiring from the pass. Wide indexing pools use this so a
+     * temporary LIGHT/MODERATE signal trims concurrency without permanently
+     * losing workers after the device cools.
+     */
+    suspend fun awaitTurn(
+        worker: Int,
+        maxWorkers: Int,
+        isCancelled: () -> Boolean,
+        onWait: () -> Unit = {},
+    ): Boolean {
+        while (true) {
+            if (isCancelled()) return false
+            val budget = budget(maxWorkers)
+            if (budget.paused) {
+                onWait()
+                delay(pollIntervalMs)
+                continue
+            }
+            if (worker < budget.maxWorkers) return true
             onWait()
             delay(pollIntervalMs)
         }

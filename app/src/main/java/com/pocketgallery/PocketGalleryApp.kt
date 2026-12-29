@@ -9,6 +9,7 @@ import com.pocketgallery.data.db.AppDatabase
 import com.pocketgallery.data.db.DbMigrations
 import com.pocketgallery.data.detection.ObjectDetectionPipeline
 import com.pocketgallery.data.detection.YoloDetector
+import com.pocketgallery.data.embedding.EmbeddingConcurrency
 import com.pocketgallery.data.embedding.EmbeddingEngine
 import com.pocketgallery.data.embedding.EmbeddingPipeline
 import com.pocketgallery.data.embedding.OnnxEmbeddingEngine
@@ -19,6 +20,7 @@ import com.pocketgallery.data.search.SearchDocWriter
 import com.pocketgallery.data.settings.SettingsStore
 import com.pocketgallery.data.thermal.DeviceThermal
 import com.pocketgallery.data.thermal.ThermalGovernor
+import com.pocketgallery.data.thermal.ThermalPolicy
 import androidx.room.Room
 import androidx.work.WorkManager
 import kotlinx.coroutines.CoroutineScope
@@ -87,8 +89,13 @@ object Container {
             db.photoDao(),
             db.embeddingDao(),
             settings,
-            engineFactory = { OnnxEmbeddingEngine(appContext) },
-            thermal = thermal,
+            engineFactory = {
+                OnnxEmbeddingEngine(
+                    appContext,
+                    intraOpThreads = EmbeddingConcurrency.SCAN_INTRA_OP_THREADS,
+                )
+            },
+            thermal = thermal.withPolicy(ThermalPolicy::batchBudget),
         )
     }
 

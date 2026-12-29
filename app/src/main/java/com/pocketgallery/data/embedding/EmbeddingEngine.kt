@@ -14,12 +14,18 @@ data class EmbeddingResult(
  * Offline image/text embedding engine (MobileCLIP).
  *
  * Implementations must be safe to close; [newSession] returns an independent
- * engine instance for parallel workers (native ONNX sessions are not thread-safe).
+ * engine instance for parallel workers. Engines whose underlying runtime
+ * supports concurrent runs (ONNX Runtime sessions do) override
+ * [supportsConcurrentRuns] so a batch can share one session (and one copy of
+ * the model weights) across its workers.
  */
 interface EmbeddingEngine {
     /** e.g. "mobileclip-s0-int8-256" — stored per row for lazy re-encode on upgrade. */
     val modelVersion: String
     val dim: Int
+
+    /** True when [embedImage] / [embedImagePreprocessed] may run concurrently on one instance. */
+    val supportsConcurrentRuns: Boolean get() = false
 
     /**
      * Derived identity of the model files + preprocessing/codec recipe. Empty

@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.pocketgallery.data.db.entity.EmbeddingFailureEntity
 import com.pocketgallery.data.db.entity.PhotoEmbeddingEntity
 import kotlinx.coroutines.flow.Flow
@@ -16,6 +17,13 @@ interface EmbeddingDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(rows: List<PhotoEmbeddingEntity>)
+
+    /** Stores one embedding and clears any parked failure in one transaction. */
+    @Transaction
+    suspend fun saveEmbedding(row: PhotoEmbeddingEntity) {
+        upsertAll(listOf(row))
+        clearFailure(row.photoId)
+    }
 
     @Query("SELECT * FROM photo_embeddings WHERE photoId = :photoId LIMIT 1")
     suspend fun byPhoto(photoId: Long): PhotoEmbeddingEntity?
@@ -39,13 +47,15 @@ interface EmbeddingDao {
 
     /**
      * Photo ids (non-backup, non-video) missing a current-version embedding and
-     * not parked by [maxAttempts] consecutive failures. A photo is retried when
-     * it was modified after the failed attempt.
+     * not parked by [maxAttempts] consecutive failures, newest first below
+     * [beforeId]. A photo is retried when it was modified after the failed
+     * attempt. Keyset pagination avoids the O(n²) rescans of LIMIT/OFFSET.
      */
     @Query(
         """
         SELECT p.id FROM photos p
-        WHERE p.backupOfPhotoId IS NULL
+        WHERE p.id < :beforeId
+          AND p.backupOfPhotoId IS NULL
           AND p.isVideo = 0
           AND NOT EXISTS (
               SELECT 1 FROM photo_embeddings e
@@ -58,14 +68,14 @@ interface EmbeddingDao {
                 AND f.lastAttemptMs >= p.dateModifiedMs
           )
         ORDER BY p.id DESC
-        LIMIT :limit OFFSET :offset
+        LIMIT :limit
         """,
     )
-    suspend fun pendingPhotoIds(
+    suspend fun pendingPhotoIdsBefore(
         modelVersion: String,
         maxAttempts: Int,
         limit: Int,
-        offset: Int,
+        beforeId: Long,
     ): List<Long>
 
     @Query(

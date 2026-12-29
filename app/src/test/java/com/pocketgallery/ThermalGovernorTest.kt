@@ -52,6 +52,52 @@ class ThermalGovernorTest {
     }
 
     @Test
+    fun `batch policy scales a wide pool down instead of collapsing to one worker`() {
+        val none = ThermalPolicy.batchBudget(ThermalLevel.NONE, maxWorkers = 8)
+        assertEquals(8, none.maxWorkers)
+        assertEquals(0L, none.pauseBetweenMs)
+
+        val light = ThermalPolicy.batchBudget(ThermalLevel.LIGHT, maxWorkers = 8)
+        assertEquals(4, light.maxWorkers)
+        assertEquals(0L, light.pauseBetweenMs)
+        assertFalse(light.paused)
+
+        val moderate = ThermalPolicy.batchBudget(ThermalLevel.MODERATE, maxWorkers = 8)
+        assertEquals(2, moderate.maxWorkers)
+        assertEquals(250L, moderate.pauseBetweenMs)
+
+        val severe = ThermalPolicy.batchBudget(ThermalLevel.SEVERE, maxWorkers = 8)
+        assertEquals(1, severe.maxWorkers)
+        assertEquals(1_500L, severe.pauseBetweenMs)
+
+        val critical = ThermalPolicy.batchBudget(ThermalLevel.CRITICAL, maxWorkers = 8)
+        assertEquals(0, critical.maxWorkers)
+        assertTrue(critical.paused)
+    }
+
+    @Test
+    fun `batch policy never returns zero workers below critical`() {
+        for (status in listOf(
+            ThermalLevel.NONE,
+            ThermalLevel.LIGHT,
+            ThermalLevel.MODERATE,
+            ThermalLevel.SEVERE,
+        )) {
+            val budget = ThermalPolicy.batchBudget(status, maxWorkers = 1)
+            assertEquals(1, budget.maxWorkers)
+        }
+    }
+
+    @Test
+    fun `withPolicy keeps the same thermal source`() {
+        var status = ThermalLevel.NONE
+        val governor = ThermalGovernor({ status }).withPolicy(ThermalPolicy::batchBudget)
+        assertEquals(8, governor.budget(8).maxWorkers)
+        status = ThermalLevel.LIGHT
+        assertEquals(4, governor.budget(8).maxWorkers)
+    }
+
+    @Test
     fun `light thermal pressure retires extra workers and cools down between items`() = runTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val governor = ThermalGovernor({ ThermalLevel.LIGHT })
@@ -87,6 +133,33 @@ class ThermalGovernorTest {
 
         assertEquals(3, done)
         assertEquals(200L, currentTime - start)
+    }
+
+    @Test
+    fun `batch policy parks surplus workers and restores them after cooling`() = runTest {
+        var status = ThermalLevel.LIGHT
+        val governor = ThermalGovernor({ status }, pollIntervalMs = 100L)
+            .withPolicy(ThermalPolicy::batchBudget)
+        val workersUsed = Collections.synchronizedSet(mutableSetOf<Int>())
+        val cooling = launch {
+            delay(150L)
+            status = ThermalLevel.NONE
+        }
+        val done = ParallelBatch.forEach(
+            items = (1..60).toList(),
+            workers = 6,
+            dispatcher = UnconfinedTestDispatcher(testScheduler),
+            thermal = governor,
+            parkSurplus = true,
+        ) { worker, _ ->
+            workersUsed.add(worker)
+            delay(40)
+        }
+        cooling.join()
+
+        assertEquals(60, done)
+        // LIGHT keeps half the pool; once cool the parked workers resume.
+        assertTrue("expected more than the LIGHT cap, got $workersUsed", workersUsed.size > 3)
     }
 
     @Test

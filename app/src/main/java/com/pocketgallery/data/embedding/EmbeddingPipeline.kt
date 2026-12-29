@@ -12,6 +12,7 @@ import com.pocketgallery.data.ocr.ParallelBatch
 import com.pocketgallery.data.settings.SettingsStore
 import com.pocketgallery.data.thermal.DeviceThermal
 import com.pocketgallery.data.thermal.ThermalGovernor
+import com.pocketgallery.data.thermal.ThermalPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -36,7 +37,8 @@ class EmbeddingPipeline(
     private val settings: SettingsStore,
     /** Creates one isolated engine session per batch worker. */
     private val engineFactory: () -> EmbeddingEngine = { engine },
-    private val thermal: ThermalGovernor = DeviceThermal.governor(context),
+    private val thermal: ThermalGovernor =
+        DeviceThermal.governor(context).withPolicy(ThermalPolicy::batchBudget),
 ) {
     /** Resolved per call so a model imported/reset in Settings takes effect. */
     val modelVersion: String get() = engine.modelVersion
@@ -82,31 +84,57 @@ class EmbeddingPipeline(
         isCancelled: () -> Boolean = { false },
     ): EmbedSummary {
         if (!isAvailable()) return EmbedSummary(0, 0, 0)
+        val startedNs = System.nanoTime()
         ensureIndexFingerprint()
         runCatching { embeddingDao.deleteStalePhotoEmbeddings() }
         // Rows written by an earlier build can hold degenerate vectors that the
-        // pending query would never repair; drop them so they are recomputed.
-        val purged = runCatching { purgeDegenerateRows() }.getOrDefault(0)
-        if (purged > 0) {
-            android.util.Log.d(TAG, "purged $purged degenerate embeddings")
+        // pending query would never repair; sweep them once. New rows are
+        // validated before every write, so repeating the sweep on each scan
+        // only re-reads the whole index (about 1 s with 8k+ rows).
+        val purgeDone = runCatching { settings.embeddingPurgeVersionOnce() }.getOrDefault(0)
+        if (purgeDone < PURGE_VERSION) {
+            val purge = runCatching { purgeDegenerateRows() }
+            val purged = purge.getOrDefault(0)
+            if (purged > 0) {
+                android.util.Log.d(TAG, "purged $purged degenerate embeddings")
+            }
+            if (purge.isSuccess) {
+                runCatching { settings.setEmbeddingPurgeVersion(PURGE_VERSION) }
+            }
         }
         val parked = runCatching { embeddingDao.failureCount() }.getOrDefault(0)
         if (parked > 0) android.util.Log.d(TAG, "parked embedding failures=$parked")
-        val pendingIds = PagedIds.load { limit, offset ->
-            embeddingDao.pendingPhotoIds(
-                modelVersion = modelVersion,
-                maxAttempts = EmbeddingRetry.MAX_ATTEMPTS,
-                limit = limit,
-                offset = offset,
-            )
-        }
+        val pendingIds = loadPendingIds()
         if (pendingIds.isEmpty()) return EmbedSummary(0, 0, 0)
-
         val workers = workerCount()
-        val sessions = List(workers) {
-            runCatching { engineFactory() }.getOrNull()
+        android.util.Log.d(
+            TAG,
+            "scan start pending=${pendingIds.size} workers=$workers " +
+                "setupMs=${(System.nanoTime() - startedNs) / 1_000_000}",
+        )
+
+        val opened = ArrayList<EmbeddingEngine>(workers + 1)
+        fun openSession(): EmbeddingEngine {
+            val session = runCatching { engineFactory() }.getOrNull()
                 ?: runCatching { engine.newSession() }.getOrNull()
                 ?: engine
+            if (session !== engine) opened.add(session)
+            return session
+        }
+        val first = openSession()
+        val sessions: List<EmbeddingEngine> = when {
+            workers == 1 -> listOf(first)
+            // ONNX Runtime sessions accept concurrent Run calls and share one
+            // copy of the 45 MB weights; separate sessions duplicated the model
+            // and thrashed the caches.
+            first.supportsConcurrentRuns && first !== engine -> List(workers) { first }
+            else -> {
+                if (first !== engine) {
+                    opened.remove(first)
+                    runCatching { first.close() }
+                }
+                List(workers) { openSession() }
+            }
         }
         val embedded = AtomicInteger(0)
         val failed = AtomicInteger(0)
@@ -117,6 +145,7 @@ class EmbeddingPipeline(
                 isCancelled = isCancelled,
                 onProgress = onProgress,
                 thermal = thermal,
+                parkSurplus = true,
             ) { worker, photoId ->
                 val ok = try {
                     embedPhoto(photoId, sessions[worker])
@@ -129,13 +158,37 @@ class EmbeddingPipeline(
                 }
                 if (ok) embedded.incrementAndGet() else failed.incrementAndGet()
             }
+            android.util.Log.d(
+                TAG,
+                "scan finished workers=$workers processed=$done embedded=${embedded.get()} " +
+                    "failed=${failed.get()} elapsedMs=${(System.nanoTime() - startedNs) / 1_000_000}",
+            )
             return EmbedSummary(done, embedded.get(), failed.get())
         } finally {
-            sessions.forEach { session -> runCatching { session.close() } }
+            opened.distinctBy { System.identityHashCode(it) }
+                .forEach { session -> runCatching { session.close() } }
         }
     }
 
     suspend fun embedPhoto(photoId: Long): Boolean = embedPhoto(photoId, engine)
+
+    /** Loads the pending queue newest-first with keyset pagination. */
+    private suspend fun loadPendingIds(): List<Long> {
+        val ids = ArrayList<Long>()
+        var beforeId = Long.MAX_VALUE
+        while (true) {
+            val page = embeddingDao.pendingPhotoIdsBefore(
+                modelVersion = modelVersion,
+                maxAttempts = EmbeddingRetry.MAX_ATTEMPTS,
+                limit = PagedIds.PAGE_SIZE,
+                beforeId = beforeId,
+            )
+            ids.addAll(page)
+            if (page.size < PagedIds.PAGE_SIZE) break
+            beforeId = page.last()
+        }
+        return ids
+    }
 
     /**
      * Removes stored embeddings that fail [VectorMath.isUsableImageEmbedding].
@@ -167,19 +220,16 @@ class EmbeddingPipeline(
                 // Thrown (not returned) so scanAll records a persisted failure.
                 throw IllegalArgumentException("degenerate image embedding")
             }
-            embeddingDao.upsertAll(
-                listOf(
-                    PhotoEmbeddingEntity(
-                        photoId = photoId,
-                        vector = VectorMath.encodeFloat16(result.vector),
-                        dim = result.dim,
-                        modelVersion = result.modelVersion,
-                        indexedAtMs = System.currentTimeMillis(),
-                    ),
+            // One transaction stores the row and clears any parked failure.
+            embeddingDao.saveEmbedding(
+                PhotoEmbeddingEntity(
+                    photoId = photoId,
+                    vector = VectorMath.encodeFloat16(result.vector),
+                    dim = result.dim,
+                    modelVersion = result.modelVersion,
+                    indexedAtMs = System.currentTimeMillis(),
                 ),
             )
-            // A later success clears the parked failure for this photo.
-            runCatching { embeddingDao.clearFailure(photoId) }
             true
         }
 
@@ -207,13 +257,29 @@ class EmbeddingPipeline(
         )
 
     /**
-     * Sequential on purpose: keeps CPU available for UI/search and avoids
-     * multiple ONNX sessions in memory. Indexing is resumable/partial.
+     * Shared-session pool sized from cores and RAM; the thermal governor trims
+     * concurrency under heat (see [ThermalPolicy.batchBudget]).
      */
-    private fun workerCount(): Int = 1
+    private fun workerCount(): Int {
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val lowRam = manager?.isLowRamDevice == true
+        val totalRamMb = if (manager != null) {
+            val info = ActivityManager.MemoryInfo()
+            manager.getMemoryInfo(info)
+            info.totalMem / (1024L * 1024L)
+        } else {
+            0L
+        }
+        return EmbeddingConcurrency.scanWorkers(
+            cores = Runtime.getRuntime().availableProcessors(),
+            lowRam = lowRam,
+            totalRamMb = totalRamMb,
+        )
+    }
 
     private companion object {
         const val TAG = "EmbeddingPipeline"
         const val EMBEDDING_PURGE_PAGE = 500
+        const val PURGE_VERSION = 1
     }
 }

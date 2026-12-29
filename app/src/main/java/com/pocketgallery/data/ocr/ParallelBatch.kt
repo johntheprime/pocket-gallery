@@ -42,6 +42,8 @@ object ParallelBatch {
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
         thermal: ThermalGovernor? = null,
         onWait: () -> Unit = {},
+        /** Park surplus workers until capacity returns instead of retiring them. */
+        parkSurplus: Boolean = false,
         process: suspend (worker: Int, item: T) -> Unit,
     ): Int = coroutineScope {
         if (items.isEmpty()) return@coroutineScope 0
@@ -56,10 +58,13 @@ object ParallelBatch {
                 while (true) {
                     ensureActive()
                     if (isCancelled()) break
-                    if (thermal != null &&
-                        !thermal.ready(worker, poolSize, isCancelled, onWait)
-                    ) {
-                        break
+                    if (thermal != null) {
+                        val ready = if (parkSurplus) {
+                            thermal.awaitTurn(worker, poolSize, isCancelled, onWait)
+                        } else {
+                            thermal.ready(worker, poolSize, isCancelled, onWait)
+                        }
+                        if (!ready) break
                     }
                     val index = next.getAndIncrement()
                     if (index >= items.size) break

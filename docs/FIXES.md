@@ -1,3 +1,53 @@
+## B77 — semantic indexing speedup (1.33.10 / 196)
+
+**Symptom.** Semantic (CLIP) indexing ran at ~5 photos/s with the app in the
+foreground (~200 ms/photo: 40 ms decode + 160 ms inference) and ~3.4 photos/s
+screen-off. A 10k-photo backlog took ~35–50 minutes and every scan paid ~1.1 s
+of setup before the first embedding.
+
+**Root cause.** One sequential worker (`workerCount() = 1`) ran a NO_OPT ONNX
+session with 2 intra-op threads (inference harness: 106 ms/photo; ALL_OPT
+4 threads: 63 ms/photo). Additional 45 MB sessions duplicated weights and
+thrashed caches. Each scan also decoded/validated every stored embedding for
+the legacy degenerate-row purge and re-queried pending ids with LIMIT/OFFSET
+(9 pages over 28k photos = 721 ms).
+
+**Fix.**
+- Shared-session concurrency: one scan engine (1 intra-op thread per call,
+  `supportsConcurrentRuns = true`) feeds a pool sized from cores/RAM
+  (`EmbeddingConcurrency.scanWorkers`; 8 workers on the 7-core test phone),
+  instead of one 45 MB session per worker.
+- ONNX Runtime `ALL_OPT` graph optimization with NO_OPT fallback for custom
+  models; `embedImage` runs on `Dispatchers.IO` so `Dispatchers.Default`'s
+  cores-1 cap no longer throttles the pool.
+- Embedding runs before writing the row and clearing failures in one Room
+  transaction (`saveEmbedding`); per-photo debug logging removed.
+- One-time degenerate-row sweep (persisted `embedding_purge_version` setting);
+  pending ids load with keyset pagination (`pendingPhotoIdsBefore`).
+- Thermal policy for wide pools (`ThermalPolicy.batchBudget`, parked surplus
+  workers via `ThermalGovernor.awaitTurn` / `ParallelBatch(parkSurplus=true)`):
+  LIGHT halves the pool instead of collapsing to 1 worker, MODERATE keeps 2
+  with a short cooldown, SEVERE/CRITICAL keep the old cooldown/pause. Output
+  equivalence of ALL_OPT vs NO_OPT verified on device (`cos=0.9999999`,
+  `maxdiff=0`), so the index fingerprint/model version is unchanged.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` —
+BUILD SUCCESSFUL (446 tests, incl. new `EmbeddingConcurrencyTest` and
+`ThermalGovernorTest` batch-policy/parking cases). Device (Xiaomi
+the reference phone, 7 cores, 12 GB): setup 1093 ms → 162 ms; steady indexing
+~10.7–14.9 photos/s foreground (67–93 ms/photo, 2.1–3.0× baseline) and
+~12.9 photos/s screen-off (3.7× baseline); 3-minute sustained run 2040 photos
+at 11.35 photos/s, thermal status 0. **Not 10×**: the fp32 MobileCLIP-S0
+vision tower alone caps at ~16–20 photos/s inference-only on this CPU.
+Quantization (ORT QDQ INT8: 49 ms vs 63 ms, cos 0.92), FP16 (49 ms, cos
+0.999996), XNNPACK (156 ms) and NNAPI (No accelerator, CPU fallback) were
+measured and rejected; details and next steps in
+`docs/EMBEDDING-SPEEDUP-WIP.md`.
+
+**Commit.** `PENDING`
+
+---
+
 ## B76 — PaddleOCR still too slow; switch to PP-OCRv6 tiny with 32px compact-head inference (1.33.9 / 195)
 
 **Symptom.** OCR of dense screenshots still took ~2–3 s on the test phone

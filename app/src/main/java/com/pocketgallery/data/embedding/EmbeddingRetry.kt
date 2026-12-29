@@ -13,7 +13,7 @@ object EmbeddingRetry {
     /** Consecutive failures before a photo is parked. */
     const val MAX_ATTEMPTS = 3
 
-    /** Mirrors the SQL in `EmbeddingDao.pendingPhotoIds` / `pendingCount`. */
+    /** Mirrors the SQL in `EmbeddingDao.pendingPhotoIdsBefore` / `pendingCount`. */
     fun shouldRetry(attempts: Int, lastAttemptMs: Long, dateModifiedMs: Long): Boolean =
         attempts < MAX_ATTEMPTS || lastAttemptMs < dateModifiedMs
 }

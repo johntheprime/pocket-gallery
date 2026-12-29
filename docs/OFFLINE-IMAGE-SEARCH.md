@@ -21,9 +21,11 @@ would bloat it, and both are subordinate to the decisions below:
 The code shipped with a few deliberate differences from the plan below; trust
 this list over the illustrative snippets:
 
-- **Single sequential worker.** `workerCount()` is 1: parallel ONNX sessions
-  were slower and memory-hungry on this device (~3 photos/s sequentially).
-  Pending photos are still processed newest-first.
+- **Shared-session concurrent workers.** One 1-thread ONNX session (ALL_OPT)
+  serves a pool sized from cores/RAM (`EmbeddingConcurrency`, 8 workers on the
+  7-core test phone) with `parkSurplus` thermal trimming; see
+  `docs/EMBEDDING-SPEEDUP-WIP.md` for measurements and the remaining 10× gap.
+  Pending photos are still processed newest-first (keyset paging).
 - **Vision contract.** The bundled graph takes raw `[0,1]` RGB, 256×256, NCHW
   and has neither internal mean/std nor an output L2 normalization. Input is
   normalized exactly once and the stored vector is normalized in Kotlin.

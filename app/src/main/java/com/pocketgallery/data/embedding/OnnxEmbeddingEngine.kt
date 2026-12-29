@@ -23,7 +23,11 @@ import java.nio.LongBuffer
  */
 class OnnxEmbeddingEngine(
     private val appContext: Context,
+    /** Intra-op threads per inference call (1 for shared-session batch workers). */
+    private val intraOpThreads: Int = DEFAULT_INTRA_OP_THREADS,
 ) : EmbeddingEngine {
+
+    override val supportsConcurrentRuns: Boolean = true
 
     override val dim: Int get() = activeInfo()?.dim ?: ClipModelStore.BUNDLED_DIM
 
@@ -71,12 +75,38 @@ class OnnxEmbeddingEngine(
 
     override fun isAvailable(): Boolean = activeInfo() != null
 
-    private fun sessionOptions(): OrtSession.SessionOptions =
+    private fun sessionOptions(
+        level: OrtSession.SessionOptions.OptLevel,
+    ): OrtSession.SessionOptions =
         OrtSession.SessionOptions().apply {
-            try { setIntraOpNumThreads(2) } catch (_: Throwable) {}
+            try { setIntraOpNumThreads(intraOpThreads) } catch (_: Throwable) {}
             try { setInterOpNumThreads(1) } catch (_: Throwable) {}
-            try { setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT) } catch (_: Throwable) {}
+            try { setOptimizationLevel(level) } catch (_: Throwable) {}
         }
+
+    /**
+     * Graph optimizations fuse the decomposed GELU/LayerNorm patterns and
+     * constant-fold the graph, which cuts shared-session batch throughput by
+     * ~3x. A custom model that fails to load optimized keeps the previous
+     * NO_OPT behavior instead of breaking indexing.
+     */
+    private fun createSession(e: OrtEnvironment, bytes: ByteArray): OrtSession {
+        val optimized = runCatching {
+            sessionOptions(OrtSession.SessionOptions.OptLevel.ALL_OPT).use {
+                e.createSession(bytes, it)
+            }
+        }
+        optimized.getOrNull()?.let { return it }
+        if (optimized.isFailure) {
+            Log.w(
+                TAG,
+                "ALL_OPT session failed, retrying NO_OPT: ${optimized.exceptionOrNull()?.message}",
+            )
+        }
+        return sessionOptions(OrtSession.SessionOptions.OptLevel.NO_OPT).use {
+            e.createSession(bytes, it)
+        }
+    }
 
     /** Drops cached sessions when the active model changed. Caller holds [sessionLock]. */
     private fun syncVersionLocked(): ClipModelInfo {
@@ -97,7 +127,7 @@ class OnnxEmbeddingEngine(
             val bytes = ClipModelStore.loadImageBytes(appContext)
                 ?: error("No image embedding model asset found")
             Log.d(TAG, "loading image model version=$loadedVersion")
-            val session = e.createSession(bytes, sessionOptions())
+            val session = createSession(e, bytes)
             imageSession = session
             return session
         }
@@ -111,7 +141,7 @@ class OnnxEmbeddingEngine(
             val e = env ?: error("ONNX Runtime unavailable")
             val bytes = ClipModelStore.loadTextBytes(appContext)
                 ?: error("No text embedding model asset found")
-            val session = e.createSession(bytes, sessionOptions())
+            val session = createSession(e, bytes)
             textSession = session
             return session
         }
@@ -130,23 +160,32 @@ class OnnxEmbeddingEngine(
         }
     }
 
+    /**
+     * Decode + preprocess + encode. Runs on Dispatchers.IO (bounded at 64
+     * threads) rather than Dispatchers.Default, whose cores-1 parallelism
+     * capped a shared-session scan below its worker count.
+     */
     override suspend fun embedImage(context: Context, uri: Uri): EmbeddingResult =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             val pixels = decodeAndPreprocess(context, uri)
-            embedImagePreprocessed(pixels, ImagePreprocessor.INPUT_SIZE)
+            embedPreprocessed(pixels, ImagePreprocessor.INPUT_SIZE)
         }
 
     override suspend fun embedImagePreprocessed(rgbNchw: FloatArray, size: Int): EmbeddingResult =
         withContext(Dispatchers.Default) {
-            var lastError: Throwable? = null
-            repeat(MAX_IMAGE_ATTEMPTS) { attempt ->
-                val outcome = runCatching { runImageOnce(rgbNchw, size) }
-                outcome.getOrNull()?.let { return@withContext it }
-                lastError = outcome.exceptionOrNull()
-                Log.w(TAG, "image embed attempt ${attempt + 1} rejected: ${lastError?.message}")
-            }
-            throw lastError ?: IllegalStateException("Image embedding failed")
+            embedPreprocessed(rgbNchw, size)
         }
+
+    private fun embedPreprocessed(rgbNchw: FloatArray, size: Int): EmbeddingResult {
+        var lastError: Throwable? = null
+        repeat(MAX_IMAGE_ATTEMPTS) { attempt ->
+            val outcome = runCatching { runImageOnce(rgbNchw, size) }
+            outcome.getOrNull()?.let { return it }
+            lastError = outcome.exceptionOrNull()
+            Log.w(TAG, "image embed attempt ${attempt + 1} rejected: ${lastError?.message}")
+        }
+        throw lastError ?: IllegalStateException("Image embedding failed")
+    }
 
     private fun runImageOnce(rgbNchw: FloatArray, size: Int): EmbeddingResult {
         val session = ensureImageSession()
@@ -266,7 +305,7 @@ class OnnxEmbeddingEngine(
 
     override fun newSession(): EmbeddingEngine {
         // New instance with its own ONNX sessions (thread-safe per worker).
-        return OnnxEmbeddingEngine(appContext)
+        return OnnxEmbeddingEngine(appContext, intraOpThreads)
     }
 
     override fun close() {
@@ -289,6 +328,9 @@ class OnnxEmbeddingEngine(
         // v6: rows written before the float16 encoder fix can hold one bogus
         // component (tiny values were encoded 2^13 too large), so re-index.
         const val MODEL_VERSION = "mobileclip-s0-256-v6"
+
+        /** Threads for interactive calls (search query / single-photo embed). */
+        const val DEFAULT_INTRA_OP_THREADS = 2
 
         /** Guard against a rare degenerate numeric result: recompute once. */
         private const val MAX_IMAGE_ATTEMPTS = 2

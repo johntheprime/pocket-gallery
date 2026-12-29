@@ -68,6 +68,7 @@ class SettingsStore(private val context: Context) {
         val ORIGINALS_ALBUM_NAME = stringPreferencesKey("originals_album_name")
         val SIMILAR_MIN_SCORE_PERCENT = intPreferencesKey("similar_min_score_percent")
         val EMBEDDING_INDEX_FINGERPRINT = stringPreferencesKey("embedding_index_fingerprint")
+        val EMBEDDING_PURGE_VERSION = intPreferencesKey("embedding_purge_version")
         val SEARCH_HISTORY = stringPreferencesKey("search_history")
         val THEME_STYLE = stringPreferencesKey("theme_style")
         val VIEWER_GUIDE_SEEN = booleanPreferencesKey("viewer_guide_seen")
@@ -229,6 +230,14 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setEmbeddingIndexFingerprint(fingerprint: String) {
         context.dataStore.edit { it[Keys.EMBEDDING_INDEX_FINGERPRINT] = fingerprint }
+    }
+
+    /** Last one-time degenerate-row sweep version applied to stored embeddings. */
+    suspend fun embeddingPurgeVersionOnce(): Int =
+        context.dataStore.data.first()[Keys.EMBEDDING_PURGE_VERSION] ?: 0
+
+    suspend fun setEmbeddingPurgeVersion(version: Int) {
+        context.dataStore.edit { it[Keys.EMBEDDING_PURGE_VERSION] = version }
     }
 
     /** Latest search queries, newest first; blank when none were run yet. */

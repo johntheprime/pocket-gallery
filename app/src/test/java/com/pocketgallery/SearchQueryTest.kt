@@ -13,6 +13,49 @@ class SearchQueryTest {
     fun `blank input has no match string`() {
         assertNull(SearchQuery.match(""))
         assertNull(SearchQuery.match("   "))
+        assertTrue(SearchQuery.conditions("  ").isEmpty())
+        assertTrue(SearchQuery.matches(" , ; ").isEmpty())
+        assertTrue(SearchQuery.semanticTexts("  ").isEmpty())
+    }
+
+    @Test
+    fun `comma and semicolon split AND conditions`() {
+        assertEquals(
+            listOf("red", "metallic glasses"),
+            SearchQuery.conditions("red, metallic glasses"),
+        )
+        assertEquals(
+            listOf("红色", "金属眼镜", "夜晚"),
+            SearchQuery.conditions(" 红色，金属眼镜； 夜晚， "),
+        )
+        assertEquals(
+            listOf("red", "glasses"),
+            SearchQuery.conditions("red, RED, glasses; red"),
+        )
+    }
+
+    @Test
+    fun `each condition gets its own FTS match string`() {
+        assertEquals(
+            listOf("red", "metallic glasses"),
+            SearchQuery.matches("red, metallic glasses"),
+        )
+        // Existing single-condition match output stays unchanged.
+        assertEquals("red metallic glasses", SearchQuery.match("red, metallic glasses"))
+    }
+
+    @Test
+    fun `semantic texts translate every condition or skip the semantic half`() {
+        assertEquals(
+            listOf("red", "metallic glasses"),
+            SearchQuery.semanticTexts("red, metallic glasses"),
+        )
+        assertEquals(
+            listOf("red", "round glasses"),
+            SearchQuery.semanticTexts("红色，圆框眼镜"),
+        )
+        // One untranslatable condition must not silently loosen the AND query.
+        assertTrue(SearchQuery.semanticTexts("red, 龙").isEmpty())
     }
 
     @Test

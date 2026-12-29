@@ -1,3 +1,32 @@
+## F97 — Multi-condition AND search with refine action (1.35.0 / 199)
+
+**Request.** Make multiple search conditions possible, like red, metallic
+glasses — implement what's easy, with a separator or further search from
+search results.
+
+**Change.**
+- Comma/semicolon-separated conditions (ASCII `,` `;` and fullwidth `，` `；`)
+  are ANDed; spaces stay inside a condition. `SearchQuery.conditions`,
+  `matches` and `semanticTexts` drive all search paths.
+- Exact FTS search intersects per-condition photo id sets. Semantic search
+  embeds each condition, requires every condition to clear
+  `SEMANTIC_MIN_SCORE`, ranks by mean score (`VectorMath.topKAll`) and skips
+  the semantic half if any condition cannot be translated/embedded. Object
+  search requires every condition to name a detector label, intersects photos
+  and averages confidences (`SearchSections.commonIds`, `combineConfidence`).
+- Results header shows an **Add condition** button (appends `, ` and focuses
+  the search field plus a condition summary line when more than one condition
+  is active). Search hint copy updated in all four locales.
+- Added/expanded tests in `SearchQueryTest`, `SearchSectionsTest` and
+  `VectorMathTest`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## F96 — PaddleOCR is the default OCR engine again (1.34.0 / 198)
 
 **Request.** Make PaddleOCR the default OCR engine.

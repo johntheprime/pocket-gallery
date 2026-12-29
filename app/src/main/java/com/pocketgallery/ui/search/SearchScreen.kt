@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.search.SearchQuery
 import com.pocketgallery.ui.common.DockMetrics
 import com.pocketgallery.ui.common.ReportScrollDirection
 import com.pocketgallery.ui.common.VMFactory
@@ -226,6 +227,19 @@ fun SearchScreen(
                         columns = columns,
                         indexingActive = indexing.active,
                         query = query,
+                        conditions = SearchQuery.conditions(query),
+                        onRefine = {
+                            val base = fieldValue.text.trimEnd()
+                            val next = when {
+                                base.isEmpty() -> ""
+                                base.last() in ",，;；" -> "$base "
+                                else -> "$base, "
+                            }
+                            fieldValue = TextFieldValue(next, selection = TextRange(next.length))
+                            vm.setQuery(next)
+                            focus.requestFocus()
+                            keyboard?.show()
+                        },
                         onScrollDirection = onScrollDirection,
                         onOpen = { index ->
                             openingViewer = true

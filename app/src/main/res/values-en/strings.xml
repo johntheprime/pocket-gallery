@@ -29,8 +29,10 @@
     <string name="share_chooser_title">Share photos</string>
     <string name="selection_export_done">Exported %1$d photos</string>
     <string name="selection_export_partial">Exported %1$d · %2$d failed</string>
-    <string name="search_hint">Search OCR text, filenames…</string>
+    <string name="search_hint">Search OCR text, filenames… (comma = all conditions)</string>
     <string name="search_results">%1$d results</string>
+    <string name="search_refine">Add condition</string>
+    <string name="search_all_conditions">All conditions: %1$s</string>
     <string name="search_no_results">No photos match “%1$s”</string>
     <string name="search_indexing_banner">Indexing in progress — results update automatically</string>
     <string name="search_indexing_hint">Still indexing — matching photos will appear automatically…</string>

@@ -96,6 +96,43 @@ class VectorMathTest {
     }
 
     @Test
+    fun `topKAll requires every query condition and ranks by mean score`() {
+        val queries = listOf(floatArrayOf(1f, 0f), floatArrayOf(0f, 1f))
+        val ids = longArrayOf(10L, 20L, 30L, 40L)
+        val vectors = arrayOf(
+            floatArrayOf(0.8f, 0.6f), // mean 0.7
+            floatArrayOf(0.6f, 0.8f), // mean 0.7 (tie with 10 -> id asc)
+            floatArrayOf(1f, 0f),     // misses the second condition
+            floatArrayOf(0.9f, 0.9f), // mean 0.9 (best)
+        )
+        val top = VectorMath.topKAll(queries, ids, vectors, k = 10, minScore = 0.5f)
+        assertEquals(listOf(40L, 10L, 20L), top.map { it.id })
+        assertEquals(0.9f, top[0].score, 1e-6f)
+        assertEquals(0.7f, top[1].score, 1e-6f)
+    }
+
+    @Test
+    fun `topKAll excludes photos below any condition floor`() {
+        val queries = listOf(floatArrayOf(1f, 0f), floatArrayOf(0f, 1f))
+        val top = VectorMath.topKAll(
+            queries,
+            longArrayOf(1L, 2L),
+            arrayOf(floatArrayOf(0.9f, 0.1f), floatArrayOf(0.9f, 0.6f)),
+            k = 10,
+            minScore = 0.5f,
+        )
+        assertEquals(listOf(2L), top.map { it.id })
+    }
+
+    @Test
+    fun `topKAll returns empty for no queries or non-positive k`() {
+        val ids = longArrayOf(1L)
+        val vectors = arrayOf(floatArrayOf(1f))
+        assertTrue(VectorMath.topKAll(emptyList(), ids, vectors, k = 5).isEmpty())
+        assertTrue(VectorMath.topKAll(listOf(floatArrayOf(1f)), ids, vectors, k = 0).isEmpty())
+    }
+
+    @Test
     fun `float16 roundtrip preserves representative values`() {
         val values = floatArrayOf(0f, -0f, 1f, -1f, 0.5f, -0.5f, 0.1f, 123.5f, 65504f)
         val decoded = VectorMath.decodeFloat16(VectorMath.encodeFloat16(values))

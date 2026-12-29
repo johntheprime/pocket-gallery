@@ -23,4 +23,37 @@ object SearchSections {
         }
         return related
     }
+
+    /** Ids present in every condition's hit set; empty when there are none. */
+    fun commonIds(idSets: List<Set<Long>>): Set<Long> {
+        if (idSets.isEmpty()) return emptySet()
+        val out = HashSet(idSets.first())
+        for (i in 1 until idSets.size) {
+            out.retainAll(idSets[i])
+            if (out.isEmpty()) break
+        }
+        return out
+    }
+
+    /**
+     * Mean confidence across conditions for ids scored by every condition,
+     * ordered by score desc then id asc. Ids missing from any condition are
+     * dropped so multi-condition object search still requires all conditions.
+     */
+    fun combineConfidence(perCondition: List<Map<Long, Float>>): List<Pair<Long, Float>> {
+        if (perCondition.isEmpty()) return emptyList()
+        val common = commonIds(perCondition.map { it.keys })
+        if (common.isEmpty()) return emptyList()
+        val scored = common.mapNotNull { id ->
+            var sum = 0f
+            for (scores in perCondition) {
+                val score = scores[id] ?: return@mapNotNull null
+                sum += score
+            }
+            id to sum / perCondition.size
+        }
+        return scored.sortedWith(
+            compareByDescending<Pair<Long, Float>> { it.second }.thenBy { it.first },
+        )
+    }
 }

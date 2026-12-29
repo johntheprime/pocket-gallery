@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +46,8 @@ internal fun SearchResultsGrid(
     columns: Int,
     indexingActive: Boolean,
     query: String,
+    conditions: List<String> = emptyList(),
+    onRefine: () -> Unit = {},
     onOpen: (Int) -> Unit,
     onScrollDirection: (Int) -> Unit = {},
 ) {
@@ -84,12 +87,42 @@ internal fun SearchResultsGrid(
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         item(key = "summary", span = { GridItemSpan(maxLineSpan) }) {
-            Text(
-                stringResource(R.string.search_results, all.size),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 4.dp),
-            )
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 4.dp),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.search_results, all.size),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = onRefine,
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.search_refine),
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                }
+                if (conditions.size > 1) {
+                    Text(
+                        stringResource(
+                            R.string.search_all_conditions,
+                            conditions.joinToString(" · "),
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
         if (indexingActive) {
             item(key = "indexing", span = { GridItemSpan(maxLineSpan) }) {

@@ -156,6 +156,45 @@ object VectorMath {
         return best
     }
 
+    /**
+     * Top-[k] ids that satisfy every query vector: each condition's cosine
+     * must clear [minScore]. Results are ranked by mean score descending (then
+     * id ascending), so a photo matching all conditions more strongly comes
+     * first. Used for comma-separated semantic search conditions.
+     */
+    fun topKAll(
+        queries: List<FloatArray>,
+        ids: LongArray,
+        vectors: Array<FloatArray>,
+        k: Int,
+        minScore: Float = Float.NEGATIVE_INFINITY,
+    ): List<ScoredId> {
+        require(ids.size == vectors.size) {
+            "ids/vectors size mismatch: ${ids.size} vs ${vectors.size}"
+        }
+        if (queries.isEmpty() || k <= 0 || ids.isEmpty()) return emptyList()
+        val dim = queries.first().size
+        require(queries.all { it.size == dim }) { "query vector dim mismatch" }
+        val best = ArrayList<ScoredId>(minOf(k, ids.size))
+        for (i in ids.indices) {
+            val vector = vectors[i]
+            require(vector.size == dim) { "vector dim mismatch: ${vector.size} vs $dim" }
+            var sum = 0f
+            var matchesAll = true
+            for (query in queries) {
+                val score = dot(query, vector)
+                if (!score.isFinite() || score < minScore) {
+                    matchesAll = false
+                    break
+                }
+                sum += score
+            }
+            if (!matchesAll) continue
+            insertTopK(best, ScoredId(ids[i], sum / queries.size), k)
+        }
+        return best
+    }
+
     private fun insertTopK(best: MutableList<ScoredId>, candidate: ScoredId, k: Int) {
         val pos = best.indexOfFirst { compareScores(candidate, it) < 0 }
         val insertAt = if (pos == -1) best.size else pos

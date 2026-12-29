@@ -29,8 +29,10 @@
     <string name="share_chooser_title">分享照片</string>
     <string name="selection_export_done">已匯出 %1$d 張</string>
     <string name="selection_export_partial">已匯出 %1$d 張 · 失敗 %2$d</string>
-    <string name="search_hint">搜尋 OCR 文字、檔案名…</string>
+    <string name="search_hint">搜尋 OCR 文字、檔案名…（逗號分隔多個條件）</string>
     <string name="search_results">%1$d 個結果</string>
+    <string name="search_refine">新增條件</string>
+    <string name="search_all_conditions">同時符合：%1$s</string>
     <string name="search_no_results">沒有匹配 “%1$s” 的照片</string>
     <string name="search_indexing_banner">正在建立索引，結果會自動更新</string>
     <string name="search_indexing_hint">仍在建立索引，匹配結果會自動出現…</string>

@@ -133,19 +133,30 @@ class GalleryRepository(
     suspend fun photo(id: Long): PhotoEntity? = photoDao.byId(id)
 
     /**
-     * Full-text search over OCR text, filenames and album names. [limit] caps
-     * the returned rows per section after backup copies are filtered out.
+     * Full-text search over OCR text, filenames and album names. Comma- or
+     * semicolon-separated conditions are ANDed: a photo must match every
+     * condition (possibly on different lines/fields). [limit] caps the
+     * returned rows after backup copies are filtered out.
      */
     suspend fun search(
         query: String,
         limit: Int = ResultLimit.DEFAULT,
     ): List<PhotoEntity> {
-        val match = SearchQuery.match(query) ?: return emptyList()
-        val ids = searchDao.photoIdsMatching(match)
-        val matches = photos(ids)
+        val matches = SearchQuery.matches(query)
+        if (matches.isEmpty()) return emptyList()
+        var ids: Set<Long>? = null
+        for (match in matches) {
+            val next = searchDao.photoIdsMatching(match).toHashSet()
+            val previous = ids
+            val combined = if (previous == null) next else SearchSections.commonIds(listOf(previous, next))
+            ids = combined
+            if (combined.isEmpty()) return emptyList()
+        }
+        val hitIds = ids ?: return emptyList()
+        val matched = photos(hitIds.toList())
             .filter { it.backupOfPhotoId == null }
             .sortedByDescending { it.dateTakenMs }
-        return ResultLimit.apply(matches, limit)
+        return ResultLimit.apply(matched, limit)
     }
 
     /**
@@ -160,13 +171,14 @@ class GalleryRepository(
      */
     suspend fun searchFused(query: String): FusedSearchResults {
         val limit = settings.resultLimit.first()
+        val conditions = SearchQuery.conditions(query)
         val exact = search(query, limit)
         val exactIds = exact.mapTo(HashSet(exact.size)) { it.id }
-        val semanticText = SearchQuery.semanticText(query)
+        val semanticTexts = SearchQuery.semanticTexts(query)
         var related: List<SimilarPhoto> = emptyList()
         val engine = embeddingEngine
-        if (semanticText != null && engine != null && engine.isAvailable()) {
-            val semantic = semanticPhotoIds(semanticText, engine, limit)
+        if (semanticTexts.isNotEmpty() && engine != null && engine.isAvailable()) {
+            val semantic = semanticPhotoIds(semanticTexts, engine, limit)
             if (!semantic.isNullOrEmpty()) {
                 // Semantic hits are already score-descending; drop the photos
                 // the text search found and any duplicate ids.
@@ -184,43 +196,57 @@ class GalleryRepository(
             }
         }
         val takenIds = exactIds + related.mapTo(HashSet(related.size)) { it.photo.id }
-        val objects = objectMatches(query, semanticText, takenIds, limit)
+        val objects = objectMatches(conditions, takenIds, limit)
         return FusedSearchResults(exact = exact, related = related, objects = objects)
     }
 
-    /** Object-label hits for queries naming a class the installed detector knows. */
+    /**
+     * Object-label hits for queries naming classes the installed detector
+     * knows. With multiple conditions every condition must name a detector
+     * class and the same photo must satisfy all of them.
+     */
     private suspend fun objectMatches(
-        query: String,
-        semanticText: String?,
+        conditions: List<String>,
         excludeIds: Set<Long>,
         limit: Int,
     ): List<SimilarPhoto> = withContext(Dispatchers.IO) {
+        if (conditions.isEmpty()) return@withContext emptyList()
         val version = runCatching { YoloModelStore.activeInfo(context)?.version }.getOrNull()
             ?: return@withContext emptyList()
         val labels = objectDao.distinctLabels(version)
         if (labels.isEmpty()) return@withContext emptyList()
-        val matchedLabels = buildList {
-            addAll(ObjectQueryMatcher.matchingLabels(query, labels))
-            if (semanticText != null && semanticText != query) {
-                addAll(ObjectQueryMatcher.matchingLabels(semanticText, labels))
-            }
-        }.distinct()
-        if (matchedLabels.isEmpty()) return@withContext emptyList()
-        val hits = objectDao.matchLabels(matchedLabels, version, ResultLimit.effective(limit))
-        // Ordered by score desc; keep each photo once at its best confidence.
-        val scoreByPhoto = LinkedHashMap<Long, Float>()
-        for (hit in hits) {
-            if (hit.photoId in excludeIds) continue
-            if (hit.photoId !in scoreByPhoto) scoreByPhoto[hit.photoId] = hit.score
+        val conditionLabels = conditions.map { condition ->
+            buildList {
+                addAll(ObjectQueryMatcher.matchingLabels(condition, labels))
+                val semanticText = SearchQuery.semanticText(condition)
+                if (semanticText != null && semanticText != condition) {
+                    addAll(ObjectQueryMatcher.matchingLabels(semanticText, labels))
+                }
+            }.distinct()
         }
-        if (scoreByPhoto.isEmpty()) return@withContext emptyList()
-        val orderedIds = scoreByPhoto.keys.toList()
+        if (conditionLabels.any { it.isEmpty() }) return@withContext emptyList()
+        val effectiveLimit = ResultLimit.effective(limit)
+        val perCondition = conditionLabels.map { matchedLabels ->
+            val hits = objectDao.matchLabels(matchedLabels, version, effectiveLimit)
+            // Keep each photo once at its best confidence for this condition.
+            val best = HashMap<Long, Float>()
+            for (hit in hits) {
+                if (hit.photoId in excludeIds) continue
+                val previous = best[hit.photoId]
+                if (previous == null || hit.score > previous) best[hit.photoId] = hit.score
+            }
+            best
+        }
+        val ranked = SearchSections.combineConfidence(perCondition)
+        if (ranked.isEmpty()) return@withContext emptyList()
+        val scoreById = ranked.toMap()
+        val orderedIds = ranked.map { it.first }
         val byId = photos(orderedIds).associateBy { it.id }
         ResultLimit.apply(
             orderedIds.mapNotNull { id ->
                 val photo = byId[id]?.takeIf { it.backupOfPhotoId == null && !it.isVideo }
                     ?: return@mapNotNull null
-                SimilarPhoto(photo, scoreByPhoto[id] ?: 0f)
+                SimilarPhoto(photo, scoreById[id] ?: 0f)
             },
             limit,
         )
@@ -243,13 +269,20 @@ class GalleryRepository(
     }
 
     private suspend fun semanticPhotoIds(
-        query: String,
+        queries: List<String>,
         engine: EmbeddingEngine,
         limit: Int,
     ): List<VectorMath.ScoredId>? =
         withContext(Dispatchers.IO) {
-            val text = runCatching { engine.embedText(query) }.getOrNull() ?: return@withContext null
-            val queryVec = VectorMath.normalize(text.vector)
+            if (queries.isEmpty()) return@withContext emptyList()
+            val queryVecs = ArrayList<FloatArray>(queries.size)
+            for (query in queries) {
+                val text = runCatching { engine.embedText(query) }.getOrNull()
+                    ?: return@withContext null
+                queryVecs.add(VectorMath.normalize(text.vector))
+            }
+            val dim = queryVecs.first().size
+            if (queryVecs.any { it.size != dim }) return@withContext null
             val allIds = ArrayList<Long>(1024)
             val allVectors = ArrayList<FloatArray>(1024)
             var offset = 0
@@ -257,7 +290,7 @@ class GalleryRepository(
                 val page = embeddingDao.pageByModel(engine.modelVersion, PagedIds.PAGE_SIZE, offset)
                 if (page.isEmpty()) break
                 for (row in page) {
-                    if (row.dim != queryVec.size) continue
+                    if (row.dim != dim) continue
                     val vector = VectorMath.decodeFloat16(row.vector)
                     if (!VectorMath.isUsableImageEmbedding(vector)) continue
                     allIds.add(row.photoId)
@@ -267,13 +300,24 @@ class GalleryRepository(
                 if (page.size < PagedIds.PAGE_SIZE) break
             }
             if (allIds.isEmpty()) return@withContext emptyList()
-            VectorMath.topK(
-                query = queryVec,
-                ids = allIds.toLongArray(),
-                vectors = allVectors.toTypedArray(),
-                k = ResultLimit.effective(limit),
-                minScore = SEMANTIC_MIN_SCORE,
-            )
+            val k = ResultLimit.effective(limit)
+            if (queryVecs.size == 1) {
+                VectorMath.topK(
+                    query = queryVecs.first(),
+                    ids = allIds.toLongArray(),
+                    vectors = allVectors.toTypedArray(),
+                    k = k,
+                    minScore = SEMANTIC_MIN_SCORE,
+                )
+            } else {
+                VectorMath.topKAll(
+                    queries = queryVecs,
+                    ids = allIds.toLongArray(),
+                    vectors = allVectors.toTypedArray(),
+                    k = k,
+                    minScore = SEMANTIC_MIN_SCORE,
+                )
+            }
         }
 
     data class SimilarPhoto(val photo: PhotoEntity, val score: Float)

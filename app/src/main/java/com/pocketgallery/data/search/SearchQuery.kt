@@ -2,11 +2,43 @@ package com.pocketgallery.data.search
 
 import com.pocketgallery.data.text.BigramTokenizer
 
-/** Turns user input into an FTS `MATCH` string, or null when there is none. */
+/** Turns user input into FTS `MATCH` strings and semantic text per condition. */
 object SearchQuery {
 
+    /**
+     * Splits [raw] into AND conditions on commas or semicolons (ASCII or
+     * fullwidth). Spaces stay inside a condition so "red, metallic glasses"
+     * means red AND "metallic glasses". Blank/duplicate conditions are dropped.
+     */
+    fun conditions(raw: String): List<String> {
+        if (raw.isBlank()) return emptyList()
+        val out = ArrayList<String>()
+        val seen = HashSet<String>()
+        val part = StringBuilder()
+        fun flush() {
+            val text = part.toString().trim()
+            part.setLength(0)
+            if (text.isNotEmpty() && seen.add(text.lowercase())) out.add(text)
+        }
+        for (c in raw) {
+            if (isSeparator(c)) flush() else part.append(c)
+        }
+        flush()
+        return out
+    }
+
+    private fun isSeparator(c: Char): Boolean =
+        c == ',' || c == '，' || c == ';' || c == '；'
+
+    /** One FTS `MATCH` string per condition; every condition must match a photo. */
+    fun matches(raw: String): List<String> =
+        conditions(raw)
+            .map { BigramTokenizer.segmentForQuery(it).trim() }
+            .filter { it.isNotBlank() }
+
+    /** Combined FTS string for callers that only need one expression. */
     fun match(raw: String): String? =
-        BigramTokenizer.segmentForQuery(raw).trim().ifBlank { null }
+        matches(raw).joinToString(" ").trim().ifBlank { null }
 
     /**
      * Text handed to the CLIP text tower, or null when the query cannot be
@@ -19,6 +51,22 @@ object SearchQuery {
         if (raw.isBlank()) return null
         if (!hasUnsupportedSemanticScript(raw)) return raw
         return ChineseVisualLexicon.translate(raw)
+    }
+
+    /**
+     * One CLIP input per condition, or empty when any condition cannot be
+     * embedded meaningfully (so the semantic half never silently drops a
+     * condition and returns photos that only match the others).
+     */
+    fun semanticTexts(raw: String): List<String> {
+        val parts = conditions(raw)
+        if (parts.isEmpty()) return emptyList()
+        val texts = ArrayList<String>(parts.size)
+        for (part in parts) {
+            val text = semanticText(part) ?: return emptyList()
+            if (text !in texts) texts.add(text)
+        }
+        return texts
     }
 
     /**

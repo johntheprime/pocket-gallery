@@ -63,4 +63,44 @@ class ViewerControlsTest {
         assertFalse(ViewerControls.linkEnabled(compareActive = false, action = LinkAction.OPEN_ORIGINAL, hasSource = false))
         assertTrue(ViewerControls.linkEnabled(compareActive = false, action = LinkAction.ENTER_NEIGHBORS, hasSource = false))
     }
+
+    @Test
+    fun `filename badge applies to similarity results and linked views not plain gallery`() {
+        assertTrue(
+            ViewerControls.showFileNameBadge(
+                enabled = true, hasPhoto = true, compareActive = false,
+                fromSearch = false, similarMode = true, neighborsMode = false,
+            ),
+        )
+        assertTrue(
+            ViewerControls.showFileNameBadge(
+                enabled = true, hasPhoto = true, compareActive = false,
+                fromSearch = true, similarMode = false, neighborsMode = false,
+            ),
+        )
+        assertTrue(
+            ViewerControls.showFileNameBadge(
+                enabled = true, hasPhoto = true, compareActive = false,
+                fromSearch = false, similarMode = false, neighborsMode = true,
+            ),
+        )
+        assertFalse(
+            ViewerControls.showFileNameBadge(
+                enabled = true, hasPhoto = true, compareActive = false,
+                fromSearch = false, similarMode = false, neighborsMode = false,
+            ),
+        )
+        assertFalse(
+            ViewerControls.showFileNameBadge(
+                enabled = true, hasPhoto = true, compareActive = true,
+                fromSearch = false, similarMode = true, neighborsMode = false,
+            ),
+        )
+        assertFalse(
+            ViewerControls.showFileNameBadge(
+                enabled = false, hasPhoto = true, compareActive = false,
+                fromSearch = true, similarMode = true, neighborsMode = true,
+            ),
+        )
+    }
 }

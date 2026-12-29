@@ -39,11 +39,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pocketgallery.R
 import com.pocketgallery.data.GalleryRepository.SimilarPhoto
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.settings.SearchFileNameDisplay
 import com.pocketgallery.data.embedding.SimilarityBands
 import com.pocketgallery.ui.gallery.PhotoCell
 import kotlin.math.roundToInt
@@ -67,6 +70,7 @@ fun SimilarResultsScreen(
     onExitAll: () -> Unit = {},
     sourcePhoto: PhotoEntity? = null,
     onOpenOriginal: () -> Unit = {},
+    fileNameDisplay: SearchFileNameDisplay = SearchFileNameDisplay(),
     modifier: Modifier = Modifier,
 ) {
     val bands = remember(rows) {
@@ -111,7 +115,7 @@ fun SimilarResultsScreen(
         ) {
             if (sourcePhoto != null) {
                 item(key = "original", span = { GridItemSpan(maxLineSpan) }) {
-                    SimilarOriginalCard(photo = sourcePhoto, onClick = onOpenOriginal)
+                    SimilarOriginalCard(photo = sourcePhoto, onClick = onOpenOriginal, fileNameDisplay = fileNameDisplay)
                 }
             }
             item(key = "count", span = { GridItemSpan(maxLineSpan) }) {
@@ -198,6 +202,9 @@ fun SimilarResultsScreen(
                             photo = entry.item.photo,
                             selected = false,
                             scorePercent = (entry.score * 100).roundToInt(),
+                            label = if (fileNameDisplay.enabled) entry.item.photo.displayName else null,
+                            labelSizeSp = fileNameDisplay.sizeSp.toFloat(),
+                            labelColor = Color(fileNameDisplay.colorArgb),
                             onClick = { onOpen(entry.item.photo.id) },
                         )
                     }
@@ -209,7 +216,11 @@ fun SimilarResultsScreen(
 
 /** Pinned source photo above the similar bands so the reference stays visible. */
 @Composable
-private fun SimilarOriginalCard(photo: PhotoEntity, onClick: () -> Unit) {
+private fun SimilarOriginalCard(
+    photo: PhotoEntity,
+    onClick: () -> Unit,
+    fileNameDisplay: SearchFileNameDisplay = SearchFileNameDisplay(),
+) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -240,6 +251,16 @@ private fun SimilarOriginalCard(photo: PhotoEntity, onClick: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (fileNameDisplay.enabled) {
+                    Text(
+                        photo.displayName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
             }
             Icon(
                 Icons.Default.ChevronRight,

@@ -293,6 +293,7 @@ fun DetailScreen(
             onExitAll = exitToGallery,
             sourcePhoto = similarSource,
             onOpenOriginal = vm::openOriginal,
+            fileNameDisplay = searchFileNameDisplay,
         )
         return
     }
@@ -597,10 +598,14 @@ fun DetailScreen(
                 }
                 // Individual search result: optional filename badge above the
                 // photo (Advanced setting, off by default; same size/color).
-                if (searchFileNameDisplay.enabled &&
-                    !highlightQuery.isNullOrBlank() &&
-                    shown != null &&
-                    compareOriginalPhoto == null
+                if (ViewerControls.showFileNameBadge(
+                        enabled = searchFileNameDisplay.enabled,
+                        hasPhoto = shown != null,
+                        compareActive = compareOriginalPhoto != null,
+                        fromSearch = fromSearch,
+                        similarMode = similarMode,
+                        neighborsMode = neighborsMode,
+                    )
                 ) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -610,7 +615,7 @@ fun DetailScreen(
                             .padding(top = 6.dp, start = 16.dp, end = 16.dp),
                     ) {
                         Text(
-                            text = shown.displayName,
+                            text = shown?.displayName.orEmpty(),
                             color = Color(searchFileNameDisplay.colorArgb),
                             fontSize = searchFileNameDisplay.sizeSp.sp,
                             lineHeight = (searchFileNameDisplay.sizeSp + 2).sp,

@@ -73,4 +73,19 @@ object ViewerControls {
         action: LinkAction,
         hasSource: Boolean,
     ): Boolean = !compareActive && (action != LinkAction.OPEN_ORIGINAL || hasSource)
+
+    /**
+     * Optional filename badge on an opened search/similarity result photo.
+     * Uses explicit origin (fromSearch / similarMode / linked neighbors) rather
+     * than highlightQuery, which is null when Find similar started from gallery.
+     */
+    fun showFileNameBadge(
+        enabled: Boolean,
+        hasPhoto: Boolean,
+        compareActive: Boolean,
+        fromSearch: Boolean,
+        similarMode: Boolean,
+        neighborsMode: Boolean,
+    ): Boolean = enabled && hasPhoto && !compareActive &&
+        (fromSearch || similarMode || neighborsMode)
 }

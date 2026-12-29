@@ -1,3 +1,40 @@
+## B91 — Filename overlay setting now also applies to similarity results (1.40.3 / 217)
+
+**Problem.** User enabled "Show filenames in search results" (with custom size
+and color) and reported it did not take effect.
+
+**Root cause.** Verified on device (1.39.3 / 1.40.1) that the text-search path
+already worked: `SearchResultsGrid` draws badges on grid cells and `DetailScreen`
+draws a badge on opened text-search photos. The setting failed on the
+**similarity-search results** the user was testing in:
+- `SimilarResultsScreen` never passed `label` / size / color to `PhotoCell`, so
+  similarity result thumbnails never showed filenames.
+- The opened-photo badge in `DetailScreen` required
+  `!highlightQuery.isNullOrBlank()`. Starting Find similar from a gallery photo
+  leaves `highlightQuery == null`, so an opened similar result had no filename
+  badge. Conversely after linking out to neighbors `highlightQuery` stayed
+  non-null even though the user was browsing library neighbors.
+- Also, tapping the filename switch row's text did nothing; only the small
+  Switch thumb/checked control handled clicks.
+
+**Fix.**
+- Added `ViewerControls.showFileNameBadge` using explicit origin state
+  (`fromSearch || similarMode || neighborsMode`) instead of `highlightQuery`;
+  it still hides the badge when comparison is active and respects the master
+  switch. `SimilarResultsScreen` receives `fileNameDisplay` and applies size,
+  color and `displayName` labels to its result `PhotoCell`s, plus a filename
+  line on the pinned original card.
+- The filename settings row itself is now clickable (`Switch` with
+  `onCheckedChange = null` so a single tap toggles once).
+- Added `ViewerControlsTest` cases for the badge rule.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B92 — Sync no longer rescans 9,896 case-alias files forever (1.40.2 / 216)
 
 **Symptom.** The gallery status strip showed `Syncing` indefinitely even when

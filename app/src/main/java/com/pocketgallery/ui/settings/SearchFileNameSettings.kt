@@ -68,8 +68,9 @@ fun SearchFileNameSettingsSection(
             title = stringResource(R.string.settings_search_filename_title),
             subtitle = stringResource(R.string.settings_search_filename_caption),
             trailing = {
-                Switch(checked = display.enabled, onCheckedChange = onToggle)
+                Switch(checked = display.enabled, onCheckedChange = null)
             },
+            onClick = { onToggle(!display.enabled) },
             dividerAbove = true,
         )
         if (display.enabled) {

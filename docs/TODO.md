@@ -564,6 +564,14 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
   are indexed and appear, and opening the 2nd through newest glasses photos
   shows full-size images instead of failing to load.
 
+## 1.40.3 — B91
+
+- [ ] B91 Verify on-device: with Advanced → "Show filenames in search results"
+  ON, the Similar photos grid shows filename badges at the chosen size/color on
+  result cells (and the source filename on the original card), and opening a
+  similar result from gallery Find similar shows the filename badge above the
+  photo; turning the switch off (by tapping anywhere on its row) removes them.
+
 ## 1.40.2 — B92
 
 - [ ] B92 Verify on-device: pull-to-sync or Sync now finishes within seconds

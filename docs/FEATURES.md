@@ -19,7 +19,7 @@
 **Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
 SUCCESSFUL (`OcrEngineDefaultsTest` + `LocaleParityTest` green).
 
-**Commit.** `PENDING`
+**Commit.** `786788b`
 
 ---
 

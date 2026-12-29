@@ -1,3 +1,31 @@
+## B82 — task ETA rate window and refresh throttle stop rapid flicker (1.35.3 / 202)
+
+**Symptom.** After the 10x semantic indexing speedup (~50 photos/s), the
+background-task dialog's "estimated time left" jumped between minute values
+within seconds, making it look unreliable.
+
+**Root cause.** `TaskEta.kt` kept a rolling window of only 10 photo completions
+(`RECENT_ETA_WINDOW = 10`). At 50 photos/s that was 0.2 s of samples, so
+per-worker scheduling jitter and DB progress polling swung the instantaneous
+rate widely on every recomposition; whole-minute rounding then flipped the
+displayed ETA back and forth across minute boundaries.
+
+**Fix.** `recordTaskEta` now keeps a rate baseline spanning at least 10
+completions *and* 4 s of wall time (`ETA_WINDOW_MS`), and `estimateRemainingMs`
+requires a 500 ms minimum span before showing an estimate. Added
+`TaskEtaTracker` / `updateTaskEtaTracker` so `rememberTaskEtaMs` only lets the
+formatted ETA text change once per 5 s (`ETA_REFRESH_MS`). Fast scans average
+over ~200 photos instead of 10; a slow first photo still rolls out after 10
+completions (B78). Added `TaskProgressTest` cases for fast-scan window span,
+minimum span, and refresh throttling.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL (464 tests, 0 failures, incl. 3 new `TaskProgressTest` cases).
+
+**Commit.** `PENDING`
+
+---
+
 ## B81 — single-fd, single-pass image decode crosses 10x semantic indexing speedup (1.35.2 / 201)
 
 **Symptom.** B80's 136x136 INT8 vision model reached 46.4 photos/s (21.5 ms/photo),

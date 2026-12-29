@@ -9,8 +9,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.pocketgallery.ui.gallery.GalleryViewModel.TaskProgress
 
-/** Number of recent photo completions used for the remaining-time rate. */
+/** Minimum number of recent photo completions in the rate window. */
 internal const val RECENT_ETA_WINDOW = 10
+
+/** Minimum wall-clock span (ms) of the rate window, so fast scans average over seconds. */
+internal const val ETA_WINDOW_MS = 4_000L
+
+/** Minimum elapsed span (ms) before an estimate is shown at all. */
+internal const val ETA_MIN_SPAN_MS = 500L
+
+/** Minimum interval (ms) between visible ETA text changes. */
+internal const val ETA_REFRESH_MS = 5_000L
 
 internal data class TaskEtaSample(val done: Int, val atMs: Long)
 
@@ -20,9 +29,10 @@ internal data class TaskEtaState(
 )
 
 /**
- * Records a progress observation, keeping at most [window] recent completions.
- * The earliest retained sample stays as the rate baseline, so a slow outlier
- * eventually drops out instead of skewing the estimate for the whole task.
+ * Records a progress observation, keeping a rate baseline that spans at least
+ * [RECENT_ETA_WINDOW] completions and [ETA_WINDOW_MS] of wall time. At 50
+ * photos/s that averages ~200 photos over 4 s instead of 10 photos over 0.2 s,
+ * while a slow first photo still rolls out after 10 completions.
  */
 internal fun recordTaskEta(
     previous: TaskEtaState?,
@@ -30,6 +40,7 @@ internal fun recordTaskEta(
     total: Int,
     nowMs: Long,
     window: Int = RECENT_ETA_WINDOW,
+    windowMs: Long = ETA_WINDOW_MS,
 ): TaskEtaState {
     val samples = when {
         previous == null || previous.total != total || previous.samples.isEmpty() ->
@@ -37,23 +48,27 @@ internal fun recordTaskEta(
         done < previous.samples.last().done ->
             listOf(TaskEtaSample(done, nowMs))
         done > previous.samples.last().done ->
-            (previous.samples + TaskEtaSample(done, nowMs)).trimRecent(window)
+            (previous.samples + TaskEtaSample(done, nowMs)).trimRecent(window, windowMs)
         else -> previous.samples
     }
     return TaskEtaState(total, samples)
 }
 
-private fun List<TaskEtaSample>.trimRecent(window: Int): List<TaskEtaSample> {
+private fun List<TaskEtaSample>.trimRecent(window: Int, windowMs: Long): List<TaskEtaSample> {
+    val last = last()
     var start = 0
-    while (start < size - 2 && last().done - this[start].done > window) {
+    while (start < size - 2 &&
+        last.done - this[start].done >= window &&
+        last.atMs - this[start].atMs > windowMs
+    ) {
         start++
     }
     return if (start == 0) this else subList(start, size)
 }
 
 /**
- * Remaining time from the recent photo completion rate. Returns null until at
- * least two recent completions provide a non-zero interval.
+ * Remaining time from the rolling completion rate. Returns null until the
+ * window spans [ETA_MIN_SPAN_MS] and at least two completions.
  */
 internal fun estimateRemainingMs(
     state: TaskEtaState,
@@ -66,30 +81,60 @@ internal fun estimateRemainingMs(
     if (last.done != done) return null
     val doneDelta = last.done - first.done
     val elapsedMs = last.atMs - first.atMs
-    if (doneDelta < 2 || elapsedMs <= 0L) return null
+    if (doneDelta < 2 || elapsedMs < ETA_MIN_SPAN_MS) return null
     return (elapsedMs.toDouble() / doneDelta.toDouble() * remaining.toDouble()).toLong()
+}
+
+/** Display state: holds the last shown estimate until [ETA_REFRESH_MS] passes. */
+internal data class TaskEtaTracker(
+    val state: TaskEtaState? = null,
+    val shownMs: Long? = null,
+    val shownAtMs: Long = 0L,
+)
+
+/**
+ * Advances the sampling window and only lets the visible estimate change once
+ * per [ETA_REFRESH_MS] (and only when its formatted text actually differs).
+ */
+internal fun updateTaskEtaTracker(
+    previous: TaskEtaTracker,
+    done: Int,
+    total: Int,
+    nowMs: Long,
+): TaskEtaTracker {
+    val state = recordTaskEta(previous.state, done, total, nowMs)
+    val estimate = estimateRemainingMs(state, done, total - done)
+    val shown = previous.shownMs
+    val canRefresh = shown == null || nowMs - previous.shownAtMs >= ETA_REFRESH_MS
+    val visibleChange = estimate != null && (shown == null || formatEta(estimate) != formatEta(shown))
+    return when {
+        estimate == null -> TaskEtaTracker(state, shown, previous.shownAtMs)
+        visibleChange && canRefresh -> TaskEtaTracker(state, estimate, nowMs)
+        else -> TaskEtaTracker(state, shown, previous.shownAtMs)
+    }
 }
 
 /** Tracks one run's recent completion rate and reports a stable ETA. */
 @Composable
 internal fun rememberTaskEtaMs(progress: TaskProgress?): Long? {
-    var state by remember { mutableStateOf<TaskEtaState?>(null) }
+    var tracker by remember { mutableStateOf(TaskEtaTracker()) }
     val current = progress
     LaunchedEffect(current?.total, current?.done, current == null) {
-        state = if (current == null) {
-            null
+        tracker = if (current == null) {
+            TaskEtaTracker()
         } else {
-            recordTaskEta(state, current.done, current.total, SystemClock.elapsedRealtime())
+            updateTaskEtaTracker(
+                previous = tracker,
+                done = current.done,
+                total = current.total,
+                nowMs = SystemClock.elapsedRealtime(),
+            )
         }
     }
-    val snapshot = state ?: return null
+    val snapshot = tracker.state ?: return null
     val latest = current ?: return null
     if (snapshot.total != latest.total) return null
-    return estimateRemainingMs(
-        state = snapshot,
-        done = latest.done,
-        remaining = latest.total - latest.done,
-    )
+    return tracker.shownMs
 }
 
 internal fun formatEta(ms: Long): String {

@@ -57,8 +57,15 @@ VERSION_CODE="$(sed -n 's/^        versionCode = \([0-9]*\)$/\1/p' app/build.gra
 # shipped value (AGENTS.md: versionCode always increments by 1).
 PREV_CODE=""
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  PREV_CODE="$(git show HEAD~1:app/build.gradle.kts 2>/dev/null \
-    | sed -n 's/^        versionCode = \([0-9]*\)$/\1/p' | tail -n 1)"
+  # Docs-only follow-up commits (e.g. "docs: record ... hash") keep the same
+  # versionCode as the app commit, so scan recent commits for the last shipped
+  # code instead of assuming HEAD~1 is a different release.
+  # Distinct codes, newest last; the previous release is the second-highest,
+  # because HEAD is always the current code (possibly repeated by a docs commit).
+  PREV_CODE="$(for rev in $(git rev-list -n 10 HEAD); do
+    git show "$rev:app/build.gradle.kts" 2>/dev/null \
+      | sed -n 's/^        versionCode = \([0-9]*\)$/\1/p' | tail -n 1
+  done | sort -nu | tail -n 2 | head -n 1)"
 fi
 [ "$VERSION_CODE" -gt 0 ] 2>/dev/null || { echo "[FAIL] versionCode is not a positive integer: $VERSION_CODE" >&2; exit 1; }
 if [ -n "$PREV_CODE" ]; then

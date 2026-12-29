@@ -26,6 +26,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,6 +58,9 @@ fun SimilarResultsScreen(
     onOpen: (Long) -> Unit,
     onBack: () -> Unit,
     onThresholdChange: (Int) -> Unit = {},
+    canExitAll: Boolean = false,
+    exitLabel: String = "",
+    onExitAll: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val bands = remember(rows) {
@@ -83,6 +87,13 @@ fun SimilarResultsScreen(
                     }
                 },
                 title = { Text(stringResource(R.string.detail_similar_title)) },
+                actions = {
+                    if (canExitAll) {
+                        TextButton(onClick = onExitAll) {
+                            Text(exitLabel, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                },
             )
         },
     ) { padding ->

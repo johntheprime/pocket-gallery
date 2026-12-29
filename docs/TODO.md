@@ -557,6 +557,15 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
   re-run-all execution (root revoked for the app; re-run-all resets all photo
   statuses), and non-MIUI device visibility check.
 
+## 1.35.4 — B83
+
+- [ ] B83 Verify on-device: open a search result, Link into adjacent photos,
+  run Find similar, open a similar result and Link again; the "退出搜索" chip
+  appears in the viewer top bar and the similar-results top bar whenever the
+  trail is nested, and one tap returns straight to the root screen. Normal
+  Back still steps back one level, and no chip appears on a direct gallery
+  open or the first search photo.
+
 ## 1.19.0 — F81
 
 - [x] F81: Photo info shows which OCR engine/model produced saved text

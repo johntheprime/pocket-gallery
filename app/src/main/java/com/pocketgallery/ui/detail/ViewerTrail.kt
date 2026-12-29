@@ -23,5 +23,10 @@ class ViewerTrail<T> {
 
     fun pop(): T? = stack.removeLastOrNull()
 
-    fun clear() = stack.clear()
+    /** Drops every frame; returns true when there was a trail to clear. */
+    fun clear(): Boolean {
+        val hadFrames = stack.isNotEmpty()
+        stack.clear()
+        return hadFrames
+    }
 }

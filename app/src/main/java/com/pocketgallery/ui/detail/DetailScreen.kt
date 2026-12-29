@@ -174,6 +174,7 @@ fun DetailScreen(
     val similarGrid by vm.similarGrid.collectAsState()
     val similarResults by vm.similarResults.collectAsState()
     val gridColumns by vm.gridColumns.collectAsState()
+    val trailDepth by vm.trailDepth.collectAsState()
     val jumpRequest by vm.jumpRequest.collectAsState()
     val writeRequest by vm.writeRequest.collectAsState()
     val compressing by vm.compressing.collectAsState()
@@ -248,6 +249,17 @@ fun DetailScreen(
             onBack()
         }
     }
+    // Deep roaming (search -> link -> similar -> link ...) pushes one trail
+    // frame per hop. Back still pops one frame; this exits the whole nest.
+    val canExitAll = ViewerControls.showExitAll(trailDepth)
+    val exitLabel = stringResource(
+        if (highlightQuery.isNullOrBlank()) R.string.viewer_exit_viewer
+        else R.string.viewer_exit_search,
+    )
+    val exitAll: () -> Unit = {
+        vm.exitAll()
+        onBack()
+    }
     BackHandler {
         when {
             state.guideVisible -> vm.dismissViewerGuide()
@@ -266,6 +278,9 @@ fun DetailScreen(
             onOpen = vm::openSimilarResult,
             onBack = { if (!vm.exitNeighbors()) onBack() },
             onThresholdChange = { percent -> vm.updateSimilarThreshold(percent / 100f) },
+            canExitAll = canExitAll,
+            exitLabel = exitLabel,
+            onExitAll = exitAll,
         )
         return
     }
@@ -378,6 +393,9 @@ fun DetailScreen(
                     onMenuOpen = { menuOpen = true },
                     onMenuDismiss = { menuOpen = false },
                     onBack = leaveViewer,
+                    canExitAll = canExitAll,
+                    exitLabel = exitLabel,
+                    onExitAll = exitAll,
                     onCompareOcr = {
                         menuOpen = false
                         shown?.let(vm.compareOcr::open)
@@ -604,6 +622,9 @@ private fun ViewerTopBar(
     menuOpen: Boolean,
     canRecognize: Boolean,
     ocrRunning: Boolean,
+    canExitAll: Boolean,
+    exitLabel: String,
+    onExitAll: () -> Unit,
     onMenuOpen: () -> Unit,
     onMenuDismiss: () -> Unit,
     onBack: () -> Unit,
@@ -636,11 +657,39 @@ private fun ViewerTopBar(
                     modifier = Modifier.size(21.dp),
                 )
             }
+            if (canExitAll) {
+                Spacer(Modifier.width(6.dp))
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = ViewerAccent.copy(alpha = 0.22f),
+                    modifier = Modifier.clickable(onClick = onExitAll),
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = null,
+                            tint = ViewerAccent,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            exitLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = ViewerAccent,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
             if (photosCount > 0) {
                 Text(
                     stringResource(R.string.viewer_of, pageIndex + 1, photosCount),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
                     color = Color.White,
+                    maxLines = 1,
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }

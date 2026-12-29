@@ -23,4 +23,11 @@ class ViewerControlsTest {
         assertTrue(ViewerControls.showNeighborsLink(null, true, false))
         assertTrue(ViewerControls.showNeighborsLink(null, false, true))
     }
+
+    @Test
+    fun `exit-all shortcut appears only when the trail is nested`() {
+        assertFalse(ViewerControls.showExitAll(0))
+        assertTrue(ViewerControls.showExitAll(1))
+        assertTrue(ViewerControls.showExitAll(6))
+    }
 }

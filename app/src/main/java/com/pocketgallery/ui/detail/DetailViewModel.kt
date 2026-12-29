@@ -226,6 +226,13 @@ class DetailViewModel(
     )
 
     private val trail = ViewerTrail<Snapshot>()
+    /** Observable trail depth so chrome can offer a one-tap exit when nested. */
+    private val trailDepthState = MutableStateFlow(0)
+    val trailDepth: StateFlow<Int> get() = trailDepthState
+
+    private fun syncTrailDepth() {
+        trailDepthState.value = trail.depth
+    }
 
     private fun snapshot(): Snapshot = Snapshot(
         photoIds = pages.ids.value,
@@ -239,6 +246,7 @@ class DetailViewModel(
 
     private fun pushCurrent() {
         trail.push(snapshot())
+        syncTrailDepth()
     }
 
     private fun restore(frame: Snapshot) {
@@ -416,12 +424,24 @@ class DetailViewModel(
      */
     fun exitNeighbors(): Boolean {
         val frame = trail.pop() ?: return false
+        syncTrailDepth()
         restore(frame)
         return true
     }
 
     /** Alias for callers that pop one trail step. */
     fun goBack(): Boolean = exitNeighbors()
+
+    /**
+     * Leave the entire roaming trail at once. Returns true when there was a
+     * nested trail to clear (the caller then pops the viewer route); false when
+     * the viewer was opened directly from a root tab.
+     */
+    fun exitAll(): Boolean {
+        val hadFrames = trail.clear()
+        syncTrailDepth()
+        return hadFrames
+    }
 
     /**
      * Find semantically similar photos (CLIP embedding) and show them as a

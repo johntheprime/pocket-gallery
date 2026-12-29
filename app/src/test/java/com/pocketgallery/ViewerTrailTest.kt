@@ -31,12 +31,14 @@ class ViewerTrailTest {
     }
 
     @Test
-    fun `clear drops every frame`() {
+    fun `clear drops every frame and reports whether a trail existed`() {
         val trail = ViewerTrail<Int>()
+        assertFalse(trail.clear())
         trail.push(1)
         trail.push(2)
-        trail.clear()
+        assertTrue(trail.clear())
         assertTrue(trail.depth == 0)
         assertFalse(trail.canGoBack)
+        assertFalse(trail.clear())
     }
 }

@@ -298,6 +298,8 @@
     <string name="similar_similarity_title">相似度</string>
     <string name="similar_similarity_hint">低於 %1$d%% 的分組預設摺疊；調高可只關注更相似的結果。</string>
     <string name="viewer_neighbors_chip">相鄰照片</string>
+    <string name="viewer_exit_search">退出搜尋</string>
+    <string name="viewer_exit_viewer">退出瀏覽</string>
     <string name="detail_recognize_text">辨識文字</string>
     <string name="selection_drag_hint">左右滑動選取 · 上下滑動捲動</string>
     <string name="settings_selection_drag_hint_title">顯示選擇拖動提示</string>

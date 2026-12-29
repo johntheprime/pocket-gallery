@@ -1,3 +1,28 @@
+## B83 — one-tap exit from deeply nested search / viewer roaming (1.35.4 / 203)
+
+**Symptom.** Roaming from search results into adjacent photos, Find similar,
+similar results and back into neighbors pushes one frame per hop onto
+`ViewerTrail`. With deep nesting, Back only pops one level at a time, so
+leaving the search required many presses.
+
+**Fix.** `ViewerTrail.clear()` now reports whether any frames were present;
+`DetailViewModel` exposes an observable `trailDepth` and `exitAll()` that
+clears the whole trail. `ViewerControls.showExitAll(trailDepth)` gates a new
+one-tap "退出搜索 / Exit search" (or "退出浏览 / Exit viewer" outside search)
+chip in the viewer top bar and an action in the similar-results top bar. It
+appears only while the trail is non-empty, clears every frame and pops the
+viewer route in one tap; normal Back still pops a single level. Strings added
+in all four locales; `ViewerControlsTest` and `ViewerTrailTest` cover the
+shortcut visibility and clear semantics.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL (all unit tests, including `ViewerControlsTest` and
+`ViewerTrailTest`, and `LocaleParityTest`).
+
+**Commit.** `PENDING`
+
+---
+
 ## B82 — task ETA rate window and refresh throttle stop rapid flicker (1.35.3 / 202)
 
 **Symptom.** After the 10x semantic indexing speedup (~50 photos/s), the

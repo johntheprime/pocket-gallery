@@ -14,4 +14,11 @@ object ViewerControls {
         neighborsMode: Boolean,
         similarMode: Boolean,
     ): Boolean = !highlightQuery.isNullOrBlank() || neighborsMode || similarMode
+
+    /**
+     * The one-tap "exit all" shortcut appears only once the roaming trail has
+     * at least one step, so a single back still pops one level and deep nests
+     * can be left in one tap.
+     */
+    fun showExitAll(trailDepth: Int): Boolean = trailDepth > 0
 }

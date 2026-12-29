@@ -142,11 +142,15 @@ class GalleryRepository(
         query: String,
         limit: Int = ResultLimit.DEFAULT,
     ): List<PhotoEntity> {
-        val matches = SearchQuery.matches(query)
-        if (matches.isEmpty()) return emptyList()
+        val conditionVariants = SearchQuery.matchVariants(query)
+        if (conditionVariants.isEmpty()) return emptyList()
         var ids: Set<Long>? = null
-        for (match in matches) {
-            val next = searchDao.photoIdsMatching(match).toHashSet()
+        for (variants in conditionVariants) {
+            if (variants.isEmpty()) continue
+            // Alternatives inside one condition are OR'ed (e.g. glasses/glass);
+            // conditions themselves are AND'ed.
+            val next = HashSet<Long>()
+            for (match in variants) next.addAll(searchDao.photoIdsMatching(match))
             val previous = ids
             val combined = if (previous == null) next else SearchSections.commonIds(listOf(previous, next))
             ids = combined
@@ -174,11 +178,11 @@ class GalleryRepository(
         val conditions = SearchQuery.conditions(query)
         val exact = search(query, limit)
         val exactIds = exact.mapTo(HashSet(exact.size)) { it.id }
-        val semanticTexts = SearchQuery.semanticTexts(query)
+        val semanticGroups = SearchQuery.semanticGroups(query)
         var related: List<SimilarPhoto> = emptyList()
         val engine = embeddingEngine
-        if (semanticTexts.isNotEmpty() && engine != null && engine.isAvailable()) {
-            val semantic = semanticPhotoIds(semanticTexts, engine, limit)
+        if (semanticGroups.isNotEmpty() && engine != null && engine.isAvailable()) {
+            val semantic = semanticPhotoIds(semanticGroups, engine, limit)
             if (!semantic.isNullOrEmpty()) {
                 // Semantic hits are already score-descending; drop the photos
                 // the text search found and any duplicate ids.
@@ -269,20 +273,27 @@ class GalleryRepository(
     }
 
     private suspend fun semanticPhotoIds(
-        queries: List<String>,
+        queryGroups: List<List<String>>,
         engine: EmbeddingEngine,
         limit: Int,
     ): List<VectorMath.ScoredId>? =
         withContext(Dispatchers.IO) {
-            if (queries.isEmpty()) return@withContext emptyList()
-            val queryVecs = ArrayList<FloatArray>(queries.size)
-            for (query in queries) {
-                val text = runCatching { engine.embedText(query) }.getOrNull()
-                    ?: return@withContext null
-                queryVecs.add(VectorMath.normalize(text.vector))
+            if (queryGroups.isEmpty()) return@withContext emptyList()
+            // Each condition group holds its base phrase plus synonym variants;
+            // the photo keeps the best cosine inside the group (OR).
+            val vectorGroups = ArrayList<List<FloatArray>>(queryGroups.size)
+            for (group in queryGroups) {
+                val vectors = ArrayList<FloatArray>(group.size)
+                for (query in group) {
+                    val text = runCatching { engine.embedText(query) }.getOrNull()
+                        ?: return@withContext null
+                    vectors.add(VectorMath.normalize(text.vector))
+                }
+                if (vectors.isEmpty()) return@withContext emptyList()
+                vectorGroups.add(vectors)
             }
-            val dim = queryVecs.first().size
-            if (queryVecs.any { it.size != dim }) return@withContext null
+            val dim = vectorGroups.first().first().size
+            if (vectorGroups.any { group -> group.any { it.size != dim } }) return@withContext null
             val allIds = ArrayList<Long>(1024)
             val allVectors = ArrayList<FloatArray>(1024)
             var offset = 0
@@ -301,23 +312,13 @@ class GalleryRepository(
             }
             if (allIds.isEmpty()) return@withContext emptyList()
             val k = ResultLimit.effective(limit)
-            if (queryVecs.size == 1) {
-                VectorMath.topK(
-                    query = queryVecs.first(),
-                    ids = allIds.toLongArray(),
-                    vectors = allVectors.toTypedArray(),
-                    k = k,
-                    minScore = SEMANTIC_MIN_SCORE,
-                )
-            } else {
-                VectorMath.topKAll(
-                    queries = queryVecs,
-                    ids = allIds.toLongArray(),
-                    vectors = allVectors.toTypedArray(),
-                    k = k,
-                    minScore = SEMANTIC_MIN_SCORE,
-                )
-            }
+            VectorMath.topKGrouped(
+                groups = vectorGroups,
+                ids = allIds.toLongArray(),
+                vectors = allVectors.toTypedArray(),
+                k = k,
+                minScore = SEMANTIC_MIN_SCORE,
+            )
         }
 
     data class SimilarPhoto(val photo: PhotoEntity, val score: Float)

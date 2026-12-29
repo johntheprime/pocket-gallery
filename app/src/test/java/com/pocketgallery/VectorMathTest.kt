@@ -133,6 +133,50 @@ class VectorMathTest {
     }
 
     @Test
+    fun `topKGrouped keeps a photo's best variant score within each group`() {
+        // Group: "glasses" + "eyeglasses". Photo 1 matches the specific variant
+        // strongly, photo 2 matches the base phrase better.
+        val groups = listOf(
+            listOf(floatArrayOf(1f, 0f), floatArrayOf(0f, 1f)),
+        )
+        val ids = longArrayOf(1L, 2L, 3L)
+        val vectors = arrayOf(
+            floatArrayOf(0.2f, 0.9f), // best 0.9 via eyeglasses
+            floatArrayOf(0.8f, 0.1f), // best 0.8 via glasses
+            floatArrayOf(0.1f, 0.1f), // below floor
+        )
+        val top = VectorMath.topKGrouped(groups, ids, vectors, k = 10, minScore = 0.5f)
+        assertEquals(listOf(1L, 2L), top.map { it.id })
+        assertEquals(0.9f, top[0].score, 1e-6f)
+        assertEquals(0.8f, top[1].score, 1e-6f)
+    }
+
+    @Test
+    fun `topKGrouped requires every group and ranks by mean of group bests`() {
+        val groups = listOf(
+            listOf(floatArrayOf(1f, 0f), floatArrayOf(1f, 0f)),
+            listOf(floatArrayOf(0f, 1f)),
+        )
+        val ids = longArrayOf(10L, 20L, 30L)
+        val vectors = arrayOf(
+            floatArrayOf(0.8f, 0.6f), // mean 0.7
+            floatArrayOf(0.6f, 0.8f), // mean 0.7 (tie, id asc)
+            floatArrayOf(1f, 0f),     // misses group 2
+        )
+        val top = VectorMath.topKGrouped(groups, ids, vectors, k = 10, minScore = 0.5f)
+        assertEquals(listOf(10L, 20L), top.map { it.id })
+    }
+
+    @Test
+    fun `topKGrouped handles empty inputs and non-positive k`() {
+        val ids = longArrayOf(1L)
+        val vectors = arrayOf(floatArrayOf(1f))
+        assertTrue(VectorMath.topKGrouped(emptyList(), ids, vectors, k = 5).isEmpty())
+        assertTrue(VectorMath.topKGrouped(listOf(emptyList()), ids, vectors, k = 5).isEmpty())
+        assertTrue(VectorMath.topKGrouped(listOf(listOf(floatArrayOf(1f))), ids, vectors, k = 0).isEmpty())
+    }
+
+    @Test
     fun `float16 roundtrip preserves representative values`() {
         val values = floatArrayOf(0f, -0f, 1f, -1f, 0.5f, -0.5f, 0.1f, 123.5f, 65504f)
         val decoded = VectorMath.decodeFloat16(VectorMath.encodeFloat16(values))

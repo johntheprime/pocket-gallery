@@ -557,6 +557,13 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
   re-run-all execution (root revoked for the app; re-run-all resets all photo
   statuses), and non-MIUI device visibility check.
 
+## 1.38.0 — F100
+
+- [ ] F100 Verify on-device: searching `glasses` / `glass` / `眼镜` lists the
+  glasses folder photos in the text-match group (plural folding) and the
+  semantic group ranks glasses photos first with the expanded prompts; other
+  searches (multi-condition, Chinese, filename) are unchanged.
+
 ## 1.37.0 — F99
 
 - [ ] F99 Verify on-device: Settings → Advanced shows "Show filenames in

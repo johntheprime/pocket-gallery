@@ -109,4 +109,59 @@ class SearchQueryTest {
         assertNull(SearchQuery.semanticText(""))
         assertNull(SearchQuery.semanticText("   "))
     }
+
+    @Test
+    fun `plural queries also match their singular form`() {
+        assertEquals(
+            listOf(listOf("glasses", "glass")),
+            SearchQuery.matchVariants("glasses"),
+        )
+        assertEquals(
+            listOf(listOf("red"), listOf("metallic glasses", "metallic glass")),
+            SearchQuery.matchVariants("red, metallic glasses"),
+        )
+        assertEquals(
+            listOf(listOf("photo")),
+            SearchQuery.matchVariants("photo"),
+        )
+        // CJK tokens are untouched.
+        assertEquals(
+            listOf(listOf("眼镜")),
+            SearchQuery.matchVariants("眼镜"),
+        )
+    }
+
+    @Test
+    fun `singular candidate handles common plural endings`() {
+        assertEquals("glass", SearchQuery.singularCandidate("glasses"))
+        assertEquals("class", SearchQuery.singularCandidate("classes"))
+        assertEquals("box", SearchQuery.singularCandidate("boxes"))
+        assertEquals("watch", SearchQuery.singularCandidate("watches"))
+        assertEquals("story", SearchQuery.singularCandidate("stories"))
+        assertEquals("photo", SearchQuery.singularCandidate("photos"))
+        assertNull(SearchQuery.singularCandidate("glass"))
+        assertNull(SearchQuery.singularCandidate("status"))
+        assertNull(SearchQuery.singularCandidate("analysis"))
+        assertNull(SearchQuery.singularCandidate("眼镜"))
+    }
+
+    @Test
+    fun `semantic groups expand glasses with specific synonyms`() {
+        assertEquals(
+            listOf(listOf("glasses", "eyeglasses", "spectacles")),
+            SearchQuery.semanticGroups("眼镜"),
+        )
+        assertEquals(
+            listOf(listOf("red"), listOf("glasses", "eyeglasses", "spectacles")),
+            SearchQuery.semanticGroups("红色，眼镜"),
+        )
+        assertEquals(
+            listOf(listOf("eyeglasses", "glasses", "spectacles")),
+            SearchQuery.semanticGroups("eyeglasses"),
+        )
+        // Untranslatable condition still disables the semantic half.
+        assertTrue(SearchQuery.semanticGroups("red, 龙").isEmpty())
+        // Generic terms keep a single base phrase.
+        assertEquals(listOf(listOf("cat")), SearchQuery.semanticGroups("猫"))
+    }
 }

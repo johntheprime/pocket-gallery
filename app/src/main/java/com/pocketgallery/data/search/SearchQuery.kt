@@ -1,6 +1,7 @@
 package com.pocketgallery.data.search
 
 import com.pocketgallery.data.text.BigramTokenizer
+import java.util.Locale
 
 /** Turns user input into FTS `MATCH` strings and semantic text per condition. */
 object SearchQuery {
@@ -39,6 +40,84 @@ object SearchQuery {
     /** Combined FTS string for callers that only need one expression. */
     fun match(raw: String): String? =
         matches(raw).joinToString(" ").trim().ifBlank { null }
+
+    /**
+     * Alternative FTS `MATCH` strings per condition. English plural tokens also
+     * try their singular form ("glasses" → "glass", "photos" → "photo"), so a
+     * natural query matches singular album/folder words (`glass_photos`)
+     * without requiring the exact plural spelling. The original spelling is
+     * always included; CJK tokens are unchanged.
+     */
+    fun matchVariants(raw: String): List<List<String>> =
+        conditions(raw).map { part ->
+            val tokens = BigramTokenizer.tokens(part)
+            if (tokens.isEmpty()) return@map emptyList()
+            val alts = tokens.map { token ->
+                val singular = singularCandidate(token)
+                if (singular != null) listOf(token, singular) else listOf(token)
+            }
+            var combinations = listOf(emptyList<String>())
+            var overflow = false
+            for (alt in alts) {
+                val next = ArrayList<List<String>>(combinations.size * alt.size)
+                for (prefix in combinations) {
+                    for (word in alt) next.add(prefix + word)
+                }
+                if (next.size > MAX_MATCH_VARIANTS) {
+                    overflow = true
+                    break
+                }
+                combinations = next
+            }
+            if (overflow) {
+                listOf(
+                    tokens.joinToString(" "),
+                    tokens.map { singularCandidate(it) ?: it }.joinToString(" "),
+                ).distinct()
+            } else {
+                combinations.map { it.joinToString(" ") }.distinct()
+            }
+        }
+
+    /**
+     * Semantic query groups per condition: each group holds the translated
+     * phrase plus its [SemanticQueryExpansions] variants (OR within a group).
+     * Returns empty when any condition cannot be translated, so the semantic
+     * half never silently drops a condition.
+     */
+    fun semanticGroups(raw: String): List<List<String>> {
+        val parts = conditions(raw)
+        if (parts.isEmpty()) return emptyList()
+        val groups = ArrayList<List<String>>(parts.size)
+        for (part in parts) {
+            val base = semanticText(part) ?: return emptyList()
+            val expanded = SemanticQueryExpansions.expand(base)
+            if (expanded.isNotEmpty()) groups.add(expanded)
+        }
+        return groups
+    }
+
+    private const val MAX_MATCH_VARIANTS = 8
+
+    /** English singular candidate for a plural ASCII token, or null. */
+    internal fun singularCandidate(token: String): String? {
+        if (token.length <= 3) return null
+        if (token.any { it !in 'a'..'z' && it !in 'A'..'Z' }) return null
+        val word = token.lowercase(Locale.ROOT)
+        return when {
+            // glasses -> glass, classes -> class
+            word.endsWith("sses") -> word.dropLast(2)
+            // boxes -> box, watches -> watch, dishes -> dish
+            word.endsWith("ches") || word.endsWith("shes") ||
+                word.endsWith("xes") || word.endsWith("zes") -> word.dropLast(2)
+            // stories -> story
+            word.length > 4 && word.endsWith("ies") -> word.dropLast(3) + "y"
+            // photos -> photo, cases -> case (avoid class/status/analysis)
+            word.endsWith("s") && !word.endsWith("ss") &&
+                !word.endsWith("us") && !word.endsWith("is") -> word.dropLast(1)
+            else -> null
+        }
+    }
 
     /**
      * Text handed to the CLIP text tower, or null when the query cannot be

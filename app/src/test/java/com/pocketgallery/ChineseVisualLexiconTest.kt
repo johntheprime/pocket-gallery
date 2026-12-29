@@ -65,6 +65,19 @@ class ChineseVisualLexiconTest {
     }
 
     @Test
+    fun `eyewear concepts map to specific english phrases`() {
+        assertEquals("glasses", ChineseVisualLexicon.translate("眼镜"))
+        assertEquals("glasses", ChineseVisualLexicon.translate("眼鏡"))
+        assertEquals("eyeglasses", ChineseVisualLexicon.translate("眼镜框"))
+        assertEquals("eyeglasses", ChineseVisualLexicon.translate("鏡框"))
+        assertEquals("sunglasses", ChineseVisualLexicon.translate("太阳镜"))
+        assertEquals("sunglasses", ChineseVisualLexicon.translate("墨鏡"))
+        assertEquals("contact lens", ChineseVisualLexicon.translate("隐形眼镜"))
+        assertEquals("goggles", ChineseVisualLexicon.translate("护目镜"))
+        assertEquals("reading glasses", ChineseVisualLexicon.translate("老花镜"))
+    }
+
+    @Test
     fun `unknown chinese has no semantic prompt`() {
         assertNull(ChineseVisualLexicon.translate("龙"))
         assertNull(ChineseVisualLexicon.translate("未知词汇"))

@@ -1,3 +1,38 @@
+## F100 — Better glasses search: plural folding, semantic expansion, eyewear lexicon (1.38.0 / 208)
+
+**Request.** After adding 400+ glasses product photos, searching for glasses
+should find and rank them well.
+
+**Change.**
+- **FTS plural folding (query side):** `SearchQuery.matchVariants` turns each
+  English token into alternatives (`glasses → glasses OR glass`, `photos →
+  photos OR photo`, `boxes → boxes OR box`, `stories → stories OR story`);
+  `GalleryRepository.search` ORs alternatives inside one condition and still
+  ANDs separate conditions. Searching `glasses` now matches the singular
+  `glass_photos` album doc for every photo in that folder instead of only
+  matching an exact `glasses` OCR line.
+- **Semantic synonym expansion:** new `SemanticQueryExpansions` maps
+  ambiguous/generic phrases to specific alternatives (`glasses → eyeglasses,
+  spectacles`, plus watch/phone/bike/sofa/fridge/tv/laptop pairs);
+  `SearchQuery.semanticGroups` keeps one group per condition and
+  `VectorMath.topKGrouped` keeps each photo's best cosine within a group (OR),
+  requires every group to clear `SEMANTIC_MIN_SCORE` (AND) and ranks by the
+  mean of group bests. `GalleryRepository.semanticPhotoIds` embeds the group
+  variants and uses `topKGrouped`.
+- **Chinese eyewear lexicon:** added 眼镜框/镜框/眼镜架 → eyeglasses,
+  太阳镜/太阳眼镜/墨镜 → sunglasses, 近视镜/老花镜/读书镜 → reading glasses,
+  隐形眼镜 → contact lens, 护目镜/防风镜 → goggles (simplified + traditional).
+- Tests: `SearchQueryTest` (plural variants, singular candidates, semantic
+  groups), `ChineseVisualLexiconTest` (eyewear terms), `VectorMathTest`
+  (`topKGrouped` best-in-group, AND across groups, empty inputs).
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## F99 — Optional filename overlay in search results with size and color controls (1.37.0 / 206)
 
 **Request.** Show the file name on top of search result photos and on the

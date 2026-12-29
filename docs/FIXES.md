@@ -44,7 +44,7 @@ Quantization (ORT QDQ INT8: 49 ms vs 63 ms, cos 0.92), FP16 (49 ms, cos
 measured and rejected; details and next steps in
 `docs/EMBEDDING-SPEEDUP-WIP.md`.
 
-**Commit.** `PENDING`
+**Commit.** `a827638`
 
 ---
 

@@ -31,7 +31,7 @@ draws a badge on opened text-search photos. The setting failed on the
 **Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
 SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `3faa9a5`
 
 ---
 
@@ -76,7 +76,7 @@ minutes — and never converging, so the next sync repeated it.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
 SUCCESSFUL. On-device sync check recorded after install.
 
-**Commit.** `PENDING`
+**Commit.** `73b6959`
 
 ---
 
@@ -104,7 +104,7 @@ leaves the same compact single-row card as before. Added
 **Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
 SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `5104bf1`
 
 ---
 

@@ -25,7 +25,7 @@ image pane with an explicit `awaitEachGesture` pointer loop driven by pure
 **Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
 SUCCESSFUL. Device swipe verification recorded below.
 
-**Commit.** `PENDING`
+**Commit.** `4f1403b`
 
 ---
 
@@ -68,7 +68,7 @@ original photo view reached from a similarity result.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
 SUCCESSFUL. Device install + smoke check recorded below.
 
-**Commit.** `PENDING`
+**Commit.** `caa8f72`
 
 ---
 

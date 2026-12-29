@@ -1,6 +1,8 @@
 package com.pocketgallery
 
 import com.pocketgallery.data.media.StoreMeta
+import com.pocketgallery.data.media.dirGroupKey
+import com.pocketgallery.data.media.selectPathsToScan
 import com.pocketgallery.data.media.findMediaDrift
 import com.pocketgallery.data.media.isImageFileName
 import com.pocketgallery.data.media.relativeFilePath
@@ -86,5 +88,73 @@ class MediaDriftTest {
     fun `relative path join handles trailing slash or missing slash`() {
         assertEquals("Pictures/a.jpg", relativeFilePath("Pictures", "a.jpg"))
         assertEquals("Pictures/a.jpg", relativeFilePath("Pictures/", "a.jpg"))
+    }
+
+    @Test
+    fun `directory casing split never produces phantom unscanned files`() {
+        // Regression for B92: casefold FUSE exposes DCIM/Camera and DCIM/camera
+        // as the same directory (same inode), while MediaStore rows carry mixed
+        // relativePath casing. Both listings return all disk files.
+        val store = listOf(
+            store(1, "IMG_0001.jpg", dir = "DCIM/Camera/"),
+            store(2, "IMG_0002.jpg", dir = "DCIM/Camera/"),
+            store(3, "IMG_0003.jpg", dir = "DCIM/camera/"),
+        )
+        val allDisk = setOf("IMG_0001.jpg", "IMG_0002.jpg", "IMG_0003.jpg")
+        val disk = linkedMapOf(
+            "DCIM/Camera/" to allDisk,
+            "DCIM/camera/" to allDisk,
+        )
+
+        val drift = findMediaDrift(store, disk) { false }
+
+        assertTrue(drift.unscanned.isEmpty())
+        assertTrue(drift.ghostIds.isEmpty())
+    }
+
+    @Test
+    fun `merged case alias directories report each new file only once and still find real ghosts`() {
+        val store = listOf(
+            store(1, "Keep.JPG", dir = "DCIM/Camera/"),
+            store(2, "Gone.jpg", dir = "DCIM/Camera/"),
+        )
+        val disk = linkedMapOf(
+            "DCIM/Camera/" to setOf("Keep.JPG"),
+            "DCIM/camera/" to setOf("Keep.JPG", "BrandNew.jpg"),
+        )
+
+        val drift = findMediaDrift(store, disk) { false }
+
+        assertEquals(listOf("DCIM/Camera/BrandNew.jpg"), drift.unscanned)
+        assertEquals(listOf(2L), drift.ghostIds)
+    }
+
+    @Test
+    fun `selectPathsToScan skips paths already attempted inside cooldown and prunes case duplicates`() {
+        val attempts = mutableMapOf<String, Long>()
+        val first = selectPathsToScan(
+            listOf("DCIM/Camera/a.jpg", "dcim/camera/A.JPG", "DCIM/Camera/b.jpg"),
+            attempts,
+            nowMs = 1_000L,
+            cooldownMs = 60_000L,
+        )
+        assertEquals(listOf("DCIM/Camera/a.jpg", "DCIM/Camera/b.jpg"), first)
+
+        // Immediate follow-up sync submits nothing new; cooldown expiry allows retry.
+        assertTrue(
+            selectPathsToScan(first, attempts, nowMs = 60_500L, cooldownMs = 60_000L).isEmpty(),
+        )
+        val afterCooldown = selectPathsToScan(
+            first,
+            attempts,
+            nowMs = 62_000L,
+            cooldownMs = 60_000L,
+        )
+        assertEquals(first, afterCooldown)
+    }
+
+    @Test
+    fun `dirGroupKey normalizes slashes and case`() {
+        assertEquals(dirGroupKey("DCIM/Camera/"), dirGroupKey("dcim/camera"))
     }
 }

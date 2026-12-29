@@ -27,38 +27,93 @@ fun relativeFilePath(relativePath: String, displayName: String): String =
     relativePath.trimEnd('/') + "/" + displayName
 
 /**
+ * Case-insensitive directory grouping key (without trailing slash).
+ * On casefolded FUSE filesystems `/DCIM/Camera` and `/DCIM/camera` are the same
+ * folder (same inode), while MediaStore `RELATIVE_PATH` rows can carry either
+ * casing depending on which app inserted them. Grouping by exact string splits
+ * one real folder into disjoint subsets that each look like thousands of new
+ * files on disk — re-scanning them on every sync forever.
+ */
+fun dirGroupKey(relativePath: String): String = relativePath.trim().trim('/').lowercase()
+
+/** Normalized relative directory for joining file names (trailing slash). */
+private fun dirPrefix(relativePath: String): String =
+    relativePath.trimEnd('/') + "/"
+
+/**
  * Finds unscanned disk files and ghost MediaStore rows only inside directories
  * whose filesystem listing succeeded ([diskImagesByDir]). A directory missing
  * from the map is never treated as empty, so a failed listing can never mass-mark
  * healthy rows as ghosts.
  *
- * A MediaStore row is a ghost only when its file is missing from the listing AND
- * [fileExists] confirms the file is not on disk. Case-only differences count as
- * already indexed so a case-insensitive filesystem never produces duplicates.
+ * Both directory matching and filename matching are case-insensitive: directory
+ * keys that differ only in case are merged into one group, and case-only
+ * filename differences count as already indexed. A MediaStore row is a ghost
+ * only when its file is missing from the merged listing AND [fileExists]
+ * confirms the file is not on disk.
  */
 fun findMediaDrift(
     store: List<StoreMeta>,
     diskImagesByDir: Map<String, Set<String>>,
     fileExists: (relativePathAndName: String) -> Boolean,
 ): MediaDrift {
-    val storeByDir = store.groupBy { it.relativePath }
-    val unscanned = ArrayList<String>()
-    val ghostIds = ArrayList<Long>()
+    val storeByDir = store.groupBy { dirGroupKey(it.relativePath) }
 
-    for ((dir, diskNames) in diskImagesByDir) {
-        val rows = storeByDir[dir].orEmpty()
+    // Merge directory listings that differ only in path casing (e.g. DCIM/Camera
+    // vs DCIM/camera) so the same inode is never compared against half its rows.
+    data class MergedDir(val displayPath: String, val names: LinkedHashSet<String>)
+
+    val mergedDirs = LinkedHashMap<String, MergedDir>()
+    for ((dir, names) in diskImagesByDir) {
+        val key = dirGroupKey(dir)
+        val entry = mergedDirs.getOrPut(key) { MergedDir(dirPrefix(dir), LinkedHashSet()) }
+        entry.names.addAll(names)
+    }
+
+    val unscanned = ArrayList<String>()
+    val ghostIds = LinkedHashSet<Long>()
+
+    for ((key, entry) in mergedDirs) {
+        val rows = storeByDir[key].orEmpty()
         val storeNamesLower = rows.mapTo(HashSet()) { it.displayName.lowercase() }
-        for (name in diskNames.sorted()) {
+        val diskNamesLower = entry.names.mapTo(HashSet()) { it.lowercase() }
+
+        for (name in entry.names.sorted()) {
             if (name.lowercase() !in storeNamesLower) {
-                unscanned.add(relativeFilePath(dir, name))
+                unscanned.add(entry.displayPath + name)
             }
         }
         for (row in rows) {
-            if (row.displayName in diskNames) continue
-            val rel = relativeFilePath(dir, row.displayName)
+            if (row.displayName.lowercase() in diskNamesLower) continue
+            val rel = relativeFilePath(row.relativePath, row.displayName)
             if (!fileExists(rel)) ghostIds.add(row.id)
         }
     }
 
-    return MediaDrift(unscanned = unscanned, ghostIds = ghostIds)
+    return MediaDrift(unscanned = unscanned, ghostIds = ghostIds.toList())
+}
+
+/**
+ * Filters unscanned relative file paths to those not submitted to MediaScanner
+ * within [cooldownMs]. Files that MediaScanner rejects (unsupported format,
+ * hidden ancestor, corrupt header) would otherwise be re-submitted on every
+ * single sync, stalling the syncing flag indefinitely. [lastAttemptMs] keys are
+ * case-insensitive ([dirGroupKey]-style lowercase path). Mutates [lastAttemptMs]
+ * for the returned paths so concurrent or immediate follow-up syncs skip them.
+ */
+fun selectPathsToScan(
+    unscanned: List<String>,
+    lastAttemptMs: MutableMap<String, Long>,
+    nowMs: Long,
+    cooldownMs: Long,
+): List<String> {
+    val selected = ArrayList<String>()
+    for (rel in unscanned.distinctBy { it.lowercase() }) {
+        val key = rel.lowercase()
+        val last = lastAttemptMs[key]
+        if (last != null && nowMs - last < cooldownMs) continue
+        lastAttemptMs[key] = nowMs
+        selected.add(rel)
+    }
+    return selected
 }

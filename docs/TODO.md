@@ -564,6 +564,14 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
   are indexed and appear, and opening the 2nd through newest glasses photos
   shows full-size images instead of failing to load.
 
+## 1.40.2 — B92
+
+- [ ] B92 Verify on-device: pull-to-sync or Sync now finishes within seconds
+  (not minutes), the gallery status strip stops showing "Syncing" once sync
+  completes while OCR/embed jobs continue with their own counters, and a second
+  immediate sync logs `unscanned=0` (or only genuinely new files) in
+  `MediaStoreReconciler` instead of re-scanning ~9,896 files.
+
 ## 1.40.1 — B90
 
 - [ ] B90 Verify on-device: expanding Settings → Advanced shows the Advanced

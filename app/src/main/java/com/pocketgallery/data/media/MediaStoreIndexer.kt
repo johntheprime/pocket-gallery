@@ -119,6 +119,8 @@ class MediaStoreIndexer(
     private val settings: SettingsStore,
 ) {
     private val docWriter = SearchDocWriter(photoDao, searchDao)
+    /** Per-process cooldown of paths already handed to MediaScanner (see B92). */
+    private val lastScanAttemptMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     suspend fun sync(): SyncResult = withContext(Dispatchers.IO) {
         val blocklist = settings.blocklistOnce()
@@ -151,7 +153,11 @@ class MediaStoreIndexer(
 
         val (initialRows, initialComplete) = readStoreRows()
         val removedGhosts = if (initialComplete) {
-            MediaStoreReconciler(context).repairMediaStore(initialRows, hiddenPath)
+            MediaStoreReconciler(context).repairMediaStore(
+                initialRows,
+                hiddenPath,
+                lastScanAttemptMs,
+            )
         } else {
             emptySet()
         }

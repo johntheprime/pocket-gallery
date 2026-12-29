@@ -1,3 +1,48 @@
+## B92 — Sync no longer rescans 9,896 case-alias files forever (1.40.2 / 216)
+
+**Symptom.** The gallery status strip showed `Syncing` indefinitely even when
+no OCR/embed/object items were left, and pull-to-sync or Sync now appeared to
+never finish.
+
+**Root cause.** Confirmed on device logs: every `MediaStoreReconciler` pass
+reported `scanned=9896` (and earlier 10,378) on *every* sync. The 9,896 "new"
+files were already in MediaStore: the phone's FUSE storage is casefolded
+(`/sdcard/DCIM/Camera` and `/sdcard/DCIM/camera` share inode 814), while
+MediaStore rows for that folder carry mixed `relativePath` casings
+(`DCIM/Camera/` vs `DCIM/camera/`). `findMediaDrift` grouped MediaStore rows by
+exact-case `relativePath` string, so each casing group only saw its own subset
+of rows and treated the other group's ~9,891 files as missing from MediaStore.
+Directory candidates were also deduplicated with a case-sensitive `Set`, so the
+same inode was listed twice under two keys. Every sync then submitted 9,896
+paths to `MediaScannerConnection` in 83 sequential batches (up to 30 s timeout
+per chunk), keeping `repo._syncing` / `GalleryViewModel.syncing` true for many
+minutes — and never converging, so the next sync repeated it.
+
+**Fix.**
+- `findMediaDrift` now groups both MediaStore rows and directory listings by
+  case-insensitive `dirGroupKey` (merging listing keys that differ only in
+  case) and matches filenames case-insensitively before checking `fileExists`
+  for ghosts. Duplicate path keys in `unscanned` and duplicate ghost ids are
+  removed.
+- `MediaStoreReconciler` deduplicates candidate directories case-insensitively
+  so the casefolded folder is listed once, not twice per pass.
+- Added a per-process rescan cooldown (`selectPathsToScan`, 15 min, tracked in
+  `MediaStoreIndexer.lastScanAttemptMs`): files that MediaScanner refuses to
+  index (hidden ancestor, unsupported/corrupt format) are never re-submitted on
+  every sync. Tightened chunk timeout to 12 s with a total 45 s scan time budget
+  per sync pass so bulk imports cannot hold the syncing indicator forever;
+  remaining paths resume on a later sync.
+- Added regression tests in `MediaDriftTest` for mixed-case `relativePath`
+  groups, case-alias duplicate listings, real ghost/new file separation, and
+  scan cooldown pruning.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL. On-device sync check recorded after install.
+
+**Commit.** `PENDING`
+
+---
+
 ## B90 — Expanded Advanced settings visibly belong to the Advanced row (1.40.1 / 215)
 
 **Problem.** After B89 grouped Advanced into four labelled cards, the collapsed

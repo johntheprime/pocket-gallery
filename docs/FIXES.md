@@ -104,7 +104,7 @@ no APK build.
 
 **Verified.** Docs/rule text updated consistently; no code change.
 
-**Commit.** `PENDING`
+**Commit.** `bfbf72e`
 
 ---
 

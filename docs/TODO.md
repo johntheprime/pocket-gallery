@@ -557,6 +557,13 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
   re-run-all execution (root revoked for the app; re-run-all resets all photo
   statuses), and non-MIUI device visibility check.
 
+## 1.39.1 — B87
+
+- [ ] B87 Verify on-device: run Sync now after photos in a folder were replaced
+  outside MediaStore; the stale thumbnails disappear, the actual files on disk
+  are indexed and appear, and opening the 2nd through newest glasses photos
+  shows full-size images instead of failing to load.
+
 ## 1.39.0 — F101
 
 - [ ] F101 Verify on-device: opening an individual similar photo shows the

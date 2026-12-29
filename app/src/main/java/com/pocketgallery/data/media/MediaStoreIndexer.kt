@@ -100,8 +100,12 @@ internal fun mergeIndexedPhoto(old: PhotoEntity, fresh: PhotoEntity): PhotoEntit
  * Every sync reconciles light metadata for *all* images instead of trusting
  * `_ID`/`DATE_MODIFIED` checkpoints: gallery renames and moves keep both
  * unchanged, and MediaStore can insert rows whose `DATE_MODIFIED` predates
- * the previous sync. Full rows are fetched only for new or drifted ids; OCR
- * state and original capture dates survive metadata drift.
+ * the previous sync. Before diffing against Room, `MediaStoreReconciler`
+ * checks MediaStore directories against the filesystem so MediaStore ghost
+ * rows (backing file deleted without MediaStore noticing) are pruned and
+ * unscanned files on disk are scanned into MediaStore. Full rows are fetched
+ * only for new or drifted ids; OCR state and original capture dates survive
+ * metadata drift.
  *
  * - Blocklisted folders and `.nomedia` directories are skipped and removed
  *   from the index if photos are moved into them.
@@ -127,20 +131,39 @@ class MediaStoreIndexer(
         }
 
         // --- reconciliation pass: light scan of every image + indexed row --
-        val storeRows = ArrayList<StoreMeta>(2048)
-        var storeComplete = false
-        context.contentResolver.query(
-            store,
-            MediaStoreRow.LIGHT_PROJECTION,
-            sel,
-            selArgs,
-            null,
-        )?.use { c ->
-            storeComplete = true
-            while (c.moveToNext()) {
-                MediaStoreRow.lightFromCursor(c)?.let { storeRows.add(it) }
+        fun readStoreRows(): Pair<ArrayList<StoreMeta>, Boolean> {
+            val rows = ArrayList<StoreMeta>(2048)
+            var complete = false
+            context.contentResolver.query(
+                store,
+                MediaStoreRow.LIGHT_PROJECTION,
+                sel,
+                selArgs,
+                null,
+            )?.use { c ->
+                complete = true
+                while (c.moveToNext()) {
+                    MediaStoreRow.lightFromCursor(c)?.let { rows.add(it) }
+                }
             }
+            return rows to complete
         }
+
+        val (initialRows, initialComplete) = readStoreRows()
+        val removedGhosts = if (initialComplete) {
+            MediaStoreReconciler(context).repairMediaStore(initialRows, hiddenPath)
+        } else {
+            emptySet()
+        }
+        val (refreshedRows, refreshedComplete) = readStoreRows()
+        val storeRows = refreshedRows.filterTo(ArrayList(refreshedRows.size)) {
+            it.id !in removedGhosts
+        }
+        // `refreshedComplete` is true only when MediaStore's query succeeded. If
+        // every image really was removed between the two scans, the refreshed
+        // query still completes with 0 rows, which is a complete scan result.
+        val storeComplete = refreshedComplete &&
+            (refreshedRows.isNotEmpty() || initialRows.size == removedGhosts.size)
         val indexed = buildList {
             var offset = 0
             while (true) {
@@ -165,7 +188,10 @@ class MediaStoreIndexer(
         val plan = planSync(
             store = storeRows,
             indexed = indexed,
-            storeComplete = storeComplete && storeRows.isNotEmpty(),
+            // When every image in MediaStore was a ghost that we just removed,
+            // `storeRows` can be empty for a real, completed scan — still allow
+            // `planSync` to delete the matching indexed ghost rows.
+            storeComplete = storeComplete,
             isHiddenPath = hiddenPath,
         )
 

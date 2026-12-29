@@ -1,3 +1,39 @@
+## B87 — sync repairs stale MediaStore rows and scans unscanned files (1.39.1 / 211)
+
+**Symptom.** After a batch of glasses photos in a folder was replaced/renamed
+outside MediaStore (file-manager or PC copy/move), Sync now still reported no
+changes and the gallery showed the newest photo plus thumbnails from the
+previous batch from position 2 onward that could not be opened in the viewer.
+
+**Root cause.** MediaStore itself was stale: it kept hundreds of image rows
+whose backing files no longer existed on disk (thumbnails still served from
+MediaStore's thumbnail cache, so grid cells looked normal while full-size
+decode failed), and the new files on disk had never been scanned into
+MediaStore. Room matched MediaStore's stale rows exactly, so `planSync` saw
+zero drift and reported "up to date" — B84 reconciled Room against MediaStore,
+but nothing reconciled MediaStore against the filesystem.
+
+**Fix.** Added `MediaStoreReconciler` and pure `findMediaDrift` (`MediaDrift.kt`).
+Before diffing against Room, sync lists MediaStore image directories plus
+immediate subfolders of `DCIM/` and `Pictures/` once (skipping hidden,
+blocklisted and `.nomedia` folders; never walking all of shared storage), and
+only for directories whose listing succeeded: files on disk missing from
+MediaStore are handed to `MediaScannerConnection` (chunked, with a 30 s timeout
+per chunk), and MediaStore rows whose file is confirmed absent on disk are
+deleted from MediaStore via `contentResolver.delete` (and excluded from the
+store snapshot even if a delete fails, so Room's ghost rows cascade-delete via
+`planSync` too). Sync then re-queries MediaStore and runs the unchanged `planSync`
+merge. Failed directory listings are omitted from the check and can never mark
+healthy rows as ghosts. Added `MediaDriftTest` for ghost + replacement overlap,
+partial replacement, stale-listing safety, case-only names, and image filtering.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL. Device verification of sync + opening photos pending below.
+
+**Commit.** `PENDING`
+
+---
+
 ## B86 — similar-result detail drops exit/similarity chrome; exit label renamed (1.38.1 / 209)
 
 **Problem.** In the individual similar-photo viewer, the top bar showed the

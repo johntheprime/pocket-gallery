@@ -11,7 +11,7 @@ compares all photos and picks up new, renamed, moved and deleted ones.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
 SUCCESSFUL (`LocaleParityTest` green).
 
-**Commit.** `PENDING`
+**Commit.** `0a2118c`
 
 ---
 

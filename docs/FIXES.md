@@ -19,9 +19,9 @@ updates and estimation are unit-tested (`TaskProgressTest`).
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
 SUCCESSFUL (447 tests, incl. expanded `TaskProgressTest` cases for the
-recent-photo window and ETA reset). Device install pending.
+recent-photo window and ETA reset). Release installed on a reference Android 13 phone.
 
-**Commit.** `PENDING`
+**Commit.** `d1504b5`
 
 ---
 

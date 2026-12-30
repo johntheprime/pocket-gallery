@@ -1,3 +1,22 @@
+## B96 — Recapture Pgyer screenshots at 4K 2160×4800 (no version bump)
+
+**Problem.** After B95 the Pgyer demo screenshots were 1440×3200, still below
+the desired high-resolution quality for store/promotion display.
+
+**Fix.** Re-ran the emulator at 2160×4800 with 840 dpi (same logical layout)
+and recaptured all 8 screenshots from the `1.41.1` debug build with `zh-CN`
+locale, synthetic demo photos only and a clean demo status bar. Replaced the
+PNGs under `docs/pgyer/screenshots/` and updated the resolution notes in
+`docs/pgyer/README.md` and `docs/pgyer/screenshots/README.md`. Docs-only
+change — no app version bump, no code/APK build.
+
+**Verified.** Docs-only check: all 8 PNGs are 2160×4800, all relative Markdown
+links resolve, no stale 1440×3200/1080×2400 references remain in `docs/pgyer/`.
+
+**Commit.** `PENDING`
+
+---
+
 ## B95 — Recapture Pgyer screenshots at 1440×3200 (no version bump)
 
 **Problem.** The Pgyer demo screenshots added in B94 were 1080×2400, which is

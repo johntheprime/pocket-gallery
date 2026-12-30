@@ -4,7 +4,14 @@ import android.content.Context
 import android.net.Uri
 import ai.onnxruntime.OnnxJavaType
 import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtSession
+import java.nio.FloatBuffer
+import java.nio.LongBuffer
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
+import kotlin.concurrent.write
 import ai.onnxruntime.TensorInfo
 import com.pocketgallery.data.models.ModelArchive
 import java.io.File
@@ -44,7 +51,28 @@ class ClipModelBundle(
  * import time. Only a complete, validated bundle swaps in; a failed import
  * leaves the active model untouched.
  */
+/** Atomically loaded image model bytes paired with the exact version & generation they came from. */
+data class ClipImageSnapshot(
+    val info: ClipModelInfo,
+    val bytes: ByteArray,
+    val generation: Long,
+)
+
+/** Atomically loaded text model + tokenizer paired with the exact version & generation they came from. */
+data class ClipTextSnapshot(
+    val info: ClipModelInfo,
+    val textBytes: ByteArray,
+    val tokenizerJson: String,
+    val generation: Long,
+)
+
 object ClipModelStore {
+    private val storeLock = ReentrantReadWriteLock()
+    private val generationCounter = AtomicLong(0L)
+
+    /** Monotonic generation incremented under the write lock on every model import/reset. */
+    fun currentGeneration(): Long = generationCounter.get()
+
 
     const val CUSTOM_DIR = "clip_model"
     const val IMAGE_FILE = "image.onnx"
@@ -65,8 +93,11 @@ object ClipModelStore {
     private const val MAX_TOKENIZER_BYTES = 16L * 1024 * 1024
 
     /** Active model, or null when even the bundled assets are missing. */
-    fun activeInfo(context: Context): ClipModelInfo? {
-        val appContext = context.applicationContext
+    fun activeInfo(context: Context): ClipModelInfo? = storeLock.read {
+        activeInfoLocked(context.applicationContext)
+    }
+
+    private fun activeInfoLocked(appContext: Context): ClipModelInfo? {
         customInfo(appContext)?.let { return it }
         val imageAsset = OnnxEmbeddingEngine.IMAGE_MODEL_CANDIDATES.firstOrNull {
             ModelArchive.assetLength(appContext, it) > 0
@@ -86,8 +117,41 @@ object ClipModelStore {
         )
     }
 
-    fun loadBundle(context: Context): ClipModelBundle? {
-        val info = activeInfo(context) ?: return null
+    fun loadImageSnapshot(context: Context): ClipImageSnapshot? = storeLock.read {
+        val appContext = context.applicationContext
+        val info = activeInfoLocked(appContext) ?: return@read null
+        val gen = generationCounter.get()
+        val bytes = if (info.custom) {
+            File(customDir(appContext), IMAGE_FILE).readBytes()
+        } else {
+            val asset = OnnxEmbeddingEngine.IMAGE_MODEL_CANDIDATES.firstOrNull {
+                ModelArchive.assetLength(appContext, it) > 0
+            } ?: return@read null
+            appContext.assets.open(asset).use { it.readBytes() }
+        }
+        ClipImageSnapshot(info = info, bytes = bytes, generation = gen)
+    }
+
+    fun loadTextSnapshot(context: Context): ClipTextSnapshot? = storeLock.read {
+        val appContext = context.applicationContext
+        val info = activeInfoLocked(appContext) ?: return@read null
+        val gen = generationCounter.get()
+        val textBytes: ByteArray
+        val tokenizerJson: String
+        if (info.custom) {
+            val dir = customDir(appContext)
+            textBytes = File(dir, TEXT_FILE).readBytes()
+            tokenizerJson = File(dir, TOKENIZER_FILE).readText()
+        } else {
+            textBytes = appContext.assets.open(OnnxEmbeddingEngine.TEXT_MODEL).use { it.readBytes() }
+            tokenizerJson = appContext.assets.open(OnnxEmbeddingEngine.TOKENIZER)
+                .bufferedReader().use { it.readText() }
+        }
+        ClipTextSnapshot(info = info, textBytes = textBytes, tokenizerJson = tokenizerJson, generation = gen)
+    }
+
+    fun loadBundle(context: Context): ClipModelBundle? = storeLock.read {
+        val info = activeInfoLocked(context.applicationContext) ?: return@read null
         val appContext = context.applicationContext
         return if (info.custom) {
             val dir = customDir(appContext)
@@ -137,12 +201,12 @@ object ClipModelStore {
             val textFile = files.getValue(TEXT_FILE)
             val tokenizerFile = files.getValue(TOKENIZER_FILE)
             val tokenizerJson = tokenizerFile.readText()
-            try {
+            val sampleTokens = try {
                 ClipTokenizer.fromJson(tokenizerJson).encode("a photo")
             } catch (e: Exception) {
                 throw IOException("invalid tokenizer.json: ${e.message ?: e.javaClass.simpleName}", e)
             }
-            val dim = validateModels(imageFile, textFile)
+            val dim = validateModels(imageFile, textFile, sampleTokens)
             val version = "mobileclip-custom-" + ModelArchive.digest(listOf(imageFile, textFile, tokenizerFile))
             val staging = File(appContext.filesDir, "$CUSTOM_DIR.staging")
             ModelArchive.deleteRecursively(staging)
@@ -155,11 +219,14 @@ object ClipModelStore {
                 File(staging, VERSION_FILE).writeText(version)
                 File(staging, DIM_FILE).writeText(dim.toString())
                 File(staging, INPUT_FILE).writeText(BUNDLED_INPUT.toString())
-                ModelArchive.swapDirectory(
-                    staging = staging,
-                    target = customDir(appContext),
-                    backup = File(appContext.filesDir, "$CUSTOM_DIR.old"),
-                )
+                storeLock.write {
+                    ModelArchive.swapDirectory(
+                        staging = staging,
+                        target = customDir(appContext),
+                        backup = File(appContext.filesDir, "$CUSTOM_DIR.old"),
+                    )
+                    generationCounter.incrementAndGet()
+                }
             } finally {
                 ModelArchive.deleteRecursively(staging)
             }
@@ -169,37 +236,21 @@ object ClipModelStore {
         }
     }
 
-    fun loadImageBytes(context: Context): ByteArray? {
-        val appContext = context.applicationContext
-        val info = activeInfo(appContext) ?: return null
-        if (info.custom) return File(customDir(appContext), IMAGE_FILE).readBytes()
-        val asset = OnnxEmbeddingEngine.IMAGE_MODEL_CANDIDATES.firstOrNull {
-            ModelArchive.assetLength(appContext, it) > 0
-        } ?: return null
-        return appContext.assets.open(asset).use { it.readBytes() }
-    }
+    fun loadImageBytes(context: Context): ByteArray? = loadImageSnapshot(context)?.bytes
 
-    fun loadTextBytes(context: Context): ByteArray? {
-        val appContext = context.applicationContext
-        val info = activeInfo(appContext) ?: return null
-        if (info.custom) return File(customDir(appContext), TEXT_FILE).readBytes()
-        return appContext.assets.open(OnnxEmbeddingEngine.TEXT_MODEL).use { it.readBytes() }
-    }
+    fun loadTextBytes(context: Context): ByteArray? = loadTextSnapshot(context)?.textBytes
 
-    fun loadTokenizerJson(context: Context): String? {
-        val appContext = context.applicationContext
-        val info = activeInfo(appContext) ?: return null
-        if (info.custom) return File(customDir(appContext), TOKENIZER_FILE).readText()
-        return appContext.assets.open(OnnxEmbeddingEngine.TOKENIZER)
-            .bufferedReader().use { it.readText() }
-    }
+    fun loadTokenizerJson(context: Context): String? = loadTextSnapshot(context)?.tokenizerJson
 
     /** Remove the custom bundle so the bundled MobileCLIP-S0 model is used again. */
     fun reset(context: Context) {
         val appContext = context.applicationContext
-        ModelArchive.deleteRecursively(customDir(appContext))
-        ModelArchive.deleteRecursively(File(appContext.filesDir, "$CUSTOM_DIR.staging"))
-        ModelArchive.deleteRecursively(File(appContext.filesDir, "$CUSTOM_DIR.old"))
+        storeLock.write {
+            ModelArchive.deleteRecursively(customDir(appContext))
+            ModelArchive.deleteRecursively(File(appContext.filesDir, "$CUSTOM_DIR.staging"))
+            ModelArchive.deleteRecursively(File(appContext.filesDir, "$CUSTOM_DIR.old"))
+            generationCounter.incrementAndGet()
+        }
     }
 
     private fun customInfo(context: Context): ClipModelInfo? {
@@ -232,7 +283,7 @@ object ClipModelStore {
     private fun customDir(context: Context): File = File(context.filesDir, CUSTOM_DIR)
 
     /** Creates sessions once to verify the ONNX graph contract; returns the joint dimension. */
-    private fun validateModels(imageFile: File, textFile: File): Int {
+    private fun validateModels(imageFile: File, textFile: File, sampleTokens: LongArray): Int {
         val env = OrtEnvironment.getEnvironment()
         val options = OrtSession.SessionOptions().apply {
             setIntraOpNumThreads(1)
@@ -244,6 +295,12 @@ object ClipModelStore {
         try {
             imageSession = env.createSession(imageFile.absolutePath, options)
             textSession = env.createSession(textFile.absolutePath, options)
+            if (imageSession.inputInfo.size != 1) {
+                throw IOException("image model must accept exactly 1 input (got ${imageSession.inputInfo.size})")
+            }
+            if (textSession.inputInfo.size != 1) {
+                throw IOException("text model must accept exactly 1 input (got ${textSession.inputInfo.size})")
+            }
             val imageInput = imageSession.inputInfo.values.firstOrNull()?.info as? TensorInfo
                 ?: throw IOException("image model has no tensor input")
             if (imageInput.type != OnnxJavaType.FLOAT) {
@@ -289,6 +346,34 @@ object ClipModelStore {
             if (imageDim !in MIN_DIM..MAX_DIM) {
                 throw IOException("embedding dimension $imageDim is outside $MIN_DIM..$MAX_DIM")
             }
+            // Execute real smoke probes to reject graphs needing extra inputs or failing at runtime.
+            val imgInputName = imageSession.inputNames.first()
+            val probeImg = FloatArray(3 * BUNDLED_INPUT * BUNDLED_INPUT) { 0.5f }
+            OnnxTensor.createTensor(
+                env,
+                FloatBuffer.wrap(probeImg),
+                longArrayOf(1L, 3L, BUNDLED_INPUT.toLong(), BUNDLED_INPUT.toLong()),
+            ).use { tensor ->
+                imageSession.run(mapOf(imgInputName to tensor)).use { result ->
+                    val out = extractProbeVector(result, "image model")
+                    if (out.size != imageDim || !out.all { it.isFinite() }) {
+                        throw IOException("image model probe returned invalid output (len=${out.size})")
+                    }
+                }
+            }
+            val txtInputName = textSession.inputNames.first()
+            OnnxTensor.createTensor(
+                env,
+                LongBuffer.wrap(sampleTokens),
+                longArrayOf(1L, sampleTokens.size.toLong()),
+            ).use { tensor ->
+                textSession.run(mapOf(txtInputName to tensor)).use { result ->
+                    val out = extractProbeVector(result, "text model")
+                    if (out.size != textDim || !out.all { it.isFinite() }) {
+                        throw IOException("text model probe returned invalid output (len=${out.size})")
+                    }
+                }
+            }
             return imageDim
         } catch (e: IOException) {
             throw e
@@ -310,6 +395,16 @@ object ClipModelStore {
         val last = output.shape.lastOrNull() ?: -1L
         if (last <= 0L) throw IOException("$name output dimension must be static")
         return last.toInt()
+    }
+
+    private fun extractProbeVector(result: OrtSession.Result, name: String): FloatArray {
+        val raw = result[0].value
+        return when (raw) {
+            is Array<*> -> (raw.firstOrNull() as? FloatArray)
+                ?: throw IOException("$name probe returned unexpected 2D output")
+            is FloatArray -> raw
+            else -> throw IOException("$name probe returned unsupported output type")
+        }
     }
 
     private const val MIN_DIM = 64

@@ -36,6 +36,8 @@ class OnnxEmbeddingEngine(
 
     override val shapeFeatureVersion: String get() = ShapeDescriptor.FEATURE_VERSION
 
+    override val currentGeneration: Long get() = ClipModelStore.currentGeneration()
+
     override val modelVersion: String get() = activeInfo()?.version ?: MODEL_VERSION
 
     /**
@@ -70,6 +72,8 @@ class OnnxEmbeddingEngine(
     private val sessionLock = Any()
     @Volatile
     private var loadedVersion: String? = null
+    @Volatile
+    private var loadedGeneration: Long = -1L
     @Volatile
     private var imageSession: OrtSession? = null
     @Volatile
@@ -118,10 +122,13 @@ class OnnxEmbeddingEngine(
      * with the exact immutable version of the ORT session that produced it.
      * Caller holds [sessionLock].
      */
+    /**
+     * Drains in-flight runs whenever the store generation changes or close is
+     * pending. Caller holds [sessionLock].
+     */
     @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
-    private fun acquireVersionedSessionLocked(): Pair<ClipModelInfo, String> {
-        var info = activeInfo() ?: error("No image embedding model asset found")
-        while (activeRuns > 0 && (pendingClose || (loadedVersion != null && loadedVersion != info.version))) {
+    private fun drainIfGenerationChangedLocked() {
+        while (activeRuns > 0 && (pendingClose || (loadedGeneration >= 0L && loadedGeneration != ClipModelStore.currentGeneration()))) {
             pendingClose = true
             try {
                 (sessionLock as java.lang.Object).wait(250L)
@@ -129,14 +136,11 @@ class OnnxEmbeddingEngine(
                 Thread.currentThread().interrupt()
                 throw IllegalStateException("Interrupted while waiting for model session swap")
             }
-            info = activeInfo() ?: error("No image embedding model asset found")
         }
-        if (pendingClose || (loadedVersion != null && loadedVersion != info.version)) {
+        if (pendingClose || (loadedGeneration >= 0L && loadedGeneration != ClipModelStore.currentGeneration())) {
             closeLocked()
             pendingClose = false
         }
-        loadedVersion = info.version
-        return info to info.version
     }
 
     @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
@@ -151,24 +155,33 @@ class OnnxEmbeddingEngine(
         }
     }
 
-    private fun <T> withImageSession(block: (OrtEnvironment, OrtSession, String) -> T): T {
+    private fun <T> withImageSession(block: (OrtEnvironment, OrtSession, String, Long) -> T): T {
         val e: OrtEnvironment
         val session: OrtSession
         val version: String
+        val generation: Long
         synchronized(sessionLock) {
-            val (info, boundVersion) = acquireVersionedSessionLocked()
+            drainIfGenerationChangedLocked()
             e = env ?: error("ONNX Runtime unavailable")
-            session = imageSession ?: run {
-                val bytes = ClipModelStore.loadImageBytes(appContext)
+            if (imageSession == null) {
+                // Atomic snapshot under ClipModelStore readLock guarantees bytes and version/generation match.
+                val snap = ClipModelStore.loadImageSnapshot(appContext)
                     ?: error("No image embedding model asset found")
-                Log.d(TAG, "loading image model version=${info.version}")
-                createSession(e, bytes).also { imageSession = it }
+                if (loadedGeneration >= 0L && loadedGeneration != snap.generation) {
+                    closeLocked()
+                }
+                Log.d(TAG, "loading image model version=${snap.info.version} gen=${snap.generation}")
+                imageSession = createSession(e, snap.bytes)
+                loadedVersion = snap.info.version
+                loadedGeneration = snap.generation
             }
-            version = boundVersion
+            session = imageSession!!
+            version = loadedVersion!!
+            generation = loadedGeneration
             activeRuns++
         }
         try {
-            return block(e, session, version)
+            return block(e, session, version, generation)
         } finally {
             synchronized(sessionLock) {
                 releaseRunLocked()
@@ -176,29 +189,34 @@ class OnnxEmbeddingEngine(
         }
     }
 
-    private fun <T> withTextSession(block: (OrtEnvironment, OrtSession, ClipTokenizer, String) -> T): T {
+    private fun <T> withTextSession(block: (OrtEnvironment, OrtSession, ClipTokenizer, String, Long) -> T): T {
         val e: OrtEnvironment
         val session: OrtSession
         val tok: ClipTokenizer
         val version: String
+        val generation: Long
         synchronized(sessionLock) {
-            val (_, boundVersion) = acquireVersionedSessionLocked()
+            drainIfGenerationChangedLocked()
             e = env ?: error("ONNX Runtime unavailable")
-            session = textSession ?: run {
-                val bytes = ClipModelStore.loadTextBytes(appContext)
+            if (textSession == null || tokenizer == null) {
+                val snap = ClipModelStore.loadTextSnapshot(appContext)
                     ?: error("No text embedding model asset found")
-                createSession(e, bytes).also { textSession = it }
+                if (loadedGeneration >= 0L && loadedGeneration != snap.generation) {
+                    closeLocked()
+                }
+                textSession = createSession(e, snap.textBytes)
+                tokenizer = ClipTokenizer.fromJson(snap.tokenizerJson)
+                loadedVersion = snap.info.version
+                loadedGeneration = snap.generation
             }
-            tok = tokenizer ?: run {
-                val json = ClipModelStore.loadTokenizerJson(appContext)
-                    ?: error("No tokenizer asset found")
-                ClipTokenizer.fromJson(json).also { tokenizer = it }
-            }
-            version = boundVersion
+            session = textSession!!
+            tok = tokenizer!!
+            version = loadedVersion!!
+            generation = loadedGeneration
             activeRuns++
         }
         try {
-            return block(e, session, tok, version)
+            return block(e, session, tok, version, generation)
         } finally {
             synchronized(sessionLock) {
                 releaseRunLocked()
@@ -238,7 +256,7 @@ class OnnxEmbeddingEngine(
     }
 
     private fun runImageOnce(rgbNchw: FloatArray, size: Int): EmbeddingResult =
-        withImageSession { e, session, version ->
+        withImageSession { e, session, version, generation ->
             val inputName = session.inputNames.first()
             val shape = longArrayOf(1, 3, size.toLong(), size.toLong())
             OnnxTensor.createTensor(e, FloatBuffer.wrap(rgbNchw), shape).use { tensor ->
@@ -253,13 +271,14 @@ class OnnxEmbeddingEngine(
                         VectorMath.normalize(vector),
                         vector.size,
                         version,
+                        generation,
                     )
                 }
             }
         }
 
     override suspend fun embedText(text: String): EmbeddingResult = withContext(Dispatchers.Default) {
-        withTextSession { e, session, tok, version ->
+        withTextSession { e, session, tok, version, generation ->
             val ids = tok.encode(text)
             val inputName = session.inputNames.first()
             val shape = longArrayOf(1, ids.size.toLong())
@@ -273,6 +292,7 @@ class OnnxEmbeddingEngine(
                         VectorMath.normalize(vector),
                         vector.size,
                         version,
+                        generation,
                     )
                 }
             }
@@ -485,6 +505,7 @@ class OnnxEmbeddingEngine(
         textSession = null
         tokenizer = null
         loadedVersion = null
+        loadedGeneration = -1L
     }
 
     companion object {

@@ -93,20 +93,34 @@ def has_table(con: sqlite3.Connection, table_name: str) -> bool:
     return row is not None
 
 
+def has_columns(con: sqlite3.Connection, table_name: str, cols: Tuple[str, ...]) -> bool:
+    if not has_table(con, table_name):
+        return False
+    existing = {r[1] for r in con.execute(f"PRAGMA table_info({table_name})")}
+    return all(c in existing for c in cols)
+
+
 def load_embeddings(
     con: sqlite3.Connection,
     model_version: str,
     sample: int,
     seed: int,
 ) -> Tuple[list[int], np.ndarray, int]:
+    fresh_emb = has_columns(con, "photo_embeddings", ("sourceModifiedMs", "sourceSizeBytes")) and has_columns(con, "photos", ("dateModifiedMs", "sizeBytes"))
+    fresh_clause = (
+        "AND (e.sourceModifiedMs > 0 OR e.sourceSizeBytes > 0) "
+        "AND e.sourceModifiedMs = p.dateModifiedMs AND e.sourceSizeBytes = p.sizeBytes"
+        if fresh_emb else ""
+    )
     rows = con.execute(
-        """
+        f"""
         SELECT e.photoId, e.vector, e.dim
         FROM photo_embeddings e
         INNER JOIN photos p ON p.id = e.photoId
         WHERE e.modelVersion = ?
           AND p.backupOfPhotoId IS NULL
           AND p.isVideo = 0
+          {fresh_clause}
         ORDER BY e.photoId
         """,
         (model_version,),
@@ -153,14 +167,32 @@ def load_shapes_for_ids(
     for start in range(0, len(photo_ids), chunk_size):
         chunk = photo_ids[start : start + chunk_size]
         placeholders = ",".join("?" for _ in chunk)
-        rows = con.execute(
-            f"""
-            SELECT photoId, vector, dim, foregroundConfidence
-            FROM photo_shape_features
-            WHERE featureVersion = ? AND photoId IN ({placeholders})
-            """,
-            [shape_version, *chunk],
-        ).fetchall()
+        fresh_sh = has_columns(con, "photo_shape_features", ("sourceModifiedMs", "sourceSizeBytes")) and has_columns(con, "photos", ("dateModifiedMs", "sizeBytes"))
+        if fresh_sh:
+            rows = con.execute(
+                f"""
+                SELECT s.photoId, s.vector, s.dim, s.foregroundConfidence
+                FROM photo_shape_features s
+                INNER JOIN photos p ON p.id = s.photoId
+                WHERE s.featureVersion = ?
+                  AND s.photoId IN ({placeholders})
+                  AND p.backupOfPhotoId IS NULL
+                  AND p.isVideo = 0
+                  AND (s.sourceModifiedMs > 0 OR s.sourceSizeBytes > 0)
+                  AND s.sourceModifiedMs = p.dateModifiedMs
+                  AND s.sourceSizeBytes = p.sizeBytes
+                """,
+                [shape_version, *chunk],
+            ).fetchall()
+        else:
+            rows = con.execute(
+                f"""
+                SELECT photoId, vector, dim, foregroundConfidence
+                FROM photo_shape_features
+                WHERE featureVersion = ? AND photoId IN ({placeholders})
+                """,
+                [shape_version, *chunk],
+            ).fetchall()
         for pid, blob, dim, fg in rows:
             vec = decode_f16_unit(blob, expected_dim=int(dim) if dim and dim > 0 else None)
             if vec is None:
@@ -236,10 +268,24 @@ def report_distribution(
 
 
 def pair_clip_vector(con: sqlite3.Connection, model_version: str, photo_id: int) -> Optional[np.ndarray]:
-    row = con.execute(
-        "SELECT vector, dim FROM photo_embeddings WHERE photoId = ? AND modelVersion = ?",
-        (photo_id, model_version),
-    ).fetchone()
+    if has_columns(con, "photo_embeddings", ("sourceModifiedMs", "sourceSizeBytes")) and has_columns(con, "photos", ("dateModifiedMs", "sizeBytes")):
+        row = con.execute(
+            """
+            SELECT e.vector, e.dim
+            FROM photo_embeddings e
+            INNER JOIN photos p ON p.id = e.photoId
+            WHERE e.photoId = ? AND e.modelVersion = ?
+              AND (e.sourceModifiedMs > 0 OR e.sourceSizeBytes > 0)
+              AND e.sourceModifiedMs = p.dateModifiedMs
+              AND e.sourceSizeBytes = p.sizeBytes
+            """,
+            (photo_id, model_version),
+        ).fetchone()
+    else:
+        row = con.execute(
+            "SELECT vector, dim FROM photo_embeddings WHERE photoId = ? AND modelVersion = ?",
+            (photo_id, model_version),
+        ).fetchone()
     if row is None:
         return None
     return decode_f16_unit(row[0], expected_dim=int(row[1]) if row[1] and row[1] > 0 else None)
@@ -252,10 +298,24 @@ def pair_shape_entry(
 ) -> Optional[Tuple[np.ndarray, float]]:
     if not has_table(con, "photo_shape_features"):
         return None
-    row = con.execute(
-        "SELECT vector, dim, foregroundConfidence FROM photo_shape_features WHERE photoId = ? AND featureVersion = ?",
-        (photo_id, shape_version),
-    ).fetchone()
+    if has_columns(con, "photo_shape_features", ("sourceModifiedMs", "sourceSizeBytes")) and has_columns(con, "photos", ("dateModifiedMs", "sizeBytes")):
+        row = con.execute(
+            """
+            SELECT s.vector, s.dim, s.foregroundConfidence
+            FROM photo_shape_features s
+            INNER JOIN photos p ON p.id = s.photoId
+            WHERE s.photoId = ? AND s.featureVersion = ?
+              AND (s.sourceModifiedMs > 0 OR s.sourceSizeBytes > 0)
+              AND s.sourceModifiedMs = p.dateModifiedMs
+              AND s.sourceSizeBytes = p.sizeBytes
+            """,
+            (photo_id, shape_version),
+        ).fetchone()
+    else:
+        row = con.execute(
+            "SELECT vector, dim, foregroundConfidence FROM photo_shape_features WHERE photoId = ? AND featureVersion = ?",
+            (photo_id, shape_version),
+        ).fetchone()
     if row is None:
         return None
     vec = decode_f16_unit(row[0], expected_dim=int(row[1]) if row[1] and row[1] > 0 else None)

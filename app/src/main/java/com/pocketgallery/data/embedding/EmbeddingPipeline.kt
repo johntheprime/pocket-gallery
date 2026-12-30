@@ -49,7 +49,7 @@ class EmbeddingPipeline(
         get() = EmbeddingFingerprint.indexLabel(engine.modelVersion, engine.fingerprint)
 
     suspend fun pendingCount(): Int =
-        embeddingDao.pendingCount(modelVersion, EmbeddingRetry.MAX_ATTEMPTS)
+        embeddingDao.pendingCount(modelVersion, EmbeddingRetry.MAX_ATTEMPTS, engine.shapeFeatureVersion)
 
     fun isAvailable(): Boolean = engine.isAvailable()
 
@@ -185,6 +185,7 @@ class EmbeddingPipeline(
                 maxAttempts = EmbeddingRetry.MAX_ATTEMPTS,
                 limit = PagedIds.PAGE_SIZE,
                 beforeId = beforeId,
+                shapeVersion = engine.shapeFeatureVersion,
             )
             ids.addAll(page)
             if (page.size < PagedIds.PAGE_SIZE) break
@@ -220,8 +221,8 @@ class EmbeddingPipeline(
             if (photo.isVideo || photo.backupOfPhotoId != null) return@withContext false
             val output = session.embedImageWithShape(context, uri(photo.id))
             val result = output.embedding
-            // Drop stale results produced by a model that was replaced mid-run.
-            if (result.modelVersion != engine.modelVersion) {
+            // Drop stale results produced by a model generation replaced mid-run.
+            if (result.modelGeneration != engine.currentGeneration || result.modelVersion != engine.modelVersion) {
                 return@withContext false
             }
             if (!VectorMath.isUsableImageEmbedding(result.vector)) {
@@ -254,6 +255,11 @@ class EmbeddingPipeline(
                 ),
                 shape = shapeEntity,
             )
+            // Post-write generation re-check guarantees linearizability if a swap raced during Room IO.
+            if (result.modelGeneration != engine.currentGeneration || result.modelVersion != engine.modelVersion) {
+                runCatching { embeddingDao.deleteByPhotos(listOf(photoId)) }
+                return@withContext false
+            }
             true
         }
 

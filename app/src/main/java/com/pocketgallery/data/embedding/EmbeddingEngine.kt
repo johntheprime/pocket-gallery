@@ -8,6 +8,7 @@ data class EmbeddingResult(
     val vector: FloatArray,
     val dim: Int,
     val modelVersion: String,
+    val modelGeneration: Long = 0L,
 )
 
 /** Combined single-decode indexing output: global CLIP vector plus optional shape sidecar. */
@@ -32,6 +33,9 @@ interface EmbeddingEngine {
 
     /** Sidecar shape descriptor version emitted by [embedImageWithShape], or null if unsupported. */
     val shapeFeatureVersion: String? get() = null
+
+    /** Monotonic generation counter incremented atomically whenever model files are swapped or reset. */
+    val currentGeneration: Long get() = 0L
 
     /** True when [embedImage] / [embedImagePreprocessed] may run concurrently on one instance. */
     val supportsConcurrentRuns: Boolean get() = false

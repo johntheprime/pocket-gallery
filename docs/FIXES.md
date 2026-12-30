@@ -16,7 +16,7 @@ change — no app version bump, no code/APK build.
 **Verified.** Docs-only check: all relative Markdown links and 8 image
 references resolve; article is ~4,300 characters.
 
-**Commit.** `PENDING`
+**Commit.** `32d34ec` (revised in `4d8b7d7`)
 
 ---
 

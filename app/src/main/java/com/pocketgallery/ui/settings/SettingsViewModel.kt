@@ -390,9 +390,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 EmbeddingIndexWorker.cancel(appContext)
                 val info = withContext(Dispatchers.IO) {
-                    ClipModelStore.importZip(appContext, uri)
+                    val imported = ClipModelStore.importZip(appContext, uri)
+                    Container.embeddingEngine.close()
+                    imported
                 }
-                Container.embeddingEngine.close()
                 clipModelInfoState.value = info
                 EmbeddingIndexWorker.enqueueReplace(appContext)
                 notify(R.string.settings_clip_model_import_done, listOf(info.label))
@@ -414,8 +415,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun resetClipModel() {
         viewModelScope.launch {
             EmbeddingIndexWorker.cancel(appContext)
-            withContext(Dispatchers.IO) { ClipModelStore.reset(appContext) }
-            Container.embeddingEngine.close()
+            withContext(Dispatchers.IO) {
+                ClipModelStore.reset(appContext)
+                Container.embeddingEngine.close()
+            }
             clipModelInfoState.value = withContext(Dispatchers.IO) {
                 runCatching { ClipModelStore.activeInfo(appContext) }.getOrNull()
             }
@@ -562,9 +565,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 ClipModelStore.reset(appContext)
                 YoloModelStore.reset(appContext)
                 Container.objectPipeline.clearIndex()
+                Container.embeddingEngine.close()
+                Container.yoloDetector.close()
             }
-            Container.embeddingEngine.close()
-            Container.yoloDetector.close()
             modelInfoState.value = withContext(Dispatchers.IO) {
                 runCatching { PaddleModelStore.activeInfo(appContext) }.getOrNull()
             }

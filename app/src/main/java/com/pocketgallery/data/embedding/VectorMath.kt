@@ -146,7 +146,15 @@ object VectorMath {
             "ids/vectors size mismatch: ${ids.size} vs ${vectors.size}"
         }
         if (k <= 0 || ids.isEmpty()) return emptyList()
-        // Small k (default use is ~20-50) — keep a simple bounded list.
+        if (k > 64) {
+            val collector = TopKCollector(minOf(k, ids.size))
+            for (i in ids.indices) {
+                val score = dot(query, vectors[i])
+                if (!score.isFinite() || score < minScore) continue
+                collector.offer(ids[i], score)
+            }
+            return collector.toSortedList()
+        }
         val best = ArrayList<ScoredId>(minOf(k, ids.size))
         for (i in ids.indices) {
             val score = dot(query, vectors[i])
@@ -254,6 +262,89 @@ object VectorMath {
     private fun compareScores(a: ScoredId, b: ScoredId): Int {
         val byScore = b.score.compareTo(a.score)
         return if (byScore != 0) byScore else a.id.compareTo(b.id)
+    }
+
+
+    /**
+     * Bounded streaming top-K collector backed by a min-heap (O(N log K) time,
+     * O(K) memory). Eliminates full-library FloatArray retention and O(N^2)
+     * insertion when K is large. Tie-breaks match [topK]: score desc, id asc.
+     */
+    class TopKCollector(private val k: Int) {
+        private val heap = java.util.PriorityQueue<ScoredId>(
+            k.coerceIn(1, 4096),
+            Comparator { a, b ->
+                // Worst item at heap root: lower score first, larger id first.
+                val byScore = a.score.compareTo(b.score)
+                if (byScore != 0) byScore else b.id.compareTo(a.id)
+            },
+        )
+
+        fun offer(id: Long, score: Float) {
+            if (k <= 0 || !score.isFinite()) return
+            if (heap.size < k) {
+                heap.add(ScoredId(id, score))
+                return
+            }
+            val worst = heap.peek() ?: return
+            val better = score > worst.score || (score == worst.score && id < worst.id)
+            if (better) {
+                heap.poll()
+                heap.add(ScoredId(id, score))
+            }
+        }
+
+        fun toSortedList(): List<ScoredId> =
+            heap.sortedWith { a, b ->
+                val byScore = b.score.compareTo(a.score)
+                if (byScore != 0) byScore else a.id.compareTo(b.id)
+            }
+    }
+
+    /**
+     * Safe float16 decode that never throws on malformed, truncated, or
+     * dimension-mismatched rows. Returns null when the blob cannot produce a
+     * valid finite vector of length [expectedDim].
+     */
+    /**
+     * Zero-allocation float16 decode + optional usability check + in-place L2
+     * normalization into caller-owned [dest]. Eliminates per-row `FloatArray`
+     * churn when streaming tens of thousands of embeddings.
+     */
+    fun decodeNormalizedInto(
+        bytes: ByteArray,
+        dest: FloatArray,
+        requireUsable: Boolean = true,
+    ): Boolean {
+        if (dest.isEmpty() || bytes.size != dest.size * 2) return false
+        var sumSq = 0.0
+        for (i in dest.indices) {
+            val lo = bytes[i * 2].toInt() and 0xFF
+            val hi = bytes[i * 2 + 1].toInt() and 0xFF
+            val v = float16BitsToFloat((hi shl 8) or lo)
+            if (!v.isFinite()) return false
+            dest[i] = v
+            sumSq += v.toDouble() * v.toDouble()
+        }
+        if (sumSq <= 1e-12) return false
+        if (requireUsable && !isUsableImageEmbedding(dest)) return false
+        val inv = (1.0 / sqrt(sumSq)).toFloat()
+        if (!inv.isFinite()) return false
+        for (i in dest.indices) dest[i] *= inv
+        return true
+    }
+
+    fun decodeFloat16OrNull(bytes: ByteArray, expectedDim: Int): FloatArray? {
+        if (expectedDim <= 0 || bytes.size != expectedDim * 2) return null
+        val out = FloatArray(expectedDim)
+        for (i in 0 until expectedDim) {
+            val lo = bytes[i * 2].toInt() and 0xFF
+            val hi = bytes[i * 2 + 1].toInt() and 0xFF
+            val v = float16BitsToFloat((hi shl 8) or lo)
+            if (!v.isFinite()) return null
+            out[i] = v
+        }
+        return out
     }
 
     /**

@@ -564,6 +564,17 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
   are indexed and appear, and opening the 2nd through newest glasses photos
   shows full-size images instead of failing to load.
 
+## 1.42.0 — F104
+
+- [ ] F104 Verify on-device: upgrade directly from `1.41.1` (Room v12 → v13)
+  without crash; confirm `EmbeddingFingerprint` triggers automatic clean
+  rebuild to `mobileclip-s0-136-v8` + `canonical-hog-v1`; test Find similar on
+  real glasses photos (same frame shape + different texture/color ranks above
+  different frame shape + same texture/color); confirm landscapes, bursts,
+  screenshots, and text-to-image semantic search (`glasses` / `眼镜`) show no
+  regression; measure real ARM64 Android 13 28k-photo index throughput, query
+  latency, and peak RAM (`device speed gate not run` during CI build).
+
 ## 1.41.0 — F103
 
 - [ ] F103 Verify on-device: in Compare mode on a similar result, swiping left

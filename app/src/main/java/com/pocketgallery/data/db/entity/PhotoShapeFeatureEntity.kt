@@ -1,0 +1,38 @@
+package com.pocketgallery.data.db.entity
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/**
+ * Offline fine-grained canonical shape sidecar per photo (`canonical-hog-v1`).
+ *
+ * Kept separate from [PhotoEmbeddingEntity] so text-to-image semantic search
+ * continues operating on the unmodified 512d MobileCLIP joint embedding space.
+ * Vectors are L2-normalized at index time and stored as little-endian float16
+ * (128 dims = 256 bytes/photo).
+ */
+@Entity(
+    tableName = "photo_shape_features",
+    indices = [Index(value = ["featureVersion", "photoId"])],
+    foreignKeys = [
+        ForeignKey(
+            entity = PhotoEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["photoId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class PhotoShapeFeatureEntity(
+    @PrimaryKey val photoId: Long,
+    val vector: ByteArray,
+    val dim: Int,
+    val featureVersion: String,
+    val foregroundConfidence: Float,
+    @ColumnInfo(defaultValue = "0") val sourceModifiedMs: Long = 0L,
+    @ColumnInfo(defaultValue = "0") val sourceSizeBytes: Long = 0L,
+    val indexedAtMs: Long,
+)

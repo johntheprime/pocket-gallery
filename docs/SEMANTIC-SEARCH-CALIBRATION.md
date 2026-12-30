@@ -1,7 +1,11 @@
 # Semantic search — calibration & evaluation
 
-**Status:** living procedure. Baselines measured 2026-12-11 on a reference
-Android 13 device with `mobileclip-s0-256-v6`.
+**Status:** living procedure. Shipped model is `mobileclip-s0-136-v8` paired with
+`canonical-hog-v1` shape reranking (`F104`, `1.42.0`); historical 2,000-photo
+device distribution below was measured 2026-12-11 on a reference Android 13
+device with `mobileclip-s0-256-v6` (see also
+[SIMILARITY-ACCURACY-STUDY.md](SIMILARITY-ACCURACY-STUDY.md) and
+[SIMILARITY-ACCURACY-BENCHMARK.md](SIMILARITY-ACCURACY-BENCHMARK.md)).
 
 This document is the companion to [OFFLINE-IMAGE-SEARCH.md](OFFLINE-IMAGE-SEARCH.md)
 (the design of record). The other supplements are
@@ -24,8 +28,13 @@ looked like last time.
   useful matches.
 - Vectors are stored as float16, so a stored pair can differ from the float32
   cosine by ~1e-3 — irrelevant at the displayed 1% precision.
-- "Find similar" compares the source photo's embedding against every other
-  photo's embedding (`VectorMath.topK`).
+- "Find similar" runs two stages: stage 1 keyset-streams active gallery
+  MobileCLIP embeddings into a bounded heap (`VectorMath.TopKCollector` with
+  zero-allocation `VectorMath.decodeNormalizedInto`), and stage 2 fetches the
+  `128d` canonical shape sidecar (`photo_shape_features`, `canonical-hog-v1`)
+  only for that top-K pool and applies foreground-gated hybrid reranking
+  (`HybridSimilarityScorer`). Scenes, screenshots, and unbackfilled rows
+  fall back cleanly to pure CLIP cosine.
 - Text search returns two sections: photos whose OCR text / filename / album
   matched (FTS, ordered by date like the original search) and photos that only
   the semantic half ranked (ordered by raw text→image cosine). There is no
@@ -42,6 +51,10 @@ Current constants (source of truth: `GalleryRepository.Companion`):
 | `SEMANTIC_MIN_SCORE` | 0.16 | text→image cosine floor before fusion |
 | `ResultLimit.DEFAULT` | 200 | default cap for grouped similar results and each search section (Advanced: 200 / 500 / 1000 / All) |
 | default similar threshold | 78% | `SettingsStore.similarMinScorePercent`, 50–99 |
+| `HybridSimilarityScorer.MAX_SHAPE_WEIGHT` | 0.65 | maximum shape weight on localized foreground objects |
+| `HybridSimilarityScorer.CLIP_GATE` / `CLIP_RAMP` | 0.55 / 0.12 | CLIP neighborhood gate before engaging shape reranking |
+| `HybridSimilarityScorer.FOREGROUND_FLOOR` / `FOREGROUND_RAMP` | 0.50 / 0.25 | min pair foreground confidence ramp (skips scenes/screenshots) |
+| `HybridSimilarityScorer.rerankPoolSize` | `clamp(4×limit, 64..2048)` | bounded stage-1 candidate pool for stage-2 shape reranking |
 
 ---
 
@@ -137,13 +150,15 @@ copy read-only lets SQLite replay it.
 ./scripts/calibrate-similar.py /tmp/pocketgallery.db --json > /tmp/calibration.json
 ```
 
-Options: `--model-version` (default `mobileclip-s0-256-v6`) must match the rows
+Options: `--model-version` (default `mobileclip-s0-136-v8`) must match the rows
 being scored; `--sample 0` compares the whole library (O(n²), only for small
 libraries); `--min-score` / `--relative-min` shift the sweep.
 
 The script decodes float16 little-endian vectors, drops rows with a
-non-finite/zero norm, and excludes videos and originals backups, mirroring the
-search path.
+non-finite/zero norm, excludes videos and originals backups, and automatically
+applies `HybridSimilarityScorer` when `photo_shape_features` (`canonical-hog-v1`)
+is present (pass `--clip-only` to compare pure CLIP). For offline model and
+reranker evaluation without a device DB, run `scripts/benchmark-similarity.py`.
 
 ### 3.3 Choose thresholds
 

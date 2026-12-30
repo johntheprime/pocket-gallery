@@ -49,7 +49,6 @@ import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.settings.SearchFileNameDisplay
 import com.pocketgallery.data.embedding.SimilarityBands
 import com.pocketgallery.ui.gallery.PhotoCell
-import kotlin.math.roundToInt
 
 /**
  * Grouped "Find similar" results: one grid, sections per 10% confidence band.
@@ -201,7 +200,7 @@ fun SimilarResultsScreen(
                         PhotoCell(
                             photo = entry.item.photo,
                             selected = false,
-                            scorePercent = (entry.score * 100).roundToInt(),
+                            scorePercent = SimilarityBands.displayPercent(entry.score),
                             label = if (fileNameDisplay.enabled) entry.item.photo.displayName else null,
                             labelSizeSp = fileNameDisplay.sizeSp.toFloat(),
                             labelColor = Color(fileNameDisplay.colorArgb),

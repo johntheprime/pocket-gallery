@@ -3,6 +3,7 @@ package com.pocketgallery.data.embedding
 import android.content.Context
 import org.json.JSONObject
 import java.io.BufferedReader
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * CLIP byte-level BPE tokenizer compatible with Xenova/mobileclip_s0 tokenizer.json.
@@ -18,7 +19,7 @@ class ClipTokenizer internal constructor(
     private val eosId: Int = vocab["<|endoftext|>"] ?: 49407
     private val unkId: Int = vocab["<|endoftext|>"] ?: eosId
     private val byteEncoder: Map<Int, Char> = bytesToUnicode()
-    private val cache = HashMap<String, List<String>>()
+    private val cache = ConcurrentHashMap<String, List<String>>()
 
     fun encode(text: String, maxLength: Int = 77): LongArray {
         val tokens = ArrayList<Int>(maxLength)

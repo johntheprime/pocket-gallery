@@ -27,9 +27,17 @@ object SimilarityBands {
         val label: String get() = "$startPercent–$endPercent"
     }
 
+    /**
+     * Whole-percent score displayed on thumbnail badges. Uses the exact same
+     * floor truncation as [bandStart] so a photo in the 70–80% band (e.g.
+     * 0.7999) never shows an inconsistent "80%" label.
+     */
+    fun displayPercent(score: Float): Int =
+        if (score.isFinite()) (score.coerceIn(0f, 1f) * 100f).toInt().coerceIn(0, 100) else 0
+
     /** Decile floor of a cosine, clamped so 1.0 still yields a 90–100 band. */
     fun bandStart(score: Float): Int {
-        val percent = (score.coerceIn(0f, 1f) * 100).toInt()
+        val percent = displayPercent(score)
         return (percent / STEP_PERCENT * STEP_PERCENT).coerceIn(0, MAX_BUCKET_START)
     }
 

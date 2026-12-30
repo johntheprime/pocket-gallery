@@ -15,6 +15,7 @@ import com.pocketgallery.data.db.entity.PhotoEmbeddingEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.db.entity.PhotoObjectEntity
 import com.pocketgallery.data.db.entity.PhotoObjectScanEntity
+import com.pocketgallery.data.db.entity.PhotoShapeFeatureEntity
 import com.pocketgallery.data.db.entity.SearchDocEntity
 import com.pocketgallery.data.db.entity.SearchIndexEntity
 
@@ -220,6 +221,44 @@ object DbMigrations {
         }
     }
 
+
+    /**
+     * v13 adds source-file version columns + composite index on `photo_embeddings`
+     * and introduces the `photo_shape_features` sidecar table for fine-grained
+     * visual similarity reranking (F104).
+     */
+    val MIGRATION_12_13 = object : Migration(12, 13) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE photo_embeddings ADD COLUMN sourceModifiedMs INTEGER NOT NULL DEFAULT 0",
+            )
+            db.execSQL(
+                "ALTER TABLE photo_embeddings ADD COLUMN sourceSizeBytes INTEGER NOT NULL DEFAULT 0",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_photo_embeddings_modelVersion_photoId ON photo_embeddings(modelVersion, photoId)",
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS photo_shape_features (
+                    photoId INTEGER NOT NULL PRIMARY KEY,
+                    vector BLOB NOT NULL,
+                    dim INTEGER NOT NULL,
+                    featureVersion TEXT NOT NULL,
+                    foregroundConfidence REAL NOT NULL,
+                    sourceModifiedMs INTEGER NOT NULL DEFAULT 0,
+                    sourceSizeBytes INTEGER NOT NULL DEFAULT 0,
+                    indexedAtMs INTEGER NOT NULL,
+                    FOREIGN KEY(photoId) REFERENCES photos(id) ON DELETE CASCADE
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_photo_shape_features_featureVersion_photoId ON photo_shape_features(featureVersion, photoId)",
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
@@ -232,10 +271,11 @@ object DbMigrations {
         MIGRATION_9_10,
         MIGRATION_10_11,
         MIGRATION_11_12,
+        MIGRATION_12_13,
     )
 }
 
-/** Schema v12 (object detections + scans; v11 dropped legacy video rows). */
+/** Schema v13 (canonical shape sidecar + embedding source-version invalidation). */
 @Database(
     entities = [
         PhotoEntity::class,
@@ -246,8 +286,9 @@ object DbMigrations {
         EmbeddingFailureEntity::class,
         PhotoObjectEntity::class,
         PhotoObjectScanEntity::class,
+        PhotoShapeFeatureEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

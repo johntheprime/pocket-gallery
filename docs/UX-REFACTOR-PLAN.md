@@ -1,13 +1,24 @@
 # UX refactor plan — three jobs, one calm surface
 
-Status: **approved, revision 3** (2026-12-22). Product decisions are final:
-**Space B — in-app `Release originals` with one confirmation; Rules B — retire
-rules entirely; middle tab A — `Compress`.** The matching interactive
-prototype is `docs/ux-prototype.html` (synthetic placeholder data only, never
-device data). This is the plan of record for the UI/UX refactor and for the
-cleanup it exposes. It is implemented as one request per phase (`F45`–`F52`),
-each with its own verification, version bump, ledger row and commit. F45 is
-already shipped; later phases follow this plan.
+Status: **shipped & reconciled with `v1.41.1` (`versionCode 219`, 2026-12-30)**.
+Originally approved as **revision 3** (2026-12-22) covering `F45`–`F52`. All
+planned refactor phases (`F45`–`F52`) have shipped, and subsequent releases
+through `v1.41.1` (`F53`–`F103`, `B88`–`B92`) evolved several surfaces noted in
+the reconciliation table below. The matching self-contained interactive
+prototype is [`docs/ux-prototype.html`](ux-prototype.html) (synthetic data
+only, never device data), aligned pixel-for-pixel with shipped `v1.41.1`
+(`Theme.kt`, `values*/strings.xml`, and all screens/sheets/dialogs).
+
+> **Shipped `v1.41.1` Reconciliation (deltas vs. the 2026-12-22 plan below):**
+> - **Grid density (`F69`):** Capped at **3 / 4 / 8 columns** (`GridDensity.LEVELS = [3, 4, 8]`); the earlier 16-column tier was removed.
+> - **Bottom navigation (`LiquidDock`):** Three root tabs (**Photos · Compress · Search**) live in a floating translucent pill dock with user-configurable transparency (`0–100%`, default `50%`), item style (`Icon + label` / `Icon only`), and scroll auto-hide; **Settings** remains a pushed screen opened only from the Photos top-bar gear.
+> - **Search (`F60`–`F100`, `F99`, `B91`):** Three distinct sections (**Text matches** via OCR/filename/album FTS4, **Related by meaning** via MobileCLIP-S0, and optional **Detected objects** via user-imported YOLO), comma-separated multi-condition AND search with *Add condition*, 5-item history, and optional search-result/viewer filename badges (`SearchFileNameDisplay`: 8–24 sp slider + 2×4 color swatches).
+> - **Viewer, OCR & Similar flow (`F81`, `F98`, `F101`–`F103`, `B88`):** Direct on-photo OCR word/line selection (`OcrSelection`) with amber search-hit boxes; top overflow → *Recognize text* chooser & non-destructive **Compare OCR engines** sheet (Saved / PaddleOCR PP-OCRv6 tiny / ML Kit / experimental rooted MIUI); Similar grid with pinned Original card, collapsible threshold slider (`50–99%`, default `78%`), and 10%-stepped bands; inline **Compare** view (stacked in portrait / side-by-side in landscape, single-finger horizontal swipe & chevron paging, independent 1×–6× pinch zoom); bottom **Link** button on search/similar viewers (disabled during Compare; opens original or library neighbors on a remembered trail).
+> - **Settings → Advanced (`B89`, `B90`):** Expanding *Advanced* highlights the header inside one bordered tinted container wrapping **4 white nested cards** (*Search & results*, *Dock & gestures*, *Compression & OCR*, *Index & maintenance*) plus custom model importers (PaddleOCR / MobileCLIP / YOLO) and *Folders* manager (`FoldersScreen`).
+> - **Theming & i18n:** Five style presets (*Warm* / *Ink* / *Sage* / *Ocean* / *Dynamic*) × Light / Dark / System mode, and instant switching across *System default*, *English*, *简体中文*, and *繁體中文*.
+> - **Schema (`AppDatabase` v12):** Retired `albums` and `rules` tables are removed; active tables are `photos`, `ocr_lines`, `search_doc`, `search_index` (FTS4), `photo_embeddings`, `embedding_failures`, `photo_objects`, and `photo_object_scans`.
+
+The original revision-3 specification is preserved below for design history.
 
 ## 0. Why this revision (what changed from the first draft)
 

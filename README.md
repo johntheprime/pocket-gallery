@@ -9,8 +9,11 @@ original. No account, no cloud, no `INTERNET` permission — OCR, embeddings and
 compression all run on your phone.
 
 **Try it before installing:** open the
-[interactive UX prototype](docs/ux-prototype.html) in a browser — tap through
-Photos, Compress, Search, the viewer and Settings with synthetic data.
+[interactive UX prototype](docs/ux-prototype.html) in a browser — fully aligned
+with shipped **v1.41.1** (`versionCode 219`), covering Photos, Compress,
+Search, the viewer (OCR compare, inline similar Compare, Link), Settings
+(including the 4-card Advanced panel), all 5 themes × light/dark, and 3
+languages using synthetic data only.
 
 Background and decisions: [docs/CONTEXT.md](docs/CONTEXT.md). Chinese README:
 [中文](README-zh.md).
@@ -27,11 +30,16 @@ Background and decisions: [docs/CONTEXT.md](docs/CONTEXT.md). Chinese README:
   the saved text with highlighted differences before you apply it.
 - **Find photos that look alike.** On-device image embeddings group similar
   shots, so "more like this" works without a single word of metadata.
-- **Search once, get two answers.** Text matches and semantically related
-  photos arrive side by side, ranked and ready to open.
-- **Follow a thread of photos.** Open a photo, find similar ones grouped by
-  confidence, then *link neighbor photos* to wander the surrounding library —
-  and keep linking from there. Every hop is remembered by Back.
+- **Search once, get up to three clear groups.** Text matches (OCR, filename
+  and album), semantically related photos (MobileCLIP-S0), and optional
+  on-device detected objects (user-imported YOLO) stay separated and ranked;
+  optional filename badges can be shown on search thumbnails and opened hits.
+- **Compare & follow a thread of photos.** Open a photo, find similar ones
+  grouped in similarity bands (with an adjustable 50–99% threshold), compare
+  the original and similar shot inline (stacked in portrait, side by side in
+  landscape, with swipe paging and pinch zoom), or tap *Link* to jump between
+  the original and surrounding library neighbors. Every hop is remembered by
+  Back.
 - **Select text straight from the picture.** Long-press the text itself on a
   photo and drag to extend the selection; Copy takes the exact characters.
 - **Compress on your terms.** Combine a minimum recognized text amount,
@@ -51,7 +59,7 @@ Background and decisions: [docs/CONTEXT.md](docs/CONTEXT.md). Chinese README:
 
 ## Status
 
-Current release: **1.21.0**. See [docs/TODO.md](docs/TODO.md) for the per-item
+Current release: **1.41.1** (`versionCode 219`). See [docs/TODO.md](docs/TODO.md) for the per-item
 build/commit trail and [docs/FIXES.md](docs/FIXES.md) for the fix log.
 
 ## Releases
@@ -112,15 +120,19 @@ Room + MediaStore, all inference on-device.
   bundled **ML Kit Chinese** text recognition, and an experimental rooted
   **MIUI system Paddle OCR** engine (MIUI ContentExtension only). Custom
   PaddleOCR model `.zip`s can be imported from Advanced settings.
-- **Semantic / similar-photo search.** A bundled MobileCLIP-S0 image-text
-  model (ONNX) produces on-device embeddings for "visually similar" grouping
-  and natural-language search.
+- **Semantic / similar-photo & object search.** A bundled MobileCLIP-S0
+  image-text model (ONNX) produces on-device embeddings for "visually similar"
+  grouping, inline comparison, and natural-language search (custom MobileCLIP
+  and optional YOLO object-detector `.zip` bundles can be imported from
+  Advanced settings).
 - **Compression.** WebP output via a downscale + quality ladder (floor 40,
   ~100 KB default target); originals are kept in the *PocketGallery
   Originals* album and can be restored or released explicitly.
-- **Storage.** Room: `photos`, `albums`, `ocr_lines` (text + bounding boxes +
-  confidence + engine version), `rules`, and an FTS5 search index with CJK
-  bigram tokenization. WorkManager drives resumable scan/compress batches.
+- **Storage.** Room (schema v12): `photos`, `ocr_lines` (text + bounding
+  boxes), `search_doc` + `search_index` (FTS4 with CJK bigram tokenization),
+  `photo_embeddings`, `embedding_failures`, `photo_objects`, and
+  `photo_object_scans`. WorkManager drives resumable scan/embed/compress
+  batches.
 
 ## i18n
 

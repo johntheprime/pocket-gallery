@@ -70,6 +70,8 @@
 3. **Trademark strength of non-coined Chinese words.** Unlike pure coined strings, `知底` and `暖匣` are meaningful Chinese compounds; registrability depends on Class 9 similarity search, distinctive typography/logo and the endorsed combination `知底 PocketGallery`. Do not treat store absence as trademark availability.
 4. **Engineering and data-continuity risks of over-editing.** Never rename `applicationId` (`com.pocketgallery`), `OriginalsAlbum.DEFAULT_NAME` (`"PocketGallery Originals"`, physically written to `Pictures/PocketGallery_Originals/` per unit tests), or the signing key. Strings such as `compress_originals_meta` and `compress_release_body` intentionally reference the real folder/album name `PocketGallery Originals`; a blind global replace of `PocketGallery` would point users to a nonexistent album. Also honour product-truth boundaries in copy: compression alone frees 0 bytes until backup originals are explicitly removed (`compress_originals_note`); videos are read-only and never OCR'd or compressed; and PocketGallery is **not** a PIN-locked encrypted vault — its privacy proof is zero network permission, not local file encryption.
 
+> **Historical App Store archive disclosure (`checked-on: 2026-12-30`, not legal advice):** Third-party historical App Store archives list a former finance/accounting app titled `知底` (App ID `1130159837`). Live Apple iTunes Lookup API checks (`country=cn` and `country=us`, `2026-12-30`) return `resultCount: 0` (delisted/inactive), confirming 0 currently live App Store collisions in Photo & Video while reinforcing that manual CNIPA Class 9/42 trademark clearance remains a mandatory Phase 0 gate.
+
 **Decision requested from the project owner.**
 1. **Name choice:** Approve **Top 1 `知底`** as the Chinese brand name, or select **Backup 1 `暖匣`** (warmth route) / **Backup 2 `轻守`** (function-pillar route), or defer pending trademark clearance. Recommendation: approve `知底` **conditionally on Phase-0 trademark clearance**.
 2. **Architecture approval:** Approve the endorsed bilingual architecture (Chinese `app_name` in `values/`, `values-zh-rCN/`, `values-zh-rTW/`; `values-en/` remains `PocketGallery`; lockup `知底 PocketGallery` in About, splash/release surfaces and store/Pgyer listing titles; keep package, signature and `PocketGallery Originals` album default unchanged).
@@ -82,7 +84,7 @@
 
 **一句话结论**：推荐采用**「中文主显名 + 英文母品牌背书」的双语联合架构**——中文启用**「知底」**（拼音 `zhī dǐ`，繁体同为 `知底`，粤拼 `zi1 dai2`），与英文 `PocketGallery` 形成 `知底 PocketGallery` 联合标识；英文母品牌、包名 `com.pocketgallery`、签名密钥与原图相册默认名 `PocketGallery Originals` 全部保持不变。备选 1 为**「暖匣」**（`nuǎn xiá`），备选 2 为**「轻守」**（`qīng shǒu`，繁体 `輕守`）。
 
-**为什么是「知底」**：它用两个 8 画常用字同时钩住产品三根支柱——① **读懂照片底细**（本地 OCR 读出截图、小票、文档里的字）；② **数据去向知根知底**（无 `INTERNET` 权限、无账号、不上云，权限透明可查）；③ **底片原底留存**（「底」让人联想到摄影底片，呼应压缩时完整保留在系统相册的 `PocketGallery Originals`）。简繁完全同形（`知底`＝`知底`），无需承担两套繁简字标的转换错位成本；汉典核定为词典既有词（`zhī dǐ`），粤拼有 Rime 整词条目（`zi1 dai2`），普通话与粤语均无多音误读；在 12 维加权模型中以 **84.5** 分居首，且在 4 种不同决策者权重偏好下**全部稳居第 1**。
+**为什么是「知底」**：它用两个 8 画常用字同时钩住产品三根支柱——① **读懂照片底细**（本地 OCR 读出截图、小票、文档里的字）；② **数据去向知根知底**（无 `INTERNET` 权限、无账号、不上云，权限透明可查）；③ **底片原底留存**（「底」让人联想到摄影底片，呼应压缩时完整保留在系统相册的 `PocketGallery Originals`）。简繁完全同形（`知底`＝`知底`），无需承担两套繁简字标的转换错位成本；汉典核定为词典既有词（`zhī dǐ`），粤拼在 `rime/rime-cantonese` 词表 `jyut6ping3.words.dict.yaml`（2026-12-30 镜像）中收有整词条目 `知底	zi1 dai2`（`暖匣`/`輕守` 为单字表 `jyut6ping3.chars.dict.yaml` 拼合读音），普通话与粤语均无多音误读；在 12 维加权模型中以 **84.5** 分居首，且在 4 种不同决策者权重偏好下**全部稳居第 1**。
 
 **Top 1 与 2 个备选及决赛分数速览**：
 
@@ -1192,6 +1194,15 @@ Sharp 的经验研究提醒我们【框架转述 [R08]】：消费者多数时�
 - **家庭与情感共鸣优先**：加大 D6 情感（15%）、D2 易记（12%）、D3 发音打字（12%），弱化法律可用加权（D12 降至 3%）。代表面向大众家庭市场的营销视角（注意：法律分权重降低不代表可以跳过商标检索，只是模拟营销评审团的权重偏好）。
 - **极简工具与打字效率优先**：大幅抬高 D3 发音打字（16%）与 D5 品类（11%），强调每天打字搜索与拼写零摩擦。
 
+**四组敏感性情景完整权重向量表（每行 D1–D12 之和严格等于 100%，可按第 5.5 节/附录 C 维度分独立复算）**：
+
+| 情景 | D1 | D2 | D3 | D4 | D5 | D6 | D7 | D8 | D9 | D10 | D11 | D12 | 权重和 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 基准（均衡权重） | 12 | 10 | 10 | 12 | 8 | 8 | 7 | 8 | 7 | 5 | 7 | 6 | **100** |
+| 隐私与法律防御优先 | 12 | 7 | 8 | 16 | 6 | 5 | 5 | 5 | 7 | 5 | 13 | 11 | **100** |
+| 家庭与情感共鸣优先 | 12 | 12 | 12 | 9 | 8 | 15 | 8 | 5 | 5 | 6 | 5 | 3 | **100** |
+| 极简工具与打字效率优先 | 12 | 12 | 16 | 10 | 11 | 6 | 7 | 5 | 8 | 5 | 5 | 3 | **100** |
+
 | 情景 | 前 5 名阵容（含总分） | 知底名次 | 阵容变化 |
 | --- | --- | --- | --- |
 | 基准（均衡权重） | 知底（84.5）；暖匣（79.9）；轻守（76.7）；珀光（76.4）；原满（73.3） | **#1** | Top 5 阵容与基准完全一致 |
@@ -1213,6 +1224,8 @@ Sharp 的经验研究提醒我们【框架转述 [R08]】：消费者多数时�
 > **本节最重要声明（`checked-on: 2026-12-30`）**：本节全部商店、域名与外部网页状态核验日期均为 **checked-on: 2026-12-30**。  
 > **This is a preliminary screen, not legal advice / 仅为初步筛查，不构成法律意见。**  
 > 商店里没有同名 App **不等于**没有注册商标；域名显示未注册**不等于**购买时不会被保留或溢价；自然语言筛查**不能替代**执业商标律师/代理人的官方簿近似审查。
+
+> **历史下架同名记录补充披露（`checked-on: 2026-12-30`）**：第三方 App Store 历史归档索引曾记录一款财务/记账类同名应用「知底」（App Store ID `1130159837`）。经 2026-12-30 实时调用 Apple 官方 iTunes Lookup API 复核（<https://itunes.apple.com/lookup?id=1130159837&country=cn> 与 <https://itunes.apple.com/lookup?id=1130159837&country=us>），两区均返回 `resultCount: 0`（已下架/无在售记录），与实时商店检索（0 词干/子串在架命中）完全一致；该历史记录亦属财务记账品类而非摄影/相册品类，但进一步印证了 **Phase 0 人工 CNIPA 第 9/42 类商标在先权利与存续状态检索** 的必要性（`not legal advice`）。
 
 ### 6.1 多源交叉语音核验方法（四重证据链）
 
@@ -1362,7 +1375,7 @@ Sharp 的经验研究提醒我们【框架转述 [R08]】：消费者多数时�
 **三强商标/域名以外的其他观察**：
 - Top 1 `知底`、备选 1 `暖匣`、备选 2 `轻守` 在以上所有已测商店与拼音通道中全部 **0 词干、0 子串占位**，表现一致干净，且三者 `.app` 域名权威 RDAP 均返回 404 未注册记录。
 - **域名 `.app` 404 的精确含义**：Google 注册局 RDAP 返回 JSON `errorCode: 404, title: "Not Found", description: ["<domain> not found"]`（标准 RFC 9083 域名未找到响应），说明**查询时点无注册记录**；但域名注册商在下单时仍可能标注 premium（溢价词）、注册局保留（registry reserved）或刚被他人同时下单——**务必在实际购买前在注册商结账页再次确认**。
-- **已验证 `.app` 未注册记录的完整清单**（全部 HTTP 404，核验于 2026-12-30）：`pocketgallery.app`、`zhidi.app`、`qingshou.app`、`moguang.app`、`nuanxia.app`、`weixia.app`、`yuanman.app`（`weixia.app` 与 `yuanman.app` 均已直接对 `pubapi.registry.google` 实测 404）。注：早前对 `rdap.nic.google` 域名的并发请求返回连接失败（http_0），随后改用 Google 官方公布于 RDAP 响应中的权威端点 `https://pubapi.registry.google/rdap/domain/...` 逐个复核获得明确 JSON 404 响应，**报告只采信有明确 JSON 响应的结论，不把超时失败的 http_0 当成未注册**（附录 G 亦记录此点）。
+- **已验证 `.app` 未注册记录的完整清单**（全部 HTTP 404，核验于 2026-12-30）：`pocketgallery.app`、`zhidi.app`、`qingshou.app`、`moguang.app`、`nuanxia.app`、`weixia.app`、`yuanman.app`（`weixia.app` 与 `yuanman.app` 均已直接对 `pubapi.registry.google` 实测 404）。注：早前对 `rdap.nic.google` 域名的并发请求返回连接失败（http_0），随后改用 Google 官方公布于 RDAP 响应中的权威端点 Google 官方 RDAP 模板 `pubapi.registry.google/rdap/domain/<domain>`（例如 <https://pubapi.registry.google/rdap/domain/zhidi.app>） 逐个复核获得明确 JSON 404 响应，**报告只采信有明确 JSON 响应的结论，不把超时失败的 http_0 当成未注册**（附录 G 亦记录此点）。
 
 #### 6.7.3 诚实冲突清单（按风险高低分级）
 
@@ -1378,7 +1391,7 @@ Sharp 的经验研究提醒我们【框架转述 [R08]】：消费者多数时�
 
 #### 6.7.4 域名筛查汇总（RDAP 与 CNNIC WHOIS）
 
-- **`.com`（Verisign RDAP，`https://rdap.verisign.com/com/v1/domain/<domain>`）**：36 个长名单的纯拼音 `.com`（如 `zhidi.com`、`nuanxia.com`、`qingshou.com`）状态**全部为 `registered`（36/36）**，`zhidi.com` 在撰写报告时再次直连 Verisign RDAP 复核 HTTP 200（registered）。14 个对照词里，`智能相册`（`zhinengxiangce.com`）与 `口袋相册`（`koudaixiangce.com`）为 `no_rdap_record`（5–6 音节超长拼音域名无投资人抢注），`Poke`/`Mike` 等英文词 `.com` 自然早已注册。  
+- **`.com`（Verisign RDAP 模板 `rdap.verisign.com/com/v1/domain/<domain>`（例如 <https://rdap.verisign.com/com/v1/domain/zhidi.com>））**：36 个长名单的纯拼音 `.com`（如 `zhidi.com`、`nuanxia.com`、`qingshou.com`）状态**全部为 `registered`（36/36）**，`zhidi.com` 在撰写报告时再次直连 Verisign RDAP 复核 HTTP 200（registered）。14 个对照词里，`智能相册`（`zhinengxiangce.com`）与 `口袋相册`（`koudaixiangce.com`）为 `no_rdap_record`（5–6 音节超长拼音域名无投资人抢注），`Poke`/`Mike` 等英文词 `.com` 自然早已注册。  
 - **`.cn`（CNNIC `whois.cnnic.cn:43`，只取布尔状态丢弃注册人 PII）**：36 个长名单中仅 **`poguang.cn`（珀光）** 返回 `no_whois_record`（无 WHOIS 记录），其余 35 个 `.cn` 均为 `registered`。对照词 `zhinengxiangce.cn` 与 `koudaixiangce.cn` 亦为 `no_whois_record`。  
 - **策略结论**：因为 PocketGallery **本身不联网、不走官网引流下载为主**，拼音 `.com` 被注册**不构成否决理由**。建议优先级：① 若需要官方落地页，优先拿下与母品牌一致的 **`pocketgallery.app`**（检查时未注册），其次按获批中文名拿 **`zhidi.app`** 做跳转；② 不建议为买已被投资人持有的 `zhidi.com` 付出高额溢价；③ 把 GitHub Releases 页面、项目 README 与蒲公英页面做成「数字品牌主页」——它们才是用户真正下载与验证签名的地方。
 
@@ -1649,7 +1662,7 @@ Sharp 的经验研究提醒我们【框架转述 [R08]】：消费者多数时�
 | R08 · Sharp (2010) | *How Brands Grow: What Marketers Don't Know*, OUP, ISBN `9780195573565`（OUP 官网 HTTP 200 核实副标题/日期/页数） | 心理可得性与物理可得性、显著性资产（distinctive assets）、品类进入点（CEPs）【框架转述】 | 第 3.1 节理论张力调和、第 3.5 节 8 个 CEP 表、第 9.7 节统一 Meadow 色彩资产 | 框架转述（书名按 OUP 官方页校正 OL 误录） | Sharp 证据多来自大型包装消费品高频购买数据，软件尤其是隐私工具的「忠诚度/留存」逻辑不同；我们不把 FMCG 增长定律机械套成下载量预测。 |
 | R09 · Watkins (2019) | *Hello, My Name Is Awesome: How to Create Brand Names That Stick*（2019-10-01，Berrett-Koehler，168 pp.，ISBN `9781523099986`） | SMILE 五力（p.6 列表框，分节 p.7/12/18/22/27）与原书命名工具思路 | 第 4.5 节 SMILE 逐项框架与直接引语；第 5.7 节 5 位决赛卡 SMILE 评级 | **直接引语 + 本报告译**（6 段引语逐字核对原书页码） | Watkins 框架是资深命名人的实战经验法则（heuristic），不是经同行评审的心理测量量表；同页引用的 Forrester 50% 数字因缺一手研究参数已被本报告显式剔除不用。 |
 | R10 · Heath & Heath (2008) | *Made to Stick*, Random House, ISBN `9781400064281`（OL API 200 核；OL 作者栏含一位附加贡献者名已注明） | 观点传播的粘性要素思路（简洁、具体、情感、故事等）【框架转述】 | 第 9.3 节标语简洁与具象原则、第 3.5 节口语化记忆钩子 | 框架转述（未引逐字原文） | 粘性口号技巧容易诱导创作者追求「金句反转」而牺牲准确——在压缩功能文案上我们优先产品真相（原片留底 0 字节规则），不为了顺口而吹牛。 |
-| R11 · Kahneman (2011) | *Thinking, Fast and Slow*, Farrar, Straus and Giroux（出版社规范拼写经维基 200 核）, 498 pp., ISBN `9780374275631` | 系统 1（快速直觉）与系统 2（缓慢理性）双系统加工【框架转述】 | 第 3.6 节「流畅性税」概念与第 4 节 D3/D11 首因直觉权重依据 | 框架转述（无逐字引文） | 双系统是有用的高层心智模型而非字面解剖脑区；我们只用其解释「1 秒看桌面图标时的认知省力」，不把神经科学术语写进用户营销文案。 |
+| R11 · Kahneman (2011) | *Thinking, Fast and Slow*, Farrar, Straus and Giroux（出版社规范拼写经维基 200 核）, 512 pp., ISBN `9780374275631` | 系统 1（快速直觉）与系统 2（缓慢理性）双系统加工【框架转述】 | 第 3.6 节「流畅性税」概念与第 4 节 D3/D11 首因直觉权重依据 | 框架转述（无逐字引文） | 双系统是有用的高层心智模型而非字面解剖脑区；我们只用其解释「1 秒看桌面图标时的认知省力」，不把神经科学术语写进用户营销文案。 |
 | R12 · Kapferer (2012) | *The New Strategic Brand Management*, 5th ed. ISBN 版, Kogan Page, ISBN `9780749465155`（OL API 200 核） | 品牌识别棱镜（体格、个性、文化、关系、反映、自我形象）与品牌架构层级【框架转述】 | 第 3.7 节人格原型（个性/文化/映照面）、第 3.8 节品牌架构背书模型 | 框架转述 | Kapferer 棱镜在欧洲奢侈品与传统品牌语境应用广，六面全填容易写成空泛散文；我们只取与工具产品最相关的「个性、文化、关系」三面落地。 |
 
 **框架计数说明**：上表为 **12 本具有独立 ISBN 的图书**（要求 10+，超额完成）。此外本报告使用的 **CBBE 金字塔**属于 Keller 著作与论文体系 [R02][R13]、**SMILE / SCRATCH** 属于 Watkins 著作与官网测试体系 [R09][R41]，**不把它们再拆出来冒充额外 ISBN 图书凑数**——框架数与图书 ISBN 数分开表述。
@@ -1687,7 +1700,7 @@ Sharp 的经验研究提醒我们【框架转述 [R08]】：消费者多数时�
 | INSEAD HSBC CCF 更名页（`in publishing.insead.edu` / `publishing.insead.edu/case/hsbc-france-re-branding-ccf-a`） | https://publishing.insead.edu/case/hsbc-france-re-branding-ccf-a | HTTP **403**（`Just a moment...` Cloudflare 挑战页，`case_page_fetch.json` 键 `insead_hsbc_ccf`） | URL 路径看似与「HSBC France re-branding CCF」相关，但页面被 403 拦截，**无法核实案例编号、作者、日期与摘要内容**——按「只有编号/标题/URL 经核实才可引」的铁律，整条剔除，绝不凭 URL 猜测案例细节。 |
 | HBS faculty item `num=26768`（前期搜索猜测为品牌冲突相关） | https://www.hbs.edu/faculty/Pages/item.aspx?num=26768（最终跳 `.../publications/26768`） | HTTP **202**，正文长度 0–124 字节空壳（`case_page_fetch.json` 与 `page_hbs_family_feud.txt`） | HTTP 202 异步接受页没有任何可核对的题名或作者正文——**剔除，不引用**。这就是我们为什么不能只写「HBS 某案例（202，编号猜一个）」。 |
 | `hbsp.harvard.edu/product/<ID>-PDF-ENG` 六个 PDF 壳链接（812046/W20859/039SMU/409055/616027/IMD426） | 见 `case_page_fetch.json` 键 `hbs_*` / `ivey_*` / `smu_*` / `imd_*` | HTTP 200，但正文仅 152 字符通用壳标题 `Harvard Business Impact Education`（JS 渲染壳，`hbr_authors.json` 中 meta_author/jsonld_author/in_text 全部为空数组） | 如果只看 `hbsp` 页就写作者和摘要，很容易抓瞎或开始编造。我们改为抓取**同一案例号在 `store.hbr.org` 上服务端完整渲染的销售页**（全部 HTTP 200，含完整作者、出版日期、页数、Source 与摘要），所有作者/日期/页数均以 `store.hbr.org` 文本核对为准。 |
-| `eastman.org/kodak`、Britannica Kodak/Airbnb、Provoke Accenture 页、OUP Australia Sharp 页 | `https://www.eastman.org/kodak`、`https://www.britannica.com/money/Eastman-Kodak-Company`、`https://www.provokemedia.com/latest/article/brand-launch-of-accenture`、`https://www.oup.com.au/books/...9780195573565` | 均返回 HTTP **403**（Cloudflare 或站点拦截，`fetch_log.jsonl` 有原始记录） | 不引用 403 页内的任何内容，而是分别用可达的**一手官网替代源**交叉核实：Kodak 官方历史与创始人页 `kodak.com`（HTTP 200 [R28][R29]）、Accenture 官方新闻稿的 Wayback 存档（HTTP 200 [R31]）、OUP 全球站官方书目页 `global.oup.com`（HTTP 200 [R08]）。 |
+| `eastman.org/kodak`、Britannica Kodak/Airbnb、Provoke Accenture 页、OUP Australia Sharp 页 | `https://www.eastman.org/kodak`、`https://www.britannica.com/money/Eastman-Kodak-Company`、`https://www.provokemedia.com/latest/article/brand-launch-of-accenture`、`https://www.oup.com.au/books/higher-education/marketing/9780195573565-how-brands-grow` | 均返回 HTTP **403**（Cloudflare 或站点拦截，`fetch_log.jsonl` 有原始记录） | 不引用 403 页内的任何内容，而是分别用可达的**一手官网替代源**交叉核实：Kodak 官方历史与创始人页 `kodak.com`（HTTP 200 [R28][R29]）、Accenture 官方新闻稿的 Wayback 存档（HTTP 200 [R31]）、OUP 全球站官方书目页 `global.oup.com`（HTTP 200 [R08]）。 |
 
 ### 8.3 引用格式规范与完整已核参考列表（`[R01]`–`[R50]`）
 
@@ -1737,9 +1750,9 @@ Sharp 的经验研究提醒我们【框架转述 [R08]】：消费者多数时�
 - **[R10]** 【类型：图书】 Heath, C., & Heath, D. (2008). *Made to Stick*. Random House. ISBN `9781400064281`（OpenLibrary 记录 OL25679866M；OL 作者字段另列一位附加贡献者名）。  
   **核验链接**：<https://openlibrary.org/isbn/9781400064281.json>  
   **核验状态（2026-12-30）**：OpenLibrary API 2026-12-30 HTTP 200 核验（缓存：2008、Random House、title `Made to stick`；OL 元数据额外作者字段差异已在正文如实说明）。
-- **[R11]** 【类型：图书】 Kahneman, D. (2011). *Thinking, Fast and Slow*. Farrar, Straus and Giroux, 2011（498 页）. ISBN `9780374275631`（OpenLibrary 记录 OL60048120M）。  
+- **[R11]** 【类型：图书】 Kahneman, D. (2011). *Thinking, Fast and Slow*. Farrar, Straus and Giroux, 2011（512 页）. ISBN `9780374275631`（OpenLibrary 记录 OL60048120M）。  
   **核验链接**：<https://en.wikipedia.org/wiki/Thinking,_Fast_and_Slow>  
-  **核验状态（2026-12-30）**：OpenLibrary API 200 核验 ISBN/年份/书名（OL 将出版社拼作 `Farrer, Straus and Giroux`）；出版社规范拼写 Farrar, Straus and Giroux、498 页与 ISBN 978-0374275631 已通过维基百科英文条目直连 HTTP 200 核对（见核验 URL）。
+  **核验状态（2026-12-30）**：OpenLibrary API 200 核验 ISBN/年份/书名（OL 将出版社拼作 `Farrer, Straus and Giroux`）；出版社规范拼写 Farrar, Straus and Giroux、512 页与 ISBN 978-0374275631 已通过维基百科英文条目直连 HTTP 200 核对（见核验 URL）。
 - **[R12]** 【类型：图书】 Kapferer, J.-N. (2012). *The New Strategic Brand Management* (5th ed. ISBN 版). Kogan Page. ISBN `9780749465155`（OpenLibrary 记录 OL25244022M）。  
   **核验链接**：<https://openlibrary.org/isbn/9780749465155.json>  
   **核验状态（2026-12-30）**：OpenLibrary API 2026-12-30 HTTP 200 核验（缓存：2012、Kogan Page、Jean-Noël Kapferer）。
@@ -2597,6 +2610,13 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 
 ### 附录 D：初步可用性筛查证据表（Availability Screening Evidence，checked-on: 2026-12-30）
 
+**可复现核验协议（Reproducibility Protocol，`checked-on: 2026-12-30`）**：
+- **核验时间窗（UTC）**：`2026-12-30T05:30:00Z` – `2026-12-30T07:10:52Z`。
+- **App Store 实时接口**：Apple iTunes Search API（`itunes.apple.com/search?term=<UTF8>&country={cn|tw|us}&entity=software&limit=30`）及针对历史归档 ID `1130159837` 的 Lookup API（`itunes.apple.com/lookup?id=1130159837&country={cn|us}`，两区均实测返回 `{"resultCount":0,"results":[]}`）。
+- **Google Play 检索接口**：`play.google.com/store/search?q=<UTF8>&c=apps&hl={zh_TW|en_US}&gl={TW|US}`，按应用卡片内最深叶节点文本提取标题，并按三种口径去重统计：**全等（exact_full）**＝标题去空格后与简/繁候选名完全一致；**主标题词干（stem）**＝按正则 `[\s\-—–·:：|（(]` 切分后首段与简/繁候选名一致；**子串（contains）**＝简/繁/OpenCC `t2s` 规范化标题包含候选名。
+- **域名 RDAP 接口**：`.com` 使用 Verisign 权威 RDAP（`rdap.verisign.com/com/v1/domain/<domain>`，HTTP 200＝已注册，HTTP 404＝无注册记录）；`.app` 使用 Google Registry 权威 RDAP（`pubapi.registry.google/rdap/domain/<domain>`，HTTP 404＝无注册记录；超时/连接异常记为 `unverified`，绝不当作未注册）。
+- **商标官方库状态**：CNIPA（HTTP 403）、WIPO Global Brand Database（ALTCHA 反爬）、USPTO TSDR/TM Search（AWS WAF）在自动环境均受阻，全部标记为需人工执行（`This is a preliminary screen, not legal advice / 仅为初步筛查，不构成法律意见`）。
+
 > **统一声明**：本附录全部记录核验日期为 **checked-on: 2026-12-30**。**This is a preliminary screen, not legal advice / 仅为初步筛查，不构成法律意见。**
 
 #### D.1 口径与脚本修正说明（确保本表数字经得起复核）
@@ -2782,9 +2802,9 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 - **[R10]** 【类型：图书】 Heath, C., & Heath, D. (2008). *Made to Stick*. Random House. ISBN `9781400064281`（OpenLibrary 记录 OL25679866M；OL 作者字段另列一位附加贡献者名）。  
   **核验链接**：<https://openlibrary.org/isbn/9781400064281.json>  
   **核验状态（2026-12-30）**：OpenLibrary API 2026-12-30 HTTP 200 核验（缓存：2008、Random House、title `Made to stick`；OL 元数据额外作者字段差异已在正文如实说明）。
-- **[R11]** 【类型：图书】 Kahneman, D. (2011). *Thinking, Fast and Slow*. Farrar, Straus and Giroux, 2011（498 页）. ISBN `9780374275631`（OpenLibrary 记录 OL60048120M）。  
+- **[R11]** 【类型：图书】 Kahneman, D. (2011). *Thinking, Fast and Slow*. Farrar, Straus and Giroux, 2011（512 页）. ISBN `9780374275631`（OpenLibrary 记录 OL60048120M）。  
   **核验链接**：<https://en.wikipedia.org/wiki/Thinking,_Fast_and_Slow>  
-  **核验状态（2026-12-30）**：OpenLibrary API 200 核验 ISBN/年份/书名（OL 将出版社拼作 `Farrer, Straus and Giroux`）；出版社规范拼写 Farrar, Straus and Giroux、498 页与 ISBN 978-0374275631 已通过维基百科英文条目直连 HTTP 200 核对（见核验 URL）。
+  **核验状态（2026-12-30）**：OpenLibrary API 200 核验 ISBN/年份/书名（OL 将出版社拼作 `Farrer, Straus and Giroux`）；出版社规范拼写 Farrar, Straus and Giroux、512 页与 ISBN 978-0374275631 已通过维基百科英文条目直连 HTTP 200 核对（见核验 URL）。
 - **[R12]** 【类型：图书】 Kapferer, J.-N. (2012). *The New Strategic Brand Management* (5th ed. ISBN 版). Kogan Page. ISBN `9780749465155`（OpenLibrary 记录 OL25244022M）。  
   **核验链接**：<https://openlibrary.org/isbn/9780749465155.json>  
   **核验状态（2026-12-30）**：OpenLibrary API 2026-12-30 HTTP 200 核验（缓存：2012、Kogan Page、Jean-Noël Kapferer）。
@@ -2929,7 +2949,7 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 | App Store `exact_title_hits` 口径 | 变量名叫精确命中，代码却是子串包含 | 36 长名单 CN 完整全等只有 `图省事` 为 1 款；词干口径命中涉及 8 个长名单（见 6.7.1 与 D.2 精确表） | 全文改用三口径（全等/词干口径/子串）分别表述，不混用 |
 | Google Play `play_tw` 解析 | 原解析取第一个叶子节点（空串）当标题，`developer` 字段存了标题，`title_hits` 全 0 | 修正后重跑抓出 Play TW 存在精确同名 `兜兜`（`com.rykj.aozhouershou`） | 重跑修正解析并公开解析卡片数；未重跑的控制组不填假 0 |
 | OpenCC 词组优先转换 | 以为 s2tw 对同一个字永远给同一个繁体字 | 实测 `s2tw('抱朴')`→`抱朴` 而 `s2tw('安朴')`→`安樸` | 作为简繁自动转换风险实证写入报告，要求 `zh-rTW` 人工校订 |
-| `rdap.nic.google` 并发超时 | 首批 `.app` 并发查询 `rdap.nic.google` 返回 `http_0`（连接失败） | 改用权威端点 `https://pubapi.registry.google/rdap/domain/...` 后全部得到明确 HTTP 404 + JSON `not found` | **只采信明确 JSON 404 结论**，绝不把网络失败的 http_0 当「未注册」 |
+| `rdap.nic.google` 并发超时 | 首批 `.app` 并发查询 `rdap.nic.google` 返回 `http_0`（连接失败） | 改用权威端点 `pubapi.registry.google/rdap/domain/<domain>` 后全部得到明确 HTTP 404 + JSON `not found` | **只采信明确 JSON 404 结论**，绝不把网络失败的 http_0 当「未注册」 |
 | Watkins 页内 50% 统计 | 原书 Emotional 页引用「Forrester 称 50% 购买决策由情绪驱动」 | 节选原页未给出该研究一手出处与样本设计 | 主动剔除该 50% 数字，不作为报告论证数据 |
 | Meta 词源二手说法 | 网上常写「Meta 源自希腊语 beyond」 | 官方 Meta 更名博文全文检索 `Greek` 为 0 命中 | 不引二手希腊语出处说，只引官方博文实有的公司品牌归拢表述 |
 | DMK / HSBC / CCF 案例防凑数 | 搜索列表里出现多个看似相关案例链接 | `INS350` 主题是批发银行非品牌；CCF 页 403；HBS 26768 页 HTTP 202 空 | 全部显式列入剔除表（见 8.2.2），只保留 8 个摘要事实完整的案例 |

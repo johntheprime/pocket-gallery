@@ -55,7 +55,7 @@ win rate `28.1%` → `65.6%`, `scene_auc` `0.9903` → `0.9903`. Physical ARM64
 Android 13 device speed gate not run in this environment (tracked in
 `docs/TODO.md`).
 
-**Commit.** `PENDING`
+**Commit.** `f352e6c`
 
 ---
 

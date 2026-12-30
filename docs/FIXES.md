@@ -27,7 +27,7 @@ code/APK build.
 links resolve, version references match `versionName = "1.41.1"` /
 `versionCode = 219`; full release-note coverage matches `v1.41.1.md`.
 
-**Commit.** `PENDING`
+**Commit.** `506525c`
 
 ---
 

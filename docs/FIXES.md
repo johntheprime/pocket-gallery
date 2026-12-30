@@ -5,14 +5,16 @@ and its local-first OCR, semantic search and safe compression design.
 
 **Fix.** Added `docs/pgyer/juejin-article-zh.md` with publishing metadata
 (title options, summary, tags, cover suggestion) plus a ready-to-paste article
-embedding the 8 synthetic Chinese screenshots and covering user features,
-offline architecture, semantic-indexing speedup and the MediaStore sync fix.
-Linked it from `docs/pgyer/README.md`. No Juejin account credentials or browser
-session are available to publish directly; material is ready for manual paste.
-Docs-only change — no app version bump, no code/APK build.
+embedding the 8 synthetic Chinese screenshots. The article keeps engineering
+details at the level of stable design decisions (offline permission model,
+sync reconciliation, separated search paths) instead of model names, sizes,
+benchmarks or bug counts that may change in future versions. Linked it from
+`docs/pgyer/README.md`. No Juejin account credentials or browser session are
+available to publish directly; material is ready for manual paste. Docs-only
+change — no app version bump, no code/APK build.
 
 **Verified.** Docs-only check: all relative Markdown links and 8 image
-references resolve; article is ~5,000 characters.
+references resolve; article is ~4,300 characters.
 
 **Commit.** `PENDING`
 

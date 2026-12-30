@@ -19,6 +19,7 @@
 | --- | --- |
 | [`app-intro-zh.md`](app-intro-zh.md) | 应用介绍：一句话简介、短介绍、完整介绍，直接粘贴到蒲公英应用介绍字段 |
 | [`release-notes-1.41.1-zh.md`](release-notes-1.41.1-zh.md) | 1.41.1 版本更新说明：精简版（直接粘贴）与完整版（自 1.35.0 起所有用户可见变化的汇总） |
+| [`juejin-article-zh.md`](juejin-article-zh.md) | 掘金技术文章：应用介绍、功能亮点与离线端侧实现细节（含配图位置与发布设置建议） |
 | [`screenshots/`](screenshots/) | 8 张中文界面截图（2160 × 4800 4K PNG）及截图说明 [`screenshots/README.md`](screenshots/README.md) |
 
 ## 截图上传建议

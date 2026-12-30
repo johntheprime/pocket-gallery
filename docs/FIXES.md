@@ -1,3 +1,23 @@
+## B97 — Juejin article introducing PocketGallery (no version bump)
+
+**Problem.** Needed a Juejin-ready Chinese article introducing PocketGallery
+and its local-first OCR, semantic search and safe compression design.
+
+**Fix.** Added `docs/pgyer/juejin-article-zh.md` with publishing metadata
+(title options, summary, tags, cover suggestion) plus a ready-to-paste article
+embedding the 8 synthetic Chinese screenshots and covering user features,
+offline architecture, semantic-indexing speedup and the MediaStore sync fix.
+Linked it from `docs/pgyer/README.md`. No Juejin account credentials or browser
+session are available to publish directly; material is ready for manual paste.
+Docs-only change — no app version bump, no code/APK build.
+
+**Verified.** Docs-only check: all relative Markdown links and 8 image
+references resolve; article is ~5,000 characters.
+
+**Commit.** `PENDING`
+
+---
+
 ## B96 — Recapture Pgyer screenshots at 4K 2160×4800 (no version bump)
 
 **Problem.** After B95 the Pgyer demo screenshots were 1440×3200, still below

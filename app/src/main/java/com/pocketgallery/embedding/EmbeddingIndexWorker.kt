@@ -166,6 +166,23 @@ class EmbeddingIndexWorker(
             WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK)
         }
 
+        /** Cancels unique embedding work and waits briefly for any RUNNING pass to drain. */
+        suspend fun cancelAndAwait(context: Context, timeoutMs: Long = 3_000L) {
+            val workManager = WorkManager.getInstance(context)
+            workManager.cancelUniqueWork(UNIQUE_WORK)
+            withContext(Dispatchers.IO) {
+                val deadline = System.currentTimeMillis() + timeoutMs
+                while (System.currentTimeMillis() < deadline) {
+                    val running = runCatching {
+                        workManager.getWorkInfosForUniqueWork(UNIQUE_WORK).get()
+                            .any { isEmbeddingWorkRunning(it.state) }
+                    }.getOrDefault(false)
+                    if (!running) break
+                    kotlinx.coroutines.delay(50L)
+                }
+            }
+        }
+
         /** Restarts the job (e.g. after switching model) so the old scan stops. */
         fun enqueueReplace(context: Context) {
             WorkManager.getInstance(context).enqueueUniqueWork(

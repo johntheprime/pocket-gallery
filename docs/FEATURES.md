@@ -1,3 +1,65 @@
+## F104 — Fine-grained visual similarity accuracy with canonical shape sidecar (1.42.0 / 220)
+
+**Request.** Visual similarity ("Find similar") ranked photos with different
+object shapes but matching color/texture (e.g., tortoiseshell glasses in
+different frame styles) above photos with the same frame shape in a different
+color/material. Improve offline similarity accuracy with no speed regression,
+preserving text-to-image semantic search.
+
+**Root cause.** Single-crop `136x136` MobileCLIP-S0 embeddings emphasize global
+color/texture statistics over fine-grained 2D contour geometry. In addition,
+image preprocessing lacked EXIF orientation normalization and alpha-over-white
+compositing, `GalleryRepository` allocated two `FloatArray(512)` buffers per
+row across full-library scans, and `SimilarResultsScreen` rounded percentages
+while `SimilarityBands` floored buckets.
+
+**Change.**
+- Added pure-Kotlin offline `ShapeDescriptor` (`canonical-hog-v1`): extracts a
+  `128d` L2-normalized multi-channel gradient-orientation histogram (4×4×8
+  unsigned angles) from a foreground-centered, scale-normalized `64×64` ROI
+  plus a `foregroundConfidence` score (`~0.28 ms` JVM per photo, zero added ONNX models or native
+  libraries).
+- Added foreground-aware gated `HybridSimilarityScorer` (`maxShapeWeight=0.65`,
+  `clipGate=0.55`, `clipRamp=0.12`, `foregroundFloor=0.50`,
+  `foregroundRamp=0.25`): engages shape reranking only when both photos depict
+  a localized foreground object inside the same CLIP semantic neighborhood,
+  leaving synthetic landscapes, bursts, and screenshots untouched (`0.0000`
+  synthetic scene/burst AUC regression; real-device general-photo validation
+  pending).
+- Bumped Room schema to v13 (`MIGRATION_12_13`) adding `photo_shape_features`
+  (`+256 B/photo`, CASCADE FK) and file-version columns (`sourceModifiedMs`,
+  `sourceSizeBytes`) + composite index on `photo_embeddings`. Unmodified
+  512d CLIP vectors keep text-to-image `semanticPhotoIds()` intact.
+- Upgraded `OnnxEmbeddingEngine` (`mobileclip-s0-136-v8`) with EXIF upright
+  orientation, alpha-over-white compositing, single-decode dual CLIP+shape
+  extraction, and in-flight `activeRuns` close guard (`SettingsViewModel`
+  closes engine on `Dispatchers.IO`). Made `ClipTokenizer` cache thread-safe
+  (`ConcurrentHashMap`), updated `EmbeddingFingerprint` (`RECIPE_VERSION=2`,
+  actual `dim`, `shapeFeatureVersion`, legacy-row invalidation), and aligned
+  `SimilarResultsScreen` badges with `SimilarityBands.displayPercent`.
+- Replaced full-list per-row allocation scans in `GalleryRepository` with SQL
+  keyset pagination (`pageActiveByModelAfter` excluding backups/videos),
+  zero-allocation `VectorMath.decodeNormalizedInto`, bounded `TopKCollector`,
+  and stage-2 shape fetches limited strictly to the top-K pool (JVM 28k query
+  p50 `190.69 ms` → `175.08 ms`, -8.2%).
+- Added reproducible `scripts/benchmark-similarity.py`, updated
+  `scripts/calibrate-similar.py`, added `ShapeDescriptorTest`,
+  `HybridSimilarityScorerTest`, `ShapeDescriptorParityTest`, and
+  `SimilarityBenchmarkRegressionTest`, and documented the study and benchmark
+  in `docs/SIMILARITY-ACCURACY-STUDY.md`, `docs/SIMILARITY-ACCURACY-BENCHMARK.md`,
+  and `docs/SEMANTIC-SEARCH-CALIBRATION.md`.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL; held-out `glasses_hard_auc` `0.5785` → `0.7081`, hard margin
+`+0.0278` → `+0.0643` (2.31×), `glasses_mAP` `0.3791` → `0.5698`, query hard
+win rate `28.1%` → `65.6%`, `scene_auc` `0.9903` → `0.9903`. Physical ARM64
+Android 13 device speed gate not run in this environment (tracked in
+`docs/TODO.md`).
+
+**Commit.** `f352e6c`
+
+---
+
 ## F103 — Swipe to page similar results in Compare view (1.41.0 / 218)
 
 **Request.** The new inline comparison view only changed the similar photo via

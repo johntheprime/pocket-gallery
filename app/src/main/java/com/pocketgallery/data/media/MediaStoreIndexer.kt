@@ -2,6 +2,7 @@ package com.pocketgallery.data.media
 
 import android.content.Context
 import com.pocketgallery.data.db.PagedIds
+import com.pocketgallery.data.db.dao.EmbeddingDao
 import com.pocketgallery.data.db.dao.OcrLineDao
 import com.pocketgallery.data.db.dao.PhotoDao
 import com.pocketgallery.data.db.dao.SearchDao
@@ -117,6 +118,7 @@ class MediaStoreIndexer(
     private val ocrLineDao: OcrLineDao,
     searchDao: SearchDao,
     private val settings: SettingsStore,
+    private val embeddingDao: EmbeddingDao? = null,
 ) {
     private val docWriter = SearchDocWriter(photoDao, searchDao)
     /** Per-process cooldown of paths already handed to MediaScanner (see B92). */
@@ -262,10 +264,11 @@ class MediaStoreIndexer(
             }
         }
         if (staleIds.isNotEmpty()) {
-            // Drop the FTS docs AND the stale lines; otherwise old text is
-            // still shown in the viewer's text tab after the file changed.
+            // Drop the FTS docs, stale OCR lines, and stale visual embeddings/shapes
+            // so edited or overwritten photos never keep outdated search vectors.
             for (chunk in staleIds.chunked(900)) {
                 ocrLineDao.deleteByPhotos(chunk)
+                embeddingDao?.deleteByPhotos(chunk)
             }
             docWriter.dropOcrDocs(staleIds)
         }

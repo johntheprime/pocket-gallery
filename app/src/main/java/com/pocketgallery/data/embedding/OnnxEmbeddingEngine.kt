@@ -6,11 +6,13 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
 import android.util.Log
+import androidx.exifinterface.media.ExifInterface
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import java.nio.FloatBuffer
 import java.nio.LongBuffer
 
@@ -32,10 +34,14 @@ class OnnxEmbeddingEngine(
 
     override val dim: Int get() = activeInfo()?.dim ?: ClipModelStore.BUNDLED_DIM
 
+    override val shapeFeatureVersion: String get() = ShapeDescriptor.FEATURE_VERSION
+
+    override val currentGeneration: Long get() = ClipModelStore.currentGeneration()
+
     override val modelVersion: String get() = activeInfo()?.version ?: MODEL_VERSION
 
     /**
-     * Identity of the active model files + preprocessing/codec recipe. A
+     * Identity of the active model files + preprocessing/codec/shape recipe. A
      * custom bundle adds its content-hash version so any replacement
      * invalidates rows even when sizes match.
      */
@@ -48,6 +54,8 @@ class OnnxEmbeddingEngine(
                 tokenizerBytes = info.tokenizerBytes,
                 variant = if (info.custom) info.version else "",
                 inputSize = info.inputSize,
+                dim = info.dim,
+                shapeFeatureVersion = ShapeDescriptor.FEATURE_VERSION,
             )
         }
 
@@ -65,11 +73,16 @@ class OnnxEmbeddingEngine(
     @Volatile
     private var loadedVersion: String? = null
     @Volatile
+    private var loadedGeneration: Long = -1L
+    @Volatile
     private var imageSession: OrtSession? = null
     @Volatile
     private var textSession: OrtSession? = null
     @Volatile
     private var tokenizer: ClipTokenizer? = null
+    /** Tracks in-flight native session calls so [close] never frees an active session. */
+    private var activeRuns = 0
+    private var pendingClose = false
 
     private fun activeInfo(): ClipModelInfo? =
         runCatching { ClipModelStore.activeInfo(appContext) }.getOrNull()
@@ -85,12 +98,6 @@ class OnnxEmbeddingEngine(
             try { setOptimizationLevel(level) } catch (_: Throwable) {}
         }
 
-    /**
-     * Graph optimizations fuse the decomposed GELU/LayerNorm patterns and
-     * constant-fold the graph, which cuts shared-session batch throughput by
-     * ~3x. A custom model that fails to load optimized keeps the previous
-     * NO_OPT behavior instead of breaking indexing.
-     */
     private fun createSession(e: OrtEnvironment, bytes: ByteArray): OrtSession {
         val optimized = runCatching {
             sessionOptions(OrtSession.SessionOptions.OptLevel.ALL_OPT).use {
@@ -109,70 +116,127 @@ class OnnxEmbeddingEngine(
         }
     }
 
-    /** Drops cached sessions when the active model changed. Caller holds [sessionLock]. */
-    private fun syncVersionLocked(): ClipModelInfo {
-        val info = activeInfo() ?: error("No image embedding model asset found")
-        if (loadedVersion != info.version) {
+    /**
+     * Waits for any in-flight runs using an outdated session to drain before
+     * closing and rebinding [loadedVersion]. Guarantees a run is ALWAYS tagged
+     * with the exact immutable version of the ORT session that produced it.
+     * Caller holds [sessionLock].
+     */
+    /**
+     * Drains in-flight runs whenever the store generation changes or close is
+     * pending. Caller holds [sessionLock].
+     */
+    @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
+    private fun drainIfGenerationChangedLocked() {
+        while (activeRuns > 0 && (pendingClose || (loadedGeneration >= 0L && loadedGeneration != ClipModelStore.currentGeneration()))) {
+            pendingClose = true
+            try {
+                (sessionLock as java.lang.Object).wait(250L)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                throw IllegalStateException("Interrupted while waiting for model session swap")
+            }
+        }
+        if (pendingClose || (loadedGeneration >= 0L && loadedGeneration != ClipModelStore.currentGeneration())) {
             closeLocked()
-            loadedVersion = info.version
-        }
-        return info
-    }
-
-    private fun ensureImageSession(): OrtSession {
-        imageSession?.let { return it }
-        synchronized(sessionLock) {
-            imageSession?.let { return it }
-            syncVersionLocked()
-            val e = env ?: error("ONNX Runtime unavailable")
-            val bytes = ClipModelStore.loadImageBytes(appContext)
-                ?: error("No image embedding model asset found")
-            Log.d(TAG, "loading image model version=$loadedVersion")
-            val session = createSession(e, bytes)
-            imageSession = session
-            return session
+            pendingClose = false
         }
     }
 
-    private fun ensureTextSession(): OrtSession {
-        textSession?.let { return it }
-        synchronized(sessionLock) {
-            textSession?.let { return it }
-            syncVersionLocked()
-            val e = env ?: error("ONNX Runtime unavailable")
-            val bytes = ClipModelStore.loadTextBytes(appContext)
-                ?: error("No text embedding model asset found")
-            val session = createSession(e, bytes)
-            textSession = session
-            return session
+    @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
+    private fun releaseRunLocked() {
+        activeRuns--
+        if (activeRuns == 0) {
+            if (pendingClose) {
+                closeLocked()
+                pendingClose = false
+            }
+            (sessionLock as java.lang.Object).notifyAll()
         }
     }
 
-    private fun ensureTokenizer(): ClipTokenizer {
-        tokenizer?.let { return it }
+    private fun <T> withImageSession(block: (OrtEnvironment, OrtSession, String, Long) -> T): T {
+        val e: OrtEnvironment
+        val session: OrtSession
+        val version: String
+        val generation: Long
         synchronized(sessionLock) {
-            tokenizer?.let { return it }
-            syncVersionLocked()
-            val json = ClipModelStore.loadTokenizerJson(appContext)
-                ?: error("No tokenizer asset found")
-            val t = ClipTokenizer.fromJson(json)
-            tokenizer = t
-            return t
+            drainIfGenerationChangedLocked()
+            e = env ?: error("ONNX Runtime unavailable")
+            if (imageSession == null) {
+                // Atomic snapshot under ClipModelStore readLock guarantees bytes and version/generation match.
+                val snap = ClipModelStore.loadImageSnapshot(appContext)
+                    ?: error("No image embedding model asset found")
+                if (loadedGeneration >= 0L && loadedGeneration != snap.generation) {
+                    closeLocked()
+                }
+                Log.d(TAG, "loading image model version=${snap.info.version} gen=${snap.generation}")
+                imageSession = createSession(e, snap.bytes)
+                loadedVersion = snap.info.version
+                loadedGeneration = snap.generation
+            }
+            session = imageSession!!
+            version = loadedVersion!!
+            generation = loadedGeneration
+            activeRuns++
+        }
+        try {
+            return block(e, session, version, generation)
+        } finally {
+            synchronized(sessionLock) {
+                releaseRunLocked()
+            }
         }
     }
+
+    private fun <T> withTextSession(block: (OrtEnvironment, OrtSession, ClipTokenizer, String, Long) -> T): T {
+        val e: OrtEnvironment
+        val session: OrtSession
+        val tok: ClipTokenizer
+        val version: String
+        val generation: Long
+        synchronized(sessionLock) {
+            drainIfGenerationChangedLocked()
+            e = env ?: error("ONNX Runtime unavailable")
+            if (textSession == null || tokenizer == null) {
+                val snap = ClipModelStore.loadTextSnapshot(appContext)
+                    ?: error("No text embedding model asset found")
+                if (loadedGeneration >= 0L && loadedGeneration != snap.generation) {
+                    closeLocked()
+                }
+                textSession = createSession(e, snap.textBytes)
+                tokenizer = ClipTokenizer.fromJson(snap.tokenizerJson)
+                loadedVersion = snap.info.version
+                loadedGeneration = snap.generation
+            }
+            session = textSession!!
+            tok = tokenizer!!
+            version = loadedVersion!!
+            generation = loadedGeneration
+            activeRuns++
+        }
+        try {
+            return block(e, session, tok, version, generation)
+        } finally {
+            synchronized(sessionLock) {
+                releaseRunLocked()
+            }
+        }
+    }
+
+    override suspend fun embedImage(context: Context, uri: Uri): EmbeddingResult =
+        embedImageWithShape(context, uri).embedding
 
     /**
-     * Decode + preprocess + encode. Runs on Dispatchers.IO (bounded at 64
-     * threads) rather than Dispatchers.Default, whose cores-1 parallelism
-     * capped a shared-session scan below its worker count.
+     * Single-decode path producing both the MobileCLIP embedding and the
+     * canonical foreground-ROI shape descriptor without opening the image twice.
      */
-    override suspend fun embedImage(context: Context, uri: Uri): EmbeddingResult =
+    override suspend fun embedImageWithShape(context: Context, uri: Uri): ImageIndexOutput =
         withContext(Dispatchers.IO) {
-            // Bundled model is 136x136; previously imported custom bundles keep
-            // the input side length recorded at import time.
             val inputSize = activeInfo()?.inputSize ?: ImagePreprocessor.INPUT_SIZE
-            val pixels = decodeAndPreprocess(context, uri, inputSize)
-            embedPreprocessed(pixels, inputSize)
+            val prepared = decodeAndPrepare(context, uri, inputSize)
+            val embedding = embedPreprocessed(prepared.clipNchw, inputSize)
+            ImageIndexOutput(embedding = embedding, shape = prepared.shape)
         }
 
     override suspend fun embedImagePreprocessed(rgbNchw: FloatArray, size: Int): EmbeddingResult =
@@ -191,51 +255,46 @@ class OnnxEmbeddingEngine(
         throw lastError ?: IllegalStateException("Image embedding failed")
     }
 
-    private fun runImageOnce(rgbNchw: FloatArray, size: Int): EmbeddingResult {
-        val session = ensureImageSession()
-        val e = env ?: error("ONNX Runtime unavailable")
-        val inputName = session.inputNames.first()
-        val shape = longArrayOf(1, 3, size.toLong(), size.toLong())
-        OnnxTensor.createTensor(e, FloatBuffer.wrap(rgbNchw), shape).use { tensor ->
-            session.run(mapOf(inputName to tensor)).use { result ->
-                val raw = result[0].value
-                val vector = extractVector(raw)
-                val norm = VectorMath.l2Norm(vector)
-                // Reject vectors that are out of the expected magnitude range or
-                // degenerate (a single blown-up component): storing them would
-                // poison the index with vectors that match only each other.
-                require(VectorMath.isUsableImageEmbedding(vector)) {
-                    "Invalid image embedding (norm=$norm max=${vector.maxOfOrNull { kotlin.math.abs(it) }})"
+    private fun runImageOnce(rgbNchw: FloatArray, size: Int): EmbeddingResult =
+        withImageSession { e, session, version, generation ->
+            val inputName = session.inputNames.first()
+            val shape = longArrayOf(1, 3, size.toLong(), size.toLong())
+            OnnxTensor.createTensor(e, FloatBuffer.wrap(rgbNchw), shape).use { tensor ->
+                session.run(mapOf(inputName to tensor)).use { result ->
+                    val raw = result[0].value
+                    val vector = extractVector(raw)
+                    val norm = VectorMath.l2Norm(vector)
+                    require(VectorMath.isUsableImageEmbedding(vector)) {
+                        "Invalid image embedding (norm=$norm max=${vector.maxOfOrNull { kotlin.math.abs(it) }})"
+                    }
+                    EmbeddingResult(
+                        VectorMath.normalize(vector),
+                        vector.size,
+                        version,
+                        generation,
+                    )
                 }
-                return EmbeddingResult(
-                    VectorMath.normalize(vector),
-                    vector.size,
-                    loadedVersion ?: modelVersion,
-                )
             }
         }
-    }
 
     override suspend fun embedText(text: String): EmbeddingResult = withContext(Dispatchers.Default) {
-        val session = ensureTextSession()
-        val e = env ?: error("ONNX Runtime unavailable")
-        val tok = ensureTokenizer()
-        val ids = tok.encode(text)
-        val inputName = session.inputNames.first()
-        val shape = longArrayOf(1, ids.size.toLong())
-        val longs = LongArray(ids.size) { i -> ids[i].toLong() }
-        OnnxTensor.createTensor(e, LongBuffer.wrap(longs), shape).use { tensor ->
-            session.run(mapOf(inputName to tensor)).use { result ->
-                val raw = result[0].value
-                val vector = extractVector(raw)
-                // Text embeddings are not unit length (norm ~10); only the
-                // shape/dominance checks apply.
-                require(VectorMath.isSaneEmbedding(vector)) { "Invalid text embedding" }
-                return@withContext EmbeddingResult(
-                    VectorMath.normalize(vector),
-                    vector.size,
-                    loadedVersion ?: modelVersion,
-                )
+        withTextSession { e, session, tok, version, generation ->
+            val ids = tok.encode(text)
+            val inputName = session.inputNames.first()
+            val shape = longArrayOf(1, ids.size.toLong())
+            val longs = LongArray(ids.size) { i -> ids[i].toLong() }
+            OnnxTensor.createTensor(e, LongBuffer.wrap(longs), shape).use { tensor ->
+                session.run(mapOf(inputName to tensor)).use { result ->
+                    val raw = result[0].value
+                    val vector = extractVector(raw)
+                    require(VectorMath.isSaneEmbedding(vector)) { "Invalid text embedding" }
+                    EmbeddingResult(
+                        VectorMath.normalize(vector),
+                        vector.size,
+                        version,
+                        generation,
+                    )
+                }
             }
         }
     }
@@ -256,21 +315,47 @@ class OnnxEmbeddingEngine(
         }
     }
 
-    private fun decodeAndPreprocess(context: Context, uri: Uri, inputSize: Int): FloatArray {
-        // MediaStore/file URIs expose a seekable fd: decode bounds and the
-        // subsampled bitmap from the same descriptor without opening the
-        // content provider twice or copying multi-MB JPEGs into heap.
+    private data class PreparedImage(
+        val clipNchw: FloatArray,
+        val shape: ShapeDescriptor.ShapeFeature,
+    )
+
+    private fun decodeAndPrepare(context: Context, uri: Uri, inputSize: Int): PreparedImage {
+        val orientation = readExifOrientation(context, uri)
         val pfd = runCatching { context.contentResolver.openFileDescriptor(uri, "r") }.getOrNull()
-        return if (pfd != null) {
-            pfd.use { decodeFromFd(it.fileDescriptor, inputSize) }
+        val decoded = if (pfd != null) {
+            pfd.use { decodeBitmapFromFd(it.fileDescriptor, inputSize) }
         } else {
             val stream = context.contentResolver.openInputStream(uri)
                 ?: error("Cannot decode image: $uri")
-            stream.use { decodeFromStream(it, inputSize) }
+            stream.use { decodeBitmapFromStream(it, inputSize) }
+        }
+        val upright = try {
+            applyExifOrientation(decoded, orientation)
+        } catch (t: Throwable) {
+            if (!decoded.isRecycled) decoded.recycle()
+            throw t
+        }
+        try {
+            val clipNchw = centerCropAndNormalize(upright, inputSize)
+            val shape = extractShapeFromBitmap(upright)
+            return PreparedImage(clipNchw = clipNchw, shape = shape)
+        } finally {
+            upright.recycle()
         }
     }
 
-    private fun decodeFromFd(fd: java.io.FileDescriptor, inputSize: Int): FloatArray {
+    private fun readExifOrientation(context: Context, uri: Uri): Int =
+        runCatching {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                ExifInterface(input).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION,
+                    ExifInterface.ORIENTATION_NORMAL,
+                )
+            } ?: ExifInterface.ORIENTATION_NORMAL
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+
+    private fun decodeBitmapFromFd(fd: java.io.FileDescriptor, inputSize: Int): Bitmap {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFileDescriptor(fd, null, bounds)
         val srcW = bounds.outWidth
@@ -282,12 +367,11 @@ class OnnxEmbeddingEngine(
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
-        val decoded = BitmapFactory.decodeFileDescriptor(fd, null, opts)
+        return BitmapFactory.decodeFileDescriptor(fd, null, opts)
             ?: error("Cannot decode image")
-        return cropAndNormalize(decoded, plan, inputSize)
     }
 
-    private fun decodeFromStream(stream: java.io.InputStream, inputSize: Int): FloatArray {
+    private fun decodeBitmapFromStream(stream: java.io.InputStream, inputSize: Int): Bitmap {
         val bytes = stream.readBytes()
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
@@ -300,35 +384,55 @@ class OnnxEmbeddingEngine(
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
-        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
             ?: error("Cannot decode image")
-        return cropAndNormalize(decoded, plan, inputSize)
+    }
+
+    private fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> {
+                matrix.setRotate(180f); matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.setRotate(90f); matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.setRotate(-90f); matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
+            else -> return bitmap
+        }
+        val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        if (rotated !== bitmap) bitmap.recycle()
+        return rotated
     }
 
     /**
-     * Center-crop the subsampled bitmap and scale straight to [inputSize] in a
-     * single Skia pass instead of scaling the entire aspect-ratio bitmap first
-     * and cropping afterwards.
+     * Exact aspect-preserving center square crop scaled straight to [inputSize]
+     * in a single Skia pass (eliminates integer-rounding aspect stretch).
      */
-    private fun cropAndNormalize(
-        decoded: Bitmap,
-        plan: ImagePreprocessor.ResizePlan,
-        inputSize: Int,
-    ): FloatArray {
+    private fun centerCropAndNormalize(upright: Bitmap, inputSize: Int): FloatArray {
+        val side = minOf(upright.width, upright.height).coerceAtLeast(1)
+        val cx = ((upright.width - side) / 2).coerceIn(0, upright.width - 1)
+        val cy = ((upright.height - side) / 2).coerceIn(0, upright.height - 1)
+        val scale = inputSize.toFloat() / side.toFloat()
+        val matrix = Matrix().apply { setScale(scale, scale) }
+        val squared = Bitmap.createBitmap(upright, cx, cy, side, side, matrix, true)
         try {
-            val sx = decoded.width.toFloat() / plan.scaledWidth
-            val sy = decoded.height.toFloat() / plan.scaledHeight
-            val cx = (plan.cropX * sx).toInt().coerceIn(0, decoded.width - 1)
-            val cy = (plan.cropY * sy).toInt().coerceIn(0, decoded.height - 1)
-            val cw = (plan.cropSize * sx).toInt().coerceIn(1, decoded.width - cx)
-            val ch = (plan.cropSize * sy).toInt().coerceIn(1, decoded.height - cy)
-            val matrix = Matrix().apply {
-                setScale(inputSize.toFloat() / cw, inputSize.toFloat() / ch)
+            val w = squared.width
+            val h = squared.height
+            val finalBmp = if (w == inputSize && h == inputSize) {
+                squared
+            } else {
+                Bitmap.createScaledBitmap(squared, inputSize, inputSize, true)
             }
-            val squared = Bitmap.createBitmap(decoded, cx, cy, cw, ch, matrix, true)
             try {
                 val pixels = IntArray(inputSize * inputSize)
-                squared.getPixels(pixels, 0, inputSize, 0, 0, inputSize, inputSize)
+                finalBmp.getPixels(pixels, 0, inputSize, 0, 0, inputSize, inputSize)
                 return ImagePreprocessor.normalizeArgb(
                     pixels = pixels,
                     width = inputSize,
@@ -338,10 +442,26 @@ class OnnxEmbeddingEngine(
                     cropSize = inputSize,
                 )
             } finally {
-                if (squared !== decoded) squared.recycle()
+                if (finalBmp !== squared && finalBmp !== upright) finalBmp.recycle()
             }
         } finally {
-            decoded.recycle()
+            if (squared !== upright) squared.recycle()
+        }
+    }
+
+    private fun extractShapeFromBitmap(upright: Bitmap): ShapeDescriptor.ShapeFeature {
+        val (nw, nh) = ShapeDescriptor.workDimensions(upright.width, upright.height)
+        val small = if (upright.width == nw && upright.height == nh) {
+            upright
+        } else {
+            Bitmap.createScaledBitmap(upright, nw, nh, true)
+        }
+        try {
+            val pixels = IntArray(nw * nh)
+            small.getPixels(pixels, 0, nw, 0, 0, nw, nh)
+            return ShapeDescriptor.extractFromArgb(pixels, nw, nh)
+        } finally {
+            if (small !== upright) small.recycle()
         }
     }
 
@@ -353,37 +473,52 @@ class OnnxEmbeddingEngine(
         return sample.coerceAtLeast(1)
     }
 
-    override fun newSession(): EmbeddingEngine {
-        // New instance with its own ONNX sessions (thread-safe per worker).
-        return OnnxEmbeddingEngine(appContext, intraOpThreads)
-    }
+    override fun newSession(): EmbeddingEngine = OnnxEmbeddingEngine(appContext, intraOpThreads)
 
+    @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
     override fun close() {
         synchronized(sessionLock) {
-            closeLocked()
-            loadedVersion = null
+            pendingClose = true
+            val deadlineNs = System.nanoTime() + CLOSE_DRAIN_TIMEOUT_NS
+            while (activeRuns > 0) {
+                val remainingMs = (deadlineNs - System.nanoTime()) / 1_000_000L
+                if (remainingMs <= 0L) break
+                try {
+                    (sessionLock as java.lang.Object).wait(remainingMs.coerceAtMost(200L))
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    break
+                }
+            }
+            if (activeRuns == 0) {
+                closeLocked()
+                pendingClose = false
+            }
+            (sessionLock as java.lang.Object).notifyAll()
         }
     }
 
     private fun closeLocked() {
         runCatching { imageSession?.close() }
-        imageSession = null
         runCatching { textSession?.close() }
+        imageSession = null
         textSession = null
         tokenizer = null
+        loadedVersion = null
+        loadedGeneration = -1L
     }
 
     companion object {
         private const val TAG = "OnnxEmbeddingEngine"
-        // v7: bundled 136x136 static INT8 vision model replaces the 256x256
-        // fp32 model; rows must be recomputed for the new input/embedding.
-        const val MODEL_VERSION = "mobileclip-s0-136-v7"
+        // v8: EXIF-upright + exact square crop + alpha normalization + canonical shape sidecar.
+        const val MODEL_VERSION = "mobileclip-s0-136-v8"
 
         /** Threads for interactive calls (search query / single-photo embed). */
         const val DEFAULT_INTRA_OP_THREADS = 2
 
         /** Guard against a rare degenerate numeric result: recompute once. */
         private const val MAX_IMAGE_ATTEMPTS = 2
+        private const val CLOSE_DRAIN_TIMEOUT_NS = 5_000_000_000L
         val IMAGE_MODEL_CANDIDATES = listOf(
             "models/vision_model_fp16.onnx",
             "models/vision_model.onnx",

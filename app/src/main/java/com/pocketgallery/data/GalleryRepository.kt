@@ -12,6 +12,8 @@ import com.pocketgallery.data.detection.YoloModelStore
 import com.pocketgallery.data.embedding.EmbeddingEngine
 import com.pocketgallery.data.embedding.EmbeddingRetry
 import com.pocketgallery.data.embedding.OnnxEmbeddingEngine
+import com.pocketgallery.data.embedding.HybridSimilarityScorer
+import com.pocketgallery.data.embedding.ShapeDescriptor
 import com.pocketgallery.data.embedding.VectorMath
 import com.pocketgallery.data.search.ObjectQueryMatcher
 import com.pocketgallery.data.media.Blocklist
@@ -61,7 +63,7 @@ class GalleryRepository(
     private val docWriter = SearchDocWriter(photoDao, searchDao)
 
     private val indexer by lazy {
-        MediaStoreIndexer(context, photoDao, db.ocrLineDao(), searchDao, settings)
+        MediaStoreIndexer(context, photoDao, db.ocrLineDao(), searchDao, settings, embeddingDao)
     }
 
     // --- indexing ---------------------------------------------------------
@@ -294,110 +296,256 @@ class GalleryRepository(
             }
             val dim = vectorGroups.first().first().size
             if (vectorGroups.any { group -> group.any { it.size != dim } }) return@withContext null
-            val allIds = ArrayList<Long>(1024)
-            val allVectors = ArrayList<FloatArray>(1024)
-            var offset = 0
+            // Stream active gallery CLIP vectors via keyset pagination with a
+            // zero-allocation scratch buffer so large libraries avoid per-row
+            // FloatArray churn and malformed rows never crash semantic search.
+            val k = ResultLimit.effective(limit)
+            val collector = VectorMath.TopKCollector(k)
+            val scratch = FloatArray(dim)
+            var afterId = Long.MIN_VALUE
             while (true) {
-                val page = embeddingDao.pageByModel(engine.modelVersion, PagedIds.PAGE_SIZE, offset)
+                val page = embeddingDao.pageActiveByModelAfter(
+                    modelVersion = engine.modelVersion,
+                    afterPhotoId = afterId,
+                    limit = PagedIds.PAGE_SIZE,
+                )
                 if (page.isEmpty()) break
                 for (row in page) {
                     if (row.dim != dim) continue
-                    val vector = VectorMath.decodeFloat16(row.vector)
-                    if (!VectorMath.isUsableImageEmbedding(vector)) continue
-                    allIds.add(row.photoId)
-                    allVectors.add(VectorMath.normalize(vector))
+                    if (!VectorMath.decodeNormalizedInto(row.vector, scratch, requireUsable = true)) continue
+                    var sum = 0f
+                    var matchesAll = true
+                    for (group in vectorGroups) {
+                        var groupBest = Float.NEGATIVE_INFINITY
+                        for (q in group) {
+                            val sc = VectorMath.dot(q, scratch)
+                            if (sc.isFinite() && sc > groupBest) groupBest = sc
+                        }
+                        if (!groupBest.isFinite() || groupBest < SEMANTIC_MIN_SCORE) {
+                            matchesAll = false
+                            break
+                        }
+                        sum += groupBest
+                    }
+                    if (matchesAll) collector.offer(row.photoId, sum / vectorGroups.size)
                 }
-                offset += page.size
+                afterId = page.last().photoId
                 if (page.size < PagedIds.PAGE_SIZE) break
             }
-            if (allIds.isEmpty()) return@withContext emptyList()
-            val k = ResultLimit.effective(limit)
-            VectorMath.topKGrouped(
-                groups = vectorGroups,
-                ids = allIds.toLongArray(),
-                vectors = allVectors.toTypedArray(),
-                k = k,
-                minScore = SEMANTIC_MIN_SCORE,
-            )
+            collector.toSortedList()
         }
 
     data class SimilarPhoto(val photo: PhotoEntity, val score: Float)
 
-    /** Find photos visually similar to [photoId] (CLIP image embedding). */
+    /**
+     * Find photos visually similar to [photoId] via two-stage offline search:
+     * 1) Keyset-stream active gallery CLIP vectors into a bounded top-K heap
+     *    (backup/video excluded in SQL; malformed rows safely skipped).
+     * 2) Fetch canonical shape sidecar descriptors (`photo_shape_features`) ONLY
+     *    for the top-K pool and apply foreground-aware gated hybrid reranking
+     *    ([HybridSimilarityScorer]). Falls back cleanly to CLIP-only when shape
+     *    sidecar rows are absent.
+     */
     suspend fun similarPhotos(
         photoId: Long,
         limit: Int = 20,
         minScore: Float = SIMILAR_MIN_SCORE,
         relativeMin: Float = SIMILAR_RELATIVE_MIN,
-    ): List<SimilarPhoto> {
-        val engine = embeddingEngine ?: return emptyList()
-        if (!engine.isAvailable()) return emptyList()
-        val cachedVec = embeddingDao.byPhoto(photoId)
-            ?.takeIf { it.modelVersion == engine.modelVersion && it.dim == engine.dim }
-            ?.let { row ->
-                VectorMath.decodeFloat16(row.vector).takeIf { VectorMath.isUsableImageEmbedding(it) }
+    ): List<SimilarPhoto> = withContext(Dispatchers.IO) {
+        val engine = embeddingEngine ?: return@withContext emptyList()
+        if (!engine.isAvailable()) return@withContext emptyList()
+        val sourcePhoto = photoDao.byId(photoId)
+        val cachedEmbRow = embeddingDao.byPhoto(photoId)
+            ?.takeIf { row ->
+                row.modelVersion == engine.modelVersion &&
+                    row.dim == engine.dim &&
+                    (sourcePhoto == null ||
+                        ((row.sourceModifiedMs > 0L || row.sourceSizeBytes > 0L) &&
+                            row.sourceModifiedMs == sourcePhoto.dateModifiedMs &&
+                            row.sourceSizeBytes == sourcePhoto.sizeBytes))
             }
-        val sourceVec = if (cachedVec != null) {
-            VectorMath.normalize(cachedVec)
-        } else {
-            // Missing or degenerate row (a numeric blow-up can leave a one-hot
-            // vector that matches only other broken rows): recompute and cache.
-            val photo = photoDao.byId(photoId) ?: return emptyList()
-            val result = runCatching {
-                engine.embedImage(context, contentUri(photo))
-            }.getOrNull() ?: return emptyList()
-            val normalized = VectorMath.normalize(result.vector)
-            runCatching {
-                embeddingDao.upsertAll(
-                    listOf(
-                        com.pocketgallery.data.db.entity.PhotoEmbeddingEntity(
-                            photoId = photoId,
-                            vector = VectorMath.encodeFloat16(normalized),
-                            dim = result.dim,
-                            modelVersion = result.modelVersion,
-                            indexedAtMs = System.currentTimeMillis(),
-                        ),
-                    ),
-                )
-            }
-            normalized
+        val cachedVec = cachedEmbRow?.let { row ->
+            VectorMath.decodeFloat16OrNull(row.vector, row.dim)
+                ?.takeIf { VectorMath.isUsableImageEmbedding(it) }
         }
-        val allIds = ArrayList<Long>(1024)
-        val allVectors = ArrayList<FloatArray>(1024)
-        var offset = 0
+        val activeShapeVer = engine.shapeFeatureVersion
+        val cachedShapeRow = if (activeShapeVer != null) {
+            embeddingDao.shapeByPhoto(photoId, activeShapeVer)
+                ?.takeIf { row ->
+                    sourcePhoto == null ||
+                        ((row.sourceModifiedMs > 0L || row.sourceSizeBytes > 0L) &&
+                            row.sourceModifiedMs == sourcePhoto.dateModifiedMs &&
+                            row.sourceSizeBytes == sourcePhoto.sizeBytes)
+                }
+        } else {
+            null
+        }
+        val cachedShapeVec = cachedShapeRow?.let { row ->
+            VectorMath.decodeFloat16OrNull(row.vector, row.dim)
+                ?.takeIf { row.dim == ShapeDescriptor.DIM && VectorMath.l2Norm(it) > 1e-6f }
+        }
+
+        val sourceVec: FloatArray
+        var sourceShapeVec: FloatArray? = cachedShapeVec?.let { VectorMath.normalize(it) }
+        var sourceFg: Float = cachedShapeRow?.foregroundConfidence ?: 0f
+
+        if (cachedVec != null && sourceShapeVec != null) {
+            sourceVec = VectorMath.normalize(cachedVec)
+        } else {
+            val photo = sourcePhoto ?: return@withContext emptyList()
+            val output = runCatching {
+                engine.embedImageWithShape(context, contentUri(photo))
+            }.getOrNull()
+            if (output != null) {
+                sourceVec = VectorMath.normalize(output.embedding.vector)
+                val nowMs = System.currentTimeMillis()
+                val shapeEntity = output.shape?.let { sh ->
+                    sourceShapeVec = VectorMath.normalize(sh.vector)
+                    sourceFg = sh.foregroundConfidence
+                    com.pocketgallery.data.db.entity.PhotoShapeFeatureEntity(
+                        photoId = photoId,
+                        vector = VectorMath.encodeFloat16(sh.vector),
+                        dim = sh.vector.size,
+                        featureVersion = sh.featureVersion,
+                        foregroundConfidence = sh.foregroundConfidence,
+                        sourceModifiedMs = photo.dateModifiedMs,
+                        sourceSizeBytes = photo.sizeBytes,
+                        indexedAtMs = nowMs,
+                    )
+                }
+                if (output.embedding.modelGeneration == engine.currentGeneration &&
+                    output.embedding.modelVersion == engine.modelVersion
+                ) {
+                    runCatching {
+                        embeddingDao.saveEmbeddingAndShape(
+                            row = com.pocketgallery.data.db.entity.PhotoEmbeddingEntity(
+                                photoId = photoId,
+                                vector = VectorMath.encodeFloat16(sourceVec),
+                                dim = output.embedding.dim,
+                                modelVersion = output.embedding.modelVersion,
+                                indexedAtMs = nowMs,
+                                sourceModifiedMs = photo.dateModifiedMs,
+                                sourceSizeBytes = photo.sizeBytes,
+                            ),
+                            shape = shapeEntity,
+                        )
+                        if (output.embedding.modelGeneration != engine.currentGeneration ||
+                            output.embedding.modelVersion != engine.modelVersion
+                        ) {
+                            embeddingDao.deleteByPhotos(listOf(photoId))
+                        }
+                    }
+                }
+            } else if (cachedVec != null) {
+                sourceVec = VectorMath.normalize(cachedVec)
+            } else {
+                return@withContext emptyList()
+            }
+        }
+
+        val poolK = HybridSimilarityScorer.rerankPoolSize(limit)
+        // Collect down to slightly below minScore (clipped at explore floor) so
+        // strong shape matches sitting just under minScore can be promoted cleanly.
+        val stage1Floor = minOf(minScore, SIMILAR_EXPLORE_FLOOR)
+        val boundedCollector = if (poolK == Int.MAX_VALUE) null else VectorMath.TopKCollector(poolK)
+        val allCandidates = if (poolK == Int.MAX_VALUE) ArrayList<VectorMath.ScoredId>(512) else null
+        val clipScratch = FloatArray(sourceVec.size)
+        var scanned = 0
+        var afterId = Long.MIN_VALUE
         while (true) {
-            val page = embeddingDao.pageByModel(engine.modelVersion, PagedIds.PAGE_SIZE, offset)
+            val page = embeddingDao.pageActiveByModelAfter(
+                modelVersion = engine.modelVersion,
+                afterPhotoId = afterId,
+                limit = PagedIds.PAGE_SIZE,
+            )
             if (page.isEmpty()) break
             for (row in page) {
                 if (row.photoId == photoId) continue
                 if (row.dim != sourceVec.size) continue
-                val vector = VectorMath.decodeFloat16(row.vector)
-                if (!VectorMath.isUsableImageEmbedding(vector)) continue
-                allIds.add(row.photoId)
-                allVectors.add(VectorMath.normalize(vector))
+                if (!VectorMath.decodeNormalizedInto(row.vector, clipScratch, requireUsable = true)) continue
+                scanned++
+                val score = VectorMath.dot(sourceVec, clipScratch)
+                if (score.isFinite() && score >= stage1Floor) {
+                    if (boundedCollector != null) {
+                        boundedCollector.offer(row.photoId, score)
+                    } else {
+                        allCandidates!!.add(VectorMath.ScoredId(row.photoId, score))
+                    }
+                }
             }
-            offset += page.size
+            afterId = page.last().photoId
             if (page.size < PagedIds.PAGE_SIZE) break
         }
-        if (allIds.isEmpty()) return emptyList()
-        val top = VectorMath.topK(
-            query = sourceVec,
-            ids = allIds.toLongArray(),
-            vectors = allVectors.toTypedArray(),
-            k = limit,
-            minScore = minScore,
-        )
-        val best = top.firstOrNull { it.score.isFinite() }?.score ?: 0f
-        val filtered = top.filter { it.score.isFinite() && it.score >= minScore && it.score >= best * relativeMin }
+        val stage1 = boundedCollector?.toSortedList() ?: allCandidates!!.also {
+            it.sortWith(compareByDescending<VectorMath.ScoredId> { s -> s.score }.thenBy { s -> s.id })
+        }
+        if (stage1.isEmpty()) return@withContext emptyList()
+
+        // Stage 2: chunked streaming shape rerank (bounds peak shape memory to
+        // DB_CHUNK rows even for ResultLimit.ALL and avoids per-row FloatArray allocs).
+        val srcShape = sourceShapeVec
+        val useShape = srcShape != null &&
+            activeShapeVer != null &&
+            sourceFg > HybridSimilarityScorer.FOREGROUND_FLOOR
+        val shapeScratch = if (useShape) FloatArray(ShapeDescriptor.DIM) else null
+        val finalBounded = if (limit == Int.MAX_VALUE) null else VectorMath.TopKCollector(limit)
+        val finalAll = if (limit == Int.MAX_VALUE) ArrayList<VectorMath.ScoredId>(stage1.size.coerceAtMost(2048)) else null
+        var shapeRowsLoaded = 0
+
+        for (chunk in stage1.chunked(DB_CHUNK)) {
+            val chunkShapes = if (useShape) {
+                embeddingDao.shapesByPhotoIds(chunk.map { it.id }, activeShapeVer!!)
+                    .also { shapeRowsLoaded += it.size }
+                    .associateBy { it.photoId }
+            } else {
+                emptyMap()
+            }
+            for (cand in chunk) {
+                val shapeRow = chunkShapes[cand.id]
+                val shapeScore = if (
+                    useShape &&
+                    shapeRow != null &&
+                    shapeRow.dim == ShapeDescriptor.DIM &&
+                    VectorMath.decodeNormalizedInto(shapeRow.vector, shapeScratch!!, requireUsable = false)
+                ) {
+                    VectorMath.dot(srcShape!!, shapeScratch)
+                } else {
+                    null
+                }
+                val finalScore = HybridSimilarityScorer.score(
+                    clipScore = cand.score,
+                    shapeScore = shapeScore,
+                    sourceForeground = sourceFg,
+                    candidateForeground = shapeRow?.foregroundConfidence ?: 0f,
+                )
+                if (finalScore.isFinite() && finalScore >= minScore) {
+                    if (finalBounded != null) {
+                        finalBounded.offer(cand.id, finalScore)
+                    } else {
+                        finalAll!!.add(VectorMath.ScoredId(cand.id, finalScore))
+                    }
+                }
+            }
+        }
+
+        val reranked = finalBounded?.toSortedList() ?: finalAll!!.also {
+            it.sortWith(compareByDescending<VectorMath.ScoredId> { s -> s.score }.thenBy { s -> s.id })
+        }
+
+        val best = reranked.firstOrNull { it.score.isFinite() }?.score ?: 0f
+        val filtered = reranked.filter {
+            it.score.isFinite() && it.score >= minScore && it.score >= best * relativeMin
+        }
         android.util.Log.d(
             "SimilarSearch",
-            "source=$photoId cached=${cachedVec != null} candidates=${allIds.size} " +
-                "top=${top.take(6).map { it.id to it.score }} " +
+            "source=$photoId cached=${cachedVec != null} shape=${srcShape != null} fg=${"%.2f".format(sourceFg)} " +
+                "scanned=$scanned pool=${stage1.size} shapeRows=$shapeRowsLoaded " +
+                "top=${reranked.take(6).map { it.id to it.score }} " +
                 "kept=${filtered.size} minScore=$minScore",
         )
         val items = photos(filtered.map { it.id }).filter { it.backupOfPhotoId == null && !it.isVideo }
         val scoreById = filtered.associate { it.id to it.score }
-        return items.mapNotNull { photo -> scoreById[photo.id]?.let { SimilarPhoto(photo, it) } }
+        items.mapNotNull { photo -> scoreById[photo.id]?.let { SimilarPhoto(photo, it) } }
     }
 
     private fun contentUri(photo: PhotoEntity): android.net.Uri =
@@ -453,13 +601,15 @@ class GalleryRepository(
     fun observePendingEmbeddingCount(): Flow<Int> = flow {
         // Resolve the active model off the main thread when the flow starts,
         // instead of doing asset/package file checks during ViewModel creation.
-        val version = withContext(Dispatchers.IO) {
-            embeddingEngine?.modelVersion ?: OnnxEmbeddingEngine.MODEL_VERSION
+        val (version, shapeVersion) = withContext(Dispatchers.IO) {
+            val eng = embeddingEngine
+            (eng?.modelVersion ?: OnnxEmbeddingEngine.MODEL_VERSION) to eng?.shapeFeatureVersion
         }
         emitAll(
             embeddingDao.observePendingCount(
                 version,
                 EmbeddingRetry.MAX_ATTEMPTS,
+                shapeVersion,
             ),
         )
     }
@@ -498,8 +648,7 @@ class GalleryRepository(
 
     /** Manual rebuild: drop rows and parked failures so every photo is retried. */
     suspend fun clearEmbeddingIndex() {
-        embeddingDao.clearAll()
-        embeddingDao.clearAllFailures()
+        embeddingDao.clearIndexAtomically()
     }
 
     companion object {

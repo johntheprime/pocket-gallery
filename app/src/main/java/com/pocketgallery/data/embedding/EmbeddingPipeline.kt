@@ -8,6 +8,7 @@ import com.pocketgallery.data.db.dao.EmbeddingDao
 import com.pocketgallery.data.db.dao.PhotoDao
 import com.pocketgallery.data.db.entity.EmbeddingFailureEntity
 import com.pocketgallery.data.db.entity.PhotoEmbeddingEntity
+import com.pocketgallery.data.db.entity.PhotoShapeFeatureEntity
 import com.pocketgallery.data.ocr.ParallelBatch
 import com.pocketgallery.data.settings.SettingsStore
 import com.pocketgallery.data.thermal.DeviceThermal
@@ -48,7 +49,7 @@ class EmbeddingPipeline(
         get() = EmbeddingFingerprint.indexLabel(engine.modelVersion, engine.fingerprint)
 
     suspend fun pendingCount(): Int =
-        embeddingDao.pendingCount(modelVersion, EmbeddingRetry.MAX_ATTEMPTS)
+        embeddingDao.pendingCount(modelVersion, EmbeddingRetry.MAX_ATTEMPTS, engine.shapeFeatureVersion)
 
     fun isAvailable(): Boolean = engine.isAvailable()
 
@@ -63,19 +64,21 @@ class EmbeddingPipeline(
         if (engine.fingerprint.isBlank()) return false
         val current = indexFingerprint
         val stored = runCatching { settings.embeddingIndexFingerprintOnce() }.getOrNull()
-        if (!EmbeddingFingerprint.invalidatesIndex(stored, current)) {
+        val existingRows = runCatching { embeddingDao.totalEmbeddingCount() }.getOrDefault(0)
+        if (!EmbeddingFingerprint.invalidatesIndex(stored, current, existingRows)) {
             if (stored == null) runCatching { settings.setEmbeddingIndexFingerprint(current) }
             return false
         }
         val cleared = runCatching {
-            embeddingDao.clearAll()
-            embeddingDao.clearAllFailures()
+            embeddingDao.clearIndexAtomically()
         }.isSuccess
         android.util.Log.d(
             TAG,
-            "embedding recipe changed ($stored -> $current), cleared=$cleared",
+            "embedding recipe changed ($stored -> $current, existingRows=$existingRows), cleared=$cleared",
         )
-        runCatching { settings.setEmbeddingIndexFingerprint(current) }
+        if (cleared) {
+            runCatching { settings.setEmbeddingIndexFingerprint(current) }
+        }
         return cleared
     }
 
@@ -86,7 +89,7 @@ class EmbeddingPipeline(
         if (!isAvailable()) return EmbedSummary(0, 0, 0)
         val startedNs = System.nanoTime()
         ensureIndexFingerprint()
-        runCatching { embeddingDao.deleteStalePhotoEmbeddings() }
+        runCatching { embeddingDao.deleteStaleRowsAtomically() }
         // Rows written by an earlier build can hold degenerate vectors that the
         // pending query would never repair; sweep them once. New rows are
         // validated before every write, so repeating the sweep on each scan
@@ -182,6 +185,7 @@ class EmbeddingPipeline(
                 maxAttempts = EmbeddingRetry.MAX_ATTEMPTS,
                 limit = PagedIds.PAGE_SIZE,
                 beforeId = beforeId,
+                shapeVersion = engine.shapeFeatureVersion,
             )
             ids.addAll(page)
             if (page.size < PagedIds.PAGE_SIZE) break
@@ -201,13 +205,13 @@ class EmbeddingPipeline(
             val page = embeddingDao.page(EMBEDDING_PURGE_PAGE, offset)
             if (page.isEmpty()) break
             for (row in page) {
-                val vector = VectorMath.decodeFloat16(row.vector)
-                if (!VectorMath.isUsableImageEmbedding(vector)) bad.add(row.photoId)
+                val vector = VectorMath.decodeFloat16OrNull(row.vector, row.dim)
+                if (vector == null || !VectorMath.isUsableImageEmbedding(vector)) bad.add(row.photoId)
             }
             offset += page.size
             if (page.size < EMBEDDING_PURGE_PAGE) break
         }
-        for (id in bad) runCatching { embeddingDao.deleteByPhoto(id) }
+        for (id in bad) runCatching { embeddingDao.deleteByPhotos(listOf(id)) }
         return bad.size
     }
 
@@ -215,21 +219,47 @@ class EmbeddingPipeline(
         withContext(Dispatchers.IO) {
             val photo = photoDao.byId(photoId) ?: return@withContext false
             if (photo.isVideo || photo.backupOfPhotoId != null) return@withContext false
-            val result = session.embedImage(context, uri(photo.id))
+            val output = session.embedImageWithShape(context, uri(photo.id))
+            val result = output.embedding
+            // Drop stale results produced by a model generation replaced mid-run.
+            if (result.modelGeneration != engine.currentGeneration || result.modelVersion != engine.modelVersion) {
+                return@withContext false
+            }
             if (!VectorMath.isUsableImageEmbedding(result.vector)) {
                 // Thrown (not returned) so scanAll records a persisted failure.
                 throw IllegalArgumentException("degenerate image embedding")
             }
-            // One transaction stores the row and clears any parked failure.
-            embeddingDao.saveEmbedding(
-                PhotoEmbeddingEntity(
+            val nowMs = System.currentTimeMillis()
+            val shapeEntity = output.shape?.let { shape ->
+                PhotoShapeFeatureEntity(
+                    photoId = photoId,
+                    vector = VectorMath.encodeFloat16(shape.vector),
+                    dim = shape.vector.size,
+                    featureVersion = shape.featureVersion,
+                    foregroundConfidence = shape.foregroundConfidence,
+                    sourceModifiedMs = photo.dateModifiedMs,
+                    sourceSizeBytes = photo.sizeBytes,
+                    indexedAtMs = nowMs,
+                )
+            }
+            // One transaction stores CLIP + shape sidecar and clears any parked failure.
+            embeddingDao.saveEmbeddingAndShape(
+                row = PhotoEmbeddingEntity(
                     photoId = photoId,
                     vector = VectorMath.encodeFloat16(result.vector),
                     dim = result.dim,
                     modelVersion = result.modelVersion,
-                    indexedAtMs = System.currentTimeMillis(),
+                    indexedAtMs = nowMs,
+                    sourceModifiedMs = photo.dateModifiedMs,
+                    sourceSizeBytes = photo.sizeBytes,
                 ),
+                shape = shapeEntity,
             )
+            // Post-write generation re-check guarantees linearizability if a swap raced during Room IO.
+            if (result.modelGeneration != engine.currentGeneration || result.modelVersion != engine.modelVersion) {
+                runCatching { embeddingDao.deleteByPhotos(listOf(photoId)) }
+                return@withContext false
+            }
             true
         }
 

@@ -8,6 +8,13 @@ data class EmbeddingResult(
     val vector: FloatArray,
     val dim: Int,
     val modelVersion: String,
+    val modelGeneration: Long = 0L,
+)
+
+/** Combined single-decode indexing output: global CLIP vector plus optional shape sidecar. */
+data class ImageIndexOutput(
+    val embedding: EmbeddingResult,
+    val shape: ShapeDescriptor.ShapeFeature? = null,
 )
 
 /**
@@ -20,9 +27,15 @@ data class EmbeddingResult(
  * the model weights) across its workers.
  */
 interface EmbeddingEngine {
-    /** e.g. "mobileclip-s0-int8-256" — stored per row for lazy re-encode on upgrade. */
+    /** e.g. "mobileclip-s0-136-v8" — stored per row for lazy re-encode on upgrade. */
     val modelVersion: String
     val dim: Int
+
+    /** Sidecar shape descriptor version emitted by [embedImageWithShape], or null if unsupported. */
+    val shapeFeatureVersion: String? get() = null
+
+    /** Monotonic generation counter incremented atomically whenever model files are swapped or reset. */
+    val currentGeneration: Long get() = 0L
 
     /** True when [embedImage] / [embedImagePreprocessed] may run concurrently on one instance. */
     val supportsConcurrentRuns: Boolean get() = false
@@ -41,6 +54,13 @@ interface EmbeddingEngine {
 
     /** Embed an image from a content Uri (decode + preprocess + encode). */
     suspend fun embedImage(context: Context, uri: Uri): EmbeddingResult
+
+    /**
+     * Single-decode extraction producing both the CLIP embedding and the
+     * canonical shape sidecar without opening or decoding the image twice.
+     */
+    suspend fun embedImageWithShape(context: Context, uri: Uri): ImageIndexOutput =
+        ImageIndexOutput(embedding = embedImage(context, uri), shape = null)
 
     /** Embed a natural-language query. */
     suspend fun embedText(text: String): EmbeddingResult

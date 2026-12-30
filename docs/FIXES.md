@@ -13,7 +13,7 @@ change — no app version bump, no code/APK build.
 **Verified.** Docs-only check: all 8 PNGs are 1440×3200, all relative Markdown
 links resolve, no stale 1080×2400 references remain in `docs/pgyer/`.
 
-**Commit.** `PENDING`
+**Commit.** `1d0a39f`
 
 ---
 

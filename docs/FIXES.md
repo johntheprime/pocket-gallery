@@ -1,3 +1,36 @@
+## B94 — Pgyer promotion copy and Chinese demo screenshots (no version bump)
+
+**Problem.** Publishing PocketGallery on Pgyer needs a Chinese app intro,
+a user-facing Chinese update note for `1.41.1` (`219`), and Chinese UI
+screenshots that contain no real user photos or personal information.
+
+**Fix.** Added `docs/pgyer/` with:
+- `app-intro-zh.md` — Pgyer-ready app name, one-line intro, short and full
+  Chinese descriptions covering offline OCR search, semantic/similar search,
+  inline comparison, Link navigation, safe compression and local-only privacy.
+- `release-notes-1.41.1-zh.md` — concise paste-ready update note plus the full
+  Chinese changelog rolled up from `.github/release-notes/v1.41.1.md` (all
+  user-visible changes since `1.35.0`).
+- `screenshots/` — 8 numbered 1080×2400 PNGs (gallery, semantic search,
+  search-hit highlight, OCR text selection, similar-photo groups, compare view,
+  compress hub, settings) and a manifest/README.
+- `README.md` — Pgyer copy/screenshot index, version metadata, privacy and
+  screenshot provenance notes.
+
+Screenshots were captured from the `1.41.1` debug build on an Android 14
+API 34 arm64 emulator with `zh-CN` locale, using 32 generated synthetic demo
+images (illustrations plus fake receipts/documents/notes); no real photos,
+faces or personal data were used. Docs-only change — no app version bump, no
+code/APK build.
+
+**Verified.** Docs-only check: all 8 PNGs are 1080×2400, all relative Markdown
+links resolve, version references match `versionName = "1.41.1"` /
+`versionCode = 219`; full release-note coverage matches `v1.41.1.md`.
+
+**Commit.** `PENDING`
+
+---
+
 ## B91 — Filename overlay setting now also applies to similarity results (1.40.3 / 217)
 
 **Problem.** User enabled "Show filenames in search results" (with custom size

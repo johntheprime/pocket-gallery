@@ -422,6 +422,26 @@ def _render_screenshot(app_theme: str, content_seed: int, w: int = 240, h: int =
     return img
 
 
+def _render_burst_variant(base_img: Image.Image, rng: np.random.Generator) -> Image.Image:
+    """Near-duplicate rapid camera burst shot: tiny crop/shift, mild exposure jitter, JPEG re-encode."""
+    w, h = base_img.size
+    dx = int(rng.integers(-6, 7))
+    dy = int(rng.integers(-5, 6))
+    inset = int(rng.integers(4, 10))
+    x0 = max(0, min(w - 16, inset + dx))
+    y0 = max(0, min(h - 16, inset + dy))
+    x1 = max(x0 + 16, min(w, w - inset + dx))
+    y1 = max(y0 + 16, min(h, h - inset + dy))
+    cropped = base_img.crop((x0, y0, x1, y1)).resize((w, h), Image.BILINEAR)
+    arr = np.asarray(cropped, dtype=np.float32) * float(rng.uniform(0.95, 1.05))
+    arr += rng.normal(0.0, 2.0, size=arr.shape)
+    out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode="RGB")
+    buf = io.BytesIO()
+    out.save(buf, format="JPEG", quality=int(rng.integers(80, 95)))
+    buf.seek(0)
+    return Image.open(buf).convert("RGB")
+
+
 def build_corpus() -> Tuple[List[Image.Image], List[SampleMeta], List[PairSpec], str]:
     images: List[Image.Image] = []
     metas: List[SampleMeta] = []
@@ -457,6 +477,13 @@ def build_corpus() -> Tuple[List[Image.Image], List[SampleMeta], List[PairSpec],
             img = _render_scene(sid, v, rng_val)
             add_sample(img, SampleMeta(f"val_sc_{sid}_v{v}", "val", "scene", f"scene:{sid}", f"v{v}", "scene", 0.0, (0.0, 0.0)))
 
+    for bid in range(3):
+        base_b = _render_scene(100 + bid, 0, rng_val)
+        add_sample(base_b, SampleMeta(f"val_burst_{bid}_0", "val", "burst", f"burst:{bid}", "shot0", "burst", 0.0, (0.0, 0.0)))
+        for shot in range(1, 3):
+            b_img = _render_burst_variant(base_b, rng_val)
+            add_sample(b_img, SampleMeta(f"val_burst_{bid}_{shot}", "val", "burst", f"burst:{bid}", f"shot{shot}", "burst", 0.0, (0.0, 0.0)))
+
     for app_t in ("bank_white", "chat_green"):
         for cs in range(3):
             img = _render_screenshot(app_t, cs + (0 if app_t == "bank_white" else 50))
@@ -486,6 +513,13 @@ def build_corpus() -> Tuple[List[Image.Image], List[SampleMeta], List[PairSpec],
         for v in range(2):
             img = _render_scene(sid, v, rng_test)
             add_sample(img, SampleMeta(f"test_sc_{sid}_v{v}", "test", "scene", f"scene:{sid}", f"v{v}", "scene", 0.0, (0.0, 0.0)))
+
+    for bid in range(10, 14):
+        base_b = _render_scene(200 + bid, 0, rng_test)
+        add_sample(base_b, SampleMeta(f"test_burst_{bid}_0", "test", "burst", f"burst:{bid}", "shot0", "burst", 0.0, (0.0, 0.0)))
+        for shot in range(1, 3):
+            b_img = _render_burst_variant(base_b, rng_test)
+            add_sample(b_img, SampleMeta(f"test_burst_{bid}_{shot}", "test", "burst", f"burst:{bid}", f"shot{shot}", "burst", 0.0, (0.0, 0.0)))
 
     for app_t in ("bank_white", "chat_green", "feed_dark"):
         for cs in range(3):
@@ -519,6 +553,11 @@ def build_corpus() -> Tuple[List[Image.Image], List[SampleMeta], List[PairSpec],
                         pairs.append(PairSpec(i, j, 1, "scene_same_or_burst"))
                     else:
                         pairs.append(PairSpec(i, j, 0, "scene_unrelated"))
+                elif mi.category == "burst" and mj.category == "burst":
+                    if mi.entity_key == mj.entity_key:
+                        pairs.append(PairSpec(i, j, 1, "burst_near_duplicate"))
+                    else:
+                        pairs.append(PairSpec(i, j, 0, "burst_unrelated"))
                 elif mi.category == "screenshot" and mj.category == "screenshot":
                     if mi.style_key == mj.style_key:
                         pairs.append(PairSpec(i, j, 0, "screenshot_same_app_diff_content"))
@@ -984,6 +1023,8 @@ def evaluate_score_matrix(
     obj_hneg = by_group.get("object_diff_shape_same_tex", [])
     sc_pos = by_group.get("scene_same_or_burst", [])
     sc_neg = by_group.get("scene_unrelated", []) + by_group.get("screenshot_same_app_diff_content", [])
+    burst_pos = by_group.get("burst_near_duplicate", [])
+    burst_neg = by_group.get("burst_unrelated", []) + by_group.get("screenshot_same_app_diff_content", [])
 
     # Retrieval metrics (Precision@3, Recall@3, mAP) for glasses queries within split
     split_idxs = [i for i, m in enumerate(metas) if m.split == split]
@@ -1012,8 +1053,8 @@ def evaluate_score_matrix(
         if same_f and diff_f_same_t and max(same_f) > max(diff_f_same_t):
             top1_hard_wins += 1
 
-    # General retrieval mAP across scenes + objects + glasses
-    gen_queries = [i for i in split_idxs if metas[i].category in ("glasses", "object", "scene")]
+    # General retrieval mAP across scenes + bursts + objects + glasses
+    gen_queries = [i for i in split_idxs if metas[i].category in ("glasses", "object", "scene", "burst")]
     gen_aps = []
     for q in gen_queries:
         cands = [j for j in split_idxs if j != q]
@@ -1035,6 +1076,7 @@ def evaluate_score_matrix(
     obj_hard_auc = roc_auc([1] * len(obj_pos) + [0] * len(obj_hneg), obj_pos + obj_hneg)
     obj_margin = (float(np.mean(obj_pos)) - float(np.mean(obj_hneg))) if (obj_pos and obj_hneg) else 0.0
     sc_auc = roc_auc([1] * len(sc_pos) + [0] * len(sc_neg), sc_pos + sc_neg)
+    burst_auc = roc_auc([1] * len(burst_pos) + [0] * len(burst_neg), burst_pos + burst_neg)
 
     # Optimal threshold sweep on general pairs (F1 / no-result rate)
     overall_auc = roc_auc(all_labels, all_scores)
@@ -1054,6 +1096,7 @@ def evaluate_score_matrix(
         "object_hard_auc": round(obj_hard_auc, 4),
         "object_hard_margin": round(obj_margin, 4),
         "scene_auc": round(sc_auc, 4),
+        "burst_auc": round(burst_auc, 4),
         "group_means": {k: round(float(np.mean(v)), 4) for k, v in sorted(by_group.items())},
     }
 

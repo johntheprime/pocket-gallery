@@ -89,7 +89,7 @@ class EmbeddingPipeline(
         if (!isAvailable()) return EmbedSummary(0, 0, 0)
         val startedNs = System.nanoTime()
         ensureIndexFingerprint()
-        runCatching { embeddingDao.deleteStalePhotoEmbeddings(); embeddingDao.deleteStaleShapeFeatures() }
+        runCatching { embeddingDao.deleteStaleRowsAtomically() }
         // Rows written by an earlier build can hold degenerate vectors that the
         // pending query would never repair; sweep them once. New rows are
         // validated before every write, so repeating the sweep on each scan
@@ -210,7 +210,7 @@ class EmbeddingPipeline(
             offset += page.size
             if (page.size < EMBEDDING_PURGE_PAGE) break
         }
-        for (id in bad) runCatching { embeddingDao.deleteByPhoto(id) }
+        for (id in bad) runCatching { embeddingDao.deleteByPhotos(listOf(id)) }
         return bad.size
     }
 
@@ -220,6 +220,10 @@ class EmbeddingPipeline(
             if (photo.isVideo || photo.backupOfPhotoId != null) return@withContext false
             val output = session.embedImageWithShape(context, uri(photo.id))
             val result = output.embedding
+            // Drop stale results produced by a model that was replaced mid-run.
+            if (result.modelVersion != engine.modelVersion) {
+                return@withContext false
+            }
             if (!VectorMath.isUsableImageEmbedding(result.vector)) {
                 // Thrown (not returned) so scanAll records a persisted failure.
                 throw IllegalArgumentException("degenerate image embedding")

@@ -197,4 +197,39 @@ class ShapeDescriptorTest {
         println("ShapeDescriptor 80x60 JVM avg=${String.format("%.3f", avgMs)}ms")
         assertTrue("expected fast extraction (< 25 ms/img on busy JVM), got ${avgMs}ms", avgMs < 25.0)
     }
+
+    @Test
+    fun `tiny 1x1 and 2x2 images and uniform transparent buffers never crash or produce NaN`() {
+        for ((w, h, px) in listOf(
+            Triple(1, 1, intArrayOf(0x00000000)),
+            Triple(2, 2, IntArray(4) { 0xFFFFFFFF.toInt() }),
+            Triple(3, 1, intArrayOf(0xFF102030.toInt(), 0xFF405060.toInt(), 0xFF708090.toInt())),
+        )) {
+            val feat = ShapeDescriptor.extractFromArgb(px, w, h)
+            assertEquals(ShapeDescriptor.DIM, feat.vector.size)
+            assertTrue(feat.foregroundConfidence in 0f..1f)
+            assertTrue(feat.vector.all { it.isFinite() })
+        }
+    }
+
+    @Test
+    fun `applyExifOrientation handles all 8 EXIF orientation codes cleanly`() {
+        val src = intArrayOf(
+            0xFFFF0000.toInt(), 0xFF00FF00.toInt(),
+            0xFF0000FF.toInt(), 0xFFFFFF00.toInt(),
+            0xFFFF00FF.toInt(), 0xFF00FFFF.toInt(),
+        )
+        for (code in 1..8) {
+            val out = ImagePreprocessor.orientArgb(src, width = 2, height = 3, exifOrientation = code)
+            if (code in 5..8) {
+                assertEquals(3, out.width)
+                assertEquals(2, out.height)
+            } else {
+                assertEquals(2, out.width)
+                assertEquals(3, out.height)
+            }
+            assertEquals(6, out.pixels.size)
+            assertEquals(src.toSet(), out.pixels.toSet())
+        }
+    }
 }

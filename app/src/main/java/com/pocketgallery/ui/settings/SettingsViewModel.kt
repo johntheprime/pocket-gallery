@@ -388,7 +388,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         clipImportingState.value = true
         viewModelScope.launch {
             try {
-                EmbeddingIndexWorker.cancel(appContext)
+                EmbeddingIndexWorker.cancelAndAwait(appContext)
                 val info = withContext(Dispatchers.IO) {
                     val imported = ClipModelStore.importZip(appContext, uri)
                     Container.embeddingEngine.close()
@@ -414,7 +414,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     /** Remove the custom semantic model and rebuild the index with bundled MobileCLIP. */
     fun resetClipModel() {
         viewModelScope.launch {
-            EmbeddingIndexWorker.cancel(appContext)
+            EmbeddingIndexWorker.cancelAndAwait(appContext)
             withContext(Dispatchers.IO) {
                 ClipModelStore.reset(appContext)
                 Container.embeddingEngine.close()
@@ -547,7 +547,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     /** Restore all advanced settings to factory defaults. */
     fun restoreDefaults() {
         viewModelScope.launch {
-            EmbeddingIndexWorker.cancel(appContext)
+            EmbeddingIndexWorker.cancelAndAwait(appContext)
             ObjectIndexWorker.cancel(appContext)
             repo.settings.setOcrEngine(OcrEngineChoice.DEFAULT)
             repo.settings.setLongPressSelect(true)

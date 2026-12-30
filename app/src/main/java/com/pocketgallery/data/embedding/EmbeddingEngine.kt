@@ -30,6 +30,9 @@ interface EmbeddingEngine {
     val modelVersion: String
     val dim: Int
 
+    /** Sidecar shape descriptor version emitted by [embedImageWithShape], or null if unsupported. */
+    val shapeFeatureVersion: String? get() = null
+
     /** True when [embedImage] / [embedImagePreprocessed] may run concurrently on one instance. */
     val supportsConcurrentRuns: Boolean get() = false
 

@@ -21,7 +21,7 @@ class ClipTokenizer internal constructor(
     private val byteEncoder: Map<Int, Char> = bytesToUnicode()
     private val cache = ConcurrentHashMap<String, List<String>>()
 
-    fun encode(text: String, maxLength: Int = 77): LongArray {
+    fun encode(text: String, maxLength: Int = CONTEXT_LENGTH): LongArray {
         val tokens = ArrayList<Int>(maxLength)
         tokens.add(bosId)
         val normalized = normalize(text)
@@ -117,6 +117,7 @@ class ClipTokenizer internal constructor(
     }
 
     companion object {
+        const val CONTEXT_LENGTH = 77
         private val WS_RE = Regex("\\s+")
         // CLIP/GPT-2 pre-tokenizer regex (Java version).
         private val PATTERN = java.util.regex.Pattern.compile(

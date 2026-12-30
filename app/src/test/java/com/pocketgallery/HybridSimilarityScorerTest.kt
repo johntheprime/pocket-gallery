@@ -70,10 +70,21 @@ class HybridSimilarityScorerTest {
     }
 
     @Test
-    fun `rerankPoolSize is bounded even for ResultLimit ALL`() {
+    fun `rerankPoolSize bounds finite limits and preserves ResultLimit ALL`() {
+        assertEquals(0, HybridSimilarityScorer.rerankPoolSize(0))
         assertEquals(64, HybridSimilarityScorer.rerankPoolSize(10))
         assertEquals(800, HybridSimilarityScorer.rerankPoolSize(200))
-        assertEquals(HybridSimilarityScorer.MAX_RERANK_POOL, HybridSimilarityScorer.rerankPoolSize(Int.MAX_VALUE))
+        assertEquals(2000, HybridSimilarityScorer.rerankPoolSize(500))
+        assertEquals(HybridSimilarityScorer.MAX_RERANK_POOL, HybridSimilarityScorer.rerankPoolSize(1000))
+        assertEquals(Int.MAX_VALUE, HybridSimilarityScorer.rerankPoolSize(Int.MAX_VALUE))
+    }
+
+    @Test
+    fun `non-finite inputs and NaN shape scores sanitize cleanly without throwing`() {
+        assertEquals(0f, HybridSimilarityScorer.score(Float.NaN, 0.9f, 0.9f, 0.9f), 1e-6f)
+        assertEquals(0.8f, HybridSimilarityScorer.score(0.8f, Float.NaN, 0.9f, 0.9f), 1e-6f)
+        assertEquals(0.8f, HybridSimilarityScorer.score(0.8f, Float.POSITIVE_INFINITY, 0.9f, 0.9f), 1e-6f)
+        assertEquals(0.8f, HybridSimilarityScorer.score(0.8f, 0.9f, Float.NaN, 0.9f), 1e-6f)
     }
 
     @Test

@@ -296,9 +296,9 @@ class GalleryRepository(
             }
             val dim = vectorGroups.first().first().size
             if (vectorGroups.any { group -> group.any { it.size != dim } }) return@withContext null
-            // Stream active gallery CLIP vectors via keyset pagination into a
-            // bounded heap so large libraries never allocate ~57 MB+ of vectors
-            // at once and malformed rows never crash semantic text search.
+            // Stream active gallery CLIP vectors via keyset pagination with a
+            // zero-allocation scratch buffer so large libraries avoid per-row
+            // FloatArray churn and malformed rows never crash semantic search.
             val k = ResultLimit.effective(limit)
             val collector = VectorMath.TopKCollector(k)
             val scratch = FloatArray(dim)
@@ -359,7 +359,7 @@ class GalleryRepository(
             ?.takeIf { row ->
                 row.modelVersion == engine.modelVersion &&
                     row.dim == engine.dim &&
-                    (sourcePhoto == null || row.sourceModifiedMs == 0L ||
+                    (sourcePhoto == null ||
                         (row.sourceModifiedMs == sourcePhoto.dateModifiedMs && row.sourceSizeBytes == sourcePhoto.sizeBytes))
             }
         val cachedVec = cachedEmbRow?.let { row ->
@@ -368,7 +368,7 @@ class GalleryRepository(
         }
         val cachedShapeRow = embeddingDao.shapeByPhoto(photoId, ShapeDescriptor.FEATURE_VERSION)
             ?.takeIf { row ->
-                sourcePhoto == null || row.sourceModifiedMs == 0L ||
+                sourcePhoto == null ||
                     (row.sourceModifiedMs == sourcePhoto.dateModifiedMs && row.sourceSizeBytes == sourcePhoto.sizeBytes)
             }
         val cachedShapeVec = cachedShapeRow?.let { row ->
@@ -429,7 +429,8 @@ class GalleryRepository(
         // Collect down to slightly below minScore (clipped at explore floor) so
         // strong shape matches sitting just under minScore can be promoted cleanly.
         val stage1Floor = minOf(minScore, SIMILAR_EXPLORE_FLOOR)
-        val collector = VectorMath.TopKCollector(poolK)
+        val boundedCollector = if (poolK == Int.MAX_VALUE) null else VectorMath.TopKCollector(poolK)
+        val allCandidates = if (poolK == Int.MAX_VALUE) ArrayList<VectorMath.ScoredId>(512) else null
         val clipScratch = FloatArray(sourceVec.size)
         var scanned = 0
         var afterId = Long.MIN_VALUE
@@ -447,13 +448,19 @@ class GalleryRepository(
                 scanned++
                 val score = VectorMath.dot(sourceVec, clipScratch)
                 if (score.isFinite() && score >= stage1Floor) {
-                    collector.offer(row.photoId, score)
+                    if (boundedCollector != null) {
+                        boundedCollector.offer(row.photoId, score)
+                    } else {
+                        allCandidates!!.add(VectorMath.ScoredId(row.photoId, score))
+                    }
                 }
             }
             afterId = page.last().photoId
             if (page.size < PagedIds.PAGE_SIZE) break
         }
-        val stage1 = collector.toSortedList()
+        val stage1 = boundedCollector?.toSortedList() ?: allCandidates!!.also {
+            it.sortWith(compareByDescending<VectorMath.ScoredId> { s -> s.score }.thenBy { s -> s.id })
+        }
         if (stage1.isEmpty()) return@withContext emptyList()
 
         // Stage 2: fetch canonical shape sidecar ONLY for stage-1 top-K ids.

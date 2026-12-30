@@ -85,11 +85,14 @@ object HybridSimilarityScorer {
 
     /**
      * Size of the stage-1 CLIP candidate pool fetched for stage-2 shape
-     * reranking. Bounded so `ResultLimit.ALL` stays O(N log K) and never loads
-     * all shape descriptors into heap.
+     * reranking. Finite limits use a bounded 4x pool (`64..2048`) to keep
+     * heap and SQLite reads O(K), while `Int.MAX_VALUE` (`ResultLimit.ALL`)
+     * preserves the full "All" contract by streaming all candidates above
+     * stage-1 floor and fetching shape sidecars in fixed-size SQL chunks.
      */
     fun rerankPoolSize(limit: Int): Int {
         if (limit <= 0) return 0
+        if (limit == Int.MAX_VALUE) return Int.MAX_VALUE
         if (limit >= MAX_RERANK_POOL) return MAX_RERANK_POOL
         return (limit.toLong() * 4L)
             .coerceIn(MIN_RERANK_POOL.toLong(), MAX_RERANK_POOL.toLong())

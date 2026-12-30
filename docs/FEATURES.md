@@ -17,14 +17,15 @@ while `SimilarityBands` floored buckets.
 - Added pure-Kotlin offline `ShapeDescriptor` (`canonical-hog-v1`): extracts a
   `128d` L2-normalized multi-channel gradient-orientation histogram (4×4×8
   unsigned angles) from a foreground-centered, scale-normalized `64×64` ROI
-  plus a `foregroundConfidence` score (`~0.28 ms` JVM per photo, 0 KB extra
-  models/APK bloat).
+  plus a `foregroundConfidence` score (`~0.28 ms` JVM per photo, zero added ONNX models or native
+  libraries).
 - Added foreground-aware gated `HybridSimilarityScorer` (`maxShapeWeight=0.65`,
   `clipGate=0.55`, `clipRamp=0.12`, `foregroundFloor=0.50`,
   `foregroundRamp=0.25`): engages shape reranking only when both photos depict
   a localized foreground object inside the same CLIP semantic neighborhood,
-  leaving full-bleed landscapes and screenshots untouched (`0.0000` scene AUC
-  regression).
+  leaving synthetic landscapes, bursts, and screenshots untouched (`0.0000`
+  synthetic scene/burst AUC regression; real-device general-photo validation
+  pending).
 - Bumped Room schema to v13 (`MIGRATION_12_13`) adding `photo_shape_features`
   (`+256 B/photo`, CASCADE FK) and file-version columns (`sourceModifiedMs`,
   `sourceSizeBytes`) + composite index on `photo_embeddings`. Unmodified

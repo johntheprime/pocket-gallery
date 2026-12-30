@@ -34,6 +34,8 @@ class OnnxEmbeddingEngine(
 
     override val dim: Int get() = activeInfo()?.dim ?: ClipModelStore.BUNDLED_DIM
 
+    override val shapeFeatureVersion: String get() = ShapeDescriptor.FEATURE_VERSION
+
     override val modelVersion: String get() = activeInfo()?.version ?: MODEL_VERSION
 
     /**
@@ -110,18 +112,43 @@ class OnnxEmbeddingEngine(
         }
     }
 
-    /** Drops cached sessions when the active model changed. Caller holds [sessionLock]. */
-    private fun syncVersionLocked(): ClipModelInfo {
-        val info = activeInfo() ?: error("No image embedding model asset found")
-        if (loadedVersion != info.version) {
-            if (activeRuns == 0) {
-                closeLocked()
-            } else {
-                pendingClose = true
+    /**
+     * Waits for any in-flight runs using an outdated session to drain before
+     * closing and rebinding [loadedVersion]. Guarantees a run is ALWAYS tagged
+     * with the exact immutable version of the ORT session that produced it.
+     * Caller holds [sessionLock].
+     */
+    @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
+    private fun acquireVersionedSessionLocked(): Pair<ClipModelInfo, String> {
+        var info = activeInfo() ?: error("No image embedding model asset found")
+        while (activeRuns > 0 && (pendingClose || (loadedVersion != null && loadedVersion != info.version))) {
+            pendingClose = true
+            try {
+                (sessionLock as java.lang.Object).wait(250L)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                throw IllegalStateException("Interrupted while waiting for model session swap")
             }
-            loadedVersion = info.version
+            info = activeInfo() ?: error("No image embedding model asset found")
         }
-        return info
+        if (pendingClose || (loadedVersion != null && loadedVersion != info.version)) {
+            closeLocked()
+            pendingClose = false
+        }
+        loadedVersion = info.version
+        return info to info.version
+    }
+
+    @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
+    private fun releaseRunLocked() {
+        activeRuns--
+        if (activeRuns == 0) {
+            if (pendingClose) {
+                closeLocked()
+                pendingClose = false
+            }
+            (sessionLock as java.lang.Object).notifyAll()
+        }
     }
 
     private fun <T> withImageSession(block: (OrtEnvironment, OrtSession, String) -> T): T {
@@ -129,7 +156,7 @@ class OnnxEmbeddingEngine(
         val session: OrtSession
         val version: String
         synchronized(sessionLock) {
-            val info = syncVersionLocked()
+            val (info, boundVersion) = acquireVersionedSessionLocked()
             e = env ?: error("ONNX Runtime unavailable")
             session = imageSession ?: run {
                 val bytes = ClipModelStore.loadImageBytes(appContext)
@@ -137,18 +164,14 @@ class OnnxEmbeddingEngine(
                 Log.d(TAG, "loading image model version=${info.version}")
                 createSession(e, bytes).also { imageSession = it }
             }
-            version = loadedVersion ?: info.version
+            version = boundVersion
             activeRuns++
         }
         try {
             return block(e, session, version)
         } finally {
             synchronized(sessionLock) {
-                activeRuns--
-                if (activeRuns == 0 && pendingClose) {
-                    closeLocked()
-                    pendingClose = false
-                }
+                releaseRunLocked()
             }
         }
     }
@@ -159,7 +182,7 @@ class OnnxEmbeddingEngine(
         val tok: ClipTokenizer
         val version: String
         synchronized(sessionLock) {
-            val info = syncVersionLocked()
+            val (_, boundVersion) = acquireVersionedSessionLocked()
             e = env ?: error("ONNX Runtime unavailable")
             session = textSession ?: run {
                 val bytes = ClipModelStore.loadTextBytes(appContext)
@@ -171,18 +194,14 @@ class OnnxEmbeddingEngine(
                     ?: error("No tokenizer asset found")
                 ClipTokenizer.fromJson(json).also { tokenizer = it }
             }
-            version = loadedVersion ?: info.version
+            version = boundVersion
             activeRuns++
         }
         try {
             return block(e, session, tok, version)
         } finally {
             synchronized(sessionLock) {
-                activeRuns--
-                if (activeRuns == 0 && pendingClose) {
-                    closeLocked()
-                    pendingClose = false
-                }
+                releaseRunLocked()
             }
         }
     }
@@ -291,7 +310,12 @@ class OnnxEmbeddingEngine(
                 ?: error("Cannot decode image: $uri")
             stream.use { decodeBitmapFromStream(it, inputSize) }
         }
-        val upright = applyExifOrientation(decoded, orientation)
+        val upright = try {
+            applyExifOrientation(decoded, orientation)
+        } catch (t: Throwable) {
+            if (!decoded.isRecycled) decoded.recycle()
+            throw t
+        }
         try {
             val clipNchw = centerCropAndNormalize(upright, inputSize)
             val shape = extractShapeFromBitmap(upright)
@@ -431,24 +455,36 @@ class OnnxEmbeddingEngine(
 
     override fun newSession(): EmbeddingEngine = OnnxEmbeddingEngine(appContext, intraOpThreads)
 
+    @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
     override fun close() {
         synchronized(sessionLock) {
+            pendingClose = true
+            val deadlineNs = System.nanoTime() + CLOSE_DRAIN_TIMEOUT_NS
+            while (activeRuns > 0) {
+                val remainingMs = (deadlineNs - System.nanoTime()) / 1_000_000L
+                if (remainingMs <= 0L) break
+                try {
+                    (sessionLock as java.lang.Object).wait(remainingMs.coerceAtMost(200L))
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    break
+                }
+            }
             if (activeRuns == 0) {
                 closeLocked()
                 pendingClose = false
-            } else {
-                pendingClose = true
             }
-            loadedVersion = null
+            (sessionLock as java.lang.Object).notifyAll()
         }
     }
 
     private fun closeLocked() {
         runCatching { imageSession?.close() }
-        imageSession = null
         runCatching { textSession?.close() }
+        imageSession = null
         textSession = null
         tokenizer = null
+        loadedVersion = null
     }
 
     companion object {
@@ -461,6 +497,7 @@ class OnnxEmbeddingEngine(
 
         /** Guard against a rare degenerate numeric result: recompute once. */
         private const val MAX_IMAGE_ATTEMPTS = 2
+        private const val CLOSE_DRAIN_TIMEOUT_NS = 5_000_000_000L
         val IMAGE_MODEL_CANDIDATES = listOf(
             "models/vision_model_fp16.onnx",
             "models/vision_model.onnx",

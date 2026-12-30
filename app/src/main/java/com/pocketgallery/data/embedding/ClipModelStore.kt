@@ -250,7 +250,7 @@ object ClipModelStore {
                 throw IOException("image model input must be float32, got ${imageInput.type}")
             }
             val imageShape = imageInput.shape
-            if (imageShape.size != 4 || imageShape[1] != 3L) {
+            if (imageShape.size != 4 || imageShape[1] != 3L || (imageShape[0] > 0L && imageShape[0] != 1L)) {
                 throw IOException(
                     "image model input must be 1x3x${BUNDLED_INPUT}x${BUNDLED_INPUT} NCHW",
                 )
@@ -272,6 +272,15 @@ object ClipModelStore {
             }
             if (textInput.shape.size != 2) {
                 throw IOException("text model input must be rank 2 [batch, tokens]")
+            }
+            if (textInput.shape[0] > 0L && textInput.shape[0] != 1L) {
+                throw IOException("text model batch dimension must be 1 or dynamic (got ${textInput.shape[0]})")
+            }
+            val textTokens = textInput.shape[1]
+            if (textTokens > 0L && textTokens != ClipTokenizer.CONTEXT_LENGTH.toLong()) {
+                throw IOException(
+                    "text model input must accept ${ClipTokenizer.CONTEXT_LENGTH} tokens (got $textTokens)",
+                )
             }
             val textDim = staticOutputDim(textSession, "text model")
             if (imageDim != textDim) {

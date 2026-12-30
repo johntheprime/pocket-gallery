@@ -40,7 +40,12 @@ interface EmbeddingDao {
         shape: PhotoShapeFeatureEntity?,
     ) {
         upsertAll(listOf(row))
-        if (shape != null) upsertShapeFeatures(listOf(shape))
+        if (shape != null) {
+            upsertShapeFeatures(listOf(shape))
+        } else {
+            // Avoid leaving a stale shape sidecar from a previous version/file behind.
+            deleteShapeByPhoto(row.photoId)
+        }
         clearFailure(row.photoId)
     }
 
@@ -53,7 +58,18 @@ interface EmbeddingDao {
         featureVersion: String = ShapeDescriptor.FEATURE_VERSION,
     ): PhotoShapeFeatureEntity?
 
-    @Query("SELECT * FROM photo_shape_features WHERE featureVersion = :featureVersion AND photoId IN (:photoIds)")
+    @Query(
+        """
+        SELECT s.* FROM photo_shape_features s
+        INNER JOIN photos p ON p.id = s.photoId
+        WHERE s.featureVersion = :featureVersion
+          AND s.photoId IN (:photoIds)
+          AND p.backupOfPhotoId IS NULL
+          AND p.isVideo = 0
+          AND s.sourceModifiedMs = p.dateModifiedMs
+          AND s.sourceSizeBytes = p.sizeBytes
+        """,
+    )
     suspend fun shapesByPhotoIds(
         photoIds: List<Long>,
         featureVersion: String = ShapeDescriptor.FEATURE_VERSION,
@@ -79,6 +95,8 @@ interface EmbeddingDao {
           AND e.photoId > :afterPhotoId
           AND p.backupOfPhotoId IS NULL
           AND p.isVideo = 0
+          AND e.sourceModifiedMs = p.dateModifiedMs
+          AND e.sourceSizeBytes = p.sizeBytes
         ORDER BY e.photoId ASC
         LIMIT :limit
         """,
@@ -134,13 +152,18 @@ interface EmbeddingDao {
                   SELECT 1 FROM photo_embeddings e
                   WHERE e.photoId = p.id
                     AND e.modelVersion = :modelVersion
-                    AND (e.sourceModifiedMs = 0 OR (e.sourceModifiedMs = p.dateModifiedMs AND e.sourceSizeBytes = p.sizeBytes))
+                    AND e.sourceModifiedMs = p.dateModifiedMs
+                    AND e.sourceSizeBytes = p.sizeBytes
               )
-              OR NOT EXISTS (
-                  SELECT 1 FROM photo_shape_features s
-                  WHERE s.photoId = p.id
-                    AND s.featureVersion = :shapeVersion
-                    AND (s.sourceModifiedMs = 0 OR (s.sourceModifiedMs = p.dateModifiedMs AND s.sourceSizeBytes = p.sizeBytes))
+              OR (
+                  :shapeVersion IS NOT NULL
+                  AND NOT EXISTS (
+                      SELECT 1 FROM photo_shape_features s
+                      WHERE s.photoId = p.id
+                        AND s.featureVersion = :shapeVersion
+                        AND s.sourceModifiedMs = p.dateModifiedMs
+                        AND s.sourceSizeBytes = p.sizeBytes
+                  )
               )
           )
           AND NOT EXISTS (
@@ -158,7 +181,7 @@ interface EmbeddingDao {
         maxAttempts: Int,
         limit: Int,
         beforeId: Long,
-        shapeVersion: String = ShapeDescriptor.FEATURE_VERSION,
+        shapeVersion: String? = ShapeDescriptor.FEATURE_VERSION,
     ): List<Long>
 
     @Query(
@@ -171,13 +194,18 @@ interface EmbeddingDao {
                   SELECT 1 FROM photo_embeddings e
                   WHERE e.photoId = p.id
                     AND e.modelVersion = :modelVersion
-                    AND (e.sourceModifiedMs = 0 OR (e.sourceModifiedMs = p.dateModifiedMs AND e.sourceSizeBytes = p.sizeBytes))
+                    AND e.sourceModifiedMs = p.dateModifiedMs
+                    AND e.sourceSizeBytes = p.sizeBytes
               )
-              OR NOT EXISTS (
-                  SELECT 1 FROM photo_shape_features s
-                  WHERE s.photoId = p.id
-                    AND s.featureVersion = :shapeVersion
-                    AND (s.sourceModifiedMs = 0 OR (s.sourceModifiedMs = p.dateModifiedMs AND s.sourceSizeBytes = p.sizeBytes))
+              OR (
+                  :shapeVersion IS NOT NULL
+                  AND NOT EXISTS (
+                      SELECT 1 FROM photo_shape_features s
+                      WHERE s.photoId = p.id
+                        AND s.featureVersion = :shapeVersion
+                        AND s.sourceModifiedMs = p.dateModifiedMs
+                        AND s.sourceSizeBytes = p.sizeBytes
+                  )
               )
           )
           AND NOT EXISTS (
@@ -191,7 +219,7 @@ interface EmbeddingDao {
     suspend fun pendingCount(
         modelVersion: String,
         maxAttempts: Int,
-        shapeVersion: String = ShapeDescriptor.FEATURE_VERSION,
+        shapeVersion: String? = ShapeDescriptor.FEATURE_VERSION,
     ): Int
 
     @Query(
@@ -204,13 +232,18 @@ interface EmbeddingDao {
                   SELECT 1 FROM photo_embeddings e
                   WHERE e.photoId = p.id
                     AND e.modelVersion = :modelVersion
-                    AND (e.sourceModifiedMs = 0 OR (e.sourceModifiedMs = p.dateModifiedMs AND e.sourceSizeBytes = p.sizeBytes))
+                    AND e.sourceModifiedMs = p.dateModifiedMs
+                    AND e.sourceSizeBytes = p.sizeBytes
               )
-              OR NOT EXISTS (
-                  SELECT 1 FROM photo_shape_features s
-                  WHERE s.photoId = p.id
-                    AND s.featureVersion = :shapeVersion
-                    AND (s.sourceModifiedMs = 0 OR (s.sourceModifiedMs = p.dateModifiedMs AND s.sourceSizeBytes = p.sizeBytes))
+              OR (
+                  :shapeVersion IS NOT NULL
+                  AND NOT EXISTS (
+                      SELECT 1 FROM photo_shape_features s
+                      WHERE s.photoId = p.id
+                        AND s.featureVersion = :shapeVersion
+                        AND s.sourceModifiedMs = p.dateModifiedMs
+                        AND s.sourceSizeBytes = p.sizeBytes
+                  )
               )
           )
           AND NOT EXISTS (
@@ -224,7 +257,7 @@ interface EmbeddingDao {
     fun observePendingCount(
         modelVersion: String,
         maxAttempts: Int,
-        shapeVersion: String = ShapeDescriptor.FEATURE_VERSION,
+        shapeVersion: String? = ShapeDescriptor.FEATURE_VERSION,
     ): Flow<Int>
 
     @Query("DELETE FROM photo_embeddings WHERE photoId NOT IN (SELECT id FROM photos)")
@@ -232,6 +265,13 @@ interface EmbeddingDao {
 
     @Query("DELETE FROM photo_shape_features WHERE photoId NOT IN (SELECT id FROM photos)")
     suspend fun deleteStaleShapeFeatures()
+
+    /** Atomically removes orphaned CLIP and shape sidecar rows. */
+    @Transaction
+    suspend fun deleteStaleRowsAtomically() {
+        deleteStalePhotoEmbeddings()
+        deleteStaleShapeFeatures()
+    }
 
     @Query("DELETE FROM photo_embeddings")
     suspend fun clearAll()

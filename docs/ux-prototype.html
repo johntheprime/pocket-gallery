@@ -1467,8 +1467,9 @@ const ResultLimit = {
 const SimilarityBands = {
   STEP_PERCENT: 10,
   bandStart(score) {
-    const s = Math.max(0, Math.min(1, score));
-    return Math.max(0, Math.min(90, Math.floor(s * 100) / 10 * 10 | 0));
+    const s = Math.max(0, Math.min(1, Number.isFinite(score) ? score : 0));
+    const pct = Math.floor(s * 100);
+    return Math.max(0, Math.min(90, Math.floor(pct / this.STEP_PERCENT) * this.STEP_PERCENT));
   },
   group(entries) {
     const map = new Map();

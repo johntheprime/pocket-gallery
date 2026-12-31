@@ -88,45 +88,31 @@ object ViewerControls {
     }
 
     /**
-     * Transform for the overlay compare's top layer. Unlike [paneTransform]
-     * there is no pager underneath, so a single-finger drag always pans (that
-     * is how the user aligns the two photos pixel by pixel); pinch zooms and
-     * the gesture is always consumed.
+     * Transform for the overlay compare's top layer (B104: independent
+     * per-photo resize — the original photo stays fixed as the reference
+     * frame, pinch resizes only the result photo, so photos shot at
+     * different distances can still be matched pixel by pixel).
+     *
+     * Always consumed (no pager underneath): single-finger drag pans the
+     * alignment, pinch resizes. Zoom is anchored at the gesture centroid (the
+     * point under the fingers stays put) and pan follows the fingers scaled
+     * by the current zoom, because pointer deltas arrive in the layer's
+     * pre-scale local coordinates. [minScale] allows shrinking below the fit
+     * size (0.25) so a larger-framing photo can be scaled down onto a
+     * smaller-framing original.
      */
     fun overlayTransform(
         current: PaneTransform,
         panX: Float,
         panY: Float,
         zoom: Float,
-    ): Pair<PaneTransform, Boolean> {
-        val scale = (current.scale * zoom).coerceIn(1f, 6f)
-        return PaneTransform(scale, current.offsetX + panX, current.offsetY + panY) to true
-    }
-
-    /**
-     * Transform for the whole overlay compare stack (F114): two-finger pinch
-     * or drag resizes/pans BOTH photos together so they stay pixel-aligned
-     * while zooming into details. Zoom is anchored at the gesture centroid
-     * (the point under the fingers stays put) and pan follows the fingers
-     * scaled by the current zoom because pointer deltas arrive in the
-     * stack's pre-scale local coordinates. Single-finger input at 1x is left
-     * unconsumed — the top layer owns it for alignment; once zoomed in, a
-     * single finger pans the stack from areas the top layer does not cover.
-     */
-    fun overlayStackTransform(
-        current: PaneTransform,
-        panX: Float,
-        panY: Float,
-        zoom: Float,
-        pointerCount: Int,
         focusX: Float,
         focusY: Float,
         centerX: Float,
         centerY: Float,
+        minScale: Float = 0.25f,
     ): Pair<PaneTransform, Boolean> {
-        val canInteract = pointerCount >= 2 || current.scale > 1.01f
-        if (!canInteract) return current to false
-        val nextScale = (current.scale * zoom).coerceIn(1f, 6f)
+        val nextScale = (current.scale * zoom).coerceIn(minScale, 6f)
         val nextX = current.offsetX -
             (focusX - centerX) * (nextScale - current.scale) +
             panX * current.scale

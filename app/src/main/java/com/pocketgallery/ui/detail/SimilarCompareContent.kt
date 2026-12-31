@@ -596,16 +596,17 @@ private enum class OverlayMode {
 private const val CUTOUT_TOLERANCE = 0.12f
 
 /**
- * Overlay compare (F109/F113/F114): the result photo layered over the
+ * Overlay compare (F109/F113/B104): the result photo layered over the
  * original, sized to the original's ContentScale.Fit rect so both photos map
  * pixel onto pixel. Two blend modes share ONE slider that always means the
  * top layer's transparency: translucent blends the whole photo,
  * remove-background keys out the auto-detected rim color first (fixed
  * tolerance, no user knob — a tolerance slider over-keyed photos into
- * invisibility, B103) and then fades the remaining subject. Two-finger
- * pinch/drag resizes and pans BOTH photos together (pixel alignment
- * preserved); single-finger drag aligns the top layer; double-tap resets.
- * An orb exits back to the side-by-side compare.
+ * invisibility, B103) and then fades the remaining subject. The original
+ * stays fixed as the reference frame; pinch resizes the result photo
+ * independently (0.25–6x, anchored at the fingers) and single-finger drag
+ * aligns it, so photos shot at different distances can still be matched.
+ * Double-tap resets. An orb exits back to the side-by-side compare.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -626,9 +627,9 @@ private fun CompareOverlayPane(
     // overlay then fully covered the original (B102).
     val alphaState = remember(result.id) { mutableFloatStateOf(0.55f) }
     var mode by remember(result.id) { mutableStateOf(OverlayMode.TRANSLUCENT) }
-    // Shared stack transform: resizes/pans BOTH photos together (F114).
-    var stackTransform by remember(result.id) { mutableStateOf(PaneTransform()) }
-    // Top-layer-only transform: single-finger alignment of the result photo.
+    // Top-layer-only transform: the original photo stays fixed as the
+    // reference frame; pinch resizes and single-finger drag aligns the
+    // result photo independently (B104).
     var transform by remember(result.id) { mutableStateOf(PaneTransform()) }
     var keyedBitmap by remember(result.id) { mutableStateOf<Bitmap?>(null) }
     var keying by remember(result.id) { mutableStateOf(false) }
@@ -678,110 +679,58 @@ private fun CompareOverlayPane(
             imageWidth = original.width,
             imageHeight = original.height,
         )
-        // Shared stack container: pinch / two-finger drag resizes and pans
-        // BOTH photos together (pixel alignment preserved); double-tap
-        // resets the whole comparison view.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = stackTransform.scale
-                    scaleY = stackTransform.scale
-                    translationX = stackTransform.offsetX
-                    translationY = stackTransform.offsetY
-                }
-                .pointerInput(original.id, result.id) {
-                    awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false)
-                        var event = awaitPointerEvent()
-                        while (event.changes.any { it.pressed }) {
-                            // Single-finger alignment is consumed by the top
-                            // layer; the stack only reacts to its own events.
-                            if (!event.changes.any { it.isConsumed }) {
+        AsyncImage(
+            model = originalModel,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize(),
+        )
+        fit?.let { f ->
+            Box(
+                Modifier
+                    .offset { IntOffset(f.left.roundToInt(), f.top.roundToInt()) }
+                    .size(with(density) { f.width.toDp() }, with(density) { f.height.toDp() })
+                    .graphicsLayer {
+                        scaleX = transform.scale
+                        scaleY = transform.scale
+                        translationX = transform.offsetX
+                        translationY = transform.offsetY
+                        alpha = alphaState.floatValue
+                    }
+                    .pointerInput(result.id) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            var event = awaitPointerEvent()
+                            while (event.changes.any { it.pressed }) {
                                 val pan = event.calculatePan()
                                 val zoom = event.calculateZoom()
                                 val centroid = event.calculateCentroid()
                                 if (!centroid.isUnspecified) {
-                                    val (next, consume) = ViewerControls.overlayStackTransform(
-                                        current = stackTransform,
+                                    val (next, _) = ViewerControls.overlayTransform(
+                                        current = transform,
                                         panX = pan.x,
                                         panY = pan.y,
                                         zoom = zoom,
-                                        pointerCount = event.changes.count { it.pressed },
                                         focusX = centroid.x,
                                         focusY = centroid.y,
                                         centerX = size.width / 2f,
                                         centerY = size.height / 2f,
                                     )
-                                    if (consume) {
-                                        stackTransform = next
-                                        event.changes.forEach { change ->
-                                            if (change.positionChanged()) change.consume()
-                                        }
+                                    transform = next
+                                    event.changes.forEach { change ->
+                                        if (change.positionChanged()) change.consume()
                                     }
                                 }
+                                event = awaitPointerEvent()
                             }
-                            event = awaitPointerEvent()
                         }
                     }
-                }
-                .pointerInput(original.id, result.id) {
-                    detectTapGestures(
-                        onDoubleTap = {
-                            stackTransform = PaneTransform()
-                            transform = PaneTransform()
-                        },
-                    )
-                },
-        ) {
-            AsyncImage(
-                model = originalModel,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize(),
-            )
-            fit?.let { f ->
-                Box(
-                    Modifier
-                        .offset { IntOffset(f.left.roundToInt(), f.top.roundToInt()) }
-                        .size(with(density) { f.width.toDp() }, with(density) { f.height.toDp() })
-                        .graphicsLayer {
-                            scaleX = transform.scale
-                            scaleY = transform.scale
-                            translationX = transform.offsetX
-                            translationY = transform.offsetY
-                            alpha = alphaState.floatValue
-                        }
-                        .pointerInput(result.id) {
-                            awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false)
-                                var event = awaitPointerEvent()
-                                while (event.changes.any { it.pressed }) {
-                                    // Only single-finger drags align the top
-                                    // layer; two-finger gestures pass through
-                                    // unconsumed so the stack can zoom/pan.
-                                    if (event.changes.count { it.pressed } == 1) {
-                                        val pan = event.calculatePan()
-                                        val (next, _) = ViewerControls.overlayTransform(
-                                            current = transform,
-                                            // Deltas arrive in stack-local
-                                            // coordinates; scale them so the
-                                            // layer follows the finger 1:1 at
-                                            // any stack zoom.
-                                            panX = pan.x * stackTransform.scale,
-                                            panY = pan.y * stackTransform.scale,
-                                            zoom = 1f,
-                                        )
-                                        transform = next
-                                        event.changes.forEach { change ->
-                                            if (change.positionChanged()) change.consume()
-                                        }
-                                    }
-                                    event = awaitPointerEvent()
-                                }
-                            }
-                        },
-                ) {
+                    .pointerInput(result.id) {
+                        detectTapGestures(
+                            onDoubleTap = { transform = PaneTransform() },
+                        )
+                    },
+            ) {
                 if (mode == OverlayMode.CUTOUT) {
                     val keyed = keyedBitmap
                     if (keyed != null) {
@@ -820,7 +769,6 @@ private fun CompareOverlayPane(
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
-            }
             }
         }
         CompareNavOrb(

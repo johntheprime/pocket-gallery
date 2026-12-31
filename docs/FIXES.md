@@ -1,3 +1,33 @@
+## B104 — Overlay resize must be per-photo, not applied to both (1.52.1 / 234)
+
+**Problem.** F114 made the overlay pinch resize BOTH photos together; the
+user corrected the interaction model: when the two photos were shot at
+different distances/scales, resizing them together cannot match them — each
+photo needs independent resizing.
+
+**Fix.**
+- Reverted the F114 shared stack transform: the original photo stays fixed as
+  the reference frame and pinch resizes **only the result photo**.
+- The top layer can now also **shrink below its fit size** (new
+  `ViewerControls.overlayTransform` `minScale = 0.25`, max stays 6x), so a
+  larger-framing photo can be scaled down onto a smaller-framing original —
+  previously zoom was clamped at ≥1x, which made matching impossible in that
+  direction.
+- Pinch zoom is now anchored at the gesture centroid (the point under the
+  fingers stays put) and pan follows the fingers 1:1 at any zoom (pointer
+  deltas compensated by the current scale, since they arrive in pre-scale
+  local coordinates). Single-finger drag keeps aligning the top layer;
+  double-tap resets. F114's `overlayStackTransform` and its tests were
+  removed; `overlayTransform` tests cover panning, centroid anchoring,
+  shrinking, and clamping.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B103 — Remove-background mode could make the top photo disappear (1.51.1 / 232)
 
 **Problem.** In the overlay compare, enabling remove-background and then

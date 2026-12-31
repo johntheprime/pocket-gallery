@@ -198,86 +198,64 @@ class ViewerControlsTest {
     }
 
     @Test
-    fun `overlay transform always consumes pans at any zoom and clamps scale`() {
+    fun `overlay pan follows the finger scaled by current zoom`() {
         val (panned, consumed) = ViewerControls.overlayTransform(
             current = PaneTransform(), panX = 40f, panY = -15f, zoom = 1f,
+            focusX = 0f, focusY = 0f, centerX = 0f, centerY = 0f,
         )
         assertTrue(consumed)
         assertEquals(1f, panned.scale, 0.001f)
         assertEquals(40f, panned.offsetX, 0.001f)
         assertEquals(-15f, panned.offsetY, 0.001f)
 
-        val (zoomed, zoomConsumed) = ViewerControls.overlayTransform(
-            current = panned, panX = 0f, panY = 0f, zoom = 8f,
+        // Zoomed 2x: pointer deltas arrive pre-scale, so translation doubles.
+        val (fast, _) = ViewerControls.overlayTransform(
+            current = PaneTransform(2f, 0f, 0f), panX = 30f, panY = 0f, zoom = 1f,
+            focusX = 0f, focusY = 0f, centerX = 0f, centerY = 0f,
         )
-        assertTrue(zoomConsumed)
-        assertEquals(6f, zoomed.scale, 0.001f)
-        assertEquals(40f, zoomed.offsetX, 0.001f)
-
-        val (out, outConsumed) = ViewerControls.overlayTransform(
-            current = zoomed, panX = 0f, panY = 0f, zoom = 0.1f,
-        )
-        assertTrue(outConsumed)
-        assertEquals(1f, out.scale, 0.001f)
+        assertEquals(60f, fast.offsetX, 0.001f)
     }
 
     @Test
-    fun `stack transform ignores single finger at 1x so alignment owns it`() {
-        val (next, consume) = ViewerControls.overlayStackTransform(
-            current = PaneTransform(), panX = 30f, panY = 10f, zoom = 1f,
-            pointerCount = 1, focusX = 100f, focusY = 200f, centerX = 200f, centerY = 400f,
-        )
-        assertFalse(consume)
-        assertEquals(PaneTransform(), next)
-    }
-
-    @Test
-    fun `stack pinch zooms with centroid anchoring`() {
-        // Focus at the pane center: zoom in place, no translation shift.
-        val (centered, consumed) = ViewerControls.overlayStackTransform(
+    fun `overlay pinch zooms anchored at the centroid and can shrink below fit`() {
+        // Focus at the layer center: zoom in place, no translation shift.
+        val (centered, consumed) = ViewerControls.overlayTransform(
             current = PaneTransform(), panX = 0f, panY = 0f, zoom = 2f,
-            pointerCount = 2, focusX = 200f, focusY = 400f, centerX = 200f, centerY = 400f,
+            focusX = 100f, focusY = 200f, centerX = 100f, centerY = 200f,
         )
         assertTrue(consumed)
         assertEquals(2f, centered.scale, 0.001f)
         assertEquals(0f, centered.offsetX, 0.001f)
         assertEquals(0f, centered.offsetY, 0.001f)
 
-        // Focus right of center: content under the fingers stays put, so the
-        // translation shifts left by (focus - center) * (scale - 1).
-        val (off, _) = ViewerControls.overlayStackTransform(
+        // Focus right of center: the point under the fingers stays put, so
+        // the translation shifts by -(focus - center) * (scale - 1).
+        val (off, _) = ViewerControls.overlayTransform(
             current = PaneTransform(), panX = 0f, panY = 0f, zoom = 2f,
-            pointerCount = 2, focusX = 300f, focusY = 400f, centerX = 200f, centerY = 400f,
+            focusX = 150f, focusY = 200f, centerX = 100f, centerY = 200f,
         )
-        assertEquals(-100f, off.offsetX, 0.001f)
-        assertEquals(0f, off.offsetY, 0.001f)
+        assertEquals(-50f, off.offsetX, 0.001f)
+
+        // Shrinking below the fit size matches a larger-framing photo.
+        val (shrunk, _) = ViewerControls.overlayTransform(
+            current = PaneTransform(), panX = 0f, panY = 0f, zoom = 0.5f,
+            focusX = 100f, focusY = 200f, centerX = 100f, centerY = 200f,
+        )
+        assertEquals(0.5f, shrunk.scale, 0.001f)
     }
 
     @Test
-    fun `stack two-finger drag pans scaled by current zoom`() {
-        val (panned, _) = ViewerControls.overlayStackTransform(
-            current = PaneTransform(2f, 0f, 0f), panX = 30f, panY = -10f, zoom = 1f,
-            pointerCount = 2, focusX = 200f, focusY = 400f, centerX = 200f, centerY = 400f,
+    fun `overlay scale clamps between shrink floor and max`() {
+        val (min, _) = ViewerControls.overlayTransform(
+            current = PaneTransform(), panX = 0f, panY = 0f, zoom = 0.1f,
+            focusX = 0f, focusY = 0f, centerX = 0f, centerY = 0f,
         )
-        assertEquals(2f, panned.scale, 0.001f)
-        assertEquals(60f, panned.offsetX, 0.001f)
-        assertEquals(-20f, panned.offsetY, 0.001f)
-    }
+        assertEquals(0.25f, min.scale, 0.001f)
 
-    @Test
-    fun `stack zoom clamps and single finger pans once zoomed in`() {
-        val (maxed, _) = ViewerControls.overlayStackTransform(
+        val (maxed, _) = ViewerControls.overlayTransform(
             current = PaneTransform(5f, 0f, 0f), panX = 0f, panY = 0f, zoom = 4f,
-            pointerCount = 2, focusX = 0f, focusY = 0f, centerX = 0f, centerY = 0f,
+            focusX = 0f, focusY = 0f, centerX = 0f, centerY = 0f,
         )
         assertEquals(6f, maxed.scale, 0.001f)
-
-        // One finger while zoomed pans the stack (letterbox areas).
-        val (panned, consume) = ViewerControls.overlayStackTransform(
-            current = PaneTransform(2f, 0f, 0f), panX = 5f, panY = 0f, zoom = 1f,
-            pointerCount = 1, focusX = 10f, focusY = 10f, centerX = 200f, centerY = 400f,
-        )
-        assertTrue(consume)
-        assertEquals(10f, panned.offsetX, 0.001f)
     }
 }

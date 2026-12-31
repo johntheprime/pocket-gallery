@@ -18,7 +18,7 @@ change beyond the transparency now actually applying.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
 SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `e46e8d0`
 
 ---
 
@@ -40,7 +40,7 @@ chip label `similar_shape_priority_chip` in all four locales.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
 SUCCESSFUL.
 
-**Commit.** `PENDING`
+**Commit.** `f05c335`
 
 ---
 

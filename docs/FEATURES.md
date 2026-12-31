@@ -24,7 +24,7 @@
 **Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
 SUCCESSFUL. Physical-device check: pending manual QA after release install.
 
-**Commit.** `PENDING`
+**Commit.** `e9060dc`
 
 ## F109 — Drag-to-overlay pixel comparison in Compare (1.47.0 / 225)
 
@@ -52,7 +52,7 @@ possible.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
 SUCCESSFUL. Physical-device check: pending manual QA after release install.
 
-**Commit.** `PENDING`
+**Commit.** `14eca0b`
 
 ## F108 — Compare view similarity degree and calmer chrome (1.46.0 / 224)
 
@@ -78,7 +78,7 @@ should become a subtler hint.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
 SUCCESSFUL. Physical-device check: pending manual QA after release install.
 
-**Commit.** `PENDING`
+**Commit.** `50fe028`
 
 ## F107 — Adjustable rectangle in area similarity search (1.45.0 / 223)
 

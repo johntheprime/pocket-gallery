@@ -1,3 +1,31 @@
+## F113 — Background cutout for the overlay compare (1.51.0 / 231)
+
+**Request.** Even with a working alpha blend (B102), a busy photo background
+still hides the original underneath; the user asked to "intelligently remove
+all the white or black of a photo, leaving the objects or frame for overlay
+checking".
+
+**Change.**
+- New pure `CompareCutout`: detects the photo's background color from the
+  border pixels (works for white, black, or colored rims) and keys out every
+  pixel within an RGB-distance tolerance of it, with a soft alpha ramp at the
+  band edge; RGB channels are never touched. Covered by `CompareCutoutTest`
+  (white/black/colored backgrounds, ramp math, tolerance widening, RGB
+  preservation).
+- The overlay compare gains a two-mode bottom card: **半透明 / Translucent**
+  (the alpha slider) and **去除底色 / Remove background** — the top layer is
+  decoded through Coil (hardware disabled, 1024 px cap, video frames
+  supported), keyed on an IO thread, debounced 120 ms behind the slider, and
+  rendered with `Image` while keying shows a small spinner. In cutout mode
+  the slider widens/tightens the keyed band (0.02–0.40, default 0.12) with a
+  localized "底色容差 / Background tolerance" label.
+- New strings in all four locales.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL.
+
+**Commit.** `PENDING`
+
 ## F112 — Foreground ROI CLIP second pass (1.50.0 / 228)
 
 **Request.** Same as F111: raise Find-similar precision on localized-object

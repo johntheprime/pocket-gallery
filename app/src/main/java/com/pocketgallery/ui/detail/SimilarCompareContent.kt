@@ -1,10 +1,12 @@
 package com.pocketgallery.ui.detail
 
+import android.graphics.Bitmap
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -34,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.CircularProgressIndicator
@@ -57,7 +60,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
@@ -70,17 +75,21 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
 import coil.compose.AsyncImage
 import coil.decode.VideoFrameDecoder
+import coil.imageLoader
 import coil.request.ImageRequest
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.embedding.RegionCrop
 import com.pocketgallery.data.embedding.SimilarityBands
 import com.pocketgallery.ui.gallery.photoUri
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 
@@ -565,11 +574,24 @@ private fun CompareImagePane(
 }
 
 /**
- * Overlay compare (F109): the result photo layered over the original, sized
- * to the original's ContentScale.Fit rect so both photos map pixel onto
- * pixel. Single-finger drag aligns the top layer, pinch zooms it together
- * with the original, and a slider fades the top layer from translucent to
- * fully opaque. An orb exits back to the side-by-side compare.
+ * Blend mode of the overlay compare top layer (F113).
+ */
+private enum class OverlayMode {
+    /** Plain semi-transparent blend over the original. */
+    TRANSLUCENT,
+
+    /** Background cutout: near-background pixels become transparent so only
+     *  the objects/frame overlay the original. */
+    CUTOUT,
+}
+
+/**
+ * Overlay compare (F109/F113): the result photo layered over the original,
+ * sized to the original's ContentScale.Fit rect so both photos map pixel onto
+ * pixel. Two blend modes: translucent (alpha slider) and background cutout
+ * (near-white/near-black/colored rims become transparent, slider widens the
+ * keyed band). Single-finger drag aligns the top layer, pinch zooms it, and
+ * an orb exits back to the side-by-side compare.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -579,14 +601,59 @@ private fun CompareOverlayPane(
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val exitLabel = stringResource(R.string.compare_overlay_exit)
     val alphaLabel = stringResource(R.string.compare_overlay_alpha)
+    val modeAlphaLabel = stringResource(R.string.compare_overlay_mode_alpha)
+    val modeCutoutLabel = stringResource(R.string.compare_overlay_mode_cutout)
+    val cutoutSliderLabel = stringResource(R.string.compare_overlay_cutout_slider)
     // Held as an explicit state object: inside `graphicsLayer { }` the scope's
     // own `alpha` property would shadow a delegated `var alpha`, so the
     // assigned value would silently read back the scope default (1.0) — the
     // overlay then fully covered the original (B102).
     val alphaState = remember(result.id) { mutableFloatStateOf(0.55f) }
+    val toleranceState = remember(result.id) { mutableFloatStateOf(0.12f) }
+    var mode by remember(result.id) { mutableStateOf(OverlayMode.TRANSLUCENT) }
     var transform by remember(result.id) { mutableStateOf(PaneTransform()) }
+    var keyedBitmap by remember(result.id) { mutableStateOf<Bitmap?>(null) }
+    var keying by remember(result.id) { mutableStateOf(false) }
+
+    // Decode + key the result photo for the cutout mode, debounced so slider
+    // drags recompute only after the finger settles.
+    LaunchedEffect(result.id, mode, toleranceState.floatValue) {
+        if (mode != OverlayMode.CUTOUT) {
+            keyedBitmap = null
+            return@LaunchedEffect
+        }
+        keying = true
+        try {
+            delay(120)
+            val tolerance = toleranceState.floatValue
+            keyedBitmap = withContext(Dispatchers.IO) {
+                decodeCutoutBitmap(context, result, cap = 1024)?.let { src ->
+                    try {
+                        val w = src.width
+                        val h = src.height
+                        val pixels = IntArray(w * h)
+                        src.getPixels(pixels, 0, w, 0, 0, w, h)
+                        CompareCutout.apply(pixels, w, h, tolerance)
+                        Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
+                            setPixels(pixels, 0, w, 0, 0, w, h)
+                        }
+                    } finally {
+                        src.recycle()
+                    }
+                }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            keyedBitmap = null
+        } finally {
+            keying = false
+        }
+    }
+
     val originalModel = rememberCompareImageModel(original)
     val resultModel = rememberCompareImageModel(result)
     BoxWithConstraints(modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
@@ -613,7 +680,7 @@ private fun CompareOverlayPane(
                         scaleY = transform.scale
                         translationX = transform.offsetX
                         translationY = transform.offsetY
-                        alpha = alphaState.floatValue
+                        alpha = if (mode == OverlayMode.TRANSLUCENT) alphaState.floatValue else 1f
                     }
                     .pointerInput(result.id) {
                         awaitEachGesture {
@@ -642,12 +709,34 @@ private fun CompareOverlayPane(
                         )
                     },
             ) {
-                AsyncImage(
-                    model = resultModel,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                if (mode == OverlayMode.CUTOUT) {
+                    val keyed = keyedBitmap
+                    if (keyed != null) {
+                        Image(
+                            bitmap = keyed.asImageBitmap(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            if (keying) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    modifier = Modifier.size(22.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    AsyncImage(
+                        model = resultModel,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
         CompareNavOrb(
@@ -658,34 +747,115 @@ private fun CompareOverlayPane(
             Icon(Icons.Default.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
         }
         Surface(
-            shape = RoundedCornerShape(50),
+            shape = RoundedCornerShape(24.dp),
             color = Color.Black.copy(alpha = 0.62f),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 8.dp)
-                .width(240.dp)
-                .height(40.dp),
+                .width(250.dp),
         ) {
-            Row(
-                Modifier.padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.Default.Opacity,
-                    contentDescription = alphaLabel,
-                    tint = Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.size(16.dp),
-                )
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OverlayModeChip(
+                        selected = mode == OverlayMode.TRANSLUCENT,
+                        label = modeAlphaLabel,
+                        icon = Icons.Default.Opacity,
+                        onClick = { mode = OverlayMode.TRANSLUCENT },
+                    )
+                    OverlayModeChip(
+                        selected = mode == OverlayMode.CUTOUT,
+                        label = modeCutoutLabel,
+                        icon = Icons.Default.ContentCut,
+                        onClick = { mode = OverlayMode.CUTOUT },
+                    )
+                }
                 Slider(
-                    value = alphaState.floatValue,
-                    onValueChange = { alphaState.floatValue = it },
-                    valueRange = 0.10f..1f,
+                    value = if (mode == OverlayMode.TRANSLUCENT) {
+                        alphaState.floatValue
+                    } else {
+                        toleranceState.floatValue
+                    },
+                    onValueChange = { value ->
+                        if (mode == OverlayMode.TRANSLUCENT) {
+                            alphaState.floatValue = value
+                        } else {
+                            toleranceState.floatValue = value
+                        }
+                    },
+                    valueRange = if (mode == OverlayMode.TRANSLUCENT) 0.10f..1f else 0.02f..0.40f,
                     modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 8.dp)
-                        .semantics { contentDescription = alphaLabel },
+                        .fillMaxWidth()
+                        .semantics {
+                            contentDescription =
+                                if (mode == OverlayMode.TRANSLUCENT) alphaLabel else cutoutSliderLabel
+                        },
                 )
             }
         }
     }
 }
+
+/** Small selectable chip for the overlay blend mode. */
+@Composable
+private fun OverlayModeChip(
+    selected: Boolean,
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+        } else {
+            Color.White.copy(alpha = 0.14f)
+        },
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(13.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Decodes the result photo for the cutout pass: a hardware-disabled,
+ * memory-cache-capped bitmap in ARGB_8888, no larger than [cap] on the long
+ * side (Coil handles EXIF orientation and video frames).
+ */
+private suspend fun decodeCutoutBitmap(context: android.content.Context, photo: PhotoEntity, cap: Int): Bitmap? =
+    withContext(Dispatchers.IO) {
+        runCatching {
+            val builder = ImageRequest.Builder(context)
+                .data(photoUri(photo))
+                .allowHardware(false)
+                .size(cap)
+            if (photo.isVideo) builder.decoderFactory(VideoFrameDecoder.Factory())
+            val drawable = context.imageLoader.execute(builder.build()).drawable
+                ?: return@runCatching null
+            val src = drawable.toBitmap()
+            if (src.config == Bitmap.Config.ARGB_8888) {
+                src
+            } else {
+                val copy = src.copy(Bitmap.Config.ARGB_8888, false)
+                src.recycle()
+                copy
+            }
+        }.getOrNull()
+    }

@@ -319,6 +319,9 @@
     <string name="compare_overlay_hint">Drop on the original to overlay</string>
     <string name="compare_overlay_exit">Exit overlay compare</string>
     <string name="compare_overlay_alpha">Transparency</string>
+    <string name="compare_overlay_mode_alpha">Translucent</string>
+    <string name="compare_overlay_mode_cutout">Remove background</string>
+    <string name="compare_overlay_cutout_slider">Background tolerance</string>
     <string name="similar_original_title">Original photo</string>
     <string name="similar_original_hint">Tap to view the original</string>
     <string name="detail_area_similar">Search area</string>

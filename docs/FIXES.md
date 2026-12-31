@@ -1,3 +1,27 @@
+## B102 — Overlay compare transparency never applied; top photo covered the original (1.50.2 / 230)
+
+**Problem.** In the F109 overlay compare the result photo appeared to fully
+cover the original photo even though the transparency slider sat at 55%.
+
+**Root cause.** In `CompareOverlayPane` the transparency was a delegated
+`var alpha by mutableFloatStateOf(...)` assigned inside
+`graphicsLayer { alpha = alpha }`. Inside the `GraphicsLayerScope` lambda the
+receiver's own `alpha` property shadows the delegated variable, so the right
+side read back the scope's current value (1.0) instead of the state — the
+layer always rendered fully opaque and the slider changed nothing.
+
+**Fix.** Hold the transparency in an explicit `MutableFloatState`
+(`alphaState`) and read it qualified (`alphaState.floatValue`) inside the
+graphics layer; the slider writes the same state object. No behaviour or UI
+change beyond the transparency now actually applying.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B101 — Similarity result controls merged into one compact card (1.50.1 / 229)
 
 **Problem.** After F110 the grouped similarity results screen stacked two

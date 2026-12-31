@@ -581,7 +581,11 @@ private fun CompareOverlayPane(
 ) {
     val exitLabel = stringResource(R.string.compare_overlay_exit)
     val alphaLabel = stringResource(R.string.compare_overlay_alpha)
-    var alpha by remember(result.id) { mutableFloatStateOf(0.55f) }
+    // Held as an explicit state object: inside `graphicsLayer { }` the scope's
+    // own `alpha` property would shadow a delegated `var alpha`, so the
+    // assigned value would silently read back the scope default (1.0) — the
+    // overlay then fully covered the original (B102).
+    val alphaState = remember(result.id) { mutableFloatStateOf(0.55f) }
     var transform by remember(result.id) { mutableStateOf(PaneTransform()) }
     val originalModel = rememberCompareImageModel(original)
     val resultModel = rememberCompareImageModel(result)
@@ -609,7 +613,7 @@ private fun CompareOverlayPane(
                         scaleY = transform.scale
                         translationX = transform.offsetX
                         translationY = transform.offsetY
-                        alpha = alpha
+                        alpha = alphaState.floatValue
                     }
                     .pointerInput(result.id) {
                         awaitEachGesture {
@@ -673,8 +677,8 @@ private fun CompareOverlayPane(
                     modifier = Modifier.size(16.dp),
                 )
                 Slider(
-                    value = alpha,
-                    onValueChange = { alpha = it },
+                    value = alphaState.floatValue,
+                    onValueChange = { alphaState.floatValue = it },
                     valueRange = 0.10f..1f,
                     modifier = Modifier
                         .weight(1f)

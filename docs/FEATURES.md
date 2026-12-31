@@ -30,7 +30,7 @@ stayed at `0.81` (above the `0.78` similar floor).
 SUCCESSFUL (6 new tests, `SimilarityBenchmarkRegressionTest` p50=118.54 ms /
 p95=137.80 ms on the 28k-photo proxy).
 
-**Commit.** `PENDING`
+**Commit.** `751d6aa`
 
 ## F114 — Resizable comparison stack in overlay compare (1.52.0 / 233)
 

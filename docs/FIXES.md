@@ -19,7 +19,7 @@ Find similar → open similar result → tap Compare): compare container 294×52
 with panes 278×257 and 278×255 px, both labels and chevron visible; landscape
 toggle gives 137×518 and 135×518 px panes; `PG.selfCheck().ok === true`.
 
-**Commit.** `PENDING`
+**Commit.** `83d35db`
 
 ---
 

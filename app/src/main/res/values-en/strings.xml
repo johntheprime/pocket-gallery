@@ -315,8 +315,8 @@
     <string name="similar_original_title">Original photo</string>
     <string name="similar_original_hint">Tap to view the original</string>
     <string name="detail_area_similar">Search area</string>
-    <string name="region_select_hint">Drag on the photo to frame the area to search</string>
-    <string name="region_select_clear">Redraw</string>
+    <string name="region_select_hint">Drag to frame · drag inside to move, handles to resize, outside to redraw</string>
+    <string name="region_select_clear">Clear &amp; redraw</string>
     <string name="region_select_search">Search this area</string>
     <string name="region_similar_title">Area matches</string>
     <string name="region_original_title">Selected area</string>

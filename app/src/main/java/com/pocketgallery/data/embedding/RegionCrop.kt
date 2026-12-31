@@ -8,6 +8,8 @@ object RegionCrop {
 
     /** Minimum fraction of the image width/height for a usable selection. */
     const val MIN_EXTENT = 0.03f
+    /** Float rounding tolerance for clamp boundaries. */
+    private const val VALID_EPS = 1e-4f
 
     /**
      * A rectangular selection in normalized `[0, 1]` coordinates of the
@@ -27,7 +29,7 @@ object RegionCrop {
         /** Rejects taps/accidental slivers that would embed mostly noise. */
         val valid: Boolean
             get() = left >= 0f && top >= 0f && right <= 1f && bottom <= 1f &&
-                width >= MIN_EXTENT && height >= MIN_EXTENT
+                width >= MIN_EXTENT - VALID_EPS && height >= MIN_EXTENT - VALID_EPS
     }
 
     /** ContentScale.Fit placement of an image inside a canvas, in pixels. */
@@ -37,6 +39,9 @@ object RegionCrop {
         val width: Float,
         val height: Float,
     )
+
+    /** Which part of an existing selection a drag started on. */
+    enum class Handle { NONE, MOVE, NW, N, NE, E, SE, S, SW, W }
 
     fun fit(
         canvasWidth: Float,
@@ -102,6 +107,117 @@ object RegionCrop {
         val r = (rect.right * width).toInt().coerceIn(l + 1, width)
         val b = (rect.bottom * height).toInt().coerceIn(t + 1, height)
         return intArrayOf(l, t, r, b)
+    }
+
+    /** Pointer delta in canvas pixels converted to normalized image units. */
+    fun normalizedDelta(
+        startX: Float,
+        startY: Float,
+        endX: Float,
+        endY: Float,
+        fit: Fit,
+    ): Pair<Float, Float> {
+        if (fit.width <= 0f || fit.height <= 0f) return 0f to 0f
+        return (endX - startX) / fit.width to (endY - startY) / fit.height
+    }
+
+    /**
+     * Hit-tests a pointer position (canvas px) against an existing selection.
+     * Corners and edges have a generous [hitPx] grab band; inside the box
+     * moves it as a whole; far outside starts a fresh box.
+     */
+    fun handleAt(
+        x: Float,
+        y: Float,
+        rect: NormRect,
+        fit: Fit,
+        hitPx: Float,
+    ): Handle {
+        val l = fit.left + rect.left * fit.width
+        val t = fit.top + rect.top * fit.height
+        val r = l + rect.width * fit.width
+        val b = t + rect.height * fit.height
+        val pad = hitPx.coerceAtLeast(0f)
+        if (x < l - pad || x > r + pad || y < t - pad || y > b + pad) return Handle.NONE
+        // Small boxes should move as a whole instead of being swallowed by
+        // overlapping handle grab bands.
+        val allowX = (r - l) >= pad * 3f
+        val allowY = (b - t) >= pad * 3f
+        val nearL = allowX && kotlin.math.abs(x - l) <= pad
+        val nearR = allowX && kotlin.math.abs(x - r) <= pad
+        val nearT = allowY && kotlin.math.abs(y - t) <= pad
+        val nearB = allowY && kotlin.math.abs(y - b) <= pad
+        return when {
+            nearL && nearT -> Handle.NW
+            nearR && nearT -> Handle.NE
+            nearL && nearB -> Handle.SW
+            nearR && nearB -> Handle.SE
+            nearT -> Handle.N
+            nearB -> Handle.S
+            nearL -> Handle.W
+            nearR -> Handle.E
+            x in l..r && y in t..b -> Handle.MOVE
+            else -> Handle.NONE
+        }
+    }
+
+    /**
+     * Applies a drag delta (normalized image units) to [original]. Moving keeps
+     * the size and stays within the image; handle drags resize the affected
+     * edges while enforcing [MIN_EXTENT] on both axes.
+     */
+    fun adjust(
+        original: NormRect,
+        handle: Handle,
+        dx: Float,
+        dy: Float,
+    ): NormRect = when (handle) {
+        Handle.NONE, Handle.MOVE -> {
+            val shiftX = dx.coerceIn(-original.left, 1f - original.right)
+            val shiftY = dy.coerceIn(-original.top, 1f - original.bottom)
+            NormRect(
+                left = original.left + shiftX,
+                top = original.top + shiftY,
+                right = original.right + shiftX,
+                bottom = original.bottom + shiftY,
+            )
+        }
+        Handle.NW -> NormRect(
+            left = (original.left + dx).coerceIn(0f, original.right - MIN_EXTENT),
+            top = (original.top + dy).coerceIn(0f, original.bottom - MIN_EXTENT),
+            right = original.right,
+            bottom = original.bottom,
+        )
+        Handle.NE -> NormRect(
+            left = original.left,
+            top = (original.top + dy).coerceIn(0f, original.bottom - MIN_EXTENT),
+            right = (original.right + dx).coerceIn(original.left + MIN_EXTENT, 1f),
+            bottom = original.bottom,
+        )
+        Handle.SW -> NormRect(
+            left = (original.left + dx).coerceIn(0f, original.right - MIN_EXTENT),
+            top = original.top,
+            right = original.right,
+            bottom = (original.bottom + dy).coerceIn(original.top + MIN_EXTENT, 1f),
+        )
+        Handle.SE -> NormRect(
+            left = original.left,
+            top = original.top,
+            right = (original.right + dx).coerceIn(original.left + MIN_EXTENT, 1f),
+            bottom = (original.bottom + dy).coerceIn(original.top + MIN_EXTENT, 1f),
+        )
+        Handle.N -> original.copy(
+            top = (original.top + dy).coerceIn(0f, original.bottom - MIN_EXTENT),
+        )
+        Handle.S -> original.copy(
+            bottom = (original.bottom + dy).coerceIn(original.top + MIN_EXTENT, 1f),
+        )
+        Handle.W -> original.copy(
+            left = (original.left + dx).coerceIn(0f, original.right - MIN_EXTENT),
+        )
+        Handle.E -> original.copy(
+            right = (original.right + dx).coerceIn(original.left + MIN_EXTENT, 1f),
+        )
     }
 
     /**

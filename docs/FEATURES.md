@@ -1,3 +1,29 @@
+## F107 — Adjustable rectangle in area similarity search (1.45.0 / 223)
+
+**Request.** After drawing the rectangle, let the user adjust it: move it up/down
+and left/right, drag outside the rectangle to draw a new one, and clear and
+redraw.
+
+**Change.**
+- Extended pure `RegionCrop` geometry with `Handle` (`MOVE`, 4 corners, 4 edges,
+  `NONE`), `handleAt` (22 dp grab band; small boxes stay movable so handles do
+  not collide), `normalizedDelta`, and `adjust` (translation clamped to the
+  image; edge/corner resizing with `MIN_EXTENT` enforcement and float tolerance).
+- `RegionSelectContent` now hit-tests the pointer against the existing box on
+  down: dragging inside moves the box, dragging a corner/edge handle resizes
+  from the gesture-start snapshot, and dragging outside starts a fresh box
+  (a tap outside clears it). Eight handle markers are painted on the selection
+  while not busy; `latestRegion` keeps pointerInput stable across drag frames.
+- Clarified the selection hint and the Clear & redraw button label in all four
+  locales; `RegionCropTest` covers hit-testing, moving, clamping, resizing,
+  small-box behavior, and letterbox delta math.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL. On-device gesture check: pending manual QA on the connected
+emulator after install.
+
+**Commit.** `PENDING`
+
 ## F106 — Rectangular area similarity search (1.44.0 / 222)
 
 **Request.** Let the user draw a rectangle over part of a photo and search for

@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -154,6 +155,10 @@ fun RegionSelectContent(
     }
     val density = LocalDensity.current
     val stroke = with(density) { 2.dp.toPx() }
+    val handleHitPx = with(density) { 22.dp.toPx() }
+    val handleSizePx = with(density) { 11.dp.toPx() }
+    // Read the latest selection without restarting pointerInput on every drag frame.
+    val latestRegion = rememberUpdatedState(region)
 
     Column(
         modifier.fillMaxSize().background(ViewerBackdrop),
@@ -167,20 +172,33 @@ fun RegionSelectContent(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         down.consume()
-                        onRegionChange(null)
-                        var drawn: RegionCrop.NormRect? = null
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: continue
-                            change.consume()
-                            if (!change.pressed) break
-                            val layout = RegionCrop.fit(
-                                size.width.toFloat(),
-                                size.height.toFloat(),
-                                displayedWidth,
-                                displayedHeight,
+                        val layout = RegionCrop.fit(
+                            size.width.toFloat(),
+                            size.height.toFloat(),
+                            displayedWidth,
+                            displayedHeight,
+                        ) ?: return@awaitEachGesture
+                        val existing = latestRegion.value?.takeIf { it.valid }
+                        val handle = if (existing != null) {
+                            RegionCrop.handleAt(
+                                x = down.position.x,
+                                y = down.position.y,
+                                rect = existing,
+                                fit = layout,
+                                hitPx = handleHitPx,
                             )
-                            if (layout != null) {
+                        } else {
+                            RegionCrop.Handle.NONE
+                        }
+                        if (handle == RegionCrop.Handle.NONE) {
+                            // Outside the box (or no box yet): draw a fresh one.
+                            onRegionChange(null)
+                            var drawn: RegionCrop.NormRect? = null
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: continue
+                                change.consume()
+                                if (!change.pressed) break
                                 drawn = RegionCrop.fromDrag(
                                     startX = down.position.x,
                                     startY = down.position.y,
@@ -188,10 +206,31 @@ fun RegionSelectContent(
                                     endY = change.position.y,
                                     fit = layout,
                                 )
+                                onRegionChange(drawn)
                             }
                             onRegionChange(drawn)
+                        } else {
+                            // Inside the box or on a handle: move / resize from
+                            // the selection as it was when the gesture began.
+                            val anchor = existing!!
+                            var adjusted = anchor
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: continue
+                                change.consume()
+                                if (!change.pressed) break
+                                val (dx, dy) = RegionCrop.normalizedDelta(
+                                    startX = down.position.x,
+                                    startY = down.position.y,
+                                    endX = change.position.x,
+                                    endY = change.position.y,
+                                    fit = layout,
+                                )
+                                adjusted = RegionCrop.adjust(anchor, handle, dx, dy)
+                                onRegionChange(adjusted)
+                            }
+                            onRegionChange(adjusted)
                         }
-                        onRegionChange(drawn)
                     }
                 },
         ) {
@@ -223,6 +262,29 @@ fun RegionSelectContent(
                     rect = rect,
                     strokeWidth = stroke,
                 )
+                if (!busy) {
+                    val half = handleSizePx * 0.5f
+                    val midX = (left + right) * 0.5f
+                    val midY = (top + bottom) * 0.5f
+                    val handles = listOf(
+                        left to top, midX to top, right to top,
+                        right to midY, right to bottom, midX to bottom,
+                        left to bottom, left to midY,
+                    )
+                    val handleShape = CornerRadius(3f, 3f)
+                    for ((hx, hy) in handles) {
+                        val corner = Offset(hx - half, hy - half)
+                        val size = Size(handleSizePx, handleSizePx)
+                        drawRoundRect(Color.White, corner, size, handleShape)
+                        drawRoundRect(
+                            ViewerAccent,
+                            corner,
+                            size,
+                            handleShape,
+                            style = Stroke(width = stroke),
+                        )
+                    }
+                }
             }
         }
         RegionSelectBar(

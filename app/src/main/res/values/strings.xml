@@ -315,8 +315,8 @@
     <string name="similar_original_title">原图</string>
     <string name="similar_original_hint">点击查看原图</string>
     <string name="detail_area_similar">框选相似</string>
-    <string name="region_select_hint">在照片上拖动框选要搜索的区域</string>
-    <string name="region_select_clear">重选</string>
+    <string name="region_select_hint">拖动框选 · 框内拖动可移动，拖角可缩放，框外拖动重新框选</string>
+    <string name="region_select_clear">清除重选</string>
     <string name="region_select_search">搜索此区域</string>
     <string name="region_similar_title">区域相似图片</string>
     <string name="region_original_title">所选区域</string>

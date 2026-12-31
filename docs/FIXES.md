@@ -26,7 +26,7 @@ could leave that empty state in place.
 **Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
 SUCCESSFUL.
 
-**Commit.** `aa5fd33
+**Commit.** `aa5fd33`
 
 ---
 

@@ -1,3 +1,37 @@
+## F115 — Rotation-tolerant Find similar (1.53.0 / 236)
+
+**Request.** A photo of the same object rotated in-plane (90° turns or an
+arbitrary tilt) ranked far below the upright version: the canonical HOG
+sidecar is tied to absolute image axes, so a 90° rotation collapsed its cosine
+from `1.00` to `0.33` even though the bundled MobileCLIP-S0 global cosine
+stayed at `0.81` (above the `0.78` similar floor).
+
+**Change.**
+- New pure-Kotlin `RotationTolerantMatcher` (`canonical-hog-v1` / `roi-color-hsv-v1`
+  query-side sweep): rotates the query shape descriptor over 14 in-plane angles
+  (`-90°..+90°` in 15° steps plus `180°`), with exact cell/bin permutations for
+  quarter turns and bilinear splatting + fractional cyclic orientation-bin shift
+  for intermediate angles. Texture uses the same spatial sweep at the
+  shape-selected angle so both channels stay spatially aligned.
+- `GalleryRepository.rankSimilar` takes the best shape/texture cosine over the
+  sweep before the foreground/CLIP-gated hybrid blend. Because `0°` is always in
+  the sweep, upright scores are never lower than before; the stage-1 CLIP pool,
+  Room schema, stored sidecars, and index fingerprint are unchanged (no rebuild,
+  no extra storage, no extra ONNX inference). ROI CLIP is blended only when the
+  best alignment is upright, so a rotated match is not penalised by a
+  misaligned upright crop embedding. Scene/screenshot/burst guards keep
+  bit-identical CLIP-only scoring (`foregroundConfidence <= 0.50`).
+- New `RotationTolerantMatcherTest` (exact quarter-turn permutations, unit norm
+  across all angles, recovered cosine on 30°–270° rotated synthetic eyewear,
+  different-shape negative margins, hybrid score clearing the 0.78 floor,
+  degenerate inputs).
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL (6 new tests, `SimilarityBenchmarkRegressionTest` p50=118.54 ms /
+p95=137.80 ms on the 28k-photo proxy).
+
+**Commit.** `PENDING`
+
 ## F114 — Resizable comparison stack in overlay compare (1.52.0 / 233)
 
 **Request.** The photos should be resizable during the overlay test — pinch

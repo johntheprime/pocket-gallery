@@ -564,6 +564,14 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
   are indexed and appear, and opening the 2nd through newest glasses photos
   shows full-size images instead of failing to load.
 
+## 1.53.0 — F115
+
+- [ ] F115 Verify on-device: Find similar on a product/object photo whose copy
+  is rotated 90° or tilted ~30°–45° now ranks the rotated copy above
+  different-shape photos with similar tone, and the percentage clears the
+  similar band; upright matches, "Ignore color" mode, and scene/screenshot
+  results are unchanged; query latency stays in budget.
+
 ## 1.50.0 — F112
 
 - [ ] F112 Verify on-device: after upgrade the sidecar rebuilds again

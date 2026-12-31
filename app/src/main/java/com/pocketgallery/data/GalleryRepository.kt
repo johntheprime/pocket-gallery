@@ -13,6 +13,7 @@ import com.pocketgallery.data.embedding.EmbeddingEngine
 import com.pocketgallery.data.embedding.EmbeddingRetry
 import com.pocketgallery.data.embedding.OnnxEmbeddingEngine
 import com.pocketgallery.data.embedding.HybridSimilarityScorer
+import com.pocketgallery.data.embedding.RotationTolerantMatcher
 import com.pocketgallery.data.embedding.ShapeDescriptor
 import com.pocketgallery.data.embedding.TextureDescriptor
 import com.pocketgallery.data.embedding.VectorMath
@@ -344,7 +345,8 @@ class GalleryRepository(
      *    (backup/video excluded in SQL; malformed rows safely skipped).
      * 2) Fetch canonical shape sidecar descriptors (`photo_shape_features`) ONLY
      *    for the top-K pool and apply foreground-aware gated hybrid reranking
-     *    ([HybridSimilarityScorer]). Falls back cleanly to CLIP-only when shape
+     *    ([HybridSimilarityScorer]) with query-side in-plane rotation tolerance
+     *    ([RotationTolerantMatcher]). Falls back cleanly to CLIP-only when shape
      *    sidecar rows are absent.
      */
     suspend fun similarPhotos(
@@ -595,9 +597,17 @@ class GalleryRepository(
         val useShape = srcShape != null && activeShapeVer != null &&
             (shapePriority || sourceFg > HybridSimilarityScorer.FOREGROUND_FLOOR)
         val shapeScratch = if (useShape) FloatArray(ShapeDescriptor.DIM) else null
+        // Precompute rotated query descriptors once per search so in-plane
+        // rotated candidates match on the same canonical sidecars (no rebuild).
+        val shapeVariants = if (useShape && srcShape != null) {
+            RotationTolerantMatcher.hogVariants(srcShape)
+        } else {
+            null
+        }
         // Texture rerank shares the shape gates; ignore-color mode deliberately
         // keeps the tone-agnostic contract by never passing a texture score.
         val srcTexture = if (useShape && !shapePriority) sourceTextureVec else null
+        val textureVariants = srcTexture?.let { RotationTolerantMatcher.textureVariants(it) }
         val textureScratch = if (srcTexture != null) FloatArray(TextureDescriptor.DIM) else null
         // ROI CLIP rerank shares the shape gates too; dim-mismatched legacy
         // rows (or a custom-model swap mid-index) fall back to null cleanly.
@@ -617,20 +627,14 @@ class GalleryRepository(
             }
             for (cand in chunk) {
                 val shapeRow = chunkShapes[cand.id]
-                val shapeScore = if (
-                    useShape &&
+                val hasCandidateShape = shapeVariants != null &&
                     shapeRow != null &&
                     shapeRow.dim == ShapeDescriptor.DIM &&
                     VectorMath.decodeNormalizedInto(shapeRow.vector, shapeScratch!!, requireUsable = false)
-                ) {
-                    VectorMath.dot(srcShape!!, shapeScratch)
-                } else {
-                    null
-                }
-                val textureScore = if (
+                val candidateTexture = if (
+                    hasCandidateShape &&
                     srcTexture != null &&
-                    shapeRow != null &&
-                    shapeRow.textureDim == TextureDescriptor.DIM &&
+                    shapeRow!!.textureDim == TextureDescriptor.DIM &&
                     shapeRow.textureVector != null &&
                     VectorMath.decodeNormalizedInto(
                         shapeRow.textureVector,
@@ -638,12 +642,28 @@ class GalleryRepository(
                         requireUsable = false,
                     )
                 ) {
-                    VectorMath.dot(srcTexture, textureScratch)
+                    textureScratch
                 } else {
                     null
                 }
+                val rotationMatch = if (hasCandidateShape) {
+                    RotationTolerantMatcher.bestPair(
+                        shapeVariants = shapeVariants!!,
+                        textureVariants = textureVariants,
+                        candidateShape = shapeScratch!!,
+                        candidateTexture = candidateTexture,
+                    )
+                } else {
+                    null
+                }
+                val shapeScore = rotationMatch?.shapeScore
+                val textureScore = rotationMatch?.textureScore
+                // ROI CLIP sees the stored upright crop; only blend it when the
+                // best shape alignment is upright, so a rotated match is not
+                // penalised by a misaligned semantic crop vector.
                 val roiScore = if (
                     srcRoi != null &&
+                    (rotationMatch == null || rotationMatch.angleDeg == 0f) &&
                     shapeRow != null &&
                     shapeRow.roiDim == srcRoi.size &&
                     shapeRow.roiVector != null &&

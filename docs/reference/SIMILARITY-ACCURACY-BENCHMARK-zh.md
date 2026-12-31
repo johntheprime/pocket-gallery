@@ -168,9 +168,11 @@ Python 3.12.13 + ONNX Runtime 1.32.0（Python 基准）。
    周界边缘变化剧烈）时，`borderCoherence` 会降到 `0.50` 以下，
    `HybridSimilarityScorer` 会刻意回退到纯 MobileCLIP-S0，避免错误的轮廓
    匹配。
-3. **大幅面外 3D 旋转：** `canonical-hog-v1` 对小幅面内倾斜（`±10°`）、
-   缩放、平移与颜色/纹理变化有韧性，但强烈的 3D 透视变化（如同一副眼镜
-   正面 vs. 60° 侧面）仍主要依赖 CLIP 的语义相似度。
+3. **大幅面外 3D 旋转：** `canonical-hog-v1` 对缩放、平移与颜色/纹理变化
+   有韧性；面内旋转最高 ±90° 现已由 `RotationTolerantMatcher`（F115，
+   `1.53.0`）在查询时处理，它在已存 sidecar 上扫描多个旋转角度的查询
+   描述符，无需重建索引。强烈的 3D 透视变化（如同一副眼镜正面 vs. 60°
+   侧面）不是几何旋转，仍主要依赖 CLIP 的语义相似度。
 4. **合成基准范围：** `pg-sim-bench-v1` 提供跨 122 张图、1,171 个对的
    确定性、无隐私风险的回归 harness；在真实个人照片库上调阈值时，还应
    针对导出的设备数据库运行 `scripts/calibrate-similar.py --pairs ...`。

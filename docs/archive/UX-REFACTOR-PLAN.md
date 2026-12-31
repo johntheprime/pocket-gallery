@@ -5,7 +5,7 @@ Originally approved as **revision 3** (2026-12-22) covering `F45`–`F52`. All
 planned refactor phases (`F45`–`F52`) have shipped, and subsequent releases
 through `v1.41.1` (`F53`–`F103`, `B88`–`B92`) evolved several surfaces noted in
 the reconciliation table below. The matching self-contained interactive
-prototype is [`docs/ux-prototype.html`](ux-prototype.html) (synthetic data
+prototype is [`docs/ux-prototype.html`](../ux-prototype.html) (synthetic data
 only, never device data), aligned pixel-for-pixel with shipped `v1.41.1`
 (`Theme.kt`, `values*/strings.xml`, and all screens/sheets/dialogs).
 

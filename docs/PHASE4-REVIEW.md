@@ -336,3 +336,30 @@ unit.
 5. P1-2/P1-3 (WorkManager + purge) and P1-5/P1-6 (skip + container format).
 6. P1-9 (fail-closed rules) — safety, before any wider rule usage.
 7. Tests listed in §6, then docs/plan tick-off.
+
+---
+
+## 9. Appendix — general engineering review (2026-11-21)
+
+Historical snapshot merged from the former `docs/ENGINEERING-REVIEW.md`
+(same-topic consolidation). Strengths noted at the time: offline-only (no
+INTERNET permission), bundled ML Kit, Room + Compose M3, tested core logic,
+strong i18n (zh-CN/zh-TW/en), thorough docs.
+
+Suggestions register (status is tracked in `docs/FEATURES.md` /
+`docs/FIXES.md`; two items have clearly landed since: CI per #10 runs the
+test/assemble/lint gate, and the bundled PaddleOCR engine per #7 shipped as
+F72):
+
+1. Modularize: split single `:app` module into `:core`, `:data`, `:ui`.
+2. Testing: add Compose UI tests + Room migration tests; raise coverage.
+3. Compression: verify background dispatcher, cancellation, progress granularity.
+4. MediaStore writes: centralize in `MediaWriter` with retry + consent flow.
+5. OCR pipeline: WorkManager auto-scan retry/backoff + resumable chunking.
+6. Search: FTS5 hit highlighting + pagination + query sanitization tests.
+7. Root extras: implement or cut experimental Paddle engine.
+8. Performance: Coil cache sizing, memory pressure handling, scroll jank profiling.
+9. Security/privacy: audit `su` shell + backup purge retention; verify ProGuard.
+10. CI: GitHub Actions running test + assemble + lint on PRs.
+11. Docs: architecture diagram + module boundaries; keep TODO/FEATURES in sync.
+12. Versioning: validate versionCode increment in release script.

@@ -14,4 +14,5 @@
 - Room `IN (...)` queries do not preserve argument order — reorder results to the caller's list.
 - Compose: never nest a lazy scrollable inside `verticalScroll`; use one `LazyColumn` with `item`/`items`. Top/bottom bars need opaque backgrounds.
 - Ledgers: fixes → `docs/FIXES.md` (newest first), features → `docs/FEATURES.md`, roadmap/TODO → `docs/TODO.md`, engineering review → `docs/PHASE4-REVIEW.md`. Update docs when behaviour changes.
+- Docs layout (`docs/README.md` is the index): ledgers, living context/assets, and active not-yet-implemented plans stay at the top level; shipped designs/measurement records go to `docs/reference/`; completed plans and superseded reviews go to `docs/archive/`. Don't create new top-level docs without a ledger reason; when a plan ships, move it (don't copy) and update pointers in one commit.
 - One topic per commit; keep all locales in sync (`values/`, `values-en/`, `values-zh-rCN/`, `values-zh-rTW/`).

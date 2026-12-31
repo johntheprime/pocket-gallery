@@ -1,3 +1,38 @@
+## B99 — Reorganize docs: reference/archive split, merge review docs (no version bump)
+
+**Problem.** `docs/` mixed active ledgers, shipped designs, completed plans and
+pending proposals in one flat directory, so it was unclear what was implemented
+and what was still open.
+
+**Fix.** Moved implemented design/measurement docs to `docs/reference/`
+(OFFLINE-IMAGE-SEARCH, OFFLINE_SIMILAR_PHOTO_IMPLEMENTATION_GUIDE,
+OFFLINE_VISUAL_SEARCH_EXPANSION, SEMANTIC-SEARCH-CALIBRATION,
+SIMILARITY-ACCURACY-STUDY, SIMILARITY-ACCURACY-BENCHMARK,
+EMBEDDING-SPEEDUP-WIP, COMPRESSION-PERFORMANCE — the shipped image-search
+family kept its relative cross-links by moving as one unit) and completed
+plans to `docs/archive/` (ROUND2-PLAN, ROUND3-PLAN, UX-REFACTOR-PLAN).
+Merged `ENGINEERING-REVIEW.md` into `docs/PHASE4-REVIEW.md` §9 (same-topic
+review consolidation) and removed it. Added `docs/README.md` as the index
+explaining each file's status (including which parts of
+OFFLINE_VISUAL_SEARCH_EXPANSION and MULTI-OCR-PLAN remain unimplemented).
+Updated navigational pointers in `TODO.md`, `FEATURES.md`, `FIXES.md`,
+`archive/UX-REFACTOR-PLAN.md`, `reference/OFFLINE-IMAGE-SEARCH.md` and the
+`HybridSimilarityScorer` KDoc; documented the layout rule in `AGENTS.md`.
+Active ledgers (FEATURES/FIXES/TODO/PHASE4-REVIEW), living context
+(CONTEXT/IDEAS), the maintained `ux-prototype.html`, and pending-decision docs
+(BRANDING-ZH, MULTI-OCR-PLAN) stay at the top level. Docs/tooling-only change
+— no app version bump; APK build run only to verify the touched KDoc compiles.
+
+**Verified.** Link/path audit over `*.md`, `*.html`, `*.kt`, `*.yml` after the
+move: no remaining references to the old flat paths (historical ledger prose
+intentionally untouched); relative links inside `docs/reference/` still
+resolve; `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL (KDoc path fix touches a source file).
+
+**Commit.** PENDING
+
+---
+
 ## B98 — Fix inline Compare stage height in UX prototype (no version bump)
 
 **Problem.** In `docs/ux-prototype.html`, opening a Similar photos result and
@@ -615,7 +650,7 @@ vision tower alone caps at ~16–20 photos/s inference-only on this CPU.
 Quantization (ORT QDQ INT8: 49 ms vs 63 ms, cos 0.92), FP16 (49 ms, cos
 0.999996), XNNPACK (156 ms) and NNAPI (No accelerator, CPU fallback) were
 measured and rejected; details and next steps in
-`docs/EMBEDDING-SPEEDUP-WIP.md`.
+`docs/reference/EMBEDDING-SPEEDUP-WIP.md`.
 
 **Commit.** `a827638`
 

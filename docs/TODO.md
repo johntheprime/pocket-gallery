@@ -1,7 +1,7 @@
 # TODO — fixes + features in flight
 
 UX refactor plan (three core jobs: OCR search, compression, find similar):  
-`docs/UX-REFACTOR-PLAN.md`. F45 (remove the Albums section) shipped in  
+`docs/archive/UX-REFACTOR-PLAN.md` (shipped; archived). F45 (remove the Albums section) shipped in  
 0.33.0; later phases wait for review.
 
 Workflow (see AGENTS.md): one item per commit — implement → unit test where the  

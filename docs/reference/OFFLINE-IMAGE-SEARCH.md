@@ -24,7 +24,7 @@ this list over the illustrative snippets:
 - **Shared-session concurrent workers.** One 1-thread ONNX session (ALL_OPT)
   serves a pool sized from cores/RAM (`EmbeddingConcurrency`, 8 workers on the
   7-core test phone) with `parkSurplus` thermal trimming; see
-  `docs/EMBEDDING-SPEEDUP-WIP.md` for measurements and the remaining 10× gap
+  `docs/reference/EMBEDDING-SPEEDUP-WIP.md` for measurements and the remaining 10× gap
   with the 136x136 INT8 vision model.
   Pending photos are still processed newest-first (keyset paging).
 - **Vision contract.** The bundled graph takes raw `[0,1]` RGB, 136×136, NCHW

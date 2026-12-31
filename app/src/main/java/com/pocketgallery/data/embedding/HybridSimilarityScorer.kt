@@ -8,7 +8,7 @@ import kotlin.math.min
  * ([ShapeDescriptor]).
  *
  * Calibrated on validation data (held-out verified in
- * `docs/SIMILARITY-ACCURACY-BENCHMARK.md`):
+ * `docs/reference/SIMILARITY-ACCURACY-BENCHMARK.md`):
  * - Only engages shape reranking when BOTH photos have a localized foreground
  *   object (`min(sourceFg, candidateFg) > FOREGROUND_FLOOR`) AND CLIP already
  *   places them in the same semantic neighborhood (`clipScore > CLIP_GATE`).

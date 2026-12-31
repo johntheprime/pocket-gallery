@@ -212,8 +212,8 @@ while `SimilarityBands` floored buckets.
   `scripts/calibrate-similar.py`, added `ShapeDescriptorTest`,
   `HybridSimilarityScorerTest`, `ShapeDescriptorParityTest`, and
   `SimilarityBenchmarkRegressionTest`, and documented the study and benchmark
-  in `docs/SIMILARITY-ACCURACY-STUDY.md`, `docs/SIMILARITY-ACCURACY-BENCHMARK.md`,
-  and `docs/SEMANTIC-SEARCH-CALIBRATION.md`.
+  in `docs/reference/SIMILARITY-ACCURACY-STUDY.md`, `docs/reference/SIMILARITY-ACCURACY-BENCHMARK.md`,
+  and `docs/reference/SEMANTIC-SEARCH-CALIBRATION.md`.
 
 **Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
 SUCCESSFUL; held-out `glasses_hard_auc` `0.5785` → `0.7081`, hard margin

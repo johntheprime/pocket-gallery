@@ -28,6 +28,7 @@ level.
 | --- | --- |
 | `BRANDING-ZH.md` | Chinese branding/naming decision report (2026-12-30). Recommendations (e.g. renaming, store copy) are **not implemented yet** — awaiting approval; §9.8 lists the future implementation PRs. Kept because it is a live decision input, not history. |
 | `MULTI-OCR-PLAN.md` | F72 (multi-OCR engines) shipped; §2–§7 (per-engine calibration, memory tuning, custom-model lifecycle hardening, UX follow-ups, open questions) are **follow-ups not yet implemented**. Kept as the owning doc for that roadmap; referenced by `OcrEngineAttribution.kt`. |
+| `SIMILARITY-PRECISION-ROADMAP.md` | Precision roadmap after F111/F112 (`1.49.0`/`1.50.0`): R-0 recalibrate the texture/ROI channels on the benchmark harness, R-1 expand + de-synthesize the corpus, R-2 learned reranker, R-3 stronger encoder behind a user setting — each with an implementation guide. Not yet implemented. |
 
 ## `reference/` — implemented designs & measurement records
 

@@ -104,6 +104,39 @@ object ViewerControls {
     }
 
     /**
+     * Transform for the whole overlay compare stack (F114): two-finger pinch
+     * or drag resizes/pans BOTH photos together so they stay pixel-aligned
+     * while zooming into details. Zoom is anchored at the gesture centroid
+     * (the point under the fingers stays put) and pan follows the fingers
+     * scaled by the current zoom because pointer deltas arrive in the
+     * stack's pre-scale local coordinates. Single-finger input at 1x is left
+     * unconsumed — the top layer owns it for alignment; once zoomed in, a
+     * single finger pans the stack from areas the top layer does not cover.
+     */
+    fun overlayStackTransform(
+        current: PaneTransform,
+        panX: Float,
+        panY: Float,
+        zoom: Float,
+        pointerCount: Int,
+        focusX: Float,
+        focusY: Float,
+        centerX: Float,
+        centerY: Float,
+    ): Pair<PaneTransform, Boolean> {
+        val canInteract = pointerCount >= 2 || current.scale > 1.01f
+        if (!canInteract) return current to false
+        val nextScale = (current.scale * zoom).coerceIn(1f, 6f)
+        val nextX = current.offsetX -
+            (focusX - centerX) * (nextScale - current.scale) +
+            panX * current.scale
+        val nextY = current.offsetY -
+            (focusY - centerY) * (nextScale - current.scale) +
+            panY * current.scale
+        return PaneTransform(nextScale, nextX, nextY) to true
+    }
+
+    /**
      * In search result and similar result viewers (plus the linked neighbors /
      * original view they jump to), the bottom secondary slot is Link rather
      * than Compress: compressing individual search hits mid-flow is not needed.

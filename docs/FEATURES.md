@@ -1,3 +1,30 @@
+## F114 — Resizable comparison stack in overlay compare (1.52.0 / 233)
+
+**Request.** The photos should be resizable during the overlay test — pinch
+only enlarged the top photo while the original stayed fixed, so zooming into
+details could not keep the overlay aligned.
+
+**Change.**
+- The whole comparison (original + keyed/translucent top layer) now lives in
+  one stack container with its own transform: **two-finger pinch zooms both
+  photos together** and **two-finger drag pans the stack**, so pixel
+  alignment is preserved at every zoom level (1–6x). Zoom is anchored at the
+  gesture centroid so the point under the fingers stays put; pointer deltas
+  are compensated by the current zoom because they arrive in pre-scale local
+  coordinates.
+- Single-finger drag still aligns only the top layer (deltas scaled by the
+  stack zoom so alignment follows the finger 1:1 at any zoom); two-finger
+  gestures pass through the top layer unconsumed to the stack handler, and
+  the stack ignores events the top layer already consumed.
+- Double-tap resets both the stack view and the top-layer alignment.
+- New pure `ViewerControls.overlayStackTransform` + unit tests (centroid
+  anchoring, scaled pan, 1x single-finger pass-through, clamping).
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL.
+
+**Commit.** `PENDING`
+
 ## F113 — Background cutout for the overlay compare (1.51.0 / 231)
 
 **Request.** Even with a working alpha blend (B102), a busy photo background

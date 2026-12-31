@@ -47,6 +47,7 @@ import com.pocketgallery.R
 import com.pocketgallery.data.GalleryRepository.SimilarPhoto
 import com.pocketgallery.data.db.entity.PhotoEntity
 import com.pocketgallery.data.settings.SearchFileNameDisplay
+import com.pocketgallery.data.embedding.RegionCrop
 import com.pocketgallery.data.embedding.SimilarityBands
 import com.pocketgallery.ui.gallery.PhotoCell
 
@@ -70,6 +71,8 @@ fun SimilarResultsScreen(
     sourcePhoto: PhotoEntity? = null,
     onOpenOriginal: () -> Unit = {},
     fileNameDisplay: SearchFileNameDisplay = SearchFileNameDisplay(),
+    region: RegionCrop.NormRect? = null,
+    sourceDisplayedSize: Pair<Int, Int>? = null,
     modifier: Modifier = Modifier,
 ) {
     val bands = remember(rows) {
@@ -95,7 +98,14 @@ fun SimilarResultsScreen(
                         )
                     }
                 },
-                title = { Text(stringResource(R.string.detail_similar_title)) },
+                title = {
+                    Text(
+                        stringResource(
+                            if (region != null) R.string.region_similar_title
+                            else R.string.detail_similar_title,
+                        ),
+                    )
+                },
                 actions = {
                     if (canExitAll) {
                         TextButton(onClick = onExitAll) {
@@ -114,7 +124,13 @@ fun SimilarResultsScreen(
         ) {
             if (sourcePhoto != null) {
                 item(key = "original", span = { GridItemSpan(maxLineSpan) }) {
-                    SimilarOriginalCard(photo = sourcePhoto, onClick = onOpenOriginal, fileNameDisplay = fileNameDisplay)
+                    SimilarOriginalCard(
+                        photo = sourcePhoto,
+                        onClick = onOpenOriginal,
+                        fileNameDisplay = fileNameDisplay,
+                        region = region,
+                        sourceDisplayedSize = sourceDisplayedSize,
+                    )
                 }
             }
             item(key = "count", span = { GridItemSpan(maxLineSpan) }) {
@@ -219,6 +235,8 @@ private fun SimilarOriginalCard(
     photo: PhotoEntity,
     onClick: () -> Unit,
     fileNameDisplay: SearchFileNameDisplay = SearchFileNameDisplay(),
+    region: RegionCrop.NormRect? = null,
+    sourceDisplayedSize: Pair<Int, Int>? = null,
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -235,6 +253,16 @@ private fun SimilarOriginalCard(
         ) {
             Box(Modifier.size(64.dp)) {
                 PhotoCell(photo = photo, selected = false, onClick = {}, clickable = false)
+                if (region != null) {
+                    val (w, h) = sourceDisplayedSize ?: (photo.width to photo.height)
+                    RegionOutline(
+                        region = region,
+                        imageWidth = w,
+                        imageHeight = h,
+                        scale = RegionOutlineScale.COVER,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
             }
             Column(
                 Modifier
@@ -242,11 +270,17 @@ private fun SimilarOriginalCard(
                     .padding(start = 12.dp, end = 8.dp),
             ) {
                 Text(
-                    stringResource(R.string.similar_original_title),
+                    stringResource(
+                        if (region != null) R.string.region_original_title
+                        else R.string.similar_original_title,
+                    ),
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
-                    stringResource(R.string.similar_original_hint),
+                    stringResource(
+                        if (region != null) R.string.region_original_hint
+                        else R.string.similar_original_hint,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

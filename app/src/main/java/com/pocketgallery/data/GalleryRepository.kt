@@ -443,6 +443,77 @@ class GalleryRepository(
             }
         }
 
+        return@withContext rankSimilar(
+            sourceVec = sourceVec,
+            sourceShapeVec = sourceShapeVec,
+            sourceFg = sourceFg,
+            activeShapeVer = activeShapeVer,
+            excludePhotoId = photoId,
+            limit = limit,
+            minScore = minScore,
+            relativeMin = relativeMin,
+        )
+    }
+
+    data class RegionSimilarResult(
+        val rows: List<SimilarPhoto>,
+        /** EXIF-upright dimensions of the source photo, for overlay mapping. */
+        val displayedWidth: Int,
+        val displayedHeight: Int,
+    )
+
+    /**
+     * Find photos visually similar to one rectangular region of [photoId].
+     * The user's normalized [region] is cropped from the EXIF-upright image,
+     * embedded with the same MobileCLIP + shape recipe as the gallery index,
+     * and ranked against all indexed full-photo vectors with the two-stage
+     * hybrid scorer. No new models, schema, or per-photo crop index needed.
+     */
+    suspend fun similarPhotosForRegion(
+        photoId: Long,
+        region: com.pocketgallery.data.embedding.RegionCrop.NormRect,
+        limit: Int = 20,
+        minScore: Float = SIMILAR_EXPLORE_FLOOR,
+        relativeMin: Float = 0f,
+    ): RegionSimilarResult = withContext(Dispatchers.IO) {
+        val engine = embeddingEngine ?: return@withContext RegionSimilarResult(emptyList(), 0, 0)
+        if (!engine.isAvailable() || !region.valid) {
+            return@withContext RegionSimilarResult(emptyList(), 0, 0)
+        }
+        val photo = photoDao.byId(photoId)
+            ?: return@withContext RegionSimilarResult(emptyList(), 0, 0)
+        val output = runCatching {
+            engine.embedImageRegion(context, contentUri(photo), region)
+        }.getOrNull() ?: return@withContext RegionSimilarResult(emptyList(), 0, 0)
+        val rows = rankSimilar(
+            sourceVec = VectorMath.normalize(output.embedding.vector),
+            sourceShapeVec = output.shape?.let { VectorMath.normalize(it.vector) },
+            sourceFg = output.shape?.foregroundConfidence ?: 0f,
+            activeShapeVer = engine.shapeFeatureVersion,
+            excludePhotoId = photoId,
+            limit = limit,
+            minScore = minScore,
+            relativeMin = relativeMin,
+        )
+        android.util.Log.d(
+            "SimilarSearch",
+            "region source=$photoId rect=$region kept=${rows.size} minScore=$minScore",
+        )
+        RegionSimilarResult(rows, output.uprightWidth, output.uprightHeight)
+    }
+
+    /** Shared two-stage CLIP + gated-shape ranking for full-photo and region queries. */
+    private suspend fun rankSimilar(
+        sourceVec: FloatArray,
+        sourceShapeVec: FloatArray?,
+        sourceFg: Float,
+        activeShapeVer: String?,
+        excludePhotoId: Long,
+        limit: Int,
+        minScore: Float,
+        relativeMin: Float,
+    ): List<SimilarPhoto> {
+        val engine = embeddingEngine ?: return emptyList()
         val poolK = HybridSimilarityScorer.rerankPoolSize(limit)
         // Collect down to slightly below minScore (clipped at explore floor) so
         // strong shape matches sitting just under minScore can be promoted cleanly.
@@ -460,7 +531,7 @@ class GalleryRepository(
             )
             if (page.isEmpty()) break
             for (row in page) {
-                if (row.photoId == photoId) continue
+                if (row.photoId == excludePhotoId) continue
                 if (row.dim != sourceVec.size) continue
                 if (!VectorMath.decodeNormalizedInto(row.vector, clipScratch, requireUsable = true)) continue
                 scanned++
@@ -479,7 +550,7 @@ class GalleryRepository(
         val stage1 = boundedCollector?.toSortedList() ?: allCandidates!!.also {
             it.sortWith(compareByDescending<VectorMath.ScoredId> { s -> s.score }.thenBy { s -> s.id })
         }
-        if (stage1.isEmpty()) return@withContext emptyList()
+        if (stage1.isEmpty()) return emptyList()
 
         // Stage 2: chunked streaming shape rerank (bounds peak shape memory to
         // DB_CHUNK rows even for ResultLimit.ALL and avoids per-row FloatArray allocs).
@@ -538,14 +609,14 @@ class GalleryRepository(
         }
         android.util.Log.d(
             "SimilarSearch",
-            "source=$photoId cached=${cachedVec != null} shape=${srcShape != null} fg=${"%.2f".format(sourceFg)} " +
+            "source=$excludePhotoId shape=${srcShape != null} fg=${"%.2f".format(sourceFg)} " +
                 "scanned=$scanned pool=${stage1.size} shapeRows=$shapeRowsLoaded " +
                 "top=${reranked.take(6).map { it.id to it.score }} " +
                 "kept=${filtered.size} minScore=$minScore",
         )
         val items = photos(filtered.map { it.id }).filter { it.backupOfPhotoId == null && !it.isVideo }
         val scoreById = filtered.associate { it.id to it.score }
-        items.mapNotNull { photo -> scoreById[photo.id]?.let { SimilarPhoto(photo, it) } }
+        return items.mapNotNull { photo -> scoreById[photo.id]?.let { SimilarPhoto(photo, it) } }
     }
 
     private fun contentUri(photo: PhotoEntity): android.net.Uri =

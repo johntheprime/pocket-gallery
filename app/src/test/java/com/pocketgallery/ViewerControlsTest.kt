@@ -101,6 +101,14 @@ class ViewerControlsTest {
     }
 
     @Test
+    fun `area search is offered on photos outside similar mode and hidden for videos`() {
+        assertTrue(ViewerControls.showAreaSearchAction(similarMode = false, isVideo = false, regionSelecting = false))
+        assertFalse(ViewerControls.showAreaSearchAction(similarMode = true, isVideo = false, regionSelecting = false))
+        assertFalse(ViewerControls.showAreaSearchAction(similarMode = false, isVideo = true, regionSelecting = false))
+        assertFalse(ViewerControls.showAreaSearchAction(similarMode = false, isVideo = false, regionSelecting = true))
+    }
+
+    @Test
     fun `single finger drag at 1x is not consumed so pager swipe works`() {
         val start = PaneTransform()
         val (next, consume) = ViewerControls.paneTransform(

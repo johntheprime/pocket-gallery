@@ -1,3 +1,35 @@
+## F106 — Rectangular area similarity search (1.44.0 / 222)
+
+**Request.** Let the user draw a rectangle over part of a photo and search for
+visually similar areas across the whole gallery, instead of matching only the
+entire photo.
+
+**Change.**
+- Added pure `RegionCrop` geometry (`NormRect`, `fit`, `fromDrag`, `pixelBounds`,
+  `coverRect`) in normalized EXIF-upright coordinates, shared by the viewer
+  gesture layer, the crop embedder, and the results/compare outlines.
+- Extended `EmbeddingEngine` / `OnnxEmbeddingEngine` with `embedImageRegion`:
+  decodes the EXIF-upright image at 4× the CLIP short side so small selections
+  retain detail, crops the exact rectangle, and runs the same MobileCLIP +
+  canonical shape recipe as the indexed full-photo vectors. No new model,
+  database schema, or crop index needed; `ImageIndexOutput` now reports upright
+  dimensions for overlay mapping.
+- Extracted the two-stage CLIP + gated shape ranker in `GalleryRepository` into
+  `rankSimilar`, shared by `similarPhotos` and new `similarPhotosForRegion`.
+- Viewer gains a "Search area" action: drag to frame a region, clear/redraw or
+  confirm; the grouped results grid shows the highlighted selection on the
+  source card, defaults band folding to 60% for area queries (slider still
+  adjustable), and re-queries through the same ranking path when the threshold
+  changes. Back-trail, exit chip, and inline Compare remain lossless.
+- New strings in all four locales; `RegionCropTest` and `ViewerControlsTest`
+  cover geometry, validation, and action visibility.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL. Physical-device visual/gesture check: pending manual QA on the
+connected emulator after install.
+
+**Commit.** `PENDING`
+
 ## F105 — Screen orientation option in Settings (1.43.0 / 221)
 
 **Request.** Add landscape/portrait mode options in Settings so the app can

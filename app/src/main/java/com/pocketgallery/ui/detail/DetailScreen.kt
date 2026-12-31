@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.CompareArrows
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.CropSquare
 import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -123,6 +124,7 @@ import coil.request.ImageRequest
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.embedding.RegionCrop
 import com.pocketgallery.data.ocr.BoxNormalizer
 import com.pocketgallery.ui.common.AppAlertDialog
 import com.pocketgallery.ui.common.OcrEngineChooserDialog
@@ -135,7 +137,7 @@ import java.util.Date
 import kotlin.math.roundToInt
 
 internal val ViewerBackdrop = Color(0xFF141A17)
-private val ViewerChrome = Color(0xFF161E1B).copy(alpha = 0.90f)
+internal val ViewerChrome = Color(0xFF161E1B).copy(alpha = 0.90f)
 private val ViewerScrim = Color(0xFF0D1210).copy(alpha = 0.50f)
 internal val ViewerAccent = Color(0xFF9BE3C6)
 
@@ -175,6 +177,10 @@ fun DetailScreen(
     val similarGrid by vm.similarGrid.collectAsState()
     val similarResults by vm.similarResults.collectAsState()
     val similarSource by vm.similarSource.collectAsState()
+    val similarRegion by vm.similarRegion.collectAsState()
+    val similarSourceSize by vm.similarSourceSize.collectAsState()
+    val regionSelecting by vm.regionSelecting.collectAsState()
+    val regionBusy by vm.regionBusy.collectAsState()
     val gridColumns by vm.gridColumns.collectAsState()
     val searchFileNameDisplay by vm.searchFileNameDisplay.collectAsState()
     val trailDepth by vm.trailDepth.collectAsState()
@@ -190,6 +196,8 @@ fun DetailScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var ocrChooser by remember { mutableStateOf(false) }
     var restoreTarget by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    var selectedRegion by remember { mutableStateOf<RegionCrop.NormRect?>(null) }
+    var regionDisplayedSize by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     // Direct OCR selection: word picked at long-press + focus character under drag.
     // Once a positioner handle is touched, [ocrHandleSpan] becomes the source of truth.
     var ocrWord by remember { mutableStateOf<OcrTextSpan?>(null) }
@@ -248,6 +256,7 @@ fun DetailScreen(
 
     val leaveViewer: () -> Unit = {
         when {
+            regionSelecting -> vm.cancelRegionSelect()
             compareActive -> compareActive = false
             similarMode && !similarGrid -> vm.showSimilarGrid()
             !vm.exitNeighbors() -> onBack()
@@ -267,6 +276,7 @@ fun DetailScreen(
     }
     BackHandler {
         when {
+            regionSelecting -> vm.cancelRegionSelect()
             state.guideVisible -> vm.dismissViewerGuide()
             ocrWord != null -> clearOcrSelection()
             detailsOpen -> detailsOpen = false
@@ -294,6 +304,8 @@ fun DetailScreen(
             sourcePhoto = similarSource,
             onOpenOriginal = vm::openOriginal,
             fileNameDisplay = searchFileNameDisplay,
+            region = similarRegion,
+            sourceDisplayedSize = similarSourceSize,
         )
         return
     }
@@ -355,6 +367,13 @@ fun DetailScreen(
     // Manual re-OCR is always available for photos; choosing an engine
     // replaces any existing OCR text for the current photo.
     val canRecognize = shown != null && !shown.isVideo && !ocrRunning
+
+    LaunchedEffect(regionSelecting, shown?.id) {
+        if (regionSelecting && shown != null) {
+            selectedRegion = null
+            regionDisplayedSize = RegionDisplay.displayedSize(context, shown)
+        }
+    }
 
     val copyText: (String) -> Unit = { text ->
         if (text.isNotEmpty()) {
@@ -418,7 +437,7 @@ fun DetailScreen(
                 )
             },
             bottomBar = {
-                if (shown != null) {
+                if (!regionSelecting && shown != null) {
                     when {
                         ocrSpan != null && !shown.isVideo -> OcrSelectionBar(
                             selectedCount = selectedText.length,
@@ -477,6 +496,17 @@ fun DetailScreen(
                                 }
                             },
                             onFindSimilar = { vm.findSimilar() },
+                            showAreaSearch = ViewerControls.showAreaSearchAction(
+                                similarMode = similarMode,
+                                isVideo = shown.isVideo,
+                                regionSelecting = regionSelecting,
+                            ),
+                            onAreaSearch = {
+                                detailsOpen = false
+                                clearOcrSelection()
+                                compareActive = false
+                                vm.enterRegionSelect()
+                            },
                             onInfo = {
                                 clearOcrSelection()
                                 detailsOpen = true
@@ -515,6 +545,19 @@ fun DetailScreen(
                             )
                         }
                     }
+                } else if (regionSelecting && shown != null) {
+                    RegionSelectContent(
+                        photo = shown,
+                        displayedWidth = regionDisplayedSize?.first ?: shown.width,
+                        displayedHeight = regionDisplayedSize?.second ?: shown.height,
+                        region = selectedRegion,
+                        busy = regionBusy,
+                        onRegionChange = { selectedRegion = it },
+                        onClear = { selectedRegion = null },
+                        onSearch = { selectedRegion?.let(vm::searchRegion) },
+                        onCancel = vm::cancelRegionSelect,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 } else if (compareOriginalPhoto != null) {
                     SimilarCompareContent(
                         original = compareOriginalPhoto,
@@ -522,6 +565,8 @@ fun DetailScreen(
                         photoIds = viewIds,
                         photosById = photosById,
                         onEnsurePage = vm::ensurePage,
+                        sourceRegion = similarRegion,
+                        sourceDisplayedSize = similarSourceSize,
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
@@ -593,7 +638,7 @@ fun DetailScreen(
                 }
                 // Individual search result: optional filename badge above the
                 // photo (Advanced setting, off by default; same size/color).
-                if (ViewerControls.showFileNameBadge(
+                if (!regionSelecting && ViewerControls.showFileNameBadge(
                         enabled = searchFileNameDisplay.enabled,
                         hasPhoto = shown != null,
                         compareActive = compareOriginalPhoto != null,
@@ -840,6 +885,8 @@ private fun ViewerActionBar(
     similarMode: Boolean,
     compressing: Boolean,
     onFindSimilar: () -> Unit,
+    showAreaSearch: Boolean = false,
+    onAreaSearch: () -> Unit = {},
     onInfo: () -> Unit,
     onCompress: () -> Unit,
     onRestore: (backupId: Long, targetId: Long) -> Unit,
@@ -875,6 +922,14 @@ private fun ViewerActionBar(
                     label = stringResource(R.string.detail_find_similar),
                     active = similarMode,
                     onClick = onFindSimilar,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            if (showAreaSearch) {
+                ViewerActionButton(
+                    icon = Icons.Default.CropSquare,
+                    label = stringResource(R.string.detail_area_similar),
+                    onClick = onAreaSearch,
                     modifier = Modifier.weight(1f),
                 )
             }

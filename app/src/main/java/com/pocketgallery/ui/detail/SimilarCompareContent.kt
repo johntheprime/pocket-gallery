@@ -56,6 +56,7 @@ import coil.decode.VideoFrameDecoder
 import coil.request.ImageRequest
 import com.pocketgallery.R
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.embedding.RegionCrop
 import com.pocketgallery.ui.gallery.photoUri
 import kotlinx.coroutines.launch
 
@@ -75,6 +76,8 @@ fun SimilarCompareContent(
     photosById: Map<Long, PhotoEntity>,
     onEnsurePage: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    sourceRegion: RegionCrop.NormRect? = null,
+    sourceDisplayedSize: Pair<Int, Int>? = null,
 ) {
     val originalLabel = stringResource(R.string.compare_original_label)
     val resultLabel = stringResource(R.string.compare_result_label)
@@ -88,6 +91,8 @@ fun SimilarCompareContent(
                     photo = original,
                     label = originalLabel,
                     labelColor = ViewerAccent,
+                    region = sourceRegion,
+                    displayedSize = sourceDisplayedSize,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
                 ResultPagerBox(
@@ -109,6 +114,8 @@ fun SimilarCompareContent(
                     photo = original,
                     label = originalLabel,
                     labelColor = ViewerAccent,
+                    region = sourceRegion,
+                    displayedSize = sourceDisplayedSize,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 )
                 ResultPagerBox(
@@ -210,6 +217,8 @@ private fun CompareImagePane(
     label: String,
     labelColor: Color,
     modifier: Modifier = Modifier,
+    region: RegionCrop.NormRect? = null,
+    displayedSize: Pair<Int, Int>? = null,
 ) {
     val context = LocalContext.current
     val model = remember(photo.id, photo.sizeBytes, photo.isVideo) {
@@ -228,11 +237,8 @@ private fun CompareImagePane(
             .background(Color.White.copy(alpha = 0.05f))
             .border(1.dp, Color.White.copy(alpha = 0.10f), shape),
     ) {
-        AsyncImage(
-            model = model,
-            contentDescription = "$label: ${photo.displayName}",
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
+        Box(
+            Modifier
                 .fillMaxSize()
                 .graphicsLayer {
                     scaleX = transform.scale
@@ -271,7 +277,24 @@ private fun CompareImagePane(
                         },
                     )
                 },
-        )
+        ) {
+            AsyncImage(
+                model = model,
+                contentDescription = "$label: ${photo.displayName}",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (region != null) {
+                val (w, h) = displayedSize ?: (photo.width to photo.height)
+                RegionOutline(
+                    region = region,
+                    imageWidth = w,
+                    imageHeight = h,
+                    scale = RegionOutlineScale.FIT,
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
+        }
         Surface(
             shape = RoundedCornerShape(50),
             color = Color.Black.copy(alpha = 0.62f),

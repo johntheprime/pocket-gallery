@@ -9,6 +9,7 @@ import com.pocketgallery.R
 import com.pocketgallery.data.GalleryRepository
 import com.pocketgallery.data.db.entity.OcrLineEntity
 import com.pocketgallery.data.db.entity.PhotoEntity
+import com.pocketgallery.data.embedding.RegionCrop
 import com.pocketgallery.data.settings.SearchFileNameDisplay
 import com.pocketgallery.data.ocr.OcrEngineChoice
 import com.pocketgallery.data.ocr.OcrHighlight
@@ -226,6 +227,19 @@ class DetailViewModel(
     val jumpRequest: StateFlow<PagerJump> get() = jump
     private var jumpSeq = 1
 
+    /** Rectangular region selection mode in the viewer. */
+    private val regionSelectingState = MutableStateFlow(false)
+    val regionSelecting: StateFlow<Boolean> get() = regionSelectingState
+    private val regionBusyState = MutableStateFlow(false)
+    val regionBusy: StateFlow<Boolean> get() = regionBusyState
+    private var regionJob: kotlinx.coroutines.Job? = null
+
+    /** Non-null when the current similar set is a region query, not a full photo. */
+    private val similarRegionState = MutableStateFlow<RegionCrop.NormRect?>(null)
+    val similarRegion: StateFlow<RegionCrop.NormRect?> get() = similarRegionState
+    private val similarSourceSizeState = MutableStateFlow<Pair<Int, Int>?>(null)
+    val similarSourceSize: StateFlow<Pair<Int, Int>?> get() = similarSourceSizeState
+
     /** A complete viewer frame; pushing one before a list swap makes back lossless. */
     private data class Snapshot(
         val photoIds: List<Long>,
@@ -235,6 +249,8 @@ class DetailViewModel(
         val similarGrid: Boolean,
         val similarRows: List<GalleryRepository.SimilarPhoto>,
         val similarScores: Map<Long, Float>,
+        val similarRegion: RegionCrop.NormRect?,
+        val similarSourceSize: Pair<Int, Int>?,
     )
 
     private val trail = ViewerTrail<Snapshot>()
@@ -254,6 +270,8 @@ class DetailViewModel(
         similarGrid = similarGridState.value,
         similarRows = similarRowsState.value,
         similarScores = similarScoresState.value,
+        similarRegion = similarRegionState.value,
+        similarSourceSize = similarSourceSizeState.value,
     )
 
     private fun pushCurrent() {
@@ -268,6 +286,8 @@ class DetailViewModel(
         similarGridState.value = frame.similarGrid
         similarRowsState.value = frame.similarRows
         similarScoresState.value = frame.similarScores
+        similarRegionState.value = frame.similarRegion
+        similarSourceSizeState.value = frame.similarSourceSize
         val safe = frame.index.coerceIn(0, (frame.photoIds.size - 1).coerceAtLeast(0))
         session.select(safe)
         index.value = safe
@@ -482,11 +502,85 @@ class DetailViewModel(
             pushCurrent()
             similarSourceId = sourceId
             similarSourceState.value = runCatching { Container.repository.photo(sourceId) }.getOrNull()
+            similarRegionState.value = null
+            similarSourceSizeState.value = null
+            similarThresholdState.value =
+                Container.repository.settings.similarMinScorePercent.first() / 100f
             neighbors.value = false
             similar.value = true
             similarGridState.value = true
             similarRowsState.value = results
             similarScoresState.value = results.associate { it.photo.id to it.score }
+        }
+    }
+
+    /** Enter rectangular region selection for the currently viewed photo. */
+    fun enterRegionSelect() {
+        val photo = currentPhoto() ?: return
+        if (photo.isVideo) return
+        regionSelectingState.value = true
+    }
+
+    fun cancelRegionSelect() {
+        regionJob?.cancel()
+        regionJob = null
+        regionBusyState.value = false
+        regionSelectingState.value = false
+    }
+
+    /**
+     * Embed the rectangle selected by the user and rank the whole gallery
+     * against that region with the same two-stage hybrid scorer.
+     */
+    fun searchRegion(region: RegionCrop.NormRect) {
+        if (!region.valid || regionBusyState.value) return
+        val sourceId = currentId() ?: return
+        val source = currentPhoto() ?: return
+        regionJob?.cancel()
+        regionBusyState.value = true
+        regionJob = viewModelScope.launch {
+            try {
+                val limit = ResultLimit.effective(
+                    Container.repository.settings.resultLimit.first(),
+                )
+                val result = Container.repository.similarPhotosForRegion(
+                    photoId = sourceId,
+                    region = region,
+                    limit = limit,
+                    minScore = GalleryRepository.SIMILAR_EXPLORE_FLOOR,
+                    relativeMin = 0f,
+                )
+                if (result.rows.isEmpty()) {
+                    message.value = R.string.detail_no_similar to emptyList()
+                    token.value += 1
+                    return@launch
+                }
+                pushCurrent()
+                similarSourceId = sourceId
+                similarSourceState.value = source
+                similarRegionState.value = region
+                similarSourceSizeState.value =
+                    if (result.displayedWidth > 0 && result.displayedHeight > 0) {
+                        result.displayedWidth to result.displayedHeight
+                    } else {
+                        RegionDisplay.displayedSize(getApplication(), source)
+                    }
+                // Region-to-full-photo cosine scores sit lower than full-to-full;
+                // fold bands below 60% by default so confident area matches show first.
+                similarThresholdState.value = REGION_FOLD_THRESHOLD
+                neighbors.value = false
+                similar.value = true
+                similarGridState.value = true
+                similarRowsState.value = result.rows
+                similarScoresState.value = result.rows.associate { it.photo.id to it.score }
+                regionSelectingState.value = false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                fail(e)
+            } finally {
+                regionBusyState.value = false
+            }
         }
     }
 
@@ -562,12 +656,23 @@ class DetailViewModel(
             val limit = ResultLimit.effective(
                 Container.repository.settings.resultLimit.first(),
             )
-            val results = Container.repository.similarPhotos(
-                sourceId,
-                limit = limit,
-                minScore = clamped,
-                relativeMin = 0f,
-            )
+            val region = similarRegionState.value
+            val results = if (region != null) {
+                Container.repository.similarPhotosForRegion(
+                    sourceId,
+                    region = region,
+                    limit = limit,
+                    minScore = clamped,
+                    relativeMin = 0f,
+                ).rows
+            } else {
+                Container.repository.similarPhotos(
+                    sourceId,
+                    limit = limit,
+                    minScore = clamped,
+                    relativeMin = 0f,
+                )
+            }
             if (results.isEmpty()) {
                 similarScoresState.value = emptyMap()
                 pages.setIds(emptyList())
@@ -789,5 +894,10 @@ class DetailViewModel(
     private fun fail(e: Exception) {
         message.value = R.string.sync_failed to listOf(e.message ?: "?")
         token.value += 1
+    }
+
+    companion object {
+        /** Default fold line for area queries; full-photo queries use the settings value. */
+        const val REGION_FOLD_THRESHOLD = 0.60f
     }
 }

@@ -74,6 +74,17 @@ object ViewerControls {
     fun linkEnabled(compareActive: Boolean): Boolean = !compareActive
 
     /**
+     * Rectangular area search is offered on ordinary photos in the viewer
+     * (including search hits and linked neighbors), never on videos or while
+     * already browsing a similar set.
+     */
+    fun showAreaSearchAction(
+        similarMode: Boolean,
+        isVideo: Boolean,
+        regionSelecting: Boolean,
+    ): Boolean = !similarMode && !isVideo && !regionSelecting
+
+    /**
      * Optional filename badge on an opened search/similarity result photo.
      * Uses explicit origin (fromSearch / similarMode / linked neighbors) rather
      * than highlightQuery, which is null when Find similar started from gallery.

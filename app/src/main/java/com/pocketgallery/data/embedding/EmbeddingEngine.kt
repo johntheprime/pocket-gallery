@@ -15,6 +15,9 @@ data class EmbeddingResult(
 data class ImageIndexOutput(
     val embedding: EmbeddingResult,
     val shape: ShapeDescriptor.ShapeFeature? = null,
+    /** EXIF-upright decoded dimensions, for mapping viewer overlays to the same frame. */
+    val uprightWidth: Int = 0,
+    val uprightHeight: Int = 0,
 )
 
 /**
@@ -61,6 +64,17 @@ interface EmbeddingEngine {
      */
     suspend fun embedImageWithShape(context: Context, uri: Uri): ImageIndexOutput =
         ImageIndexOutput(embedding = embedImage(context, uri), shape = null)
+
+    /**
+     * Embed a rectangular region of the EXIF-upright image for region-based
+     * similarity search. [region] is normalized to the displayed image. Returns
+     * null when the implementation cannot crop (e.g. unsupported media).
+     */
+    suspend fun embedImageRegion(
+        context: Context,
+        uri: Uri,
+        region: RegionCrop.NormRect,
+    ): ImageIndexOutput? = null
 
     /** Embed a natural-language query. */
     suspend fun embedText(text: String): EmbeddingResult

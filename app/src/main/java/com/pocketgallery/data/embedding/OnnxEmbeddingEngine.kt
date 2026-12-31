@@ -234,10 +234,55 @@ class OnnxEmbeddingEngine(
     override suspend fun embedImageWithShape(context: Context, uri: Uri): ImageIndexOutput =
         withContext(Dispatchers.IO) {
             val inputSize = activeInfo()?.inputSize ?: ImagePreprocessor.INPUT_SIZE
-            val prepared = decodeAndPrepare(context, uri, inputSize)
-            val embedding = embedPreprocessed(prepared.clipNchw, inputSize)
-            ImageIndexOutput(embedding = embedding, shape = prepared.shape)
+            val upright = decodeUpright(context, uri, inputSize)
+            try {
+                val prepared = prepareFromUpright(upright, inputSize)
+                val embedding = embedPreprocessed(prepared.clipNchw, inputSize)
+                ImageIndexOutput(
+                    embedding = embedding,
+                    shape = prepared.shape,
+                    uprightWidth = upright.width,
+                    uprightHeight = upright.height,
+                )
+            } finally {
+                upright.recycle()
+            }
         }
+
+    /**
+     * Region similarity query: decode the EXIF-upright image at a higher
+     * resolution so small selections keep detail, crop the exact normalized
+     * rectangle drawn by the user, then run the same CLIP + shape recipe as
+     * the indexed full-photo vectors.
+     */
+    override suspend fun embedImageRegion(
+        context: Context,
+        uri: Uri,
+        region: RegionCrop.NormRect,
+    ): ImageIndexOutput? = withContext(Dispatchers.IO) {
+        if (!region.valid) return@withContext null
+        val inputSize = activeInfo()?.inputSize ?: ImagePreprocessor.INPUT_SIZE
+        val upright = decodeUpright(context, uri, inputSize * REGION_DECODE_SCALE)
+        try {
+            val (l, t, r, b) = RegionCrop.pixelBounds(region, upright.width, upright.height)
+            if (r - l < 2 || b - t < 2) return@withContext null
+            val cropped = Bitmap.createBitmap(upright, l, t, r - l, b - t)
+            try {
+                val prepared = prepareFromUpright(cropped, inputSize)
+                val embedding = embedPreprocessed(prepared.clipNchw, inputSize)
+                ImageIndexOutput(
+                    embedding = embedding,
+                    shape = prepared.shape,
+                    uprightWidth = upright.width,
+                    uprightHeight = upright.height,
+                )
+            } finally {
+                cropped.recycle()
+            }
+        } finally {
+            upright.recycle()
+        }
+    }
 
     override suspend fun embedImagePreprocessed(rgbNchw: FloatArray, size: Int): EmbeddingResult =
         withContext(Dispatchers.Default) {
@@ -320,29 +365,28 @@ class OnnxEmbeddingEngine(
         val shape: ShapeDescriptor.ShapeFeature,
     )
 
-    private fun decodeAndPrepare(context: Context, uri: Uri, inputSize: Int): PreparedImage {
+    private fun decodeUpright(context: Context, uri: Uri, shortSide: Int): Bitmap {
         val orientation = readExifOrientation(context, uri)
         val pfd = runCatching { context.contentResolver.openFileDescriptor(uri, "r") }.getOrNull()
         val decoded = if (pfd != null) {
-            pfd.use { decodeBitmapFromFd(it.fileDescriptor, inputSize) }
+            pfd.use { decodeBitmapFromFd(it.fileDescriptor, shortSide) }
         } else {
             val stream = context.contentResolver.openInputStream(uri)
                 ?: error("Cannot decode image: $uri")
-            stream.use { decodeBitmapFromStream(it, inputSize) }
+            stream.use { decodeBitmapFromStream(it, shortSide) }
         }
-        val upright = try {
+        return try {
             applyExifOrientation(decoded, orientation)
         } catch (t: Throwable) {
             if (!decoded.isRecycled) decoded.recycle()
             throw t
         }
-        try {
-            val clipNchw = centerCropAndNormalize(upright, inputSize)
-            val shape = extractShapeFromBitmap(upright)
-            return PreparedImage(clipNchw = clipNchw, shape = shape)
-        } finally {
-            upright.recycle()
-        }
+    }
+
+    private fun prepareFromUpright(upright: Bitmap, inputSize: Int): PreparedImage {
+        val clipNchw = centerCropAndNormalize(upright, inputSize)
+        val shape = extractShapeFromBitmap(upright)
+        return PreparedImage(clipNchw = clipNchw, shape = shape)
     }
 
     private fun readExifOrientation(context: Context, uri: Uri): Int =
@@ -355,13 +399,13 @@ class OnnxEmbeddingEngine(
             } ?: ExifInterface.ORIENTATION_NORMAL
         }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
 
-    private fun decodeBitmapFromFd(fd: java.io.FileDescriptor, inputSize: Int): Bitmap {
+    private fun decodeBitmapFromFd(fd: java.io.FileDescriptor, shortSide: Int): Bitmap {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFileDescriptor(fd, null, bounds)
         val srcW = bounds.outWidth
         val srcH = bounds.outHeight
         require(srcW > 0 && srcH > 0) { "Cannot decode image" }
-        val plan = ImagePreprocessor.plan(srcW, srcH, inputSize)
+        val plan = ImagePreprocessor.plan(srcW, srcH, shortSide)
         val sample = sampleSizeFor(srcW, srcH, plan.scaledWidth, plan.scaledHeight)
         val opts = BitmapFactory.Options().apply {
             inSampleSize = sample
@@ -371,14 +415,14 @@ class OnnxEmbeddingEngine(
             ?: error("Cannot decode image")
     }
 
-    private fun decodeBitmapFromStream(stream: java.io.InputStream, inputSize: Int): Bitmap {
+    private fun decodeBitmapFromStream(stream: java.io.InputStream, shortSide: Int): Bitmap {
         val bytes = stream.readBytes()
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         val srcW = bounds.outWidth
         val srcH = bounds.outHeight
         require(srcW > 0 && srcH > 0) { "Cannot decode image" }
-        val plan = ImagePreprocessor.plan(srcW, srcH, inputSize)
+        val plan = ImagePreprocessor.plan(srcW, srcH, shortSide)
         val sample = sampleSizeFor(srcW, srcH, plan.scaledWidth, plan.scaledHeight)
         val opts = BitmapFactory.Options().apply {
             inSampleSize = sample
@@ -518,6 +562,8 @@ class OnnxEmbeddingEngine(
 
         /** Guard against a rare degenerate numeric result: recompute once. */
         private const val MAX_IMAGE_ATTEMPTS = 2
+        /** Decode short side multiplier for small rectangular region queries. */
+        const val REGION_DECODE_SCALE = 4
         private const val CLOSE_DRAIN_TIMEOUT_NS = 5_000_000_000L
         val IMAGE_MODEL_CANDIDATES = listOf(
             "models/vision_model_fp16.onnx",

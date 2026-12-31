@@ -22,6 +22,8 @@ import kotlin.math.min
 object HybridSimilarityScorer {
 
     const val MAX_SHAPE_WEIGHT = 0.65f
+    /** Shape weight in ignore-color ("black & white") mode; see [scoreShapePriority]. */
+    const val SHAPE_PRIORITY_WEIGHT = 0.85f
     const val CLIP_GATE = 0.55f
     const val CLIP_RAMP = 0.12f
     const val FOREGROUND_FLOOR = 0.50f
@@ -82,6 +84,21 @@ object HybridSimilarityScorer {
         sourceForeground = sourceForeground,
         candidateForeground = candidateForeground,
     ).finalScore
+
+    /**
+     * Ignore-color ("black & white") scoring: when the user asks for matches
+     * that do not hinge on tone, the stored canonical shape descriptor —
+     * grayscale gradient-orientation histograms, inherently color-agnostic —
+     * dominates the blend and the foreground gate is bypassed by the caller.
+     * Falls back to the CLIP score when the candidate has no shape sidecar.
+     */
+    fun scoreShapePriority(clipScore: Float, shapeScore: Float?): Float {
+        val c = if (clipScore.isFinite()) clipScore.coerceIn(0f, 1f) else 0f
+        if (shapeScore == null || !shapeScore.isFinite()) return c
+        val s = shapeScore.coerceIn(0f, 1f)
+        val w = SHAPE_PRIORITY_WEIGHT
+        return ((1f - w) * c + w * s).coerceIn(0f, 1f)
+    }
 
     /**
      * Size of the stage-1 CLIP candidate pool fetched for stage-2 shape

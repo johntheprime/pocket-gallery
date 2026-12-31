@@ -351,6 +351,7 @@ class GalleryRepository(
         limit: Int = 20,
         minScore: Float = SIMILAR_MIN_SCORE,
         relativeMin: Float = SIMILAR_RELATIVE_MIN,
+        shapePriority: Boolean = false,
     ): List<SimilarPhoto> = withContext(Dispatchers.IO) {
         val engine = embeddingEngine ?: return@withContext emptyList()
         if (!engine.isAvailable()) return@withContext emptyList()
@@ -452,6 +453,7 @@ class GalleryRepository(
             limit = limit,
             minScore = minScore,
             relativeMin = relativeMin,
+            shapePriority = shapePriority,
         )
     }
 
@@ -475,6 +477,7 @@ class GalleryRepository(
         limit: Int = 20,
         minScore: Float = SIMILAR_EXPLORE_FLOOR,
         relativeMin: Float = 0f,
+        shapePriority: Boolean = false,
     ): RegionSimilarResult = withContext(Dispatchers.IO) {
         val engine = embeddingEngine ?: return@withContext RegionSimilarResult(emptyList(), 0, 0)
         if (!engine.isAvailable() || !region.valid) {
@@ -494,6 +497,7 @@ class GalleryRepository(
             limit = limit,
             minScore = minScore,
             relativeMin = relativeMin,
+            shapePriority = shapePriority,
         )
         android.util.Log.d(
             "SimilarSearch",
@@ -512,6 +516,7 @@ class GalleryRepository(
         limit: Int,
         minScore: Float,
         relativeMin: Float,
+        shapePriority: Boolean = false,
     ): List<SimilarPhoto> {
         val engine = embeddingEngine ?: return emptyList()
         val poolK = HybridSimilarityScorer.rerankPoolSize(limit)
@@ -555,9 +560,11 @@ class GalleryRepository(
         // Stage 2: chunked streaming shape rerank (bounds peak shape memory to
         // DB_CHUNK rows even for ResultLimit.ALL and avoids per-row FloatArray allocs).
         val srcShape = sourceShapeVec
-        val useShape = srcShape != null &&
-            activeShapeVer != null &&
-            sourceFg > HybridSimilarityScorer.FOREGROUND_FLOOR
+        // In ignore-color mode the stored shape descriptors drive the ranking
+        // regardless of the foreground gate; otherwise the calibrated gate
+        // keeps CLIP scores untouched for scenes without localized objects.
+        val useShape = srcShape != null && activeShapeVer != null &&
+            (shapePriority || sourceFg > HybridSimilarityScorer.FOREGROUND_FLOOR)
         val shapeScratch = if (useShape) FloatArray(ShapeDescriptor.DIM) else null
         val finalBounded = if (limit == Int.MAX_VALUE) null else VectorMath.TopKCollector(limit)
         val finalAll = if (limit == Int.MAX_VALUE) ArrayList<VectorMath.ScoredId>(stage1.size.coerceAtMost(2048)) else null
@@ -583,12 +590,19 @@ class GalleryRepository(
                 } else {
                     null
                 }
-                val finalScore = HybridSimilarityScorer.score(
-                    clipScore = cand.score,
-                    shapeScore = shapeScore,
-                    sourceForeground = sourceFg,
-                    candidateForeground = shapeRow?.foregroundConfidence ?: 0f,
-                )
+                val finalScore = if (shapePriority && shapeScore != null) {
+                    HybridSimilarityScorer.scoreShapePriority(
+                        clipScore = cand.score,
+                        shapeScore = shapeScore,
+                    )
+                } else {
+                    HybridSimilarityScorer.score(
+                        clipScore = cand.score,
+                        shapeScore = shapeScore,
+                        sourceForeground = sourceFg,
+                        candidateForeground = shapeRow?.foregroundConfidence ?: 0f,
+                    )
+                }
                 if (finalScore.isFinite() && finalScore >= minScore) {
                     if (finalBounded != null) {
                         finalBounded.offer(cand.id, finalScore)

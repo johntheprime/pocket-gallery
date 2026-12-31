@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -65,6 +66,8 @@ fun SimilarResultsScreen(
     onOpen: (Long) -> Unit,
     onBack: () -> Unit,
     onThresholdChange: (Int) -> Unit = {},
+    shapePriority: Boolean = false,
+    onShapePriorityChange: (Boolean) -> Unit = {},
     canExitAll: Boolean = false,
     exitLabel: String = "",
     onExitAll: () -> Unit = {},
@@ -199,6 +202,12 @@ fun SimilarResultsScreen(
                     }
                 }
             }
+            item(key = "shape_priority", span = { GridItemSpan(maxLineSpan) }) {
+                ShapePriorityCard(
+                    enabled = shapePriority,
+                    onToggle = onShapePriorityChange,
+                )
+            }
             for (band in bands) {
                 val expanded = overrides[band.startPercent]
                     ?: !SimilarityBands.isFolded(band, thresholdPercent)
@@ -229,10 +238,50 @@ fun SimilarResultsScreen(
     }
 }
 
+/**
+ * Ignore-color similarity toggle: matches are ranked by the stored shape /
+ * outline descriptors instead of tone, so photos that differ strongly in
+ * color can still surface when their structure matches.
+ */
+@Composable
+private fun ShapePriorityCard(
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.similar_shape_priority_title),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    stringResource(R.string.similar_shape_priority_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = enabled,
+                onCheckedChange = onToggle,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+    }
+}
+
 /** Pinned source photo above the similar bands so the reference stays visible. */
 @Composable
-private fun SimilarOriginalCard(
-    photo: PhotoEntity,
+private fun SimilarOriginalCard(    photo: PhotoEntity,
     onClick: () -> Unit,
     fileNameDisplay: SearchFileNameDisplay = SearchFileNameDisplay(),
     region: RegionCrop.NormRect? = null,

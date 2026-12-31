@@ -1,3 +1,31 @@
+## F110 — Ignore-color (shape-first) similarity mode (1.48.0 / 226)
+
+**Request.** Search results sometimes feel dominated by color; offer
+"black & white" similarity that judges matches without tone.
+
+**Change.**
+- Design choice: true grayscale CLIP embeddings would require re-embedding
+  every photo (full re-index, doubled vector storage). Instead this mode
+  promotes the already-indexed canonical shape descriptors — grayscale
+  gradient-orientation histograms that are inherently color-agnostic — to
+  dominate the ranking, with no re-indexing needed.
+- `HybridSimilarityScorer.scoreShapePriority`: 85% shape + 15% CLIP when a
+  shape sidecar exists, clean CLIP fallback otherwise; unit tested.
+- `GalleryRepository.rankSimilar` accepts `shapePriority` (bypasses the
+  foreground gate and uses the shape-priority blend); `similarPhotos` /
+  `similarPhotosForRegion` pass it through.
+- Persisted setting `similarShapePriority` in `SettingsStore`;
+  `DetailViewModel` reads it for every similar/region query and
+  `updateShapePriority` re-queries the open result set (grid and pager) right
+  away.
+- The grouped results screen gains an "Ignore color" toggle card under the
+  similarity slider; new strings in all four locales.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL. Physical-device check: pending manual QA after release install.
+
+**Commit.** `PENDING`
+
 ## F109 — Drag-to-overlay pixel comparison in Compare (1.47.0 / 225)
 
 **Request.** In the similarity compare view, allow dragging one photo onto the

@@ -129,4 +129,22 @@ class HybridSimilarityScorerTest {
         assertEquals(100, SimilarityBands.displayPercent(1.0f))
         assertEquals(90, SimilarityBands.bandStart(1.0f))
     }
+
+    @Test
+    fun `shape priority blend dominates shape over clip and falls back without sidecar`() {
+        val w = HybridSimilarityScorer.SHAPE_PRIORITY_WEIGHT
+        // 85% shape, 15% CLIP: a strong outline match beats a tone match.
+        val shapeStrong = HybridSimilarityScorer.scoreShapePriority(clipScore = 0.55f, shapeScore = 0.90f)
+        val toneStrong = HybridSimilarityScorer.scoreShapePriority(clipScore = 0.95f, shapeScore = 0.50f)
+        assertEquals((1f - w) * 0.55f + w * 0.90f, shapeStrong, 1e-4f)
+        assertTrue("expected shapeStrong ($shapeStrong) > toneStrong ($toneStrong)", shapeStrong > toneStrong)
+
+        // No shape sidecar: identical to the CLIP score.
+        assertEquals(0.72f, HybridSimilarityScorer.scoreShapePriority(0.72f, null), 1e-6f)
+        // Non-finite inputs sanitize without throwing (NaN CLIP -> 0 side,
+        // shape side still counts).
+        val w2 = HybridSimilarityScorer.SHAPE_PRIORITY_WEIGHT
+        assertEquals(w2 * 0.8f, HybridSimilarityScorer.scoreShapePriority(Float.NaN, 0.8f), 1e-4f)
+        assertEquals(0.6f, HybridSimilarityScorer.scoreShapePriority(0.6f, Float.NaN), 1e-6f)
+    }
 }

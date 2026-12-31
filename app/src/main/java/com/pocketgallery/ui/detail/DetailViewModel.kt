@@ -193,6 +193,15 @@ class DetailViewModel(
     private val similar = MutableStateFlow(false)
     val similarMode: StateFlow<Boolean> get() = similar
 
+    /** Ignore-color ("black & white") similarity; persisted setting. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val shapePriority: StateFlow<Boolean> =
+        Container.repository.settings.similarShapePriority.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            false,
+        )
+
     private val similarScoresState = MutableStateFlow<Map<Long, Float>>(emptyMap())
     val similarScores: StateFlow<Map<Long, Float>> get() = similarScoresState
 
@@ -488,11 +497,13 @@ class DetailViewModel(
             val limit = ResultLimit.effective(
                 Container.repository.settings.resultLimit.first(),
             )
+            val shapePriority = Container.repository.settings.similarShapePriority.first()
             val results = Container.repository.similarPhotos(
                 sourceId,
                 limit = limit,
                 minScore = GalleryRepository.SIMILAR_EXPLORE_FLOOR,
                 relativeMin = 0f,
+                shapePriority = shapePriority,
             )
             if (results.isEmpty()) {
                 message.value = R.string.detail_no_similar to emptyList()
@@ -549,6 +560,7 @@ class DetailViewModel(
                     limit = limit,
                     minScore = GalleryRepository.SIMILAR_EXPLORE_FLOOR,
                     relativeMin = 0f,
+                    shapePriority = Container.repository.settings.similarShapePriority.first(),
                 )
                 if (result.rows.isEmpty()) {
                     message.value = R.string.detail_no_similar to emptyList()
@@ -657,6 +669,7 @@ class DetailViewModel(
                 Container.repository.settings.resultLimit.first(),
             )
             val region = similarRegionState.value
+            val shapePriority = Container.repository.settings.similarShapePriority.first()
             val results = if (region != null) {
                 Container.repository.similarPhotosForRegion(
                     sourceId,
@@ -664,6 +677,7 @@ class DetailViewModel(
                     limit = limit,
                     minScore = clamped,
                     relativeMin = 0f,
+                    shapePriority = shapePriority,
                 ).rows
             } else {
                 Container.repository.similarPhotos(
@@ -671,6 +685,7 @@ class DetailViewModel(
                     limit = limit,
                     minScore = clamped,
                     relativeMin = 0f,
+                    shapePriority = shapePriority,
                 )
             }
             if (results.isEmpty()) {
@@ -690,6 +705,65 @@ class DetailViewModel(
             index.value = safe
             jumpSeq += 1
             jump.value = PagerJump(jumpSeq, safe)
+        }
+    }
+
+    /**
+     * Toggle ignore-color similarity. Persists the choice and, while a
+     * similar set is open, re-queries it so the grouping and scores reflect
+     * the new ranking mode immediately (same flow as the threshold slider).
+     */
+    fun updateShapePriority(enabled: Boolean) {
+        viewModelScope.launch {
+            Container.repository.settings.setSimilarShapePriority(enabled)
+            if (!similar.value) return@launch
+            val sourceId = similarSourceId ?: return@launch
+            similarJob?.cancel()
+            similarJob = viewModelScope.launch {
+                val limit = ResultLimit.effective(
+                    Container.repository.settings.resultLimit.first(),
+                )
+                val region = similarRegionState.value
+                val floor = if (region != null) REGION_FOLD_THRESHOLD
+                else Container.repository.settings.similarMinScorePercent.first() / 100f
+                val results = if (region != null) {
+                    Container.repository.similarPhotosForRegion(
+                        sourceId,
+                        region = region,
+                        limit = limit,
+                        minScore = GalleryRepository.SIMILAR_EXPLORE_FLOOR,
+                        relativeMin = 0f,
+                        shapePriority = enabled,
+                    ).rows
+                } else {
+                    Container.repository.similarPhotos(
+                        sourceId,
+                        limit = limit,
+                        minScore = GalleryRepository.SIMILAR_EXPLORE_FLOOR,
+                        relativeMin = 0f,
+                        shapePriority = enabled,
+                    )
+                }
+                similarThresholdState.value = floor
+                similarRowsState.value = results
+                similarScoresState.value = results.associate { it.photo.id to it.score }
+                if (similarGridState.value) return@launch
+                if (results.isEmpty()) {
+                    similarScoresState.value = emptyMap()
+                    pages.setIds(emptyList())
+                    index.value = 0
+                    message.value = R.string.detail_no_similar to emptyList()
+                    token.value += 1
+                    return@launch
+                }
+                val photos = results.map { it.photo }
+                pages.setIds(photos.map { it.id }, photos)
+                val safe = index.value.coerceIn(0, results.lastIndex)
+                session.select(safe)
+                index.value = safe
+                jumpSeq += 1
+                jump.value = PagerJump(jumpSeq, safe)
+            }
         }
     }
 

@@ -67,6 +67,7 @@ class SettingsStore(private val context: Context) {
         val OCR_BATTERY_GATE_ENABLED = booleanPreferencesKey("ocr_battery_gate_enabled")
         val ORIGINALS_ALBUM_NAME = stringPreferencesKey("originals_album_name")
         val SIMILAR_MIN_SCORE_PERCENT = intPreferencesKey("similar_min_score_percent")
+        val SIMILAR_SHAPE_PRIORITY = booleanPreferencesKey("similar_shape_priority")
         val EMBEDDING_INDEX_FINGERPRINT = stringPreferencesKey("embedding_index_fingerprint")
         val EMBEDDING_PURGE_VERSION = intPreferencesKey("embedding_purge_version")
         val SEARCH_HISTORY = stringPreferencesKey("search_history")
@@ -225,6 +226,17 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setSimilarMinScorePercent(percent: Int) {
         context.dataStore.edit { it[Keys.SIMILAR_MIN_SCORE_PERCENT] = percent.coerceIn(50, 99) }
+    }
+
+    /**
+     * Ignore-color ("black & white") similarity for Find similar: ranking is
+     * dominated by the stored shape/outline descriptors instead of tone.
+     */
+    val similarShapePriority: Flow<Boolean> =
+        context.dataStore.data.map { prefs -> prefs[Keys.SIMILAR_SHAPE_PRIORITY] ?: false }
+
+    suspend fun setSimilarShapePriority(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SIMILAR_SHAPE_PRIORITY] = enabled }
     }
 
     /** Recipe label the semantic index was built with (model version + fingerprint). */

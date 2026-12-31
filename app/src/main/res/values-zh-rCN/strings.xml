@@ -303,6 +303,8 @@
     <string name="settings_compress_link_summary">目标 %1$d KB · 已保留 %2$s 张原图</string>
     <string name="similar_similarity_title">相似度</string>
     <string name="similar_similarity_hint">低于 %1$d%% 的分组默认折叠；调高可只关注更相似的结果。</string>
+    <string name="similar_shape_priority_title">忽略颜色匹配</string>
+    <string name="similar_shape_priority_hint">按形状轮廓排序，降低颜色的影响；适合颜色差异大但结构相似的图。</string>
     <string name="viewer_neighbors_chip">相邻照片</string>
     <string name="viewer_exit_search">退出搜索</string>
     <string name="viewer_back_to_gallery">返回相册</string>

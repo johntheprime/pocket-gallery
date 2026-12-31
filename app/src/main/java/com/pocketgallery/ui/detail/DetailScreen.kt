@@ -177,6 +177,7 @@ fun DetailScreen(
     val similarGrid by vm.similarGrid.collectAsState()
     val similarResults by vm.similarResults.collectAsState()
     val similarScores by vm.similarScores.collectAsState()
+    val shapePriority by vm.shapePriority.collectAsState()
     val similarSource by vm.similarSource.collectAsState()
     val similarRegion by vm.similarRegion.collectAsState()
     val similarSourceSize by vm.similarSourceSize.collectAsState()
@@ -298,6 +299,8 @@ fun DetailScreen(
             onOpen = vm::openSimilarResult,
             onBack = { if (!vm.exitNeighbors()) onBack() },
             onThresholdChange = { percent -> vm.updateSimilarThreshold(percent / 100f) },
+            shapePriority = shapePriority,
+            onShapePriorityChange = vm::updateShapePriority,
             // The grid always offers a one-tap exit with an explicit label.
             canExitAll = true,
             exitLabel = exitLabel,

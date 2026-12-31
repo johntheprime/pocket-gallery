@@ -5,6 +5,12 @@ What lives where, and why. New material goes to the owning ledger file (see
 if it stays the design/procedure of record) instead of leaving it at the top
 level.
 
+**Chinese copies.** Every doc that has no Chinese content of its own keeps a
+Chinese translation next to it as `*-zh.md` (`BRANDING-ZH.md`, `pgyer/*` and
+the prototype need none). The English original is always authoritative; when
+an original changes, refresh its `-zh.md` copy. The two append-only ledgers
+(`FEATURES.md`, `FIXES.md`) intentionally have no `-zh.md` copies. 中文版索引见 [`README-zh.md`](README-zh.md)。
+
 ## Active ledgers (always current, top level)
 
 | File | Owns |

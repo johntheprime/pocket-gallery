@@ -1,3 +1,27 @@
+## B100 — Add Chinese translations for all English docs except the ledgers (no version bump)
+
+**Problem.** The docs are English-only while the product targets Chinese
+users; the reorganized `docs/` tree (B99) had no readable Chinese counterparts
+except `BRANDING-ZH.md` and `docs/pgyer/*`.
+
+**Fix.** Added a `*-zh.md` Chinese copy beside every English-only document
+(17 files): `README.md`, `CONTEXT.md`, `IDEAS.md`, `TODO.md`,
+`PHASE4-REVIEW.md`, `MULTI-OCR-PLAN.md`, all eight `docs/reference/` docs,
+and all three `docs/archive/` docs. Each copy carries a header stating the
+English original is authoritative and the translation date. The two
+append-only ledgers (`FEATURES.md`, `FIXES.md`) intentionally have no copies
+(faithful full translation of ~3,300 lines of historical rows would go stale
+with every entry). Updated `docs/README.md` + `docs/README-zh.md` with the
+convention and recorded the rule in `AGENTS.md`.
+
+**Verified.** Link/path audit over the new `-zh.md` files (headers resolve,
+relative links point at valid targets); docs-only change — no app version
+bump, no code/APK build.
+
+**Commit.** PENDING
+
+---
+
 ## B99 — Reorganize docs: reference/archive split, merge review docs (no version bump)
 
 **Problem.** `docs/` mixed active ledgers, shipped designs, completed plans and

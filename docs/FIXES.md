@@ -18,7 +18,7 @@ convention and recorded the rule in `AGENTS.md`.
 relative links point at valid targets); docs-only change — no app version
 bump, no code/APK build.
 
-**Commit.** PENDING
+**Commit.** `01365ef`
 
 ---
 

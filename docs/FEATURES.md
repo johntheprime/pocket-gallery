@@ -22,7 +22,7 @@ redraw.
 SUCCESSFUL. On-device gesture check: pending manual QA on the connected
 emulator after install.
 
-**Commit.** `PENDING`
+**Commit.** `cf90cb5`
 
 ## F106 — Rectangular area similarity search (1.44.0 / 222)
 

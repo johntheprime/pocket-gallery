@@ -1,3 +1,28 @@
+## B98 — Fix inline Compare stage height in UX prototype (no version bump)
+
+**Problem.** In `docs/ux-prototype.html`, opening a Similar photos result and
+tapping Compare set `compareActive`, but both comparison photos stayed
+invisible. The compare container used `flex: 1` directly inside
+`.v-stage-wrap`, which is a block container (`display: block`), so its height
+collapsed to ~17 px and each `.cmp-pane` to ~1.6 px even though the labels and
+controls rendered. The app's `SimilarCompareContent` fills the stage
+(`Modifier.fillMaxSize()`).
+
+**Fix.** Changed `similarCompareOuterHtml()` in `docs/ux-prototype.html` so the
+compare container absolutely fills the relative `.v-stage-wrap`
+(`position:absolute;inset:0;display:flex`), restoring the full-height stacked
+(portrait) / side-by-side (landscape) layout. Docs/prototype-only change — no
+app version bump, no code/APK build.
+
+**Verified.** Headless Chrome click-through flow (gallery photo → viewer →
+Find similar → open similar result → tap Compare): compare container 294×527 px
+with panes 278×257 and 278×255 px, both labels and chevron visible; landscape
+toggle gives 137×518 and 135×518 px panes; `PG.selfCheck().ok === true`.
+
+**Commit.** `PENDING`
+
+---
+
 ## B97 — Juejin article introducing PocketGallery (no version bump)
 
 **Problem.** Needed a Juejin-ready Chinese article introducing PocketGallery

@@ -29,7 +29,7 @@ intentionally untouched); relative links inside `docs/reference/` still
 resolve; `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
 SUCCESSFUL (KDoc path fix touches a source file).
 
-**Commit.** PENDING
+**Commit.** `92cfde9`
 
 ---
 

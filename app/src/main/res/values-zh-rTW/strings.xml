@@ -304,6 +304,7 @@
     <string name="similar_similarity_title">相似度</string>
     <string name="similar_similarity_hint">低於 %1$d%% 的分組預設摺疊；調高可只關注更相似的結果。</string>
     <string name="similar_shape_priority_title">忽略顏色匹配</string>
+    <string name="similar_shape_priority_chip">忽略顏色</string>
     <string name="similar_shape_priority_hint">按形狀輪廓排序，降低顏色的影響；適合顏色差異大但結構相似的圖。</string>
     <string name="viewer_neighbors_chip">相鄰照片</string>
     <string name="viewer_exit_search">退出搜尋</string>

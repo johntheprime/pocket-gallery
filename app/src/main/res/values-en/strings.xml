@@ -304,6 +304,7 @@
     <string name="similar_similarity_title">Similarity</string>
     <string name="similar_similarity_hint">Bands below %1$d%% start folded. Raise it for closer matches.</string>
     <string name="similar_shape_priority_title">Ignore color</string>
+    <string name="similar_shape_priority_chip">No color</string>
     <string name="similar_shape_priority_hint">Rank by shape and outline instead of color, for matches that differ in tone.</string>
     <string name="viewer_neighbors_chip">Neighbors</string>
     <string name="viewer_exit_search">Exit search</string>

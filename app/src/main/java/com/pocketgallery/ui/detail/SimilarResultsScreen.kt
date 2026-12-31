@@ -151,61 +151,15 @@ fun SimilarResultsScreen(
                 }
             }
             item(key = "sensitivity", span = { GridItemSpan(maxLineSpan) }) {
-                Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { similarityOpen = !similarityOpen },
-                    ) {
-                        Row(
-                            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                stringResource(R.string.similar_similarity_title),
-                                style = MaterialTheme.typography.titleSmall,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                "$thresholdPercent%",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                            Icon(
-                                if (similarityOpen) Icons.Default.KeyboardArrowUp
-                                else Icons.Default.KeyboardArrowDown,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                    if (similarityOpen) {
-                        Slider(
-                            value = sliderValue,
-                            onValueChange = { sliderValue = it },
-                            onValueChangeFinished = {
-                                onThresholdChange(sliderValue.toInt())
-                            },
-                            valueRange = 50f..99f,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Text(
-                            stringResource(
-                                R.string.similar_similarity_hint,
-                                sliderValue.toInt(),
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-            item(key = "shape_priority", span = { GridItemSpan(maxLineSpan) }) {
-                ShapePriorityCard(
-                    enabled = shapePriority,
-                    onToggle = onShapePriorityChange,
+                SimilarityFilterCard(
+                    thresholdPercent = thresholdPercent,
+                    sliderValue = sliderValue,
+                    open = similarityOpen,
+                    onToggleOpen = { similarityOpen = !similarityOpen },
+                    onSliderChange = { sliderValue = it },
+                    onSliderFinished = { onThresholdChange(sliderValue.toInt()) },
+                    shapePriority = shapePriority,
+                    onShapePriorityChange = onShapePriorityChange,
                 )
             }
             for (band in bands) {
@@ -239,42 +193,110 @@ fun SimilarResultsScreen(
 }
 
 /**
- * Ignore-color similarity toggle: matches are ranked by the stored shape /
- * outline descriptors instead of tone, so photos that differ strongly in
- * color can still surface when their structure matches.
+ * The one similarity-controls card (B101): collapsed it is a single row —
+ * "Similarity", an active ignore-color chip when on, the threshold and the
+ * expander; expanded it reveals the threshold slider and the ignore-color
+ * switch inside the same surface, so the grid never stacks two control cards.
  */
 @Composable
-private fun ShapePriorityCard(
-    enabled: Boolean,
-    onToggle: (Boolean) -> Unit,
+private fun SimilarityFilterCard(
+    thresholdPercent: Int,
+    sliderValue: Float,
+    open: Boolean,
+    onToggleOpen: () -> Unit,
+    onSliderChange: (Float) -> Unit,
+    onSliderFinished: () -> Unit,
+    shapePriority: Boolean,
+    onShapePriorityChange: (Boolean) -> Unit,
 ) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-    ) {
-        Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onToggleOpen),
         ) {
-            Column(Modifier.weight(1f)) {
+            Row(
+                Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
-                    stringResource(R.string.similar_shape_priority_title),
+                    stringResource(R.string.similar_similarity_title),
                     style = MaterialTheme.typography.titleSmall,
                 )
+                if (shapePriority) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                        modifier = Modifier.padding(start = 8.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.similar_shape_priority_chip),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.weight(1f))
                 Text(
-                    stringResource(R.string.similar_shape_priority_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    "$thresholdPercent%",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Icon(
+                    if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 6.dp).size(20.dp),
                 )
             }
-            Switch(
-                checked = enabled,
-                onCheckedChange = onToggle,
-                modifier = Modifier.padding(start = 8.dp),
-            )
+        }
+        if (open) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+            ) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    Slider(
+                        value = sliderValue,
+                        onValueChange = onSliderChange,
+                        onValueChangeFinished = onSliderFinished,
+                        valueRange = 50f..99f,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        stringResource(R.string.similar_similarity_hint, sliderValue.toInt()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        Modifier.padding(top = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.similar_shape_priority_title),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Text(
+                                stringResource(R.string.similar_shape_priority_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = shapePriority,
+                            onCheckedChange = onShapePriorityChange,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                }
+            }
         }
     }
 }

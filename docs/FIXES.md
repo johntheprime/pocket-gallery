@@ -1,3 +1,25 @@
+## B101 — Similarity result controls merged into one compact card (1.50.1 / 229)
+
+**Problem.** After F110 the grouped similarity results screen stacked two
+control cards ("Similarity" plus a full-width "Ignore color" toggle), which
+the user reported as too crowded; both controls must stay reachable but take
+minimal space.
+
+**Fix.** Replaced the two stacked cards with one `SimilarityFilterCard`:
+collapsed it is a single row — "Similarity" title, a small active "忽略颜色"
+chip (only while ignore-color is on), the threshold percent and the expander;
+expanded it reveals the threshold slider, its hint and the ignore-color row
+(title + hint + switch) inside the same surface. The standalone
+`ShapePriorityCard` is gone; no new behaviour, only density. New localized
+chip label `similar_shape_priority_chip` in all four locales.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B100 — Add Chinese translations for all English docs except the ledgers (no version bump)
 
 **Problem.** The docs are English-only while the product targets Chinese

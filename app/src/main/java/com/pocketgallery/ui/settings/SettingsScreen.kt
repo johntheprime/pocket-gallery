@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material.icons.filled.Sync
@@ -117,6 +118,7 @@ import com.pocketgallery.data.ocr.OcrEngineChoice
 import com.pocketgallery.data.ocr.OcrEngines
 import com.pocketgallery.data.ocr.PaddleModelInfo
 import com.pocketgallery.data.settings.AppLanguage
+import com.pocketgallery.data.settings.AppOrientation
 import com.pocketgallery.data.settings.DockItemStyle
 import com.pocketgallery.data.settings.ResultLimit
 import com.pocketgallery.data.settings.SearchFileNameDisplay
@@ -166,6 +168,7 @@ fun SettingsScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     var languageSheet by remember { mutableStateOf(false) }
     var styleSheet by remember { mutableStateOf(false) }
+    var orientationSheet by remember { mutableStateOf(false) }
     var showFolders by rememberSaveable { mutableStateOf(false) }
     var rescanConfirm by remember { mutableStateOf(false) }
     var rebuildConfirm by remember { mutableStateOf(false) }
@@ -284,6 +287,21 @@ fun SettingsScreen(
                             }
                         },
                         onClick = { styleSheet = true },
+                        dividerAbove = true,
+                    )
+                    SettingsRow(
+                        icon = Icons.Default.ScreenRotation,
+                        title = stringResource(R.string.settings_orientation_title),
+                        subtitle = stringResource(R.string.settings_orientation_summary),
+                        trailing = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TrailingValue(
+                                    stringResource(state.orientation.labelRes()),
+                                )
+                                TrailingChevron()
+                            }
+                        },
+                        onClick = { orientationSheet = true },
                         dividerAbove = true,
                     )
                 }
@@ -791,6 +809,51 @@ fun SettingsScreen(
                             onClick = {
                                 vm.setThemeStyle(style.key)
                                 styleSheet = false
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (orientationSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val current = state.orientation
+        ModalBottomSheet(
+            onDismissRequest = { orientationSheet = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            CompositionLocalProvider(
+                LocalContext provides sheetContext,
+                LocalConfiguration provides sheetConfig,
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 24.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.settings_orientation_title),
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                    Text(
+                        stringResource(R.string.settings_orientation_sheet_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                    )
+                    AppOrientation.entries.forEach { orientation ->
+                        LanguageOptionRow(
+                            label = stringResource(orientation.labelRes()),
+                            selected = orientation == current,
+                            onClick = {
+                                vm.setOrientation(orientation)
+                                orientationSheet = false
                             },
                         )
                     }
@@ -1817,6 +1880,12 @@ private fun AppLanguage.labelRes(): Int = when (this) {
     AppLanguage.ENGLISH -> R.string.settings_language_en
     AppLanguage.SIMPLIFIED_CHINESE -> R.string.settings_language_zh_cn
     AppLanguage.TRADITIONAL_CHINESE -> R.string.settings_language_zh_tw
+}
+
+private fun AppOrientation.labelRes(): Int = when (this) {
+    AppOrientation.SYSTEM -> R.string.settings_orientation_system
+    AppOrientation.PORTRAIT -> R.string.settings_orientation_portrait
+    AppOrientation.LANDSCAPE -> R.string.settings_orientation_landscape
 }
 
 private fun ThemeStyle.labelRes(): Int = when (this) {

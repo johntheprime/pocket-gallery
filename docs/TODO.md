@@ -564,6 +564,17 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
   are indexed and appear, and opening the 2nd through newest glasses photos
   shows full-size images instead of failing to load.
 
+## 1.43.0 — F105
+
+- [x] F105: Settings → Appearance "Screen orientation" row with a bottom
+  sheet (Follow system / Portrait / Landscape); the lock applies before the
+  first frame at launch and immediately on change; Restore defaults resets it.
+- [ ] F105 Verify on-device: switch to Portrait — the app locks to portrait
+  everywhere including the viewer; switch to Landscape — locks to landscape
+  and both landscape directions rotate; switch back to Follow system —
+  rotation works again; the choice survives an app restart; Restore defaults
+  returns it to Follow system.
+
 ## 1.42.0 — F104
 
 - [ ] F104 Verify on-device: upgrade directly from `1.41.1` (Room v12 → v13)

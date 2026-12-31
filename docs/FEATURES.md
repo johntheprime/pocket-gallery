@@ -1,3 +1,29 @@
+## F105 — Screen orientation option in Settings (1.43.0 / 221)
+
+**Request.** Add landscape/portrait mode options in Settings so the app can
+lock its orientation instead of always following device rotation.
+
+**Change.**
+- Added `AppOrientation` (SYSTEM default / PORTRAIT / LANDSCAPE) with the
+  `ActivityInfo` mapping (SYSTEM → UNSPECIFIED, PORTRAIT → PORTRAIT,
+  LANDSCAPE → SENSOR_LANDSCAPE so both landscape directions still rotate) and
+  unknown-key fallback.
+- Added `OrientationStore`: synchronous SharedPreferences read (mirrors
+  `LanguageStore`) so `MainActivity.onCreate` applies the lock before the
+  first frame with no reorientation flash, plus a `StateFlow` mirror so the
+  running activity applies changes immediately; shared via `Container`.
+- Settings → Appearance gains a "Screen orientation" row (after Style) with a
+  bottom sheet of the three choices; the selected value shows as the trailing
+  label. "Restore defaults" in Advanced resets the lock to SYSTEM.
+- New strings in all four locales (values, values-en, values-zh-rCN,
+  values-zh-rTW); `AppOrientationTest` covers key round-trip, fallback, and
+  the ActivityInfo mapping.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL in 58s; `AppOrientationTest` 4 tests, 0 failures, 0 errors.
+
+**Commit.** `PENDING`
+
 ## F104 — Fine-grained visual similarity accuracy with canonical shape sidecar (1.42.0 / 220)
 
 **Request.** Visual similarity ("Find similar") ranked photos with different

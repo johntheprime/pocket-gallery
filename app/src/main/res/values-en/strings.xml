@@ -243,6 +243,12 @@
     <string name="settings_style_sheet_title">Choose a style</string>
     <string name="settings_style_sheet_hint">Applies immediately — switch anytime.</string>
     <string name="settings_style_more">More styles</string>
+    <string name="settings_orientation_title">Screen orientation</string>
+    <string name="settings_orientation_summary">Portrait, landscape, or follow the system</string>
+    <string name="settings_orientation_sheet_hint">Applies immediately and persists across launches.</string>
+    <string name="settings_orientation_system">Follow system</string>
+    <string name="settings_orientation_portrait">Portrait</string>
+    <string name="settings_orientation_landscape">Landscape</string>
     <string name="settings_style_dynamic_summary">Follows your wallpaper and Material You colors</string>
     <string name="style_meadow">Meadow</string>
     <string name="style_dynamic">Dynamic</string>
@@ -308,6 +314,13 @@
     <string name="compare_result_label">Similar</string>
     <string name="similar_original_title">Original photo</string>
     <string name="similar_original_hint">Tap to view the original</string>
+    <string name="detail_area_similar">Search area</string>
+    <string name="region_select_hint">Drag on the photo to frame the area to search</string>
+    <string name="region_select_clear">Redraw</string>
+    <string name="region_select_search">Search this area</string>
+    <string name="region_similar_title">Area matches</string>
+    <string name="region_original_title">Selected area</string>
+    <string name="region_original_hint">Matches for the highlighted area</string>
     <string name="detail_recognize_text">Recognize text</string>
     <string name="selection_drag_hint">Drag left/right to select · drag up/down to scroll</string>
     <string name="settings_selection_drag_hint_title">Selection drag hints</string>

@@ -24,6 +24,7 @@ import com.pocketgallery.data.ocr.OcrEngines
 import com.pocketgallery.data.ocr.PaddleModelInfo
 import com.pocketgallery.data.ocr.PaddleModelStore
 import com.pocketgallery.data.settings.AppLanguage
+import com.pocketgallery.data.settings.AppOrientation
 import com.pocketgallery.data.settings.AutomationSettings
 import com.pocketgallery.data.settings.CompressionSettings
 import com.pocketgallery.data.settings.DockItemStyle
@@ -66,6 +67,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val ocrEngine: OcrEngineChoice = OcrEngineChoice.DEFAULT,
         val manageMediaGranted: Boolean = false,
         val languageTag: String = "",
+        val orientation: AppOrientation = AppOrientation.DEFAULT,
         val styleKey: String = "meadow",
         val appVersion: String = BuildConfig.VERSION_NAME,
         val versionCode: Int = BuildConfig.VERSION_CODE,
@@ -85,9 +87,12 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val manageMediaGranted = MutableStateFlow(MediaManageAccess.isGranted(appContext))
     private val languageStore = LanguageStore(appContext)
     private val language = MutableStateFlow(languageStore.tag)
+    private val orientation = Container.orientation
 
     private val toggles = combine(
-        combine(manageMediaGranted, language) { granted, tag -> granted to tag },
+        combine(manageMediaGranted, language, orientation.flow) { granted, tag, orientation ->
+            GrantedTagOrientation(granted, tag, orientation)
+        },
         combine(repo.settings.automation, repo.settings.themeStyle) { automation, style ->
             automation to style
         },
@@ -105,8 +110,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         },
     ) { grantedAndTag, automationAndStyle, selectionToggles, dock, engineAndFileName ->
         Toggles(
-            manageMediaGranted = grantedAndTag.first,
-            languageTag = grantedAndTag.second,
+            manageMediaGranted = grantedAndTag.granted,
+            languageTag = grantedAndTag.tag,
+            orientation = grantedAndTag.orientation,
             automation = automationAndStyle.first,
             styleKey = automationAndStyle.second,
             longPressSelect = selectionToggles.longPressSelect,
@@ -137,6 +143,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             ocrEngine = toggles.ocrEngine,
             manageMediaGranted = toggles.manageMediaGranted,
             languageTag = toggles.languageTag,
+            orientation = toggles.orientation,
             styleKey = toggles.styleKey,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
@@ -148,9 +155,16 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val totalPhotoCount: Int,
     )
 
+    private data class GrantedTagOrientation(
+        val granted: Boolean,
+        val tag: String,
+        val orientation: AppOrientation,
+    )
+
     private data class Toggles(
         val manageMediaGranted: Boolean,
         val languageTag: String,
+        val orientation: AppOrientation,
         val automation: AutomationSettings,
         val styleKey: String,
         val longPressSelect: Boolean,
@@ -560,6 +574,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             repo.settings.setCompressionTargetKb(100)
             repo.settings.setDockTransparencyPercent(50)
             repo.settings.setDockItemStyle(DockItemStyle.ICON_AND_LABEL)
+            Container.orientation.set(AppOrientation.DEFAULT)
             withContext(Dispatchers.IO) {
                 PaddleModelStore.reset(appContext)
                 ClipModelStore.reset(appContext)
@@ -610,6 +625,11 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setThemeStyle(styleKey: String) {
         viewModelScope.launch { repo.settings.setThemeStyle(styleKey) }
+    }
+
+    /** Persist the orientation lock; MainActivity applies it via the shared flow. */
+    fun setOrientation(orientation: AppOrientation) {
+        Container.orientation.set(orientation)
     }
 
     fun setDockTransparencyPercent(percent: Int) {

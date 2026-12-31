@@ -48,6 +48,11 @@ object Container {
 
     val settings: SettingsStore by lazy { SettingsStore(appContext) }
 
+    /** User-chosen portrait/landscape lock (synchronous read for onCreate). */
+    val orientation: com.pocketgallery.data.settings.OrientationStore by lazy {
+        com.pocketgallery.data.settings.OrientationStore(appContext)
+    }
+
     /** Shared thermal governor: cools OCR/indexing/compression under heat. */
     val thermal: ThermalGovernor by lazy { DeviceThermal.governor(appContext) }
 

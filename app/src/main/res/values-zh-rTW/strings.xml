@@ -243,6 +243,12 @@
     <string name="settings_style_sheet_title">選擇樣式</string>
     <string name="settings_style_sheet_hint">立即生效，可隨時切換。</string>
     <string name="settings_style_more">更多樣式</string>
+    <string name="settings_orientation_title">螢幕方向</string>
+    <string name="settings_orientation_summary">直向、橫向或跟隨系統</string>
+    <string name="settings_orientation_sheet_hint">立即生效，並於下次啟動時保持。</string>
+    <string name="settings_orientation_system">跟隨系統</string>
+    <string name="settings_orientation_portrait">直向</string>
+    <string name="settings_orientation_landscape">橫向</string>
     <string name="settings_style_dynamic_summary">跟隨系統桌布與 Material You 取色</string>
     <string name="style_meadow">青野</string>
     <string name="style_dynamic">動態取色</string>
@@ -308,6 +314,13 @@
     <string name="compare_result_label">相似圖</string>
     <string name="similar_original_title">原圖</string>
     <string name="similar_original_hint">點擊查看原圖</string>
+    <string name="detail_area_similar">框選相似</string>
+    <string name="region_select_hint">在照片上拖動框選要搜尋的區域</string>
+    <string name="region_select_clear">重選</string>
+    <string name="region_select_search">搜尋此區域</string>
+    <string name="region_similar_title">區域相似圖片</string>
+    <string name="region_original_title">所選區域</string>
+    <string name="region_original_hint">按高亮區域搜尋相似圖片</string>
     <string name="detail_recognize_text">辨識文字</string>
     <string name="selection_drag_hint">左右滑動選取 · 上下滑動捲動</string>
     <string name="settings_selection_drag_hint_title">顯示選擇拖動提示</string>

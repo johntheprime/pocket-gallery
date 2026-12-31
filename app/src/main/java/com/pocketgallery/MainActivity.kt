@@ -132,6 +132,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Apply the Settings → Appearance orientation lock before the first
+        // frame (synchronous read; the flow below keeps it live afterwards).
+        requestedOrientation = Container.orientation.current.requestedOrientationValue
+        lifecycleScope.launch {
+            Container.orientation.flow.collect {
+                requestedOrientation = it.requestedOrientationValue
+            }
+        }
         enableEdgeToEdge()
         LocaleManager.init(this)
         // While OCR runs, keep the display awake and foregrounded for the

@@ -41,6 +41,24 @@ class ViewerControlsTest {
     }
 
     @Test
+    fun `compare chevrons show while scrolling and hide after the idle delay`() {
+        assertTrue(ViewerControls.compareOrbsVisible(scrolling = true, idleMs = 0))
+        assertTrue(ViewerControls.compareOrbsVisible(scrolling = false, idleMs = 0))
+        assertTrue(
+            ViewerControls.compareOrbsVisible(
+                scrolling = false,
+                idleMs = ViewerControls.COMPARE_ORBS_HIDE_DELAY_MS - 1,
+            ),
+        )
+        assertFalse(
+            ViewerControls.compareOrbsVisible(
+                scrolling = false,
+                idleMs = ViewerControls.COMPARE_ORBS_HIDE_DELAY_MS,
+            ),
+        )
+    }
+
+    @Test
     fun `link replaces compress in search and similar results but gallery keeps compress`() {
         assertTrue(ViewerControls.useLinkSecondaryAction(fromSearch = true, similarMode = false, neighborsMode = false))
         assertTrue(ViewerControls.useLinkSecondaryAction(fromSearch = false, similarMode = true, neighborsMode = false))

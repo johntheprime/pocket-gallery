@@ -176,6 +176,7 @@ fun DetailScreen(
     val similarThreshold by vm.similarThreshold.collectAsState()
     val similarGrid by vm.similarGrid.collectAsState()
     val similarResults by vm.similarResults.collectAsState()
+    val similarScores by vm.similarScores.collectAsState()
     val similarSource by vm.similarSource.collectAsState()
     val similarRegion by vm.similarRegion.collectAsState()
     val similarSourceSize by vm.similarSourceSize.collectAsState()
@@ -565,6 +566,7 @@ fun DetailScreen(
                         photoIds = viewIds,
                         photosById = photosById,
                         onEnsurePage = vm::ensurePage,
+                        scores = similarScores,
                         sourceRegion = similarRegion,
                         sourceDisplayedSize = similarSourceSize,
                         modifier = Modifier.fillMaxSize(),

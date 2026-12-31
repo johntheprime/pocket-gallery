@@ -1,3 +1,29 @@
+## F108 — Compare view similarity degree and calmer chrome (1.46.0 / 224)
+
+**Request.** Show the similarity degree when comparing photos in the similar
+search result viewer; the left/right chevrons should not always be visible
+(they disturb visually); the "Original"/"Similar" text labels above the photos
+should become a subtler hint.
+
+**Change.**
+- The result pane in inline Compare now carries a small similarity-degree pill
+  (`SimilarityBands.displayPercent` of the score kept by
+  `DetailViewModel.similarScores`, passed through `DetailScreen` into
+  `SimilarCompareContent`); it doubles as the "this is the match" mark.
+- The source pane's text label is replaced by a small pinned-source icon mark
+  (pin in the viewer accent color); the result pane's text label is gone — the
+  score pill replaces it. Accessibility descriptions keep the original/similar
+  wording plus a new localized "Similarity N%" string.
+- Pager chevrons are transient: they appear while the pager scrolls and fade
+  out after `ViewerControls.COMPARE_ORBS_HIDE_DELAY_MS` (1.4 s) idle; swiping
+  stays the primary navigation. `ViewerControls.compareOrbsVisible` documents
+  the rule and is unit tested.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL. Physical-device check: pending manual QA after release install.
+
+**Commit.** `PENDING`
+
 ## F107 — Adjustable rectangle in area similarity search (1.45.0 / 223)
 
 **Request.** After drawing the rectangle, let the user adjust it: move it up/down

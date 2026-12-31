@@ -49,6 +49,19 @@ object ViewerControls {
         maxWidthPx > maxHeightPx
 
     /**
+     * Compare pager chevrons are chrome, not content: they appear while the
+     * pager is being scrolled (or right after a page change) and fade out once
+     * the user goes idle, so swiping stays the primary navigation.
+     */
+    const val COMPARE_ORBS_HIDE_DELAY_MS = 1400L
+
+    fun compareOrbsVisible(
+        scrolling: Boolean,
+        idleMs: Long,
+        hideDelayMs: Long = COMPARE_ORBS_HIDE_DELAY_MS,
+    ): Boolean = scrolling || idleMs < hideDelayMs
+
+    /**
      * In search result and similar result viewers (plus the linked neighbors /
      * original view they jump to), the bottom secondary slot is Link rather
      * than Compress: compressing individual search hits mid-flow is not needed.

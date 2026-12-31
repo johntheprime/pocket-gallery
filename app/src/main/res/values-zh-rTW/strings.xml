@@ -312,6 +312,7 @@
     <string name="viewer_next_result">下一個相似結果</string>
     <string name="compare_original_label">原圖</string>
     <string name="compare_result_label">相似圖</string>
+    <string name="compare_score_a11y">相似度 %d%%</string>
     <string name="similar_original_title">原圖</string>
     <string name="similar_original_hint">點擊查看原圖</string>
     <string name="detail_area_similar">框選相似</string>

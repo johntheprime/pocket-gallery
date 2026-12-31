@@ -312,6 +312,7 @@
     <string name="viewer_next_result">Next result</string>
     <string name="compare_original_label">Original</string>
     <string name="compare_result_label">Similar</string>
+    <string name="compare_score_a11y">Similarity %d%%</string>
     <string name="similar_original_title">Original photo</string>
     <string name="similar_original_hint">Tap to view the original</string>
     <string name="detail_area_similar">Search area</string>

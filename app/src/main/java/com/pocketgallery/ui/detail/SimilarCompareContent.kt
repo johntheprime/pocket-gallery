@@ -1,5 +1,6 @@
 package com.pocketgallery.ui.detail
 
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -19,8 +20,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -29,15 +33,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,15 +54,21 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.decode.VideoFrameDecoder
@@ -67,6 +81,19 @@ import com.pocketgallery.ui.gallery.photoUri
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.roundToInt
+
+/**
+ * Long-press lift/drag bridge for the compare overlay gesture: the result
+ * photo can be dragged onto the original pane to enter pixel-level overlay
+ * comparison (F109). Positions are reported in root coordinates.
+ */
+data class LiftDrag(
+    val onStart: (Offset) -> Unit,
+    val onMove: (Offset) -> Unit,
+    val onEnd: (Offset) -> Unit,
+)
 
 /**
  * Inline comparison for an opened similar result: the source photo stays
@@ -78,6 +105,10 @@ import kotlinx.coroutines.launch
  * Chrome is kept minimal: the source pane carries a small pin mark, the
  * result pane carries only the similarity degree, and the pager chevrons
  * appear while scrolling and fade out when idle.
+ *
+ * Long-press + drag on the result pane lifts a translucent ghost; dropping it
+ * over the original pane enters overlay mode where the result is layered on
+ * the original with an adjustable transparency for pixel-by-pixel comparison.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -94,57 +125,144 @@ fun SimilarCompareContent(
 ) {
     val originalLabel = stringResource(R.string.compare_original_label)
     val resultLabel = stringResource(R.string.compare_result_label)
+    val overlayHint = stringResource(R.string.compare_overlay_hint)
     val scope = rememberCoroutineScope()
+
+    // Overlay compare state (F109).
+    var overlayActive by remember { mutableStateOf(false) }
+    var ghostCenter by remember { mutableStateOf<Offset?>(null) }
+    var ghostOverOriginal by remember { mutableStateOf(false) }
+    var originalBounds by remember { mutableStateOf<Rect?>(null) }
+    val ghostDensity = LocalDensity.current
+    val ghostSizePx = with(ghostDensity) { 170.dp.toPx() }
+
+    val liftDrag = LiftDrag(
+        onStart = { pos ->
+            ghostCenter = pos
+            ghostOverOriginal = originalBounds?.contains(pos) == true
+        },
+        onMove = { pos ->
+            ghostCenter = pos
+            ghostOverOriginal = originalBounds?.contains(pos) == true
+        },
+        onEnd = { pos ->
+            if (originalBounds?.contains(pos) == true) overlayActive = true
+            ghostCenter = null
+            ghostOverOriginal = false
+        },
+    )
+
+    val currentResultPhoto = photoIds.getOrNull(pagerState.currentPage)?.let { photosById[it] }
 
     BoxWithConstraints(modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
         val sideBySide = ViewerControls.compareSideBySide(constraints.maxWidth, constraints.maxHeight)
-        if (sideBySide) {
-            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CompareImagePane(
-                    photo = original,
-                    label = originalLabel,
-                    originPin = true,
-                    region = sourceRegion,
-                    displayedSize = sourceDisplayedSize,
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                )
-                ResultPagerBox(
-                    pagerState = pagerState,
-                    photoIds = photoIds,
-                    photosById = photosById,
-                    scores = scores,
-                    resultLabel = resultLabel,
-                    onEnsurePage = onEnsurePage,
-                    onStep = { delta ->
-                        val target = (pagerState.currentPage + delta).coerceIn(0, (photoIds.size - 1).coerceAtLeast(0))
-                        scope.launch { pagerState.animateScrollToPage(target) }
-                    },
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                )
-            }
+        if (overlayActive && currentResultPhoto != null) {
+            CompareOverlayPane(
+                original = original,
+                result = currentResultPhoto,
+                onExit = { overlayActive = false },
+                modifier = Modifier.fillMaxSize(),
+            )
         } else {
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CompareImagePane(
-                    photo = original,
-                    label = originalLabel,
-                    originPin = true,
-                    region = sourceRegion,
-                    displayedSize = sourceDisplayedSize,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                )
-                ResultPagerBox(
-                    pagerState = pagerState,
-                    photoIds = photoIds,
-                    photosById = photosById,
-                    scores = scores,
-                    resultLabel = resultLabel,
-                    onEnsurePage = onEnsurePage,
-                    onStep = { delta ->
-                        val target = (pagerState.currentPage + delta).coerceIn(0, (photoIds.size - 1).coerceAtLeast(0))
-                        scope.launch { pagerState.animateScrollToPage(target) }
-                    },
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                )
+            if (sideBySide) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CompareImagePane(
+                        photo = original,
+                        label = originalLabel,
+                        originPin = true,
+                        dropHighlight = ghostOverOriginal,
+                        region = sourceRegion,
+                        displayedSize = sourceDisplayedSize,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .onGloballyPositioned { originalBounds = it.boundsInRoot() },
+                    )
+                    ResultPagerBox(
+                        pagerState = pagerState,
+                        photoIds = photoIds,
+                        photosById = photosById,
+                        scores = scores,
+                        resultLabel = resultLabel,
+                        liftDrag = liftDrag,
+                        onEnsurePage = onEnsurePage,
+                        onStep = { delta ->
+                            val target = (pagerState.currentPage + delta).coerceIn(0, (photoIds.size - 1).coerceAtLeast(0))
+                            scope.launch { pagerState.animateScrollToPage(target) }
+                        },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
+            } else {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CompareImagePane(
+                        photo = original,
+                        label = originalLabel,
+                        originPin = true,
+                        dropHighlight = ghostOverOriginal,
+                        region = sourceRegion,
+                        displayedSize = sourceDisplayedSize,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .onGloballyPositioned { originalBounds = it.boundsInRoot() },
+                    )
+                    ResultPagerBox(
+                        pagerState = pagerState,
+                        photoIds = photoIds,
+                        photosById = photosById,
+                        scores = scores,
+                        resultLabel = resultLabel,
+                        liftDrag = liftDrag,
+                        onEnsurePage = onEnsurePage,
+                        onStep = { delta ->
+                            val target = (pagerState.currentPage + delta).coerceIn(0, (photoIds.size - 1).coerceAtLeast(0))
+                            scope.launch { pagerState.animateScrollToPage(target) }
+                        },
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                    )
+                }
+            }
+            // Translucent ghost of the result photo following the finger.
+            ghostCenter?.let { center ->
+                val ghostPhoto = currentResultPhoto
+                if (ghostPhoto != null) {
+                    AsyncImage(
+                        model = rememberCompareImageModel(ghostPhoto),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .offset {
+                                IntOffset(
+                                    (center.x - ghostSizePx / 2f).roundToInt(),
+                                    (center.y - ghostSizePx / 2f).roundToInt(),
+                                )
+                            }
+                            .size(170.dp)
+                            .graphicsLayer { alpha = 0.82f }
+                            .clip(RoundedCornerShape(14.dp))
+                            .border(
+                                if (ghostOverOriginal) 2.dp else 1.dp,
+                                if (ghostOverOriginal) ViewerAccent else Color.White.copy(alpha = 0.35f),
+                                RoundedCornerShape(14.dp),
+                            )
+                            .background(Color.Black.copy(alpha = 0.35f)),
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color.Black.copy(alpha = 0.72f),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 4.dp),
+                    ) {
+                        Text(
+                            text = overlayHint,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        )
+                    }
+                }
             }
         }
     }
@@ -158,6 +276,7 @@ private fun ResultPagerBox(
     photosById: Map<Long, PhotoEntity>,
     scores: Map<Long, Float>,
     resultLabel: String,
+    liftDrag: LiftDrag?,
     onEnsurePage: (Int) -> Unit,
     onStep: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -194,6 +313,7 @@ private fun ResultPagerBox(
                     label = resultLabel,
                     scorePercent = percent,
                     scoreA11y = percent?.let { stringResource(R.string.compare_score_a11y, it) } ?: "",
+                    liftDrag = liftDrag,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
@@ -257,19 +377,11 @@ private fun CompareNavOrb(
     }
 }
 
+/** Shared Coil request for one compare pane (single model per photo version). */
 @Composable
-private fun CompareImagePane(
-    photo: PhotoEntity,
-    label: String,
-    modifier: Modifier = Modifier,
-    originPin: Boolean = false,
-    scorePercent: Int? = null,
-    scoreA11y: String = "",
-    region: RegionCrop.NormRect? = null,
-    displayedSize: Pair<Int, Int>? = null,
-) {
+private fun rememberCompareImageModel(photo: PhotoEntity): ImageRequest {
     val context = LocalContext.current
-    val model = remember(photo.id, photo.sizeBytes, photo.isVideo) {
+    return remember(photo.id, photo.sizeBytes, photo.isVideo) {
         val builder = ImageRequest.Builder(context)
             .data(photoUri(photo))
             .setParameter("v", photo.sizeBytes.toString())
@@ -277,13 +389,37 @@ private fun CompareImagePane(
         if (photo.isVideo) builder.decoderFactory(VideoFrameDecoder.Factory())
         builder.build()
     }
+}
+
+@Composable
+private fun CompareImagePane(
+    photo: PhotoEntity,
+    label: String,
+    modifier: Modifier = Modifier,
+    originPin: Boolean = false,
+    dropHighlight: Boolean = false,
+    scorePercent: Int? = null,
+    scoreA11y: String = "",
+    liftDrag: LiftDrag? = null,
+    region: RegionCrop.NormRect? = null,
+    displayedSize: Pair<Int, Int>? = null,
+) {
+    val model = rememberCompareImageModel(photo)
     var transform by remember(photo.id) { mutableStateOf(PaneTransform()) }
+    // Root bounds of this pane, used to translate local pointer positions
+    // into the root coordinates the overlay lift/drop logic works in.
+    var paneBounds by remember { mutableStateOf(Rect.Zero) }
     val shape = RoundedCornerShape(16.dp)
     Box(
         modifier
+            .onGloballyPositioned { paneBounds = it.boundsInRoot() }
             .clip(shape)
             .background(Color.White.copy(alpha = 0.05f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), shape),
+            .border(
+                if (dropHighlight) 2.dp else 1.dp,
+                if (dropHighlight) ViewerAccent else Color.White.copy(alpha = 0.10f),
+                shape,
+            ),
     ) {
         Box(
             Modifier
@@ -324,6 +460,48 @@ private fun CompareImagePane(
                             transform = PaneTransform()
                         },
                     )
+                }
+                .pointerInput(photo.id, liftDrag, transform.scale > 1.01f) {
+                    val lift = liftDrag ?: return@pointerInput
+                    if (transform.scale > 1.01f) return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        var liftStarted = false
+                        val deadline = SystemClock.uptimeMillis() + viewConfiguration.longPressTimeoutMillis
+                        while (true) {
+                            val remaining = deadline - SystemClock.uptimeMillis()
+                            val event = if (!liftStarted && remaining > 0) {
+                                withTimeoutOrNull(remaining) { awaitPointerEvent() }
+                            } else {
+                                awaitPointerEvent()
+                            }
+                            if (event == null) {
+                                // Long press reached without drag: lift the photo.
+                                liftStarted = true
+                                lift.onStart(down.position + paneBounds.topLeft)
+                                continue
+                            }
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: continue
+                            if (!change.pressed) {
+                                if (liftStarted) lift.onEnd(change.position + paneBounds.topLeft)
+                                break
+                            }
+                            if (liftStarted) {
+                                change.consume()
+                                lift.onMove(change.position + paneBounds.topLeft)
+                            } else {
+                                // Moved before the long press fired: not a lift,
+                                // let the pager/zoom gestures own the drag.
+                                val dx = change.position.x - down.position.x
+                                val dy = change.position.y - down.position.y
+                                if (dx * dx + dy * dy >
+                                    viewConfiguration.touchSlop * viewConfiguration.touchSlop
+                                ) {
+                                    return@awaitEachGesture
+                                }
+                            }
+                        }
+                    }
                 },
         ) {
             AsyncImage(
@@ -380,6 +558,128 @@ private fun CompareImagePane(
                     color = ViewerAccent,
                     maxLines = 1,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Overlay compare (F109): the result photo layered over the original, sized
+ * to the original's ContentScale.Fit rect so both photos map pixel onto
+ * pixel. Single-finger drag aligns the top layer, pinch zooms it together
+ * with the original, and a slider fades the top layer from translucent to
+ * fully opaque. An orb exits back to the side-by-side compare.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CompareOverlayPane(
+    original: PhotoEntity,
+    result: PhotoEntity,
+    onExit: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val exitLabel = stringResource(R.string.compare_overlay_exit)
+    val alphaLabel = stringResource(R.string.compare_overlay_alpha)
+    var alpha by remember(result.id) { mutableFloatStateOf(0.55f) }
+    var transform by remember(result.id) { mutableStateOf(PaneTransform()) }
+    val originalModel = rememberCompareImageModel(original)
+    val resultModel = rememberCompareImageModel(result)
+    BoxWithConstraints(modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+        val density = LocalDensity.current
+        val fit = ViewerControls.overlayFitRect(
+            boxWidth = constraints.maxWidth.toFloat(),
+            boxHeight = constraints.maxHeight.toFloat(),
+            imageWidth = original.width,
+            imageHeight = original.height,
+        )
+        AsyncImage(
+            model = originalModel,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize(),
+        )
+        fit?.let { f ->
+            Box(
+                Modifier
+                    .offset { IntOffset(f.left.roundToInt(), f.top.roundToInt()) }
+                    .size(with(density) { f.width.toDp() }, with(density) { f.height.toDp() })
+                    .graphicsLayer {
+                        scaleX = transform.scale
+                        scaleY = transform.scale
+                        translationX = transform.offsetX
+                        translationY = transform.offsetY
+                        alpha = alpha
+                    }
+                    .pointerInput(result.id) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            var event = awaitPointerEvent()
+                            while (event.changes.any { it.pressed }) {
+                                val pan = event.calculatePan()
+                                val zoom = event.calculateZoom()
+                                val (next, _) = ViewerControls.overlayTransform(
+                                    current = transform,
+                                    panX = pan.x,
+                                    panY = pan.y,
+                                    zoom = zoom,
+                                )
+                                transform = next
+                                event.changes.forEach { change ->
+                                    if (change.positionChanged()) change.consume()
+                                }
+                                event = awaitPointerEvent()
+                            }
+                        }
+                    }
+                    .pointerInput(result.id) {
+                        detectTapGestures(
+                            onDoubleTap = { transform = PaneTransform() },
+                        )
+                    },
+            ) {
+                AsyncImage(
+                    model = resultModel,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        CompareNavOrb(
+            onClick = onExit,
+            contentDescription = exitLabel,
+            modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+        ) {
+            Icon(Icons.Default.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+        }
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = Color.Black.copy(alpha = 0.62f),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 8.dp)
+                .width(240.dp)
+                .height(40.dp),
+        ) {
+            Row(
+                Modifier.padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Default.Opacity,
+                    contentDescription = alphaLabel,
+                    tint = Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier.size(16.dp),
+                )
+                Slider(
+                    value = alpha,
+                    onValueChange = { alpha = it },
+                    valueRange = 0.10f..1f,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 8.dp)
+                        .semantics { contentDescription = alphaLabel },
                 )
             }
         }

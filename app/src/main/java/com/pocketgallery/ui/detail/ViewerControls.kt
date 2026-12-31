@@ -14,6 +14,14 @@ data class PaneTransform(
     val offsetY: Float = 0f,
 )
 
+/** ContentScale.Fit rect of the base image inside the overlay compare pane (px). */
+data class OverlayFitRect(
+    val left: Float,
+    val top: Float,
+    val width: Float,
+    val height: Float,
+)
+
 /** Pure visibility and label rules for viewer chrome buttons. */
 object ViewerControls {
 
@@ -60,6 +68,40 @@ object ViewerControls {
         idleMs: Long,
         hideDelayMs: Long = COMPARE_ORBS_HIDE_DELAY_MS,
     ): Boolean = scrolling || idleMs < hideDelayMs
+
+    /**
+     * Displayed rect (px) of an image laid out with ContentScale.Fit inside a
+     * box of [boxWidth] x [boxHeight] pixels — the rect the overlay compare
+     * must fill so both photos map pixel onto pixel. Null for degenerate input.
+     */
+    fun overlayFitRect(
+        boxWidth: Float,
+        boxHeight: Float,
+        imageWidth: Int,
+        imageHeight: Int,
+    ): OverlayFitRect? {
+        if (boxWidth <= 0f || boxHeight <= 0f || imageWidth <= 0 || imageHeight <= 0) return null
+        val scale = minOf(boxWidth / imageWidth, boxHeight / imageHeight)
+        val w = imageWidth * scale
+        val h = imageHeight * scale
+        return OverlayFitRect((boxWidth - w) / 2f, (boxHeight - h) / 2f, w, h)
+    }
+
+    /**
+     * Transform for the overlay compare's top layer. Unlike [paneTransform]
+     * there is no pager underneath, so a single-finger drag always pans (that
+     * is how the user aligns the two photos pixel by pixel); pinch zooms and
+     * the gesture is always consumed.
+     */
+    fun overlayTransform(
+        current: PaneTransform,
+        panX: Float,
+        panY: Float,
+        zoom: Float,
+    ): Pair<PaneTransform, Boolean> {
+        val scale = (current.scale * zoom).coerceIn(1f, 6f)
+        return PaneTransform(scale, current.offsetX + panX, current.offsetY + panY) to true
+    }
 
     /**
      * In search result and similar result viewers (plus the linked neighbors /

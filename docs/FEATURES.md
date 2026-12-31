@@ -1,3 +1,31 @@
+## F109 — Drag-to-overlay pixel comparison in Compare (1.47.0 / 225)
+
+**Request.** In the similarity compare view, allow dragging one photo onto the
+other so the top one is semi-transparent but pixel-by-pixel comparison is
+possible.
+
+**Change.**
+- Long-press + drag on the result pane lifts a translucent ghost of the result
+  photo; the original pane highlights (accent border) while the ghost hovers
+  over it, and releasing inside it enters overlay mode (a hint chip explains
+  the drop target while dragging).
+- New `CompareOverlayPane`: the result is layered over the original, sized to
+  the original's `ContentScale.Fit` rect (`ViewerControls.overlayFitRect`) so
+  both photos map pixel onto pixel; default top-layer alpha 0.55 with a
+  transparency slider (10–100%), single-finger drag aligns the top layer and
+  pinch zooms it (`ViewerControls.overlayTransform`, 1–6x, always consumed),
+  double-tap resets, an ✕ orb exits back to the side-by-side compare.
+- Lift gesture aborts when the finger moves before the long-press fires or the
+  pane is zoomed in, so pager swipes and pane pan/zoom keep working; ghost and
+  drop hit-testing run in root coordinates.
+- New strings in all four locales; `ViewerControlsTest` covers the fit rect
+  math (letterbox/centering, degenerate inputs) and the overlay transform.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL. Physical-device check: pending manual QA after release install.
+
+**Commit.** `PENDING`
+
 ## F108 — Compare view similarity degree and calmer chrome (1.46.0 / 224)
 
 **Request.** Show the similarity degree when comparing photos in the similar

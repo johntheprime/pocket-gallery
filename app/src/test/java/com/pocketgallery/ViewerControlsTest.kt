@@ -6,6 +6,7 @@ import com.pocketgallery.ui.detail.PaneTransform
 import com.pocketgallery.ui.detail.ViewerControls
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -165,5 +166,58 @@ class ViewerControlsTest {
             current = PaneTransform(5f, 0f, 0f), panX = 0f, panY = 0f, zoom = 4f, pointerCount = 2,
         )
         assertEquals(6f, maxed.scale, 0.001f)
+    }
+
+    @Test
+    fun `overlay fit rect letterboxes and centers like ContentScale Fit`() {
+        // Landscape image inside a portrait box: full width, centered vertically.
+        val wide = ViewerControls.overlayFitRect(200f, 400f, 400, 200)!!
+        assertEquals(0f, wide.left, 0.001f)
+        assertEquals(150f, wide.top, 0.001f)
+        assertEquals(200f, wide.width, 0.001f)
+        assertEquals(100f, wide.height, 0.001f)
+
+        // Square image fills a square box exactly.
+        val square = ViewerControls.overlayFitRect(120f, 120f, 300, 300)!!
+        assertEquals(0f, square.left, 0.001f)
+        assertEquals(0f, square.top, 0.001f)
+        assertEquals(120f, square.width, 0.001f)
+        assertEquals(120f, square.height, 0.001f)
+
+        // Portrait image inside a landscape box: full height, centered horizontally.
+        val tall = ViewerControls.overlayFitRect(400f, 200f, 100, 400)!!
+        assertEquals(175f, tall.left, 0.001f)
+        assertEquals(0f, tall.top, 0.001f)
+        assertEquals(50f, tall.width, 0.001f)
+        assertEquals(200f, tall.height, 0.001f)
+
+        // Degenerate inputs never produce a rect.
+        assertNull(ViewerControls.overlayFitRect(0f, 100f, 100, 100))
+        assertNull(ViewerControls.overlayFitRect(100f, 100f, 0, 100))
+        assertNull(ViewerControls.overlayFitRect(-1f, 100f, 100, 100))
+    }
+
+    @Test
+    fun `overlay transform always consumes pans at any zoom and clamps scale`() {
+        val (panned, consumed) = ViewerControls.overlayTransform(
+            current = PaneTransform(), panX = 40f, panY = -15f, zoom = 1f,
+        )
+        assertTrue(consumed)
+        assertEquals(1f, panned.scale, 0.001f)
+        assertEquals(40f, panned.offsetX, 0.001f)
+        assertEquals(-15f, panned.offsetY, 0.001f)
+
+        val (zoomed, zoomConsumed) = ViewerControls.overlayTransform(
+            current = panned, panX = 0f, panY = 0f, zoom = 8f,
+        )
+        assertTrue(zoomConsumed)
+        assertEquals(6f, zoomed.scale, 0.001f)
+        assertEquals(40f, zoomed.offsetX, 0.001f)
+
+        val (out, outConsumed) = ViewerControls.overlayTransform(
+            current = zoomed, panX = 0f, panY = 0f, zoom = 0.1f,
+        )
+        assertTrue(outConsumed)
+        assertEquals(1f, out.scale, 0.001f)
     }
 }

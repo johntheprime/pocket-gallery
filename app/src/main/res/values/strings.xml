@@ -313,6 +313,9 @@
     <string name="compare_original_label">原图</string>
     <string name="compare_result_label">相似图</string>
     <string name="compare_score_a11y">相似度 %d%%</string>
+    <string name="compare_overlay_hint">拖到原图上可叠加对比</string>
+    <string name="compare_overlay_exit">退出叠加对比</string>
+    <string name="compare_overlay_alpha">透明度</string>
     <string name="similar_original_title">原图</string>
     <string name="similar_original_hint">点击查看原图</string>
     <string name="detail_area_similar">框选相似</string>

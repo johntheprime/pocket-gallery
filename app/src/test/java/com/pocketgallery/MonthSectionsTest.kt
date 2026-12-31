@@ -102,54 +102,56 @@ class MonthSectionsTest {
         assertEquals(null, MonthSections.sectionAtItem(emptyList(), 0))
     }
 
+    // Fixed years keep these tests deterministic: the newest-year rule does
+    // not consult the wall clock (B105 year-rollover regression).
+    private val dec2026Ms = ZonedDateTime.of(2026, 12, 15, 12, 0, 0, 0, zone).toInstant().toEpochMilli()
+    private val nov2026Ms = ZonedDateTime.of(2026, 11, 15, 12, 0, 0, 0, zone).toInstant().toEpochMilli()
+    private val jun2025Ms = ZonedDateTime.of(2025, 6, 15, 12, 0, 0, 0, zone).toInstant().toEpochMilli()
+    private val jan2027Ms = ZonedDateTime.of(2027, 1, 1, 12, 0, 0, 0, zone).toInstant().toEpochMilli()
+
     @Test
-    fun `gallery sections omit year header for the current year`() {
-        val currentYear = java.time.Year.now(zone).value
-        val curYearMs = ZonedDateTime.of(currentYear, 6, 15, 12, 0, 0, 0, zone).toInstant().toEpochMilli()
-        val prevYearMs = ZonedDateTime.of(currentYear - 1, 6, 15, 12, 0, 0, 0, zone).toInstant().toEpochMilli()
+    fun `gallery sections omit the year header for the newest gallery year`() {
+        // Regression B105: photos up to Dec 2026, viewed on 2027-01-01 —
+        // the "2026" header must NOT reappear above "2026年12月" just
+        // because the wall clock rolled into 2027.
         val sections = MonthSections.forGallery(
-            listOf(photo(1, curYearMs), photo(2, prevYearMs)),
+            listOf(photo(1, dec2026Ms), photo(2, jun2025Ms)),
             zone,
         )
         assertEquals(2, sections.size)
-        // Current year: no standalone year header — the month label below
-        // already carries the year.
-        assertEquals(currentYear, sections[0].year)
+        // Newest library year: no standalone year header — the month label
+        // below already carries the year.
+        assertEquals(2026, sections[0].year)
         assertFalse(sections[0].firstOfYear)
-        // Previous year: still gets the standalone year header.
-        assertEquals(currentYear - 1, sections[1].year)
+        // Older years keep the standalone year header as history marker.
+        assertEquals(2025, sections[1].year)
         assertTrue(sections[1].firstOfYear)
     }
 
     @Test
-    fun `gallery sections keep year header for the current year after older years`() {
-        val currentYear = java.time.Year.now(zone).value
-        val prevYearMs = ZonedDateTime.of(currentYear - 1, 6, 15, 12, 0, 0, 0, zone).toInstant().toEpochMilli()
-        val curYearMs = ZonedDateTime.of(currentYear, 6, 15, 12, 0, 0, 0, zone).toInstant().toEpochMilli()
+    fun `year header returns for the previous year once newer photos exist`() {
+        // First 2027 photo above Dec 2026: 2026 becomes history and its
+        // year header is meaningful again.
         val sections = MonthSections.forGallery(
-            listOf(photo(1, prevYearMs), photo(2, curYearMs)),
-            zone,
-        )
-        assertEquals(2, sections.size)
-        // Previous year first: still gets the standalone year header.
-        assertTrue(sections[0].firstOfYear)
-        // Current year: year changed, but the header is suppressed too.
-        assertEquals(currentYear, sections[1].year)
-        assertFalse(sections[1].firstOfYear)
-    }
-
-    @Test
-    fun `gallery sections suppress the header only once for the current year`() {
-        val currentYear = java.time.Year.now(zone).value
-        val jun = ZonedDateTime.of(currentYear, 6, 15, 12, 0, 0, 0, zone).toInstant().toEpochMilli()
-        val may = ZonedDateTime.of(currentYear, 5, 15, 12, 0, 0, 0, zone).toInstant().toEpochMilli()
-        val sections = MonthSections.forGallery(
-            listOf(photo(1, jun), photo(2, may)),
+            listOf(photo(1, jan2027Ms), photo(2, dec2026Ms)),
             zone,
         )
         assertEquals(2, sections.size)
         assertFalse(sections[0].firstOfYear)
+        assertTrue(sections[1].firstOfYear)
+    }
+
+    @Test
+    fun `gallery sections suppress the header only once for the newest year`() {
+        val sections = MonthSections.forGallery(
+            listOf(photo(1, dec2026Ms), photo(2, nov2026Ms), photo(3, jun2025Ms)),
+            zone,
+        )
+        assertEquals(3, sections.size)
+        assertFalse(sections[0].firstOfYear)
+        // Later months of the same year have firstOfYear=false from group().
         assertFalse(sections[1].firstOfYear)
+        assertTrue(sections[2].firstOfYear)
     }
 
     @Test

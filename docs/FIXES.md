@@ -1,3 +1,33 @@
+## B105 — "2026" year header reappeared in the gallery after the year rollover (1.52.2 / 235)
+
+**Problem.** On 2027-01-01 the user saw the standalone "2026" year header at
+the top of the gallery again — it had been explicitly removed before
+(B38 / FT-10 / ROUND3-PLAN G1: no "2026" line above "2026 · March").
+
+**Root cause.** `MonthSections.forGallery` suppressed the standalone year
+header only for the **wall-clock current year** (`section.year ==
+Year.now()`). The library's newest photos are from December 2026; while the
+clock read 2026 the header was correctly hidden, but the moment the clock
+rolled to 2027 the newest (actively browsed) year stopped matching and its
+year header came back — a date-boundary regression baked into the original
+rule.
+
+**Fix.** Key the suppression on the **newest year in the library** (the
+first section's year — the year the user actually browses) instead of the
+wall clock. The header stays hidden for the year whose month labels already
+carry the year, and reappears for that year only once genuinely newer photos
+exist (it is then a meaningful history boundary). The rule is now fully
+deterministic — `MonthSectionsTest` was rewritten with fixed years
+(2026/2025/2027) so it cannot rot with the clock again; it covers the exact
+rollover scenario and the "header returns once newer photos exist" boundary.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B104 — Overlay resize must be per-photo, not applied to both (1.52.1 / 234)
 
 **Problem.** F114 made the overlay pinch resize BOTH photos together; the

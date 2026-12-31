@@ -65,14 +65,21 @@ object MonthSections {
     }
 
     /**
-     * Gallery sections: like [group], but the current year gets no standalone
-     * year header — its month labels already carry the year, and unlike
-     * past years nothing in the current year is "history".
+     * Gallery sections: like [group], but the newest gallery year gets no
+     * standalone year header — its month labels already carry the year, and
+     * it is the year the user is actively browsing.
+     *
+     * Keyed on the newest year in the library, NOT the wall-clock year: a
+     * `Year.now()` check re-showed the header for the whole previous year on
+     * every January 1 (B105 regression — the "2026" header reappeared above
+     * "2026年12月" the moment the clock rolled to 2027). Older years keep
+     * their year header as the history boundary marker.
      */
     fun forGallery(photos: List<PhotoEntity>, zone: ZoneId = ZoneId.systemDefault()): List<MonthSection> {
-        val currentYear = java.time.Year.now(zone).value
-        return group(photos, zone).map { section ->
-            if (section.firstOfYear && section.year == currentYear) {
+        val sections = group(photos, zone)
+        val newestYear = sections.firstOrNull()?.year ?: return sections
+        return sections.map { section ->
+            if (section.firstOfYear && section.year == newestYear) {
                 section.copy(firstOfYear = false)
             } else {
                 section

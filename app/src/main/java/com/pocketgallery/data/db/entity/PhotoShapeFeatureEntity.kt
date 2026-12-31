@@ -37,6 +37,12 @@ data class PhotoShapeFeatureEntity(
     /** ROI color/texture descriptor (`roi-color-hsv-v1`), null on pre-upgrade rows. */
     val textureVector: ByteArray? = null,
     @ColumnInfo(defaultValue = "0") val textureDim: Int = 0,
+    /**
+     * Second-pass CLIP embedding of the foreground ROI (`roi-clip-v1`), null
+     * when the photo has no localized foreground or the row predates it.
+     */
+    val roiVector: ByteArray? = null,
+    @ColumnInfo(defaultValue = "0") val roiDim: Int = 0,
     @ColumnInfo(defaultValue = "0") val sourceModifiedMs: Long = 0L,
     @ColumnInfo(defaultValue = "0") val sourceSizeBytes: Long = 0L,
     val indexedAtMs: Long,

@@ -35,14 +35,18 @@ object TextureDescriptor {
 
     const val FEATURE_VERSION = "roi-color-hsv-v1"
 
+    /** Version of the ROI CLIP second-pass embedding stored next to the HOG. */
+    const val ROI_CLIP_VERSION = "roi-clip-v1"
+
     /**
-     * Version of the whole shape sidecar row (HOG vector + texture vector).
-     * Stored in `photo_shape_features.featureVersion`; a change invalidates
-     * pending rows and the embedding index fingerprint so stale sidecars are
-     * rebuilt instead of silently ranking badly.
+     * Version of the whole shape sidecar row (HOG vector + texture vector +
+     * optional ROI CLIP embedding). Stored in
+     * `photo_shape_features.featureVersion`; a change invalidates pending rows
+     * and the embedding index fingerprint so stale sidecars are rebuilt
+     * instead of silently ranking badly.
      */
     const val INDEX_VERSION =
-        "${ShapeDescriptor.FEATURE_VERSION}+$FEATURE_VERSION"
+        "${ShapeDescriptor.FEATURE_VERSION}+$FEATURE_VERSION+$ROI_CLIP_VERSION"
 
     const val CELLS = 2
     const val HUE_BINS = 8

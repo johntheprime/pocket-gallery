@@ -45,6 +45,14 @@ object ShapeDescriptor {
          * builds a legacy feature without it.
          */
         val textureVector: FloatArray? = null,
+        /**
+         * Foreground ROI as normalized `[left, top, right, bottom]` within the
+         * EXIF-upright image (work-buffer coordinates are aspect-preserving, so
+         * multiplying by the upright width/height maps directly onto pixels),
+         * or null when no localized foreground was found. Lets callers run a
+         * second CLIP pass restricted to the object.
+         */
+        val roiBounds: FloatArray? = null,
         val featureVersion: String = FEATURE_VERSION,
     )
 
@@ -183,6 +191,7 @@ object ShapeDescriptor {
 
         var fgConfidence = 0f
         var roi: FloatArray? = null
+        var roiBounds: FloatArray? = null
 
         if (salMax > 0.25f) {
             val thr = max(salMean + 1.15f * salStd, salMax * 0.34f)
@@ -223,6 +232,12 @@ object ShapeDescriptor {
                     val side = max(bw, bh).toFloat() * 1.15f
                     val cx = (x0 + x1) * 0.5f
                     val cy = (y0 + y1) * 0.5f
+                    roiBounds = floatArrayOf(
+                        ((cx - side * 0.5f) / nw).coerceIn(0f, 1f),
+                        ((cy - side * 0.5f) / nh).coerceIn(0f, 1f),
+                        ((cx + side * 0.5f) / nw).coerceIn(0f, 1f),
+                        ((cy + side * 0.5f) / nh).coerceIn(0f, 1f),
+                    )
                     roi = resampleSquareRoi(
                         rgb = rgb,
                         srcW = nw,
@@ -247,6 +262,7 @@ object ShapeDescriptor {
             vector = descriptor,
             foregroundConfidence = fgConfidence,
             textureVector = texture,
+            roiBounds = roiBounds,
             featureVersion = FEATURE_VERSION,
         )
     }

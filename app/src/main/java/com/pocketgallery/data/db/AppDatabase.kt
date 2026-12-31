@@ -274,6 +274,21 @@ object DbMigrations {
         }
     }
 
+    /**
+     * v15 adds the ROI CLIP second-pass columns (`roi-clip-v1`) to
+     * `photo_shape_features`: for localized-object photos a second embedding
+     * of the foreground crop joins the reranking blend. Existing rows rebuild
+     * via the shape featureVersion mismatch.
+     */
+    val MIGRATION_14_15 = object : Migration(14, 15) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE photo_shape_features ADD COLUMN roiVector BLOB")
+            db.execSQL(
+                "ALTER TABLE photo_shape_features ADD COLUMN roiDim INTEGER NOT NULL DEFAULT 0",
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
@@ -288,10 +303,11 @@ object DbMigrations {
         MIGRATION_11_12,
         MIGRATION_12_13,
         MIGRATION_13_14,
+        MIGRATION_14_15,
     )
 }
 
-/** Schema v14 (ROI color/texture sidecar columns on photo_shape_features). */
+/** Schema v15 (ROI CLIP second-pass columns on photo_shape_features). */
 @Database(
     entities = [
         PhotoEntity::class,
@@ -304,7 +320,7 @@ object DbMigrations {
         PhotoObjectScanEntity::class,
         PhotoShapeFeatureEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

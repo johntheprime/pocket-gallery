@@ -229,8 +229,10 @@ class OnnxEmbeddingEngine(
         embedImageWithShape(context, uri).embedding
 
     /**
-     * Single-decode path producing both the MobileCLIP embedding and the
-     * canonical foreground-ROI shape descriptor without opening the image twice.
+     * Single-decode path producing the MobileCLIP embedding, the canonical
+     * foreground-ROI shape descriptor, and — for localized-object photos — a
+     * second CLIP embedding of the foreground crop, without opening the image
+     * twice.
      */
     override suspend fun embedImageWithShape(context: Context, uri: Uri): ImageIndexOutput =
         withContext(Dispatchers.IO) {
@@ -239,9 +241,19 @@ class OnnxEmbeddingEngine(
             try {
                 val prepared = prepareFromUpright(upright, inputSize)
                 val embedding = embedPreprocessed(prepared.clipNchw, inputSize)
+                val roiEmbedding = prepared.roiNchw?.let { roiNchw ->
+                    // The ROI vector is a reranking aid only: a rare numeric
+                    // rejection must not fail the whole photo embed.
+                    runCatching { embedPreprocessed(roiNchw, inputSize) }
+                        .onFailure {
+                            Log.w(TAG, "ROI embed rejected: ${it.message}")
+                        }
+                        .getOrNull()
+                }
                 ImageIndexOutput(
                     embedding = embedding,
                     shape = prepared.shape,
+                    roiEmbedding = roiEmbedding,
                     uprightWidth = upright.width,
                     uprightHeight = upright.height,
                 )
@@ -364,6 +376,8 @@ class OnnxEmbeddingEngine(
     private data class PreparedImage(
         val clipNchw: FloatArray,
         val shape: ShapeDescriptor.ShapeFeature,
+        /** CLIP input for the foreground ROI crop, or null when gated off. */
+        val roiNchw: FloatArray? = null,
     )
 
     private fun decodeUpright(context: Context, uri: Uri, shortSide: Int): Bitmap {
@@ -387,7 +401,30 @@ class OnnxEmbeddingEngine(
     private fun prepareFromUpright(upright: Bitmap, inputSize: Int): PreparedImage {
         val clipNchw = centerCropAndNormalize(upright, inputSize)
         val shape = extractShapeFromBitmap(upright)
-        return PreparedImage(clipNchw = clipNchw, shape = shape)
+        val roiNchw = shape.roiBounds
+            ?.takeIf { shape.foregroundConfidence >= HybridSimilarityScorer.FOREGROUND_FLOOR }
+            ?.let { roiCropNchw(upright, it, inputSize) }
+        return PreparedImage(clipNchw = clipNchw, shape = shape, roiNchw = roiNchw)
+    }
+
+    /**
+     * Crops the normalized foreground ROI box from the EXIF-upright bitmap and
+     * builds the same CLIP NCHW input used for full photos (exact square crop
+     * + scale in one Skia pass). Returns null for degenerate boxes.
+     */
+    private fun roiCropNchw(upright: Bitmap, bounds: FloatArray, inputSize: Int): FloatArray? {
+        if (bounds.size < 4 || bounds.any { !it.isFinite() }) return null
+        val l = (bounds[0] * upright.width).toInt().coerceIn(0, upright.width - 2)
+        val t = (bounds[1] * upright.height).toInt().coerceIn(0, upright.height - 2)
+        val r = (bounds[2] * upright.width).toInt().coerceIn(l + 2, upright.width)
+        val b = (bounds[3] * upright.height).toInt().coerceIn(t + 2, upright.height)
+        if (r - l < 8 || b - t < 8) return null
+        val cropped = Bitmap.createBitmap(upright, l, t, r - l, b - t)
+        return try {
+            centerCropAndNormalize(cropped, inputSize)
+        } finally {
+            cropped.recycle()
+        }
     }
 
     private fun readExifOrientation(context: Context, uri: Uri): Int =

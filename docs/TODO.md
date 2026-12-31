@@ -564,6 +564,16 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
   are indexed and appear, and opening the 2nd through newest glasses photos
   shows full-size images instead of failing to load.
 
+## 1.50.0 — F112
+
+- [ ] F112 Verify on-device: after upgrade the sidecar rebuilds again
+  (featureVersion now `canonical-hog-v1+roi-color-hsv-v1+roi-clip-v1`) —
+  confirm indexing throughput is acceptable (foreground photos now cost ~2
+  CLIP passes), Find-similar on product/object photos ranks same-object
+  shots above same-background-different-object ones, scene/screenshot
+  results are unchanged, and Room v13 → v15 migration runs clean in one
+  upgrade.
+
 ## 1.49.0 — F111
 
 - [ ] F111 Verify on-device: after upgrade the embedding index rebuilds

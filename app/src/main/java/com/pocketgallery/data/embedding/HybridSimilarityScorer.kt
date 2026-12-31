@@ -22,9 +22,10 @@ import kotlin.math.min
  *
  * New channels cascade instead of re-normalizing: the shape blend runs exactly
  * as before, then the texture channel takes [MAX_TEXTURE_WEIGHT] of whatever
- * blend mass remains, so adding a channel never silently rewrites the weights
- * of the shipped ones. When every ramp is fully open: 100% CLIP → 35% shape →
- * ~16% texture of the remaining mass (texture absolute influence ≤ ~0.29).
+ * blend mass remains, and the ROI CLIP pass takes [MAX_ROI_WEIGHT] of what is
+ * left after that — so adding a channel never silently rewrites the weights of
+ * the shipped ones. When every ramp is fully open: 100% CLIP → 35% shape →
+ * ~16% texture of the remaining mass → ~26% of what is left after that.
  */
 object HybridSimilarityScorer {
 
@@ -37,6 +38,12 @@ object HybridSimilarityScorer {
      * ([scoreShapePriority]) never touches this channel.
      */
     const val MAX_TEXTURE_WEIGHT = 0.45f
+    /**
+     * ROI CLIP channel weight as a FRACTION of the blend mass remaining after
+     * shape + texture (see class doc). Engages only when BOTH photos have an
+     * indexed foreground-crop embedding.
+     */
+    const val MAX_ROI_WEIGHT = 0.60f
     const val CLIP_GATE = 0.55f
     const val CLIP_RAMP = 0.12f
     const val FOREGROUND_FLOOR = 0.50f
@@ -48,9 +55,11 @@ object HybridSimilarityScorer {
         val clipScore: Float,
         val shapeScore: Float?,
         val textureScore: Float? = null,
+        val roiClipScore: Float? = null,
         val pairForeground: Float,
         val effectiveShapeWeight: Float,
         val effectiveTextureWeight: Float = 0f,
+        val effectiveRoiWeight: Float = 0f,
         val finalScore: Float,
     )
 
@@ -60,8 +69,10 @@ object HybridSimilarityScorer {
         sourceForeground: Float,
         candidateForeground: Float,
         textureScore: Float? = null,
+        roiClipScore: Float? = null,
         maxShapeWeight: Float = MAX_SHAPE_WEIGHT,
         maxTextureWeight: Float = MAX_TEXTURE_WEIGHT,
+        maxRoiWeight: Float = MAX_ROI_WEIGHT,
         clipGate: Float = CLIP_GATE,
         clipRamp: Float = CLIP_RAMP,
         foregroundFloor: Float = FOREGROUND_FLOOR,
@@ -77,10 +88,12 @@ object HybridSimilarityScorer {
         val rampFg = ((pairFg - foregroundFloor) / denomFg).coerceIn(0f, 1f)
         val ramps = rampClip * rampFg
         val t = textureScore?.takeIf { it.isFinite() }?.coerceIn(0f, 1f)
+        val r = roiClipScore?.takeIf { it.isFinite() }?.coerceIn(0f, 1f)
 
         var blended = c
         var effShape = 0f
         var effTex = 0f
+        var effRoi = 0f
         if (shapeScore != null && shapeScore.isFinite()) {
             val s = shapeScore.coerceIn(0f, 1f)
             effShape = (maxShapeWeight * ramps).coerceIn(0f, 1f)
@@ -92,13 +105,21 @@ object HybridSimilarityScorer {
             effTex = (maxTextureWeight * (1f - effShape) * ramps).coerceIn(0f, 1f)
             blended = ((1f - effTex) * blended + effTex * t).coerceIn(0f, 1f)
         }
+        if (r != null) {
+            // Object-centric CLIP reranks last so global semantics keep the
+            // largest say over what the fine-grained channels may correct.
+            effRoi = (maxRoiWeight * (1f - effShape - effTex) * ramps).coerceIn(0f, 1f)
+            blended = ((1f - effRoi) * blended + effRoi * r).coerceIn(0f, 1f)
+        }
         return ScoreBreakdown(
             clipScore = c,
             shapeScore = shapeScore?.takeIf { it.isFinite() }?.coerceIn(0f, 1f),
             textureScore = t,
+            roiClipScore = r,
             pairForeground = pairFg,
             effectiveShapeWeight = effShape,
             effectiveTextureWeight = effTex,
+            effectiveRoiWeight = effRoi,
             finalScore = blended,
         )
     }
@@ -109,12 +130,14 @@ object HybridSimilarityScorer {
         sourceForeground: Float,
         candidateForeground: Float,
         textureScore: Float? = null,
+        roiClipScore: Float? = null,
     ): Float = scoreWithBreakdown(
         clipScore = clipScore,
         shapeScore = shapeScore,
         sourceForeground = sourceForeground,
         candidateForeground = candidateForeground,
         textureScore = textureScore,
+        roiClipScore = roiClipScore,
     ).finalScore
 
     /**

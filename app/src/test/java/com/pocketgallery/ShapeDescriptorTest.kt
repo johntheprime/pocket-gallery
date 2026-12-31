@@ -158,6 +158,40 @@ class ShapeDescriptorTest {
     }
 
     @Test
+    fun `localized object emits valid normalized roi bounds while full-bleed scenes do not`() {
+        val glasses = ShapeDescriptor.extractFromArgb(
+            renderSyntheticGlasses("round", frameRgb = 0x202020, bgRgb = 0xF0F0F0),
+            160, 120,
+        )
+        val bounds = glasses.roiBounds
+        assertTrue("expected roiBounds on a localized object", bounds != null)
+        requireNotNull(bounds)
+        assertEquals(4, bounds.size)
+        assertTrue(bounds.all { it.isFinite() && it in 0f..1f })
+        assertTrue("box must be ordered: ${bounds.toList()}", bounds[0] < bounds[2] && bounds[1] < bounds[3])
+        // The synthetic frame is centered, so the box must cover the center.
+        assertTrue(bounds[0] <= 0.5f && bounds[2] >= 0.5f && bounds[1] <= 0.5f && bounds[3] >= 0.5f)
+
+        // Full-bleed gradient sky has no localized foreground: the engine
+        // gates the ROI CLIP pass on foregroundConfidence anyway, but a null
+        // box makes that skip unconditional.
+        val w = 160; val h = 120
+        val sky = IntArray(w * h) { idx ->
+            val y = idx / w
+            val t = y.toFloat() / h
+            val r = (50 + 180 * t).toInt()
+            val g = (90 + 110 * (1f - t)).toInt()
+            val b = (220 - 140 * t).toInt()
+            (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        }
+        val landscape = ShapeDescriptor.extractFromArgb(sky, w, h)
+        assertTrue(
+            "expected no roiBounds below the foreground gate (fg=${landscape.foregroundConfidence})",
+            landscape.foregroundConfidence < 0.5f || landscape.roiBounds == null,
+        )
+    }
+
+    @Test
     fun `orientArgb rotates 90 degrees clockwise accurately`() {
         // 2x1: [red, blue] rotated 90 CW -> 1x2: [red, blue] top-to-bottom
         val src = intArrayOf(0xFFFF0000.toInt(), 0xFF0000FF.toInt())

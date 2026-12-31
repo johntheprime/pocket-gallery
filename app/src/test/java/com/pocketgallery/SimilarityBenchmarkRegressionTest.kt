@@ -169,4 +169,30 @@ class SimilarityBenchmarkRegressionTest {
             },
         )
     }
+
+    @Test
+    fun `MIGRATION_14_15 adds roi clip second-pass columns to photo_shape_features`() {
+        assertEquals(14, DbMigrations.MIGRATION_14_15.startVersion)
+        assertEquals(15, DbMigrations.MIGRATION_14_15.endVersion)
+        val executed = mutableListOf<String>()
+        val fakeDb = Proxy.newProxyInstance(
+            SupportSQLiteDatabase::class.java.classLoader,
+            arrayOf(SupportSQLiteDatabase::class.java),
+        ) { _, method, args ->
+            if (method.name == "execSQL" && args != null && args.isNotEmpty()) {
+                executed += args[0].toString()
+            }
+            null
+        } as SupportSQLiteDatabase
+
+        DbMigrations.MIGRATION_14_15.migrate(fakeDb)
+
+        assertEquals(2, executed.size)
+        assertTrue(executed.any { it.contains("ALTER TABLE photo_shape_features ADD COLUMN roiVector BLOB") })
+        assertTrue(
+            executed.any {
+                it.contains("ALTER TABLE photo_shape_features ADD COLUMN roiDim INTEGER NOT NULL DEFAULT 0")
+            },
+        )
+    }
 }

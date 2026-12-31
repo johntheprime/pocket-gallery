@@ -1,3 +1,36 @@
+## F112 — Foreground ROI CLIP second pass (1.50.0 / 228)
+
+**Request.** Same as F111: raise Find-similar precision on localized-object
+photos. The HOG contour and HSV tone channels still leave CLIP's global view
+(whole photo, background included) as the only semantic signal about the
+object itself.
+
+**Change.**
+- `ShapeDescriptor` now emits the foreground box as normalized
+  `roiBounds` whenever a localized object is found (same 1.15x padded
+  square the canonical HOG samples, mapped onto the EXIF-upright image).
+- `OnnxEmbeddingEngine.embedImageWithShape` runs a SECOND CLIP pass on the
+  ROI crop (`roi-clip-v1`) when `foregroundConfidence >= FOREGROUND_FLOOR`
+  — same model, same preprocessing, ~1 extra inference only for
+  localized-object photos, no extra decode. ROI-embed rejection is
+  non-fatal (logged, null).
+- `photo_shape_features` gains `roiVector`/`roiDim` columns (Room v14 →
+  v15); sidecar row version is now
+  `canonical-hog-v1+roi-color-hsv-v1+roi-clip-v1`, so rows rebuild via the
+  pending query + index fingerprint.
+- `HybridSimilarityScorer` cascades the ROI score last:
+  `MAX_ROI_WEIGHT = 0.60` of the mass remaining after shape + texture,
+  same gates. Missing candidate ROI vectors fall back cleanly;
+  ignore-color mode never touches it.
+- Storage +~1,024 bytes/photo for foreground photos only (512 float16
+  dims); scene/burst/screenshot photos have no ROI and are untouched.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL (scorer cascade/gate/NaN/bounded-anchor tests, roiBounds
+emission test, MIGRATION_14_15 DDL test).
+
+**Commit.** `PENDING`
+
 ## F111 — ROI color/texture similarity channel (1.49.0 / 227)
 
 **Request.** Similarity precision still bottoms out on the eyewear hard

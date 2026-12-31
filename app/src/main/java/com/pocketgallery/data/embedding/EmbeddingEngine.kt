@@ -15,6 +15,13 @@ data class EmbeddingResult(
 data class ImageIndexOutput(
     val embedding: EmbeddingResult,
     val shape: ShapeDescriptor.ShapeFeature? = null,
+    /**
+     * Second CLIP pass restricted to the foreground ROI of [shape] (same model
+     * and preprocessing as the global vector), or null when the photo has no
+     * localized foreground. Purely a similarity reranking signal — semantic
+     * text search keeps using [embedding].
+     */
+    val roiEmbedding: EmbeddingResult? = null,
     /** EXIF-upright decoded dimensions, for mapping viewer overlays to the same frame. */
     val uprightWidth: Int = 0,
     val uprightHeight: Int = 0,

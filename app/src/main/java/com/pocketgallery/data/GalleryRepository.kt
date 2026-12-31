@@ -392,10 +392,17 @@ class GalleryRepository(
                     ?.takeIf { row.textureDim == TextureDescriptor.DIM && VectorMath.l2Norm(it) > 1e-6f }
             }
         }
+        val cachedRoiVec = cachedShapeRow?.let { row ->
+            row.roiVector?.let { roi ->
+                VectorMath.decodeFloat16OrNull(roi, row.roiDim)
+                    ?.takeIf { VectorMath.l2Norm(it) > 1e-6f }
+            }
+        }
 
         val sourceVec: FloatArray
         var sourceShapeVec: FloatArray? = cachedShapeVec?.let { VectorMath.normalize(it) }
         var sourceTextureVec: FloatArray? = cachedTextureVec
+        var sourceRoiVec: FloatArray? = cachedRoiVec
         var sourceFg: Float = cachedShapeRow?.foregroundConfidence ?: 0f
 
         if (cachedVec != null && sourceShapeVec != null) {
@@ -412,6 +419,8 @@ class GalleryRepository(
                     sourceShapeVec = VectorMath.normalize(sh.vector)
                     sourceTextureVec = sh.textureVector
                         ?.takeIf { it.all { v -> v.isFinite() } && VectorMath.l2Norm(it) > 1e-6f }
+                    sourceRoiVec = output.roiEmbedding?.vector
+                        ?.takeIf { it.all { v -> v.isFinite() } && VectorMath.l2Norm(it) > 1e-6f }
                     sourceFg = sh.foregroundConfidence
                     com.pocketgallery.data.db.entity.PhotoShapeFeatureEntity(
                         photoId = photoId,
@@ -421,6 +430,8 @@ class GalleryRepository(
                         foregroundConfidence = sh.foregroundConfidence,
                         textureVector = sh.textureVector?.let { VectorMath.encodeFloat16(it) },
                         textureDim = sh.textureVector?.size ?: 0,
+                        roiVector = output.roiEmbedding?.let { VectorMath.encodeFloat16(it.vector) },
+                        roiDim = output.roiEmbedding?.dim ?: 0,
                         sourceModifiedMs = photo.dateModifiedMs,
                         sourceSizeBytes = photo.sizeBytes,
                         indexedAtMs = nowMs,
@@ -460,6 +471,7 @@ class GalleryRepository(
             sourceVec = sourceVec,
             sourceShapeVec = sourceShapeVec,
             sourceTextureVec = sourceTextureVec,
+            sourceRoiVec = sourceRoiVec,
             sourceFg = sourceFg,
             activeShapeVer = activeShapeVer,
             excludePhotoId = photoId,
@@ -505,6 +517,7 @@ class GalleryRepository(
             sourceVec = VectorMath.normalize(output.embedding.vector),
             sourceShapeVec = output.shape?.let { VectorMath.normalize(it.vector) },
             sourceTextureVec = output.shape?.textureVector,
+            sourceRoiVec = output.roiEmbedding?.vector,
             sourceFg = output.shape?.foregroundConfidence ?: 0f,
             activeShapeVer = engine.shapeFeatureVersion,
             excludePhotoId = photoId,
@@ -525,6 +538,7 @@ class GalleryRepository(
         sourceVec: FloatArray,
         sourceShapeVec: FloatArray?,
         sourceTextureVec: FloatArray?,
+        sourceRoiVec: FloatArray?,
         sourceFg: Float,
         activeShapeVer: String?,
         excludePhotoId: Long,
@@ -585,6 +599,10 @@ class GalleryRepository(
         // keeps the tone-agnostic contract by never passing a texture score.
         val srcTexture = if (useShape && !shapePriority) sourceTextureVec else null
         val textureScratch = if (srcTexture != null) FloatArray(TextureDescriptor.DIM) else null
+        // ROI CLIP rerank shares the shape gates too; dim-mismatched legacy
+        // rows (or a custom-model swap mid-index) fall back to null cleanly.
+        val srcRoi = if (useShape && !shapePriority) sourceRoiVec else null
+        val roiScratch = srcRoi?.let { FloatArray(it.size) }
         val finalBounded = if (limit == Int.MAX_VALUE) null else VectorMath.TopKCollector(limit)
         val finalAll = if (limit == Int.MAX_VALUE) ArrayList<VectorMath.ScoredId>(stage1.size.coerceAtMost(2048)) else null
         var shapeRowsLoaded = 0
@@ -624,6 +642,17 @@ class GalleryRepository(
                 } else {
                     null
                 }
+                val roiScore = if (
+                    srcRoi != null &&
+                    shapeRow != null &&
+                    shapeRow.roiDim == srcRoi.size &&
+                    shapeRow.roiVector != null &&
+                    VectorMath.decodeNormalizedInto(shapeRow.roiVector, roiScratch!!, requireUsable = true)
+                ) {
+                    VectorMath.dot(srcRoi, roiScratch)
+                } else {
+                    null
+                }
                 val finalScore = if (shapePriority && shapeScore != null) {
                     HybridSimilarityScorer.scoreShapePriority(
                         clipScore = cand.score,
@@ -636,6 +665,7 @@ class GalleryRepository(
                         sourceForeground = sourceFg,
                         candidateForeground = shapeRow?.foregroundConfidence ?: 0f,
                         textureScore = textureScore,
+                        roiClipScore = roiScore,
                     )
                 }
                 if (finalScore.isFinite() && finalScore >= minScore) {

@@ -235,12 +235,15 @@ class EmbeddingPipeline(
                     photoId = photoId,
                     vector = VectorMath.encodeFloat16(shape.vector),
                     dim = shape.vector.size,
-                    // Row version covers HOG + ROI color/texture recipe; a
-                    // change flags the row pending via featureVersion mismatch.
+                    // Row version covers HOG + ROI color/texture + ROI CLIP;
+                    // a change flags the row pending via featureVersion
+                    // mismatch.
                     featureVersion = TextureDescriptor.INDEX_VERSION,
                     foregroundConfidence = shape.foregroundConfidence,
                     textureVector = shape.textureVector?.let { VectorMath.encodeFloat16(it) },
                     textureDim = shape.textureVector?.size ?: 0,
+                    roiVector = output.roiEmbedding?.let { VectorMath.encodeFloat16(it.vector) },
+                    roiDim = output.roiEmbedding?.dim ?: 0,
                     sourceModifiedMs = photo.dateModifiedMs,
                     sourceSizeBytes = photo.sizeBytes,
                     indexedAtMs = nowMs,

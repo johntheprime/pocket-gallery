@@ -245,4 +245,97 @@ class HybridSimilarityScorerTest {
         assertNull(breakdown.textureScore)
         assertEquals(0f, breakdown.effectiveTextureWeight, 1e-6f)
     }
+
+    // ------------------------------------------------------------------
+    // ROI CLIP second pass (F112, roi-clip-v1) — cascade semantics.
+    // ------------------------------------------------------------------
+
+    @Test
+    fun `roi clip pass promotes same-frame pairs without touching legacy paths`() {
+        // ROI CLIP of the cropped object is much closer for the same frame.
+        val sameFrame = HybridSimilarityScorer.score(
+            clipScore = 0.78f,
+            shapeScore = 0.80f,
+            sourceForeground = 0.90f,
+            candidateForeground = 0.90f,
+            roiClipScore = 0.90f,
+        )
+        val diffFrame = HybridSimilarityScorer.score(
+            clipScore = 0.78f,
+            shapeScore = 0.80f,
+            sourceForeground = 0.90f,
+            candidateForeground = 0.90f,
+            roiClipScore = 0.60f,
+        )
+        assertTrue(
+            "roi-similar ($sameFrame) must outrank roi-different ($diffFrame)",
+            sameFrame > diffFrame + 0.05f,
+        )
+
+        // Missing ROI vector: bit-identical to the texture-era blend.
+        val noRoi = HybridSimilarityScorer.score(
+            clipScore = 0.78f,
+            shapeScore = 0.80f,
+            sourceForeground = 0.90f,
+            candidateForeground = 0.90f,
+        )
+        assertEquals(
+            noRoi,
+            HybridSimilarityScorer.score(0.78f, 0.80f, 0.9f, 0.9f, textureScore = null, roiClipScore = null),
+            1e-6f,
+        )
+        assertTrue(noRoi < sameFrame)
+
+        // Cascade math with every ramp open (shape + ROI only, no texture):
+        // effShape = 0.65, effTex = 0 (no texture score),
+        // effRoi = 0.60 * (1 - 0.65 - 0).
+        val breakdown = HybridSimilarityScorer.scoreWithBreakdown(
+            clipScore = 0.78f,
+            shapeScore = 0.80f,
+            sourceForeground = 0.90f,
+            candidateForeground = 0.90f,
+            roiClipScore = 0.90f,
+        )
+        val effRoi = HybridSimilarityScorer.MAX_ROI_WEIGHT * (1f - HybridSimilarityScorer.MAX_SHAPE_WEIGHT)
+        assertEquals(0f, breakdown.effectiveTextureWeight, 1e-5f)
+        assertEquals(effRoi, breakdown.effectiveRoiWeight, 1e-5f)
+        val afterShape = 0.35f * 0.78f + 0.65f * 0.80f
+        assertEquals((1f - effRoi) * afterShape + effRoi * 0.90f, breakdown.finalScore, 1e-4f)
+    }
+
+    @Test
+    fun `roi pass is gated by foreground and clip ramps and sanitizes NaN`() {
+        assertEquals(
+            0.92f,
+            HybridSimilarityScorer.score(0.92f, null, 0.15f, 0.20f, roiClipScore = 0.99f),
+            1e-6f,
+        )
+        assertEquals(
+            0.42f,
+            HybridSimilarityScorer.score(0.42f, 0.90f, 0.95f, 0.95f, roiClipScore = 0.99f),
+            1e-6f,
+        )
+        val clean = HybridSimilarityScorer.score(0.80f, 0.85f, 0.9f, 0.9f)
+        assertEquals(clean, HybridSimilarityScorer.score(0.80f, 0.85f, 0.9f, 0.9f, roiClipScore = Float.NaN), 1e-6f)
+        val breakdown = HybridSimilarityScorer.scoreWithBreakdown(0.80f, 0.85f, 0.9f, 0.9f, roiClipScore = Float.NaN)
+        assertNull(breakdown.roiClipScore)
+        assertEquals(0f, breakdown.effectiveRoiWeight, 1e-6f)
+    }
+
+    @Test
+    fun `all three channels together stay bounded in 0-1 with clip anchor positive`() {
+        val breakdown = HybridSimilarityScorer.scoreWithBreakdown(
+            clipScore = 0.70f,
+            shapeScore = 1f,
+            sourceForeground = 0.95f,
+            candidateForeground = 0.95f,
+            textureScore = 1f,
+            roiClipScore = 1f,
+        )
+        assertTrue(breakdown.finalScore in 0f..1f)
+        assertTrue(
+            "clip anchor must stay positive, got ${1f - breakdown.effectiveShapeWeight - breakdown.effectiveTextureWeight - breakdown.effectiveRoiWeight}",
+            breakdown.effectiveShapeWeight + breakdown.effectiveTextureWeight + breakdown.effectiveRoiWeight < 1f,
+        )
+    }
 }

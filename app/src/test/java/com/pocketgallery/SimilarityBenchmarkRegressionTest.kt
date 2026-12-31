@@ -143,4 +143,30 @@ class SimilarityBenchmarkRegressionTest {
         assertTrue(createTable.contains("FOREIGN KEY(photoId) REFERENCES photos(id) ON DELETE CASCADE"))
         assertTrue(executed.any { it.contains("CREATE INDEX") && it.contains("index_photo_shape_features_featureVersion_photoId") })
     }
+
+    @Test
+    fun `MIGRATION_13_14 adds texture sidecar columns to photo_shape_features`() {
+        assertEquals(13, DbMigrations.MIGRATION_13_14.startVersion)
+        assertEquals(14, DbMigrations.MIGRATION_13_14.endVersion)
+        val executed = mutableListOf<String>()
+        val fakeDb = Proxy.newProxyInstance(
+            SupportSQLiteDatabase::class.java.classLoader,
+            arrayOf(SupportSQLiteDatabase::class.java),
+        ) { _, method, args ->
+            if (method.name == "execSQL" && args != null && args.isNotEmpty()) {
+                executed += args[0].toString()
+            }
+            null
+        } as SupportSQLiteDatabase
+
+        DbMigrations.MIGRATION_13_14.migrate(fakeDb)
+
+        assertEquals(2, executed.size)
+        assertTrue(executed.any { it.contains("ALTER TABLE photo_shape_features ADD COLUMN textureVector BLOB") })
+        assertTrue(
+            executed.any {
+                it.contains("ALTER TABLE photo_shape_features ADD COLUMN textureDim INTEGER NOT NULL DEFAULT 0")
+            },
+        )
+    }
 }

@@ -5,7 +5,8 @@ import kotlin.math.min
 /**
  * Foreground-aware gated hybrid similarity scorer combining global MobileCLIP
  * semantic similarity with the offline canonical shape descriptor
- * ([ShapeDescriptor]).
+ * ([ShapeDescriptor]) and the ROI color/texture descriptor
+ * ([TextureDescriptor]).
  *
  * Calibrated on validation data (held-out verified in
  * `docs/reference/SIMILARITY-ACCURACY-BENCHMARK.md`):
@@ -18,12 +19,24 @@ import kotlin.math.min
  *   to pure CLIP similarity.
  * - Output remains bounded in `[0, 1]` and matches the existing UI band and
  *   threshold semantics (`SIMILAR_MIN_SCORE = 0.78`, `SIMILAR_EXPLORE_FLOOR = 0.50`).
+ *
+ * New channels cascade instead of re-normalizing: the shape blend runs exactly
+ * as before, then the texture channel takes [MAX_TEXTURE_WEIGHT] of whatever
+ * blend mass remains, so adding a channel never silently rewrites the weights
+ * of the shipped ones. When every ramp is fully open: 100% CLIP → 35% shape →
+ * ~16% texture of the remaining mass (texture absolute influence ≤ ~0.29).
  */
 object HybridSimilarityScorer {
 
     const val MAX_SHAPE_WEIGHT = 0.65f
     /** Shape weight in ignore-color ("black & white") mode; see [scoreShapePriority]. */
     const val SHAPE_PRIORITY_WEIGHT = 0.85f
+    /**
+     * Texture channel weight as a FRACTION of the blend mass remaining after
+     * the shape step (see class doc). Color-agnostic scoring
+     * ([scoreShapePriority]) never touches this channel.
+     */
+    const val MAX_TEXTURE_WEIGHT = 0.45f
     const val CLIP_GATE = 0.55f
     const val CLIP_RAMP = 0.12f
     const val FOREGROUND_FLOOR = 0.50f
@@ -34,8 +47,10 @@ object HybridSimilarityScorer {
     data class ScoreBreakdown(
         val clipScore: Float,
         val shapeScore: Float?,
+        val textureScore: Float? = null,
         val pairForeground: Float,
         val effectiveShapeWeight: Float,
+        val effectiveTextureWeight: Float = 0f,
         val finalScore: Float,
     )
 
@@ -44,17 +59,15 @@ object HybridSimilarityScorer {
         shapeScore: Float?,
         sourceForeground: Float,
         candidateForeground: Float,
+        textureScore: Float? = null,
         maxShapeWeight: Float = MAX_SHAPE_WEIGHT,
+        maxTextureWeight: Float = MAX_TEXTURE_WEIGHT,
         clipGate: Float = CLIP_GATE,
         clipRamp: Float = CLIP_RAMP,
         foregroundFloor: Float = FOREGROUND_FLOOR,
         foregroundRamp: Float = FOREGROUND_RAMP,
     ): ScoreBreakdown {
         val c = if (clipScore.isFinite()) clipScore.coerceIn(0f, 1f) else 0f
-        if (shapeScore == null || !shapeScore.isFinite()) {
-            return ScoreBreakdown(c, null, 0f, 0f, c)
-        }
-        val s = shapeScore.coerceIn(0f, 1f)
         val pairFg = min(
             if (sourceForeground.isFinite()) sourceForeground.coerceIn(0f, 1f) else 0f,
             if (candidateForeground.isFinite()) candidateForeground.coerceIn(0f, 1f) else 0f,
@@ -62,13 +75,30 @@ object HybridSimilarityScorer {
         val rampClip = ((c - clipGate) / clipRamp).coerceIn(0f, 1f)
         val denomFg = foregroundRamp.coerceAtLeast(1e-4f)
         val rampFg = ((pairFg - foregroundFloor) / denomFg).coerceIn(0f, 1f)
-        val effW = (maxShapeWeight * rampClip * rampFg).coerceIn(0f, 1f)
-        val blended = ((1f - effW) * c + effW * s).coerceIn(0f, 1f)
+        val ramps = rampClip * rampFg
+        val t = textureScore?.takeIf { it.isFinite() }?.coerceIn(0f, 1f)
+
+        var blended = c
+        var effShape = 0f
+        var effTex = 0f
+        if (shapeScore != null && shapeScore.isFinite()) {
+            val s = shapeScore.coerceIn(0f, 1f)
+            effShape = (maxShapeWeight * ramps).coerceIn(0f, 1f)
+            blended = ((1f - effShape) * blended + effShape * s).coerceIn(0f, 1f)
+        }
+        if (t != null) {
+            // Texture votes with a fraction of whatever mass the earlier
+            // steps left, scaled by the same clip/foreground gates.
+            effTex = (maxTextureWeight * (1f - effShape) * ramps).coerceIn(0f, 1f)
+            blended = ((1f - effTex) * blended + effTex * t).coerceIn(0f, 1f)
+        }
         return ScoreBreakdown(
             clipScore = c,
-            shapeScore = s,
+            shapeScore = shapeScore?.takeIf { it.isFinite() }?.coerceIn(0f, 1f),
+            textureScore = t,
             pairForeground = pairFg,
-            effectiveShapeWeight = effW,
+            effectiveShapeWeight = effShape,
+            effectiveTextureWeight = effTex,
             finalScore = blended,
         )
     }
@@ -78,11 +108,13 @@ object HybridSimilarityScorer {
         shapeScore: Float?,
         sourceForeground: Float,
         candidateForeground: Float,
+        textureScore: Float? = null,
     ): Float = scoreWithBreakdown(
         clipScore = clipScore,
         shapeScore = shapeScore,
         sourceForeground = sourceForeground,
         candidateForeground = candidateForeground,
+        textureScore = textureScore,
     ).finalScore
 
     /**

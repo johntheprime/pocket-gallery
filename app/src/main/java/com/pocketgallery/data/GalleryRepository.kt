@@ -14,6 +14,7 @@ import com.pocketgallery.data.embedding.EmbeddingRetry
 import com.pocketgallery.data.embedding.OnnxEmbeddingEngine
 import com.pocketgallery.data.embedding.HybridSimilarityScorer
 import com.pocketgallery.data.embedding.ShapeDescriptor
+import com.pocketgallery.data.embedding.TextureDescriptor
 import com.pocketgallery.data.embedding.VectorMath
 import com.pocketgallery.data.search.ObjectQueryMatcher
 import com.pocketgallery.data.media.Blocklist
@@ -385,9 +386,16 @@ class GalleryRepository(
             VectorMath.decodeFloat16OrNull(row.vector, row.dim)
                 ?.takeIf { row.dim == ShapeDescriptor.DIM && VectorMath.l2Norm(it) > 1e-6f }
         }
+        val cachedTextureVec = cachedShapeRow?.let { row ->
+            row.textureVector?.let { tex ->
+                VectorMath.decodeFloat16OrNull(tex, row.textureDim)
+                    ?.takeIf { row.textureDim == TextureDescriptor.DIM && VectorMath.l2Norm(it) > 1e-6f }
+            }
+        }
 
         val sourceVec: FloatArray
         var sourceShapeVec: FloatArray? = cachedShapeVec?.let { VectorMath.normalize(it) }
+        var sourceTextureVec: FloatArray? = cachedTextureVec
         var sourceFg: Float = cachedShapeRow?.foregroundConfidence ?: 0f
 
         if (cachedVec != null && sourceShapeVec != null) {
@@ -402,13 +410,17 @@ class GalleryRepository(
                 val nowMs = System.currentTimeMillis()
                 val shapeEntity = output.shape?.let { sh ->
                     sourceShapeVec = VectorMath.normalize(sh.vector)
+                    sourceTextureVec = sh.textureVector
+                        ?.takeIf { it.all { v -> v.isFinite() } && VectorMath.l2Norm(it) > 1e-6f }
                     sourceFg = sh.foregroundConfidence
                     com.pocketgallery.data.db.entity.PhotoShapeFeatureEntity(
                         photoId = photoId,
                         vector = VectorMath.encodeFloat16(sh.vector),
                         dim = sh.vector.size,
-                        featureVersion = sh.featureVersion,
+                        featureVersion = TextureDescriptor.INDEX_VERSION,
                         foregroundConfidence = sh.foregroundConfidence,
+                        textureVector = sh.textureVector?.let { VectorMath.encodeFloat16(it) },
+                        textureDim = sh.textureVector?.size ?: 0,
                         sourceModifiedMs = photo.dateModifiedMs,
                         sourceSizeBytes = photo.sizeBytes,
                         indexedAtMs = nowMs,
@@ -447,6 +459,7 @@ class GalleryRepository(
         return@withContext rankSimilar(
             sourceVec = sourceVec,
             sourceShapeVec = sourceShapeVec,
+            sourceTextureVec = sourceTextureVec,
             sourceFg = sourceFg,
             activeShapeVer = activeShapeVer,
             excludePhotoId = photoId,
@@ -491,6 +504,7 @@ class GalleryRepository(
         val rows = rankSimilar(
             sourceVec = VectorMath.normalize(output.embedding.vector),
             sourceShapeVec = output.shape?.let { VectorMath.normalize(it.vector) },
+            sourceTextureVec = output.shape?.textureVector,
             sourceFg = output.shape?.foregroundConfidence ?: 0f,
             activeShapeVer = engine.shapeFeatureVersion,
             excludePhotoId = photoId,
@@ -510,6 +524,7 @@ class GalleryRepository(
     private suspend fun rankSimilar(
         sourceVec: FloatArray,
         sourceShapeVec: FloatArray?,
+        sourceTextureVec: FloatArray?,
         sourceFg: Float,
         activeShapeVer: String?,
         excludePhotoId: Long,
@@ -566,6 +581,10 @@ class GalleryRepository(
         val useShape = srcShape != null && activeShapeVer != null &&
             (shapePriority || sourceFg > HybridSimilarityScorer.FOREGROUND_FLOOR)
         val shapeScratch = if (useShape) FloatArray(ShapeDescriptor.DIM) else null
+        // Texture rerank shares the shape gates; ignore-color mode deliberately
+        // keeps the tone-agnostic contract by never passing a texture score.
+        val srcTexture = if (useShape && !shapePriority) sourceTextureVec else null
+        val textureScratch = if (srcTexture != null) FloatArray(TextureDescriptor.DIM) else null
         val finalBounded = if (limit == Int.MAX_VALUE) null else VectorMath.TopKCollector(limit)
         val finalAll = if (limit == Int.MAX_VALUE) ArrayList<VectorMath.ScoredId>(stage1.size.coerceAtMost(2048)) else null
         var shapeRowsLoaded = 0
@@ -590,6 +609,21 @@ class GalleryRepository(
                 } else {
                     null
                 }
+                val textureScore = if (
+                    srcTexture != null &&
+                    shapeRow != null &&
+                    shapeRow.textureDim == TextureDescriptor.DIM &&
+                    shapeRow.textureVector != null &&
+                    VectorMath.decodeNormalizedInto(
+                        shapeRow.textureVector,
+                        textureScratch!!,
+                        requireUsable = false,
+                    )
+                ) {
+                    VectorMath.dot(srcTexture, textureScratch)
+                } else {
+                    null
+                }
                 val finalScore = if (shapePriority && shapeScore != null) {
                     HybridSimilarityScorer.scoreShapePriority(
                         clipScore = cand.score,
@@ -601,6 +635,7 @@ class GalleryRepository(
                         shapeScore = shapeScore,
                         sourceForeground = sourceFg,
                         candidateForeground = shapeRow?.foregroundConfidence ?: 0f,
+                        textureScore = textureScore,
                     )
                 }
                 if (finalScore.isFinite() && finalScore >= minScore) {

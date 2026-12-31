@@ -564,6 +564,17 @@ logic is testable → `./gradlew testDebugUnitTest assembleDebug lintDebug` → 
   are indexed and appear, and opening the 2nd through newest glasses photos
   shows full-size images instead of failing to load.
 
+## 1.49.0 — F111
+
+- [ ] F111 Verify on-device: after upgrade the embedding index rebuilds
+  (fingerprint bump, `photo_shape_features.featureVersion` now
+  `canonical-hog-v1+roi-color-hsv-v1`) — check indexing completes over the
+  full library without thermal kill; Find similar on the eyewear pair set
+  should group same-frame-different-color photos above
+  different-frame-same-color ones more consistently than 1.48.0; "Ignore
+  color" mode is unchanged (tone-agnostic); no migration crash on Room
+  v13 → v14.
+
 ## 1.43.0 — F105
 
 - [x] F105: Settings → Appearance "Screen orientation" row with a bottom

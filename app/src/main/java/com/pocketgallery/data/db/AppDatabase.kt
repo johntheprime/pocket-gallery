@@ -259,6 +259,21 @@ object DbMigrations {
         }
     }
 
+    /**
+     * v14 adds the ROI color/texture sidecar columns (`roi-color-hsv-v1`) to
+     * `photo_shape_features` so Find-similar can separate "same frame shape,
+     * different texture" from "different frame shape, same texture". Existing
+     * rows rebuild via the shape featureVersion mismatch.
+     */
+    val MIGRATION_13_14 = object : Migration(13, 14) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE photo_shape_features ADD COLUMN textureVector BLOB")
+            db.execSQL(
+                "ALTER TABLE photo_shape_features ADD COLUMN textureDim INTEGER NOT NULL DEFAULT 0",
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
@@ -272,10 +287,11 @@ object DbMigrations {
         MIGRATION_10_11,
         MIGRATION_11_12,
         MIGRATION_12_13,
+        MIGRATION_13_14,
     )
 }
 
-/** Schema v13 (canonical shape sidecar + embedding source-version invalidation). */
+/** Schema v14 (ROI color/texture sidecar columns on photo_shape_features). */
 @Database(
     entities = [
         PhotoEntity::class,
@@ -288,7 +304,7 @@ object DbMigrations {
         PhotoObjectScanEntity::class,
         PhotoShapeFeatureEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

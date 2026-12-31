@@ -1,3 +1,36 @@
+## F111 — ROI color/texture similarity channel (1.49.0 / 227)
+
+**Request.** Similarity precision still bottoms out on the eyewear hard
+pairs: "same frame shape, different texture" vs "different frame shape,
+same texture" (held-out ROC-AUC 0.7081 in
+`docs/reference/SIMILARITY-ACCURACY-BENCHMARK.md`). The canonical shape
+descriptor is color-blind by design and CLIP conflates shape with tone.
+
+**Change.**
+- New `TextureDescriptor` (`roi-color-hsv-v1`): 44-d L2-normalized HSV
+  histogram over the SAME canonical foreground ROI the HOG uses — 2x2
+  spatial cells x (8 hue bins weighted by saturation x value + 3
+  achromatic dark/mid/light bins weighted by (1 - saturation) x value).
+  Zero extra ONNX inference, +88 bytes/photo, rotation-invariant, Python
+  parity spec documented in the KDoc for future recalibration.
+- `photo_shape_features` gains `textureVector`/`textureDim` columns
+  (Room v13 → v14 migration; row version is now
+  `canonical-hog-v1+roi-color-hsv-v1`, so the sidecar rebuilds via the
+  pending query + index fingerprint, no destructive clear).
+- `HybridSimilarityScorer` cascades a gated texture step after the shape
+  blend: `MAX_TEXTURE_WEIGHT = 0.45` of the remaining blend mass, scaled
+  by the same CLIP-gate/foreground ramps. Pure-CLIP and shape-only paths
+  are bit-identical to 1.48.0 when no texture score is passed.
+- `GalleryRepository.rankSimilar` decodes candidate texture vectors from
+  the shape sidecar chunks; ignore-color mode deliberately never passes a
+  texture score (tone-agnostic contract preserved).
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL (TextureDescriptorTest unit/invariance tests, HybridSimilarityScorer
+cascade + gate + NaN tests, MIGRATION_13_14 DDL test).
+
+**Commit.** `PENDING`
+
 ## F110 — Ignore-color (shape-first) similarity mode (1.48.0 / 226)
 
 **Request.** Search results sometimes feel dominated by color; offer

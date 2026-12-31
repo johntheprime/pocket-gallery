@@ -39,6 +39,12 @@ object ShapeDescriptor {
     data class ShapeFeature(
         val vector: FloatArray,
         val foregroundConfidence: Float,
+        /**
+         * Color/texture descriptor over the SAME canonical ROI
+         * ([TextureDescriptor], `roi-color-hsv-v1`), or null when the caller
+         * builds a legacy feature without it.
+         */
+        val textureVector: FloatArray? = null,
         val featureVersion: String = FEATURE_VERSION,
     )
 
@@ -236,9 +242,11 @@ object ShapeDescriptor {
         val finalRoi = roi ?: letterboxRgb(rgb, nw, nh, OUT_SIZE, bgR, bgG, bgB)
         val roiSmooth = boxBlur3x3(finalRoi, OUT_SIZE, OUT_SIZE)
         val descriptor = computeCanonicalHog(roiSmooth, OUT_SIZE)
+        val texture = TextureDescriptor.extractFromRoi(roiSmooth, OUT_SIZE)
         return ShapeFeature(
             vector = descriptor,
             foregroundConfidence = fgConfidence,
+            textureVector = texture,
             featureVersion = FEATURE_VERSION,
         )
     }

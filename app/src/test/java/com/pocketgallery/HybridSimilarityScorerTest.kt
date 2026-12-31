@@ -147,4 +147,102 @@ class HybridSimilarityScorerTest {
         assertEquals(w2 * 0.8f, HybridSimilarityScorer.scoreShapePriority(Float.NaN, 0.8f), 1e-4f)
         assertEquals(0.6f, HybridSimilarityScorer.scoreShapePriority(0.6f, Float.NaN), 1e-6f)
     }
+
+    // ------------------------------------------------------------------
+    // Texture channel (F111, roi-color-hsv-v1) — cascade semantics.
+    // ------------------------------------------------------------------
+
+    @Test
+    fun `texture channel decides the hard-pair order when shape is ambiguous`() {
+        // Shape and CLIP tie both pairs; only the texture channel differs:
+        // same-frame diff-texture must end BELOW diff-frame same-texture's
+        // texture match ordering, i.e. the texture match wins here.
+        val pos = HybridSimilarityScorer.score(
+            clipScore = 0.78f,
+            shapeScore = 0.80f,
+            sourceForeground = 0.90f,
+            candidateForeground = 0.90f,
+            textureScore = 0.25f,
+        )
+        val neg = HybridSimilarityScorer.score(
+            clipScore = 0.78f,
+            shapeScore = 0.80f,
+            sourceForeground = 0.90f,
+            candidateForeground = 0.90f,
+            textureScore = 0.90f,
+        )
+        assertTrue(
+            "same-tone match ($neg) must outrank tone mismatch ($pos)",
+            neg > pos + 0.05f,
+        )
+
+        // Cascade math: effShape = 0.65 * 1.0, effTex = 0.45 * 0.35 * 1.0.
+        val breakdown = HybridSimilarityScorer.scoreWithBreakdown(
+            clipScore = 0.78f,
+            shapeScore = 0.80f,
+            sourceForeground = 0.90f,
+            candidateForeground = 0.90f,
+            textureScore = 0.25f,
+        )
+        assertEquals(HybridSimilarityScorer.MAX_SHAPE_WEIGHT, breakdown.effectiveShapeWeight, 1e-5f)
+        assertEquals(
+            HybridSimilarityScorer.MAX_TEXTURE_WEIGHT * (1f - HybridSimilarityScorer.MAX_SHAPE_WEIGHT),
+            breakdown.effectiveTextureWeight,
+            1e-5f,
+        )
+        val shapeBlend = 0.35f * 0.78f + 0.65f * 0.80f
+        val expected = (1f - breakdown.effectiveTextureWeight) * shapeBlend +
+            breakdown.effectiveTextureWeight * 0.25f
+        assertEquals(expected, pos, 1e-4f)
+    }
+
+    @Test
+    fun `texture null preserves the exact pre-F111 shape-blend behavior`() {
+        val legacy = HybridSimilarityScorer.score(
+            clipScore = 0.78f,
+            shapeScore = 0.89f,
+            sourceForeground = 0.90f,
+            candidateForeground = 0.88f,
+        )
+        val expected = 0.35f * 0.78f + 0.65f * 0.89f
+        assertEquals(expected, legacy, 1e-5f)
+    }
+
+    @Test
+    fun `texture is gated by foreground and clip ramps like the shape channel`() {
+        // Low foreground (screenshots/scenes): texture must be ignored.
+        val lowFg = HybridSimilarityScorer.score(
+            clipScore = 0.92f,
+            shapeScore = null,
+            sourceForeground = 0.15f,
+            candidateForeground = 0.20f,
+            textureScore = 0.99f,
+        )
+        assertEquals(0.92f, lowFg, 1e-6f)
+        // Below the CLIP gate: texture must be ignored.
+        val lowClip = HybridSimilarityScorer.score(
+            clipScore = 0.42f,
+            shapeScore = 0.90f,
+            sourceForeground = 0.95f,
+            candidateForeground = 0.95f,
+            textureScore = 0.99f,
+        )
+        assertEquals(0.42f, lowClip, 1e-6f)
+    }
+
+    @Test
+    fun `texture NaN or infinite sanitizes to a no-op without throwing`() {
+        val clean = HybridSimilarityScorer.score(
+            clipScore = 0.80f,
+            shapeScore = 0.85f,
+            sourceForeground = 0.9f,
+            candidateForeground = 0.9f,
+            textureScore = null,
+        )
+        assertEquals(clean, HybridSimilarityScorer.score(0.80f, 0.85f, 0.9f, 0.9f, Float.NaN), 1e-6f)
+        assertEquals(clean, HybridSimilarityScorer.score(0.80f, 0.85f, 0.9f, 0.9f, Float.POSITIVE_INFINITY), 1e-6f)
+        val breakdown = HybridSimilarityScorer.scoreWithBreakdown(0.80f, 0.85f, 0.9f, 0.9f, Float.NaN)
+        assertNull(breakdown.textureScore)
+        assertEquals(0f, breakdown.effectiveTextureWeight, 1e-6f)
+    }
 }

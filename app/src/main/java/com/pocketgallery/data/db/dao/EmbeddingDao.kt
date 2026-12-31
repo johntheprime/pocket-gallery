@@ -8,7 +8,7 @@ import androidx.room.Transaction
 import com.pocketgallery.data.db.entity.EmbeddingFailureEntity
 import com.pocketgallery.data.db.entity.PhotoEmbeddingEntity
 import com.pocketgallery.data.db.entity.PhotoShapeFeatureEntity
-import com.pocketgallery.data.embedding.ShapeDescriptor
+import com.pocketgallery.data.embedding.TextureDescriptor
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -55,7 +55,7 @@ interface EmbeddingDao {
     @Query("SELECT * FROM photo_shape_features WHERE photoId = :photoId AND featureVersion = :featureVersion LIMIT 1")
     suspend fun shapeByPhoto(
         photoId: Long,
-        featureVersion: String = ShapeDescriptor.FEATURE_VERSION,
+        featureVersion: String = TextureDescriptor.INDEX_VERSION,
     ): PhotoShapeFeatureEntity?
 
     @Query(
@@ -73,7 +73,7 @@ interface EmbeddingDao {
     )
     suspend fun shapesByPhotoIds(
         photoIds: List<Long>,
-        featureVersion: String = ShapeDescriptor.FEATURE_VERSION,
+        featureVersion: String = TextureDescriptor.INDEX_VERSION,
     ): List<PhotoShapeFeatureEntity>
 
     /** Paged bulk read — never an unbounded SELECT * (CursorWindow limit). */

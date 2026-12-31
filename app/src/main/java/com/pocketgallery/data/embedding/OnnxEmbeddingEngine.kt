@@ -34,7 +34,8 @@ class OnnxEmbeddingEngine(
 
     override val dim: Int get() = activeInfo()?.dim ?: ClipModelStore.BUNDLED_DIM
 
-    override val shapeFeatureVersion: String get() = ShapeDescriptor.FEATURE_VERSION
+    /** Sidecar row version (canonical HOG + ROI color/texture descriptors). */
+    override val shapeFeatureVersion: String get() = TextureDescriptor.INDEX_VERSION
 
     override val currentGeneration: Long get() = ClipModelStore.currentGeneration()
 
@@ -55,7 +56,7 @@ class OnnxEmbeddingEngine(
                 variant = if (info.custom) info.version else "",
                 inputSize = info.inputSize,
                 dim = info.dim,
-                shapeFeatureVersion = ShapeDescriptor.FEATURE_VERSION,
+                shapeFeatureVersion = TextureDescriptor.INDEX_VERSION,
             )
         }
 

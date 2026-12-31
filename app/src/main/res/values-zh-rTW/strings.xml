@@ -321,7 +321,6 @@
     <string name="compare_overlay_alpha">透明度</string>
     <string name="compare_overlay_mode_alpha">半透明</string>
     <string name="compare_overlay_mode_cutout">去除底色</string>
-    <string name="compare_overlay_cutout_slider">底色容差</string>
     <string name="similar_original_title">原圖</string>
     <string name="similar_original_hint">點擊查看原圖</string>
     <string name="detail_area_similar">框選相似</string>

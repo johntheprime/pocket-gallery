@@ -1,3 +1,35 @@
+## B103 — Remove-background mode could make the top photo disappear (1.51.1 / 232)
+
+**Problem.** In the overlay compare, enabling remove-background and then
+moving the slider made the layered photo disappear.
+
+**Root cause.** Two compounding issues: (1) the cutout mode silently
+re-purposed the slider as a "background tolerance" knob (0.02–0.40) while the
+user read it as the transparency control — dragging it up keyed out most of
+the photo, and whole photos could key into invisibility; (2) during every
+re-key the top layer rendered as an empty box (only a 22 dp spinner), and a
+cancelled/failed decode (`runCatching` swallowed the `CancellationException`)
+could leave that empty state in place.
+
+**Fix.**
+- The slider again always means the top layer's transparency in both modes
+  (0.10–1.0); cutout tolerance is fixed at 0.12 and fully automatic — the
+  border-color detection already adapts per photo, and the confusing knob is
+  gone (unused `compare_overlay_cutout_slider` string removed from all four
+  locales).
+- The keyed layer never blanks: while (re)keying, the previous keyed bitmap
+  stays on screen; with no bitmap yet (first key or failed decode) the
+  unkeyed photo renders as fallback with a small top-center spinner.
+- `decodeCutoutBitmap` rethrows `CancellationException` instead of swallowing
+  it, so an abandoned decode can no longer silently null the layer.
+
+**Verified.** `./gradlew testDebugUnitTest assembleDebug lintDebug` — BUILD
+SUCCESSFUL.
+
+**Commit.** `PENDING`
+
+---
+
 ## B102 — Overlay compare transparency never applied; top photo covered the original (1.50.2 / 230)
 
 **Problem.** In the F109 overlay compare the result photo appeared to fully

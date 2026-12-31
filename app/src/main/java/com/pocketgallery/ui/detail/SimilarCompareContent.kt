@@ -586,12 +586,22 @@ private enum class OverlayMode {
 }
 
 /**
+ * Fixed cutout aggressiveness. Deliberately not user-adjustable: an exposed
+ * tolerance slider was mistaken for the transparency knob and high values
+ * keyed whole photos into invisibility (B103). The border-color detection
+ * already adapts per photo.
+ */
+private const val CUTOUT_TOLERANCE = 0.12f
+
+/**
  * Overlay compare (F109/F113): the result photo layered over the original,
  * sized to the original's ContentScale.Fit rect so both photos map pixel onto
- * pixel. Two blend modes: translucent (alpha slider) and background cutout
- * (near-white/near-black/colored rims become transparent, slider widens the
- * keyed band). Single-finger drag aligns the top layer, pinch zooms it, and
- * an orb exits back to the side-by-side compare.
+ * pixel. Two blend modes share ONE slider that always means the top layer's
+ * transparency: translucent blends the whole photo, remove-background keys
+ * out the auto-detected rim color first (fixed tolerance, no user knob — a
+ * tolerance slider over-keyed photos into invisibility, B103) and then fades
+ * the remaining subject. Single-finger drag aligns the top layer, pinch
+ * zooms it, and an orb exits back to the side-by-side compare.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -606,29 +616,26 @@ private fun CompareOverlayPane(
     val alphaLabel = stringResource(R.string.compare_overlay_alpha)
     val modeAlphaLabel = stringResource(R.string.compare_overlay_mode_alpha)
     val modeCutoutLabel = stringResource(R.string.compare_overlay_mode_cutout)
-    val cutoutSliderLabel = stringResource(R.string.compare_overlay_cutout_slider)
     // Held as an explicit state object: inside `graphicsLayer { }` the scope's
     // own `alpha` property would shadow a delegated `var alpha`, so the
     // assigned value would silently read back the scope default (1.0) — the
     // overlay then fully covered the original (B102).
     val alphaState = remember(result.id) { mutableFloatStateOf(0.55f) }
-    val toleranceState = remember(result.id) { mutableFloatStateOf(0.12f) }
     var mode by remember(result.id) { mutableStateOf(OverlayMode.TRANSLUCENT) }
     var transform by remember(result.id) { mutableStateOf(PaneTransform()) }
     var keyedBitmap by remember(result.id) { mutableStateOf<Bitmap?>(null) }
     var keying by remember(result.id) { mutableStateOf(false) }
 
-    // Decode + key the result photo for the cutout mode, debounced so slider
-    // drags recompute only after the finger settles.
-    LaunchedEffect(result.id, mode, toleranceState.floatValue) {
+    // Decode + key the result photo for the cutout mode. The previous keyed
+    // bitmap stays on screen while a recomputation runs, so the layer never
+    // goes blank mid-key.
+    LaunchedEffect(result.id, mode) {
         if (mode != OverlayMode.CUTOUT) {
             keyedBitmap = null
             return@LaunchedEffect
         }
         keying = true
         try {
-            delay(120)
-            val tolerance = toleranceState.floatValue
             keyedBitmap = withContext(Dispatchers.IO) {
                 decodeCutoutBitmap(context, result, cap = 1024)?.let { src ->
                     try {
@@ -636,7 +643,7 @@ private fun CompareOverlayPane(
                         val h = src.height
                         val pixels = IntArray(w * h)
                         src.getPixels(pixels, 0, w, 0, 0, w, h)
-                        CompareCutout.apply(pixels, w, h, tolerance)
+                        CompareCutout.apply(pixels, w, h, CUTOUT_TOLERANCE)
                         Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
                             setPixels(pixels, 0, w, 0, 0, w, h)
                         }
@@ -648,7 +655,7 @@ private fun CompareOverlayPane(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {
-            keyedBitmap = null
+            // Keep any previous keyed bitmap; never blank the layer.
         } finally {
             keying = false
         }
@@ -680,7 +687,7 @@ private fun CompareOverlayPane(
                         scaleY = transform.scale
                         translationX = transform.offsetX
                         translationY = transform.offsetY
-                        alpha = if (mode == OverlayMode.TRANSLUCENT) alphaState.floatValue else 1f
+                        alpha = alphaState.floatValue
                     }
                     .pointerInput(result.id) {
                         awaitEachGesture {
@@ -719,14 +726,24 @@ private fun CompareOverlayPane(
                             modifier = Modifier.fillMaxSize(),
                         )
                     } else {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            if (keying) {
-                                CircularProgressIndicator(
-                                    color = Color.White,
-                                    modifier = Modifier.size(22.dp),
-                                    strokeWidth = 2.dp,
-                                )
-                            }
+                        // No keyed bitmap yet (first key or failed decode):
+                        // fall back to the unkeyed photo so the layer is
+                        // never empty.
+                        AsyncImage(
+                            model = resultModel,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        if (keying) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = 6.dp)
+                                    .size(20.dp),
+                                strokeWidth = 2.dp,
+                            )
                         }
                     }
                 } else {
@@ -770,25 +787,12 @@ private fun CompareOverlayPane(
                     )
                 }
                 Slider(
-                    value = if (mode == OverlayMode.TRANSLUCENT) {
-                        alphaState.floatValue
-                    } else {
-                        toleranceState.floatValue
-                    },
-                    onValueChange = { value ->
-                        if (mode == OverlayMode.TRANSLUCENT) {
-                            alphaState.floatValue = value
-                        } else {
-                            toleranceState.floatValue = value
-                        }
-                    },
-                    valueRange = if (mode == OverlayMode.TRANSLUCENT) 0.10f..1f else 0.02f..0.40f,
+                    value = alphaState.floatValue,
+                    onValueChange = { alphaState.floatValue = it },
+                    valueRange = 0.10f..1f,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics {
-                            contentDescription =
-                                if (mode == OverlayMode.TRANSLUCENT) alphaLabel else cutoutSliderLabel
-                        },
+                        .semantics { contentDescription = alphaLabel },
                 )
             }
         }
@@ -841,14 +845,14 @@ private fun OverlayModeChip(
  */
 private suspend fun decodeCutoutBitmap(context: android.content.Context, photo: PhotoEntity, cap: Int): Bitmap? =
     withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             val builder = ImageRequest.Builder(context)
                 .data(photoUri(photo))
                 .allowHardware(false)
                 .size(cap)
             if (photo.isVideo) builder.decoderFactory(VideoFrameDecoder.Factory())
             val drawable = context.imageLoader.execute(builder.build()).drawable
-                ?: return@runCatching null
+                ?: return@withContext null
             val src = drawable.toBitmap()
             if (src.config == Bitmap.Config.ARGB_8888) {
                 src
@@ -857,5 +861,11 @@ private suspend fun decodeCutoutBitmap(context: android.content.Context, photo: 
                 src.recycle()
                 copy
             }
-        }.getOrNull()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // Never swallow cancellation: runCatching here would turn an
+            // abandoned decode into a silent null and blank the layer.
+            throw e
+        } catch (_: Throwable) {
+            null
+        }
     }

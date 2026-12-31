@@ -29,7 +29,7 @@ object itself.
 SUCCESSFUL (scorer cascade/gate/NaN/bounded-anchor tests, roiBounds
 emission test, MIGRATION_14_15 DDL test).
 
-**Commit.** `PENDING`
+**Commit.** `e979e16`
 
 ## F111 — ROI color/texture similarity channel (1.49.0 / 227)
 
@@ -62,7 +62,7 @@ descriptor is color-blind by design and CLIP conflates shape with tone.
 SUCCESSFUL (TextureDescriptorTest unit/invariance tests, HybridSimilarityScorer
 cascade + gate + NaN tests, MIGRATION_13_14 DDL test).
 
-**Commit.** `PENDING`
+**Commit.** `1c523b5`
 
 ## F110 — Ignore-color (shape-first) similarity mode (1.48.0 / 226)
 
